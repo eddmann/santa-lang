@@ -1,5 +1,7 @@
 # Advent of Code Runner
 
+> This guide covers the 1.x releases. For the 2.0 language and standard library, see the [implementer draft](specification.md).
+
 The language has been designed with the primary goal of aiding in the development of solutions to Advent of Code (AoC) problems.
 Whilst the [core language](language.md) provides the building blocks to express and evaluate a problem, it is the addition of the AoC Runner that truly helps aid in solution development.
 Over the many years of AoC problems I have tackled, regardless of language used, I noticed a similar pattern of building up a form of framework for both running and testing each solution.

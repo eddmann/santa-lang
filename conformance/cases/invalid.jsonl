@@ -1,0 +1,71 @@
+{"id": "invalid.int", "source": "int(#{})", "expect": {"error": "Type"}}
+{"id": "invalid.ints", "source": "ints(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.list", "source": "list(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.set", "source": "set(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.dict", "source": "dict([[1]])", "expect": {"error": "Pattern"}}
+{"id": "invalid.type", "source": "type(nil, nil)", "expect": {"error": "Arity"}}
+{"id": "invalid.id", "source": "id(nil, nil)", "expect": {"error": "Arity"}}
+{"id": "invalid.memoize", "source": "memoize(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.get", "source": "get(0, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.size", "source": "size(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.first", "source": "first(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.second", "source": "second(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.last", "source": "last(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.rest", "source": "rest(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.keys", "source": "keys(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.values", "source": "values(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.push", "source": "push(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.assoc", "source": "assoc(\"x\", 1, [])", "expect": {"error": "Type"}}
+{"id": "invalid.update", "source": "update(nil, nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.update_d", "source": "update_d(0, 0, 1, [])", "expect": {"error": "Type"}}
+{"id": "invalid.map", "source": "map(1, [])", "expect": {"error": "Type"}}
+{"id": "invalid.filter", "source": "filter(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.filter_map", "source": "filter_map(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.flat_map", "source": "flat_map(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.each", "source": "each(nil, [])", "expect": {"error": "Type"}}
+{"id": "invalid.reduce", "source": "reduce(+, [])", "expect": {"error": "Empty"}}
+{"id": "invalid.fold", "source": "fold(nil, nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.fold_s", "source": "fold_s(nil, nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.scan", "source": "scan(nil, nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.find", "source": "find(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.find_map", "source": "find_map(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.count", "source": "count(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.any?", "source": "any?(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.all?", "source": "all?(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.includes?", "source": "includes?(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.excludes?", "source": "excludes?(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.sum", "source": "sum([1, false])", "expect": {"error": "Type"}}
+{"id": "invalid.max", "source": "max(true, 1)", "expect": {"error": "Type"}}
+{"id": "invalid.min", "source": "min(true, 1)", "expect": {"error": "Type"}}
+{"id": "invalid.skip", "source": "skip(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.take", "source": "take(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.sort", "source": "sort(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.reverse", "source": "reverse(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.rotate", "source": "rotate(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.chunk", "source": "chunk(0, [])", "expect": {"error": "Domain"}}
+{"id": "invalid.union", "source": "union([1], nil)", "expect": {"error": "Type"}}
+{"id": "invalid.intersection", "source": "intersection([1], nil)", "expect": {"error": "Type"}}
+{"id": "invalid.zip", "source": "zip([1], nil)", "expect": {"error": "Type"}}
+{"id": "invalid.repeat", "source": "repeat(nil, nil)", "expect": {"error": "Arity"}}
+{"id": "invalid.cycle", "source": "cycle(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.iterate", "source": "iterate(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.combinations", "source": "combinations(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.range", "source": "range(1, 2, 0)", "expect": {"error": "Domain"}}
+{"id": "invalid.abs", "source": "abs(#{})", "expect": {"error": "Type"}}
+{"id": "invalid.signum", "source": "signum(#{})", "expect": {"error": "Type"}}
+{"id": "invalid.vec_add", "source": "vec_add([1], [false])", "expect": {"error": "Type"}}
+{"id": "invalid.bit_and", "source": "bit_and(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.bit_or", "source": "bit_or(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.bit_xor", "source": "bit_xor(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.bit_not", "source": "bit_not(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.bit_shift_left", "source": "bit_shift_left(1, true)", "expect": {"error": "Type"}}
+{"id": "invalid.bit_shift_right", "source": "bit_shift_right(1, true)", "expect": {"error": "Type"}}
+{"id": "invalid.lines", "source": "lines(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.split", "source": "split(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.replace", "source": "replace(nil, nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.join", "source": "join(nil, nil)", "expect": {"error": "Type"}}
+{"id": "invalid.upper", "source": "upper(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.lower", "source": "lower(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.md5", "source": "md5(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.regex_match", "source": "regex_match(\"[\", \"\")", "expect": {"error": "Regex"}, "embedded": {"error": "Unsupported"}}
+{"id": "invalid.regex_match_all", "source": "regex_match_all(\"[\", \"\")", "expect": {"error": "Regex"}, "embedded": {"error": "Unsupported"}}

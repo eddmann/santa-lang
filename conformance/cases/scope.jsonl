@@ -1,0 +1,8 @@
+{"id": "scope.shadow", "source": "let x = 1; let x = 2;\nx", "expect": {"value": "2"}}
+{"id": "scope.capture", "source": "let x = 1; let f = || x; let x = 2;\nf()", "expect": {"value": "1"}}
+{"id": "scope.assign", "source": "let x = 1; x = 2;\nx", "expect": {"error": "Immutable"}}
+{"id": "scope.mut", "source": "let mut x = 1; let f = || x; x = 2;\nf()", "expect": {"value": "2"}}
+{"id": "scope.nested", "source": "let x = 1; if true { let x = 2; x };\nx", "expect": {"value": "1"}}
+{"id": "scope.builtin", "source": "let sum = |x| 42;\nsum([1])", "expect": {"value": "42"}}
+{"id": "scope.rebind", "source": "let mut x = 1;\n(x = 3)", "expect": {"value": "3"}}
+{"id": "scope.counter", "source": "let make = || { let mut n = 0; || { n = n + 1; n } }; let f = make(); f();\nf()", "expect": {"value": "2"}}

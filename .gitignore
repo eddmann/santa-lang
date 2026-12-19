@@ -2,3 +2,7 @@ site
 runner/node_modules
 docs/assets/*.js
 docs/assets/*.wasm
+
+__pycache__/
+.ruff_cache/
+/spec/dist/

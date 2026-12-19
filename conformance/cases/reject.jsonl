@@ -1,0 +1,36 @@
+{"id": "reject.lex", "source": "\"abc", "expect": {"error": "Syntax"}}
+{"id": "reject.escape", "source": "\"\\q\"", "expect": {"error": "Syntax"}}
+{"id": "reject.literal", "source": "9223372036854775808", "expect": {"error": "Numeric"}}
+{"id": "reject.number", "source": "1__2", "expect": {"error": "Syntax"}}
+{"id": "reject.decimal", "source": "1.", "expect": {"error": "Syntax"}}
+{"id": "reject.keyword", "source": "let if = 1", "expect": {"error": "Syntax"}}
+{"id": "reject.assignment", "source": "[1][0] = 3", "expect": {"error": "Syntax"}}
+{"id": "reject.unreachable", "source": "if false { let x = ; }", "expect": {"error": "Syntax"}}
+{"id": "reject.duplicate", "source": "let [x,[x]] = [1,[2]]", "expect": {"error": "Syntax"}}
+{"id": "reject.params", "source": "let f = |x,x| x", "expect": {"error": "Syntax"}}
+{"id": "reject.rest", "source": "let [..a,..b] = []", "expect": {"error": "Syntax"}}
+{"id": "reject.vararg", "source": "let f = |..a,b| b", "expect": {"error": "Syntax"}}
+{"id": "reject.let", "source": "let [x] = 1", "expect": {"error": "Pattern"}}
+{"id": "reject.arg", "source": "let f = |[x]| x; f(1)", "expect": {"error": "Pattern"}}
+{"id": "reject.return", "source": "return 42", "expect": {"error": "Control"}}
+{"id": "reject.break", "source": "break 42", "expect": {"error": "Control"}}
+{"id": "reject.call", "source": "3()", "expect": {"error": "Type"}}
+{"id": "reject.hash", "source": "size({1..4})", "expect": {"error": "Hash"}}
+{"id": "reject.builtin", "source": "id(1,2)", "expect": {"error": "Arity"}}
+{"id": "reject.callback", "source": "map(|a,b,c| c,[1])", "expect": {"error": "Arity"}}
+{"id": "reject.decimalmod", "source": "2.0 % 1", "expect": {"error": "Type"}}
+{"id": "reject.badshift", "source": "bit_shift_left(1,64)", "expect": {"error": "Domain"}}
+{"id": "reject.right", "source": "bit_shift_right(1,-1)", "expect": {"error": "Domain"}}
+{"id": "reject.badint", "source": "int([])", "expect": {"error": "Type"}}
+{"id": "reject.index", "source": "assoc(-2,0,[1])", "expect": {"error": "Domain"}}
+{"id": "reject.negative", "source": "take(-1,[1])", "expect": {"error": "Domain"}}
+{"id": "reject.skip", "source": "skip(-1,[1])", "expect": {"error": "Domain"}}
+{"id": "reject.chunk", "source": "chunk(0,[1])", "expect": {"error": "Domain"}}
+{"id": "reject.repeat", "source": "\"x\" * -1", "expect": {"error": "Domain"}}
+{"id": "reject.combo", "source": "combinations(-1,[1])", "expect": {"error": "Domain"}}
+{"id": "reject.dict", "source": "dict([[1]])", "expect": {"error": "Pattern"}}
+{"id": "reject.fold_s", "source": "fold_s([],id,[])", "expect": {"error": "Empty"}}
+{"id": "reject.flat", "source": "flat_map(id,[1])", "expect": {"error": "Type"}}
+{"id": "reject.sort", "source": "sort(|a,b| \"yes\",[1,2])", "expect": {"error": "Type"}}
+{"id": "reject.type", "source": "map(2,[])", "expect": {"error": "Type"}}
+{"id": "reject.regex", "source": "regex_match(\"(a)\\\\1\",\"aa\")", "expect": {"error": "Regex"}, "embedded": {"error": "Unsupported"}}

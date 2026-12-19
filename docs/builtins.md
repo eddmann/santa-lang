@@ -1,5 +1,7 @@
 # Builtin Functions
 
+> This guide covers the 1.x releases. For the 2.0 language and standard library, see the [implementer draft](specification.md).
+
 The language trys to follow Python's _batteries included_ motto, where-by all desired functionality is included out of the box.
 This is achieved by the inclusion of many different builtin functions, allowing you tackle many general-purpose and Advent of Code specific problems.
 The following builtin functions are available in **all** runtimes:

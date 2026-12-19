@@ -3,6 +3,8 @@
 
 # santa-lang
 
+> This guide covers the 1.x releases. For the 2.0 language and standard library, see the [implementer draft](specification.md).
+
 An functional, C-like programming language for solving Advent of Code puzzles.
 
 _Influenced by:_ Rust, Python, Clojure, F#, Scala

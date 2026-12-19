@@ -1,0 +1,16 @@
+{"id": "dict.missing", "source": "#{}[\"a\"]", "expect": {"value": "nil"}}
+{"id": "dict.bare", "source": "#{a: 1}[\"a\"]", "expect": {"error": "Name"}}
+{"id": "dict.name", "source": "let a = \"z\";\n#{a: 1}[\"z\"]", "expect": {"value": "1"}}
+{"id": "dict.short", "source": "let a = 3;\n#{a}[\"a\"]", "expect": {"value": "3"}}
+{"id": "dict.dup", "source": "#{1:2,1:3}[1]", "expect": {"value": "3"}}
+{"id": "dict.merge", "source": "(#{1:2} + #{1:3})[1]", "expect": {"value": "3"}}
+{"id": "dict.hash", "source": "#{[1,2]: 42}[[1,2]]", "expect": {"value": "42"}}
+{"id": "dict.set", "source": "#{{1,2}: 42}[{2,1}]", "expect": {"value": "42"}}
+{"id": "dict.dict", "source": "size(#{#{1:2}: 42})", "expect": {"error": "Hash"}}
+{"id": "dict.nested", "source": "size({[#{1:2}]})", "expect": {"error": "Hash"}}
+{"id": "dict.numeric", "source": "size({1,1.0})", "expect": {"value": "2"}}
+{"id": "dict.nil", "source": "#{nil: 42}[nil]", "expect": {"value": "42"}}
+{"id": "dict.persist", "source": "let a = #{1:2}; let b = update(1,_ + 1,a);\n[a[1],b[1]]", "expect": {"value": "[2, 3]"}}
+{"id": "dict.default", "source": "update_d(1, 4, id, #{1:nil})[1]", "expect": {"value": "nil"}}
+{"id": "dict.key", "source": "find(|v,k| k == 2, #{2: 8})", "expect": {"value": "8"}}
+{"id": "dict.literal", "source": "#{1:2} == #{1:2}", "expect": {"value": "true"}}

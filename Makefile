@@ -13,3 +13,16 @@ build: build/runner
 .PHONY: build/runner
 build/runner:
 	@$(DOCKER) -e SANTA_LANG_NPM_TOKEN -w /docs/runner $(BUN_IMAGE) sh -c "bun install && bun run build"
+
+PYTHON ?= python3
+PROFILE ?= cli
+.PHONY: check-spec conformance spec
+check-spec:
+	$(PYTHON) conformance/run.py --check
+	$(PYTHON) -m unittest discover -s conformance
+
+conformance: check-spec
+	$(PYTHON) conformance/run.py --profile $(PROFILE) $(OPTIONS) -- $(SANTA)
+
+spec: check-spec
+	$(PYTHON) spec/export.py

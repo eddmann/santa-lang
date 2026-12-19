@@ -1,0 +1,21 @@
+{"id": "runner.script", "source": "1+2", "expect": {"value": "3"}, "profile": "runner"}
+{"id": "runner.good", "source": "input: 2\npart_one: input + 1\npart_two: input * 3", "expect": {"parts": {"part_one": "3", "part_two": "6"}}, "profile": "runner"}
+{"id": "runner.duplicate", "source": "input: 1\ninput: 2\npart_one: input", "expect": {"error": "Section"}, "profile": "runner"}
+{"id": "runner.twoparts", "source": "part_one: 1\npart_one: 2", "expect": {"error": "Section"}, "profile": "runner"}
+{"id": "runner.testok", "source": "part_one: input + 1\ntest: { input: 2\npart_one: 3 }", "expect": {"tests": [{"slow": false, "part_one": ["3", "3", true]}]}, "profile": "runner", "flags": ["-t"]}
+{"id": "runner.testfail", "source": "part_one: 42\ntest: { part_one: 5 }", "expect": {"tests": [{"slow": false, "part_one": ["5", "42", false]}]}, "profile": "runner", "flags": ["-t"]}
+{"id": "runner.testslow", "source": "part_one: 42\n@slow\ntest: { part_one: 5 }", "expect": {"tests": [{"slow": true}]}, "profile": "runner", "flags": ["-t"]}
+{"id": "runner.testinput", "source": "input: 1 / 0\npart_one: input\ntest: { input: 2\npart_one: 2 }", "expect": {"tests": [{"slow": false, "part_one": ["2", "2", true]}]}, "profile": "runner", "flags": ["-t"]}
+{"id": "runner.testfull", "source": "input: 1\npart_one: input + 1\ntest: { input: 2\npart_one: 5 }", "expect": {"tests": [{"slow": false, "part_one": ["5", "3", false]}]}, "profile": "runner", "flags": ["-t"]}
+{"id": "runner.testskip", "source": "input: 1\npart_one: input + 1\n@slow\ntest: { input: 2\npart_one: 5 }", "expect": {"tests": [{"slow": true}]}, "profile": "runner", "flags": ["-t"]}
+{"id": "runner.testreset", "source": "let mut n = 0;\ninput: 1\npart_one: { n = n + 1; n }\ntest: { input: 1\npart_one: 1 }\ntest: { input: 1\npart_one: 1 }", "expect": {"tests": [{"slow": false, "part_one": ["1", "1", true]}, {"slow": false, "part_one": ["1", "1", true]}]}, "profile": "runner", "flags": ["-t"]}
+{"id": "runner.testtyped", "source": "input: 1\npart_one: 42\ntest: { input: 1\npart_one: \"42\" }", "expect": {"tests": [{"slow": false, "part_one": ["\"42\"", "42", false]}]}, "profile": "runner", "flags": ["-t"]}
+{"id": "runner.scope", "source": "let mut n = 0;\ninput: 1\npart_one: { n = n + 1; n }\npart_two: n", "expect": {"parts": {"part_one": "1", "part_two": "0"}}, "profile": "runner"}
+{"id": "runner.single", "source": "part_one: 42", "expect": {"parts": {"part_one": "42"}}, "profile": "runner"}
+{"id": "runner.testmiss", "source": "input: 1\npart_one: 42\ntest: { input: 1\npart_two: 42 }", "expect": {"error": "Section"}, "profile": "runner", "flags": ["-t"]}
+{"id": "runner.testinclude", "source": "input: 1\npart_one: input + 1\n@slow\ntest: { input: 2\npart_one: 5 }", "expect": {"tests": [{"slow": true, "part_one": ["5", "3", false]}]}, "profile": "runner", "flags": ["-t", "-s"]}
+{"id": "runner.json", "source": "40 + 2", "expect": {"value": "42"}, "profile": "cli"}
+{"id": "runner.jsonpart", "source": "part_one: 42", "expect": {"parts": {"part_one": "42"}}, "profile": "cli"}
+{"id": "runner.stream", "source": "40 + 2", "expect": {"value": "42"}, "profile": "cli", "format": "jsonl"}
+{"id": "runner.invalid", "source": "let x = ;", "expect": {"error": "Syntax"}, "profile": "runner"}
+{"id": "runner.inline", "source": "40 + 2", "expect": {"value": "42"}, "profile": "cli", "mode": "inline"}

@@ -1,0 +1,13 @@
+{"id": "syntax.separator", "source": "let a = 1 let b = 2\na + b", "expect": {"error": "Syntax"}}
+{"id": "syntax.comma", "source": "[1,2,]", "expect": {"value": "[1, 2]"}}
+{"id": "syntax.bang", "source": "![]", "expect": {"value": "true"}}
+{"id": "syntax.continue", "source": "let a = [1,2]\n  |> map(_ + 1);\na", "expect": {"value": "[2, 3]"}}
+{"id": "syntax.compose", "source": "let f = ints\n  >> sum;\nf(\"1 2\")", "expect": {"value": "3"}}
+{"id": "syntax.zero", "source": "let f = || 42;\nf()", "expect": {"value": "42"}}
+{"id": "syntax.arrow", "source": "match 1 { 1 => 42, _ => 0 }", "expect": {"error": "Syntax"}}
+{"id": "syntax.blocks", "source": "match 1 { 1 { 42 } _ { 0 } }", "expect": {"value": "42"}}
+{"id": "syntax.under", "source": "let _temp = 3;\n_temp", "expect": {"error": "Syntax"}}
+{"id": "syntax.question", "source": "let x? = true;\nx?", "expect": {"value": "true"}}
+{"id": "syntax.precedence", "source": "list(1..3 + 1)", "expect": {"value": "[1, 2, 3]"}}
+{"id": "syntax.escape", "source": "size(\"a\\tb\")", "expect": {"value": "3"}}
+{"id": "syntax.infix", "source": "let plus = |x,y| x + y;\n2 `plus` 3 * 4", "expect": {"value": "20"}}

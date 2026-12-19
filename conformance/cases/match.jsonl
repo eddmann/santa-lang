@@ -1,0 +1,12 @@
+{"id": "match.param", "source": "let f = |[x,y]| x + y;\nf([1,2])", "expect": {"value": "3"}}
+{"id": "match.short", "source": "let [a,b] = [1];\nb", "expect": {"value": "nil"}}
+{"id": "match.long", "source": "let [a,b] = [1,2,3];\n[a,b]", "expect": {"value": "[1, 2]"}}
+{"id": "match.rest", "source": "let [a,..mid,b] = [1,2,3,4];\n[a,mid,b]", "expect": {"value": "[1, [2, 3], 4]"}}
+{"id": "match.prefix", "source": "let [..a,b] = [1,2,3];\nb", "expect": {"value": "3"}}
+{"id": "match.length", "source": "match [1,2] { [x] { 1 } _ { 2 } }", "expect": {"value": "2"}}
+{"id": "match.guard", "source": "match [3,3] { [a,b] if a == b { a } _ { 0 } }", "expect": {"value": "3"}}
+{"id": "match.nested", "source": "match [\"U\",[3,4]] { [\"U\",[a,b]] { a+b } _ { 0 } }", "expect": {"value": "7"}}
+{"id": "match.range", "source": "match 3 { 2..4 { 1 } _ { 0 } }", "expect": {"value": "1"}}
+{"id": "match.down", "source": "match 3 { 4..2 { 1 } _ { 0 } }", "expect": {"value": "1"}}
+{"id": "match.none", "source": "match 3 { 1 { 42 } }", "expect": {"value": "nil"}}
+{"id": "match.repeat", "source": "match [1,2] { [x,x] { x } _ { 0 } }", "expect": {"error": "Syntax"}}

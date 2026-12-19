@@ -1,0 +1,41 @@
+Program     = Body .
+Body        = [ Sep ] [ Item { Sep Item } [ Sep ] ] .
+Item        = Section | "return" Expr | "break" Expr | Expr .
+Section     = [ "@" Name [ Sep ] ] Name ":" Suite .
+Suite       = Block | Expr .
+Block       = "{" Body "}" .
+Expr        = "let" [ "mut" ] Bind "=" Expr | Name "=" Expr | Or .
+Or          = And { "||" And } .
+And         = Equality { "&&" Equality } .
+Equality    = Relation { ( "==" | "!=" ) Relation } .
+Relation    = Chain { ( "<" | "<=" | ">" | ">=" ) Chain } .
+Chain       = Sum { ( "|>" | ">>" | "..=" ) Sum | ".." [ Sum ] } .
+Sum         = Product { ( "+" | "-" ) Product } .
+Product     = Prefix { ( "*" | "/" | "%" | Grave Name Grave ) Prefix } .
+Prefix      = ( "!" | "-" ) Prefix | Postfix .
+Postfix     = Primary { "(" [ Items ] ")" | "[" Expr "]" | Lambda } .
+Primary     = Literal | Name | "_" | Operator | "(" Expr ")" | Lambda
+            | If | Match | "[" [ Items ] "]" | "{" [ Items ] "}"
+            | "#{" [ Entries ] "}" | Block .
+Literal     = Integer | Decimal | String | "true" | "false" | "nil" .
+Operator    = "+" | "-" | "*" | "/" | "%" | "==" | "!="
+            | "<" | "<=" | ">" | ">=" .
+Items       = Spreadable { "," Spreadable } [ "," ] .
+Spreadable  = [ ".." ] Expr .
+Entries     = Entry { "," Entry } [ "," ] .
+Entry       = Expr ":" Expr | Name .
+If          = "if" [ "let" Bind "=" ] Expr Block [ "else" ( Block | If ) ] .
+Match       = "match" Expr "{" { Arm [ "," ] } "}" .
+Arm         = Pattern [ "if" Expr ] Block .
+Lambda      = ( "||" | "|" [ Params ] "|" ) Suite .
+Params      = Param { "," Param } [ "," ] .
+Param       = Bind | Rest .
+Bind        = Name | "_" | "[" [ BindItems ] "]" .
+BindItems   = Param { "," Param } [ "," ] .
+Rest        = ".." ( Name | "_" ) .
+Pattern     = Name | "_" | String | "true" | "false" | "nil"
+            | [ "-" ] Decimal | Signed [ ".." [ Signed ] | "..=" Signed ]
+            | "[" [ Patterns ] "]" .
+Signed      = [ "-" ] Integer .
+Patterns    = Element { "," Element } [ "," ] .
+Element     = Pattern | Rest .

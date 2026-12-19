@@ -10,6 +10,7 @@ theme:
     - content.code.annotate
 nav:
   - Home: index.md
+  - Specification (2.0 draft): specification.md
   - Language: language.md
   - Builtins: builtins.md
   - Runner: runner.md
@@ -32,6 +33,9 @@ nav:
 extra_javascript:
   - assets/runner.js
 markdown_extensions:
+  - pymdownx.snippets:
+      base_path: docs
+      check_paths: true
   - pymdownx.superfences
   - pymdownx.tabbed:
       alternate_style: true

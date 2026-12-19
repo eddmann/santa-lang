@@ -1,0 +1,44 @@
+# santa-lang 2.0 conformance suite
+
+Run with Python 3.10+ from the repository root or the unpacked distribution. The harness and data have no runtime dependencies outside the Python standard library. Network access and credentials are unnecessary.
+
+```sh
+python3 conformance/run.py --check
+python3 conformance/run.py --profile embedded --dump > embedded.jsonl
+python3 -m unittest discover -s conformance
+python3 conformance/run.py --profile cli --jobs 4 --report results.json -- ./santa
+python3 conformance/run.py --profile core --match '^library\.' -- ./my-adapter
+python3 conformance/run.py --decision 42 -- ./santa
+python3 conformance/run.py --profile embedded -- python3 device_adapter.py
+```
+
+Use `--dump` to export all selected cases with profile expectations resolved, including the generated Unicode cases. This lets other test harnesses consume the same fixtures. The command after `--` is an argument vector. Each case gets a new process and a temporary source file. The working directory stays unchanged. Timeout defaults to ten seconds per case. Adjust `--timeout` for slow targets. The harness removes `SANTA_CLI_SESSION_TOKEN`. Use a sandbox with memory limits when testing experimental implementations. In particular, `bounds.` tests require rejecting whole-input operations on open sources before traversal. An old interpreter can exhaust memory before timeout. A useful initial filter is `--match '^(syntax|library|operator)\.'`.
+
+## Profiles and transport
+
+| Selection | Included cases |
+| --- | --- |
+| `core` | Scripts, library, errors and Unicode |
+| `runner` | Core plus puzzle and fixture execution |
+| `cli` (default) | Runner plus command options, files, console and JSON Lines |
+| `embedded` | Core with the §12 substitutions |
+
+Implementations without a native CLI can use a thin adapter. For Core and Embedded the harness appends `-o json /absolute/path/case.santa`. Evaluate the file in a fresh environment. On success exit 0 and print a §11.3 script object, e.g. `{"type":"script","status":"complete","value":"3","duration_ms":0,"console":[]}`. For language errors exit 2 and return the actual error code, diagnostic, position and stack. A harness adapter can supply timing and serialize observations. It must preserve execution, types and errors. Runner adds `-t` and `-s`. CLI also exercises `-e`, stdin, version, invalid usage and JSONL.
+
+`--check` checks fixture structure, IDs, grammar consistency, the example program, the function inventory and all agreed disputed IDs. It does not run an engine. A run exits 0 for all selected cases passing and 1 for observed failures, including crashes, timeouts and malformed replies. Empty selections fail. The report maps case IDs to null on success or diagnostic text on failure. Record the executable revision and resource limits with the report. An implementation that reports the expected rejection without a 2.0 error code fails as unclassified. The suite never infers an error type from localized prose.
+
+## Fixture contract
+
+One JSON object per line in `cases/GROUP.jsonl`. IDs have the form `GROUP.name`. Preserve existing IDs even when a historical group such as `more` or `check` spans several clauses. Cases are independent and order-free.
+
+* `id`, `source` and `expect` are mandatory. The optional `profile` is the minimum host level, default Core. Optional `embedded` replaces the entire expectation for that profile.
+* `expect` selects one of `value` (Display String), `parts` (map from part names to Display Strings), `tests` (array), `error` (code), `version` or `usage` (true). `console` lists exact messages in order and defaults to empty. Display distinguishes `1`, `1.0` and `"1"`. Test unordered collections via language equality or invariants.
+* Each tests element has Boolean `slow` and each expected part as `[expectedDisplay, actualDisplay, passed]`. A slow record without parts is skipped. Counts, run success and process status follow from these assertions. This exercises the runner's own comparisons.
+* `mode` selects file, inline, stdin or version. `format` selects json or jsonl. `flags` provides additional options. `files` supplies UTF-8 sibling fixtures. No real AoC input or token is used.
+* `unicode.0001` through `unicode.1187` are synthesized from the unmodified [Unicode 15.1 GraphemeBreakTest](https://www.unicode.org/Public/15.1.0/ucd/auxiliary/GraphemeBreakTest.txt) under the [Unicode license](unicode/LICENSE.txt). Each checks the full segmentation via empty-separator split. Embedded compares against scalar boundaries. The puzzle fixtures exercise the public examples for Advent of Code 2022 [Day 1](https://adventofcode.com/2022/day/1) and [Day 10](https://adventofcode.com/2022/day/10).
+
+The [decision record](../spec/decisions.md) is the index for `--decision 1` through `--decision 43`. The 317 historical probes retain their IDs. Script probes now observe the result directly. CLI cases exercise console output separately. The [specification](../docs/lang.txt) governs any disagreement.
+
+## Limits of a pass
+
+The suite checks representative executions and structured responses. It cannot prove all programs correct. In particular, review resource behaviour, optimization soundness, precise diagnostic locations, stream flush timing, external HTTP authentication, interactive presentation and extension isolation independently. The included I/O cases use local files and a prepopulated cache.

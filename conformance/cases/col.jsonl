@@ -1,0 +1,22 @@
+{"id": "col.assocextend", "source": "assoc(3, 9, [1])", "expect": {"value": "[1, nil, nil, 9]"}}
+{"id": "col.update", "source": "update(1, || 1, [])", "expect": {"value": "[nil, 1]"}}
+{"id": "col.default", "source": "update_d(1, 0, _ + 1, [])", "expect": {"value": "[nil, 1]"}}
+{"id": "col.spread", "source": "[0,..[1,2]]", "expect": {"value": "[0, 1, 2]"}}
+{"id": "col.setspread", "source": "size({0,..[1,2]})", "expect": {"value": "3"}}
+{"id": "col.dictspread", "source": "#{..#{1:2}}[1]", "expect": {"error": "Syntax"}}
+{"id": "col.dedupe", "source": "size(map(|x| 1, {1,2,3}))", "expect": {"value": "1"}}
+{"id": "col.setfirst", "source": "first({42})", "expect": {"value": "42"}}
+{"id": "col.settake", "source": "type(take(1, {1,2}))", "expect": {"value": "\"List\""}}
+{"id": "col.sortlt", "source": "sort(<, [3,1,2])", "expect": {"value": "[3, 2, 1]"}}
+{"id": "col.sortgt", "source": "sort(>, [3,1,2])", "expect": {"value": "[1, 2, 3]"}}
+{"id": "col.sortint", "source": "sort(|a,b| a-b, [3,1,2])", "expect": {"value": "[1, 2, 3]"}}
+{"id": "col.chunk", "source": "chunk(2, [1,2,3])", "expect": {"value": "[[1, 2], [3]]"}}
+{"id": "col.rotate", "source": "rotate(1, [1,2,3])", "expect": {"value": "[3, 1, 2]"}}
+{"id": "col.flat", "source": "flat_map(_ * 2, [[1,2],[3,4]])", "expect": {"value": "[1, 2, 1, 2, 3, 4, 3, 4]"}}
+{"id": "col.flatfn", "source": "flat_map(|x| [x,x*2], [1,2])", "expect": {"value": "[1, 2, 2, 4]"}}
+{"id": "col.fmap", "source": "filter_map(id, [nil,0,1,false,2])", "expect": {"value": "[1, 2]"}}
+{"id": "col.findmap", "source": "find_map(id, [0,3,4])", "expect": {"value": "3"}}
+{"id": "col.string", "source": "type(filter(|ch| true, \"ab\"))", "expect": {"value": "\"List\""}}
+{"id": "col.mapstr", "source": "type(map(id, \"ab\"))", "expect": {"value": "\"List\""}}
+{"id": "col.takestr", "source": "type(take(2,\"abc\"))", "expect": {"error": "Type"}}
+{"id": "col.tuple", "source": "vec_add([1,2], [3])", "expect": {"value": "[4]"}}

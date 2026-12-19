@@ -1,0 +1,25 @@
+{"id": "num.floor", "source": "-7 / 2", "expect": {"value": "-4"}}
+{"id": "num.mod", "source": "7 % -3", "expect": {"value": "-2"}}
+{"id": "num.div0", "source": "1 / 0", "expect": {"error": "ZeroDivision"}}
+{"id": "num.mod0", "source": "5 % 0", "expect": {"error": "ZeroDivision"}}
+{"id": "num.dec0", "source": "1.0 / 0.0", "expect": {"error": "ZeroDivision"}}
+{"id": "num.coerce", "source": "1 + 2.5", "expect": {"value": "3.5"}}
+{"id": "num.mult", "source": "3 * 1.9", "expect": {"value": "5.699999999999999"}, "embedded": {"value": "5.7"}}
+{"id": "num.sub", "source": "2 - 2.8", "expect": {"value": "-0.7999999999999998"}, "embedded": {"value": "-0.79999995"}}
+{"id": "num.div", "source": "9 / 2.9", "expect": {"value": "3.103448275862069"}, "embedded": {"value": "3.1034482"}}
+{"id": "num.negmix", "source": "-5 / 2.5", "expect": {"value": "-2.0"}}
+{"id": "num.mixedcmp", "source": "2 < 2.5", "expect": {"value": "true"}}
+{"id": "num.eq", "source": "1 == 1.0", "expect": {"value": "false"}}
+{"id": "num.booleq", "source": "true == 1", "expect": {"value": "false"}}
+{"id": "num.large", "source": "9007199254740993 - 9007199254740992", "expect": {"value": "1"}}
+{"id": "num.overflow", "source": "9223372036854775807 + 1", "expect": {"value": "-9223372036854775808"}}
+{"id": "num.intneg", "source": "int(-3.5)", "expect": {"value": "-4"}}
+{"id": "num.intprefix", "source": "int(\"12xyz\")", "expect": {"value": "0"}}
+{"id": "num.intspace", "source": "int(\" 42 \")", "expect": {"value": "42"}}
+{"id": "num.intbool", "source": "int(true)", "expect": {"value": "1"}}
+{"id": "num.precision", "source": "(16777216.0 + 1.0) == 16777216.0", "expect": {"value": "false"}, "embedded": {"value": "true"}}
+{"id": "num.bit", "source": "bit_shift_left(1, 40)", "expect": {"value": "1099511627776"}}
+{"id": "num.shift", "source": "bit_shift_right(-8, 2)", "expect": {"value": "-2"}}
+{"id": "num.str", "source": "42 + \" items\"", "expect": {"error": "Type"}}
+{"id": "num.cat", "source": "\"count=\" + 42", "expect": {"value": "\"count=42\""}}
+{"id": "num.cmp", "source": "[1] < [2]", "expect": {"error": "Type"}}

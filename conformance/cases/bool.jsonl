@@ -1,0 +1,10 @@
+{"id": "bool.or", "source": "0 || 2", "expect": {"value": "true"}}
+{"id": "bool.and", "source": "1 && 2", "expect": {"value": "true"}}
+{"id": "bool.short", "source": "let mut x = 0; let f = || { x = 1; true }; true || f();\nx", "expect": {"value": "0"}}
+{"id": "bool.empty", "source": "if [] { 1 } else { 0 }", "expect": {"value": "0"}}
+{"id": "bool.range", "source": "if 2..2 { 1 } else { 0 }", "expect": {"value": "1"}}
+{"id": "bool.iflet", "source": "if let n = 0 { 1 } else { 2 }", "expect": {"value": "2"}}
+{"id": "bool.nil", "source": "if let x = nil { 1 } else { 2 }", "expect": {"value": "2"}}
+{"id": "bool.truth", "source": "if let x = 42 { x } else { 0 }", "expect": {"value": "42"}}
+{"id": "bool.missing", "source": "if false { 4 }", "expect": {"value": "nil"}}
+{"id": "bool.prec", "source": "true || false && false", "expect": {"value": "true"}}
