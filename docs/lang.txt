@@ -2,7 +2,7 @@
 
 Language, standard library and execution specification
 
-Edition 2.0 · Implementer draft · Edd Mann's santa-lang
+Edition 2.0 · Release candidate 1 · Edd Mann's santa-lang
 
 ## 1. Conformance
 
@@ -125,7 +125,7 @@ Always evaluate operands left to right once, subject to short circuiting and §7
 * For numeric `+ - * /`, if either operand is Decimal, convert both to Decimal before the operation. Return Decimal even for a whole result. Otherwise use Integer arithmetic. Integer division gives Wrap(floor(a/b)). Integer-only `%` gives a − b × floor(a/b) using the exact quotient. Zero divisor raises `ZeroDivision`. Unary `-` negates a number in its type.
 * String plus any value appends Text of the right operand. List plus List concatenates. Set plus Set is union. Dictionary plus Dictionary inserts all right entries into the left, replacing duplicates. Set minus Set removes right members. A List or String times an Integer repeats the left operand that many times, zero yielding the corresponding empty value. Negative count raises `Domain`.
 * `==` applies Equal and `!=` negates it. `< <= > >=` test Order. `!` negates Truth. `a && b` returns false if a is falsey, otherwise Truth(b). `a || b` returns true if a is truthy, otherwise Truth(b). Skip b in the decisive cases.
-* `a .. b` and `a ..= b` require Integers and construct BoundedRange with step −1 if b < a and +1 otherwise. Emit a + i × step for i starting at zero until reaching (exclusive) or passing (inclusive) b. Stop before overflowing. `a..` constructs UnboundedRange with step +1, no end, exclusive flag and wrapped terms.
+* `a .. b` and `a ..= b` require Integers and construct BoundedRange with step −1 if b < a and +1 otherwise. Emit a + i × step for i starting at zero until reaching (exclusive) or passing (inclusive) b. Stop before overflowing. `a..` constructs UnboundedRange with step +1, no end and exclusive flag. Its term at zero-based index i is Wrap(a + i). For example, `take(2, 9223372036854775807..)` returns `[9223372036854775807, -9223372036854775808]`. Only open ranges wrap during traversal.
 * Evaluate `collection[key]` as collection then key and use `get` semantics. A backtick call evaluates its left operand, resolves the named function, evaluates its right operand and calls with both. For `x |> f` evaluate x then f and call f with x. For `f >> g` evaluate and require both functions immediately. The result accepts the remaining argument shape of f and calls g with the completed result of calling f. A partially supplied composition waits for f's required arguments before calling either.
 
 Examples include `-7 / 2 == -4`, `7 % -3 == -2`, `1 + 2.5 == 3.5`, `3 * 1.9 == 5.699999999999999` and `1 != 1.0`.
@@ -168,7 +168,7 @@ Binary here denotes arithmetic, equality, ordering and Boolean operators. ApplyO
 
 ### 6.2 Patterns
 
-Binding mode applies to let, if-let and parameters. Matching mode applies to match arms. Walk a pattern recursively from left to right. A wildcard succeeds with an empty mapping. A name succeeds with that name bound to the subject. A literal tests Equal. An integer range tests that the subject is Integer and lies between the bounds in traversal direction, respecting inclusion. Open patterns test greater than or equal to the start, without wrapping.
+Binding mode applies to let, if-let and parameters. Matching mode applies to match arms. Walk a pattern recursively from left to right. A wildcard succeeds with an empty mapping. A name succeeds with that name bound to the subject. A literal tests Equal. An integer range tests that the subject is Integer and lies between the bounds in traversal direction, respecting inclusion. An open pattern `a..` is a lower-bound test (subject ≥ a). It does not enumerate an open range. For example, `0` fails the pattern `1..` even though the range value `1..` eventually wraps to 0.
 
 A list pattern requires a List. Let n be its length, p the number of patterns before Rest (all patterns if absent), and q the number after. In matching mode require n = p without Rest and n ≥ p + q with Rest. In binding mode neither check applies.
 
@@ -204,7 +204,7 @@ Evaluate the callee then the arguments left to right, expanding spreads and reta
 1. For a partial, fill existing open positions in positional order, counting a new hole as leaving that position open. Append remaining arguments. Previously supplied values are retained without reevaluation. For a new function start with the supplied vector.
 2. If fixed capacity is exceeded raise `Arity`. Pad missing required positions with holes. If holes remain, including explicit holes in a variadic tail, return a partial accepting those positions and any original variadic tail. Delay argument type and pattern checks until saturated.
 3. For a user function bind fixed arguments in binding mode, capture surplus values into a List for Rest, and execute the body in a fresh frame of immutable parameters over its captured environment. Return the normal body result or consumed Return value. For built-ins dispatch by §9. An explicit zero-argument call to a zero-required function executes it.
-4. Self tail calls MUST run without unbounded growth of the call stack. Tail positions include the final expression of a function, explicit return operands, and recursively selected branches or final block expressions in these positions. Preserve fresh captured locations across iterations. Other recursion is subject to published limits.
+4. Self tail calls MUST run without unbounded growth of the call stack. Tail positions include the final expression of a function, explicit return operands, and recursively selected branches or final block expressions in these positions. Preserve fresh captured locations across iterations. Mutual tail-call elimination is optional. Other recursion is subject to published limits.
 
 Equivalently, the arguments of every callable have the following abstract representation. A fresh function has an empty stored vector. Hole is a private marker distinct from every language value, including nil. Shape is the original function's minimum arity and variadic flag. Partial invocation always retains the original shape and underlying target.
 
@@ -461,7 +461,7 @@ Require n ≥ 0 (`Domain` otherwise). Return up to n items in traversal order as
 
 #### `sort(f, xs: List)` → List
 
-Stable order. The predicate After(a,b) invokes f(a,b). Boolean true or positive Integer means a follows b. Boolean false or nonpositive Integer means it does not. Other results raise `Type`. For deterministic callback order, start with singleton runs. Merge adjacent runs in pairs left to right, carrying a spare run unchanged. Compare the two heads and take the right if After(left,right), otherwise the left. Append an exhausted side's counterpart without comparisons. Repeat until at most one run remains. Empty gives empty. Thus `sort(<, [1,3,2])` is descending. This algorithm also defines inconsistent comparators.
+Stable order. The predicate After(a,b) invokes f(a,b). Boolean true or positive Integer means a follows b. Boolean false or nonpositive Integer means it does not. Other results raise `Type`. For deterministic callback order, start with singleton runs. Merge adjacent runs in pairs left to right, carrying a spare run unchanged. Compare the two heads and take the right if After(left,right), otherwise the left. When either run is exhausted, append the remaining items from the other run without further comparisons. Repeat until at most one run remains. Empty gives empty. Thus `sort(<, [1,3,2])` is descending. The order and count of observable comparator calls are part of the contract, including for inconsistent comparators. For example, sorting `[3,1,2]` with `>` compares `(3,1)`, `(1,2)` and `(3,2)` in that order.
 
 #### `reverse(xs: List | String | Range | Lazy)` → List | String
 
@@ -587,7 +587,7 @@ Return whole non-overlapping matches as Strings in search order, ignoring groups
 
 ### 9.10 Regular expressions
 
-The following language operates on the decoded pattern String. Thus a source literal `"\\w+"` supplies three pattern scalars. Reject unsupported syntax and invalid patterns with `Regex` before searching.
+The following language operates on the decoded pattern String. Thus a source literal `"\\w+"` supplies three pattern scalars. Reject unsupported syntax and invalid patterns with `Regex` before searching. This includes lookahead, lookbehind and backreferences, even if the host regex engine accepts them.
 
 * A pattern is one or more alternatives separated by `|`. Each alternative is a possibly empty sequence of atoms, each optionally quantified. A bare scalar matches itself except the metacharacters `\ . ^ $ | ? * + ( ) [ ] { }`. Dot consumes one scalar except LF. `^` and `$` assert absolute start and end. Parentheses enclose a capturing pattern. `(?:...)` groups without capture.
 * Outside and inside classes, backslash escapes a metacharacter, hyphen or slash literally. `\n \r \t \f` denote LF, CR, tab and form feed. `\d` is Unicode Decimal_Number, `\s` is White_Space and `\w` is the union of Alphabetic, Mark, Decimal_Number, Connector_Punctuation and Join_Control. Uppercase forms complement those sets. Outside classes `\b` asserts a transition between word and nonword, treating outside the input as nonword. `\B` asserts its complement. No other escapes.

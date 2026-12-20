@@ -1,6 +1,6 @@
 # Language
 
-> This guide covers the 1.x releases. For the 2.0 language and standard library, see the [implementer draft](specification.md).
+> This guide covers the 1.x releases. For the 2.0 language and standard library, see the [first release candidate](specification.md).
 
 - Everything is an expression.
 - Everything is an function (mostly).

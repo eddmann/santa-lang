@@ -73,7 +73,7 @@ def render(markdown):
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        "<title>santa-lang 2.0 · Implementer draft</title>"
+        "<title>santa-lang 2.0 · Release candidate 1</title>"
         f"<style>{CSS}</style><body>{body}</body></html>"
     )
 
@@ -82,20 +82,20 @@ def export():
     OUT.mkdir(exist_ok=True)
     text = (ROOT / "docs/lang.txt").read_text(encoding="utf-8")
     for ext in ("txt", "md"):
-        (OUT / f"santa-lang-2.0.{ext}").write_text(text, encoding="utf-8")
+        (OUT / f"santa-lang-2.0-rc1.{ext}").write_text(text, encoding="utf-8")
     document = render(text + "\n" + examples())
-    (OUT / "santa-lang-2.0.html").write_text(document, encoding="utf-8")
+    (OUT / "santa-lang-2.0-rc1.html").write_text(document, encoding="utf-8")
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM"))
         page = browser.new_page()
         page.set_content(document)
         page.pdf(
-            path=OUT / "santa-lang-2.0.pdf",
+            path=OUT / "santa-lang-2.0-rc1.pdf",
             prefer_css_page_size=True,
             print_background=True,
             display_header_footer=True,
             header_template="<span></span>",
-            footer_template='<div style="font:9px sans-serif;margin:auto;color:#31544c">santa-lang 2.0 &nbsp;·&nbsp; Implementer draft &nbsp; / &nbsp; <span class="pageNumber"></span></div>',
+            footer_template='<div style="font:9px sans-serif;margin:auto;color:#31544c">santa-lang 2.0 &nbsp;·&nbsp; Release candidate 1 &nbsp; / &nbsp; <span class="pageNumber"></span></div>',
         )
         browser.close()
     paths = [ROOT / "Makefile", ROOT / "docs/lang.txt"]
@@ -108,11 +108,11 @@ def export():
             and "__pycache__" not in p.parts
             and p.suffix in {".txt", ".py", ".jsonl", ".md", ".ebnf"}
         ]
-    with ZipFile(OUT / "santa-lang-2.0.zip", "w", ZIP_DEFLATED) as archive:
+    with ZipFile(OUT / "santa-lang-2.0-rc1.zip", "w", ZIP_DEFLATED) as archive:
         for path in sorted(paths):
             archive.write(path, path.relative_to(ROOT))
         for ext in ("md", "html", "pdf", "txt"):
-            file = OUT / f"santa-lang-2.0.{ext}"
+            file = OUT / f"santa-lang-2.0-rc1.{ext}"
             archive.write(file, file.name)
     print("Wrote", OUT)
 

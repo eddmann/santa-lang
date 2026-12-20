@@ -246,6 +246,17 @@ def validate():
     require(
         len([k for k in by_id if k.startswith("operator.")]) == 11, "operator coverage"
     )
+    rc_record = (
+        (repo / "spec/decisions.md")
+        .read_text(encoding="utf-8")
+        .partition("## Release candidate 1")[2]
+    )
+    refs = re.findall(r"`([a-z]+\.[a-z_?]+)`", rc_record)
+    require(
+        len(re.findall(r"^\| [^|]+\(§", rc_record, re.MULTILINE)) == 8
+        and set(refs) <= by_id.keys(),
+        "incomplete RC1 decision record or missing case",
+    )
     entries = decision_ids()
     ids = [k for group in entries.values() for k in group]
     require(
@@ -590,6 +601,7 @@ def main():
             json.dumps(
                 {
                     "edition": "2.0",
+                    "revision": "rc1",
                     "profile": opts.profile,
                     "match": opts.match,
                     "decision": opts.decision,

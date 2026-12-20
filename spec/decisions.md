@@ -1,6 +1,6 @@
 # santa-lang 2.0 decision record
 
-All 43 decisions are agreed. The 76 case IDs below identify the original disputed observations in [the conformance suite](../conformance/). The [specification](../docs/lang.txt) defines their normative semantics.
+The 43 original decisions and the [eight additional areas for RC1](#release-candidate-1) are agreed. The 76 case IDs below identify the original disputed observations in [the conformance suite](../conformance/). The [specification](../docs/lang.txt) defines their normative semantics.
 
 ## Numbers
 
@@ -143,3 +143,18 @@ type(-5 / 2.5)   // "Decimal"
 ### 03 · Modulo by zero
 
 Evaluating `x % 0` raises a runtime error. This applies equally to a literal zero and to a divisor that evaluates to zero.
+
+## Release candidate 1
+
+The following choices complete the language definition alongside decisions 01–43. The original numbers and 76 audit IDs are unchanged. The last column lists representative conformance cases.
+
+| Area | Agreed behaviour | Cases |
+| --- | --- | --- |
+| Source and grammar (§§2–3) | Decode UTF-8 with an optional leading BOM. Count one-based scalar positions. Allow a single underscore between digits. Braces denote a Set unless the context requires a block or the contents form a statement body. A semicolon can force a block. | `rc.bom`, `rc.braces`, `reject.number` |
+| Numeric behaviour (§§4–5, 9.8) | Core uses finite binary64. Reject nonfinite results, collapse signed zero, keep a fractional digit on Decimal output and compare mixed magnitudes exactly. Modulo requires Integers. Shift counts must be 0–63. Open ranges wrap at the signed 64-bit boundary. | `rc.zeros`, `rc.wrap`, `rc.bounded`, `edge.bigcmp`, `reject.badshift` |
+| Equality and traversal (§§4, 8) | Functions and lazy sequences compare by identity. Set and dictionary order is unspecified but stable per value. Keys and values stay aligned. A negative position on finite lazy input uses one traversal. | `edge.identity`, `edge.stream`, `rc.alignment`, `rc.negative` |
+| Bindings and calls (§§6–7) | Named functions and directly memoized lambdas can recurse. Missing nested Lists fail binding. Supply the longest accepted callback prefix. Break exits the nearest active breakable traversal. Self tail calls require bounded stack growth. Optimizing mutual recursion is optional. | `more.fib`, `rc.nested`, `rc.break`, `fn.tail` |
+| Standard library (§9) | Core memo entries persist. Sort is stable with observable pairwise merge order. Reject negative counts and zero chunk sizes. Cycling empty input ends immediately. Union and intersection accept multiple collections or a List of collections. Empty replacement patterns use unit boundaries. Zip pulls left to right. | `rc.comparisons`, `rc.zip`, `rc.replace`, `library.cycle`, `library.union` |
+| Unicode and regex (§§2, 4, 9.9–9.10) | Pin Unicode 15.1.0, with no implicit normalization and locale-independent casing. Apply the specified portable regex subset. Reject lookaround, backreferences and malformed patterns. Advance one scalar after an empty match. | `rc.ahead`, `rc.behind`, `rc.advance`, `reject.regex`, `edge.no_normalize` |
+| Runner and CLI (§§10–11, 13) | Complete setup and input before isolating parts. Allow test-local helpers, run only asserted parts and accept an empty suite. Preserve structured JSON, standardize values and error codes, and use JSON Patch for streaming. | `fixture.snapshot`, `fixture.helpers`, `fixture.subset`, `fixture.empty`, `host.streamerror` |
+| Embedded (§§12–13) | Use binary32, scalar String units, bounded memoization (default 256) and no regex. Report resource exhaustion explicitly. Preserve other Core behaviour. | `num.precision`, `text.family`, `rc.replace`, `rc.ahead` |

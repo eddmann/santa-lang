@@ -1,6 +1,6 @@
 # CLI
 
-> This guide covers the 1.x releases. For the 2.0 language and standard library, see the [implementer draft](specification.md).
+> This guide covers the 1.x releases. For the 2.0 language and standard library, see the [first release candidate](specification.md).
 
 [![Comet](https://img.shields.io/badge/Comet-%23000000.svg?style=for-the-badge&logo=rust&logoColor=white)](reindeer/comet.md) [![Blitzen](https://img.shields.io/badge/Blitzen-%23000000.svg?style=for-the-badge&logo=rust&logoColor=white)](reindeer/blitzen.md) [![Dasher](https://img.shields.io/badge/Dasher-%23000000.svg?style=for-the-badge&logo=rust&logoColor=white)](reindeer/dasher.md) [![Donner](https://img.shields.io/badge/Donner-%237F52FF.svg?style=for-the-badge&logo=kotlin&logoColor=white)](reindeer/donner.md) [![Prancer](https://img.shields.io/badge/Prancer-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)](reindeer/prancer.md)
 
