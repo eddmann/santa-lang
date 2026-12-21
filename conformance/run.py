@@ -637,7 +637,7 @@ def main():
             json.dumps(
                 {
                     "edition": "2.0",
-                    "revision": "rc1-revised",
+                    "revision": "rc1-revised.2",
                     "group": opts.group,
                     "profile": opts.profile,
                     "match": opts.match,

@@ -31,7 +31,7 @@ Implementations without a native CLI can use a thin adapter. For Core and Embedd
 
 Use `--group language`, `--group runtime`, `--group library`, `--group runner` or `--group cli`. The selection intersects with the profile and any ID or decision filters. Groups organize examples by primary subject. Several historical files cover more than one subject. Use an unfiltered profile for a complete run.
 
-The revised cases cover presence and fallback (`presence`), checked arithmetic (`numbers`), dictionary destructuring (`patterns`), function shape and recursion (`calls`), insertion order (`order`), bounded demand and generation (`streams`), and profile text units (`strings`). Every public function has a `library.NAME` and `invalid.NAME` case. Run both the [reference](../stdlib/README.md) and optimized implementations against this same suite. `--check` also verifies the signature table, source definitions and documentation for private operations.
+The revised cases cover presence and fallback (`presence`), checked arithmetic (`numbers`), dictionary destructuring (`patterns`), function shape, forward references and mutual recursion (`calls`), insertion order (`order`), bounded demand and generation (`streams`), and profile text units (`strings`). Every public function has a `library.NAME` and `invalid.NAME` case. Run both the [reference](../stdlib/README.md) and optimized implementations against this same suite. `--check` also verifies the signature table, source definitions and documentation for private operations.
 
 ## Fixture contract
 
@@ -43,7 +43,7 @@ One JSON object per line in `cases/GROUP.jsonl`. IDs have the form `GROUP.name`.
 * `mode` selects file, inline, stdin or version. `format` selects json or jsonl. `flags` provides additional options. `files` supplies UTF-8 sibling fixtures. No real AoC input or token is used.
 * `unicode.0001` through `unicode.1187` are synthesized from the unmodified [Unicode 15.1 GraphemeBreakTest](https://www.unicode.org/Public/15.1.0/ucd/auxiliary/GraphemeBreakTest.txt) under the [Unicode license](unicode/LICENSE.txt). Each checks the full segmentation via empty-separator split. Embedded compares against scalar boundaries. The puzzle fixtures exercise the public examples for Advent of Code 2022 [Day 1](https://adventofcode.com/2022/day/1) and [Day 10](https://adventofcode.com/2022/day/10).
 
-The `rc.` cases exercise the additional choices confirmed for RC1, including the comparator call sequence, checked range exhaustion and rejection of lookaround. Select them with `--match '^rc\.'`. Reports identify edition 2.0 and revision `rc1-revised`.
+The `rc.` cases exercise the additional choices confirmed for RC1, including the comparator call sequence, checked range exhaustion and rejection of lookaround. Select them with `--match '^rc\.'`. Reports identify edition 2.0 and revision `rc1-revised.2`.
 
 The [decision record](../spec/decisions.md) is the index for `--decision 1` through `--decision 43`. The 317 historical probes retain their IDs. Script probes now observe the result directly. CLI cases exercise console output separately. The [specification](../docs/lang.txt) governs any disagreement.
 

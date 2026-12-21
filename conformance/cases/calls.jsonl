@@ -1,11 +1,31 @@
-{"id": "calls.mutual", "source": "let rec { even = |n| if n == 0 { true } else { odd(n-1) }; odd = |n| if n == 0 { false } else { even(n-1) } }; even(100000)", "expect": {"value": "true"}}
+{"id": "calls.mutual", "source": "let even? = |n| if n == 0 { true } else { odd?(n - 1) }\nlet odd? = |n| if n == 0 { false } else { even?(n - 1) }\neven?(100000)", "expect": {"value": "true"}}
 {"id": "calls.indirect", "source": "let go = |f,n| if n==0 { 42 } else { f(f,n-1) }; go(go,100000)", "expect": {"value": "42"}}
-{"id": "calls.group", "source": "let rec { a = || b(); b = || 7 }; let b = || 0; a()", "expect": {"value": "7"}}
-{"id": "calls.groupvalue", "source": "let rec { a = || 1 }", "expect": {"value": "nil"}}
-{"id": "calls.empty", "source": "let rec {}", "expect": {"error": "Syntax"}}
-{"id": "calls.initializer", "source": "let rec { x = 1 }", "expect": {"error": "Syntax"}}
-{"id": "calls.duplicate", "source": "let rec { a = || 1; a = || 2 }", "expect": {"error": "Syntax"}}
-{"id": "calls.before", "source": "let f = || g(); let g = || 1; f()", "expect": {"error": "Name"}}
+{"id": "calls.before", "source": "let f = || g(); let g = || 1; f()", "expect": {"value": "1"}}
+{"id": "calls.early", "source": "let f = || g(); f(); let g = || 1", "expect": {"error": "Name"}}
+{"id": "calls.earlyRead", "source": "let f = || g; f(); let g = || 1", "expect": {"error": "Name"}}
+{"id": "calls.earlyWrite", "source": "let f = || { g = || 0 }; f(); let mut g = || 1", "expect": {"error": "Name"}}
+{"id": "calls.unused", "source": "let f = |x| if x { g() } else { 3 }; let value = f(false); let g = || 1; value", "expect": {"value": "3"}}
+{"id": "calls.forward", "source": "let double = |x| multiply(x, 2)\nlet multiply = |a, b| a * b\ndouble(5)", "expect": {"value": "10"}}
+{"id": "calls.ordinary", "source": "let readLater = || x; let x = 42; readLater()", "expect": {"error": "Name"}}
+{"id": "calls.top", "source": "let x = g; let g = || 3; x()", "expect": {"error": "Name"}}
+{"id": "calls.noalias", "source": "let f = || g(2); let g = id; f()", "expect": {"error": "Name"}}
+{"id": "calls.firstbinding", "source": "let f = || g(); let g = 4; let g = || 2; f()", "expect": {"error": "Name"}}
+{"id": "calls.redeclare", "source": "let a = || b(); let b = || 7; let b = || 0; a()", "expect": {"value": "7"}}
+{"id": "calls.captured", "source": "let x = 10; let f = || x; let x = 20; f()", "expect": {"value": "10"}}
+{"id": "calls.visible", "source": "let g = || 3; let f = || g(); let g = || 4; f()", "expect": {"value": "3"}}
+{"id": "calls.outer", "source": "let g = || 3; if true { let f = || g(); let g = || 4; f() }", "expect": {"value": "3"}}
+{"id": "calls.standard", "source": "let f = || id(1); let id = |v| 99; f()", "expect": {"value": "1"}}
+{"id": "calls.local", "source": "let f = |g| g(); let g = || 1; f(|| 9)", "expect": {"value": "9"}}
+{"id": "calls.noescape", "source": "let f = || g(); if true { let g = || 5 }; f()", "expect": {"error": "Name"}}
+{"id": "calls.nosibling", "source": "let f = if true { || g() }; let g = || 9; f()", "expect": {"error": "Name"}}
+{"id": "calls.nested", "source": "let a = || { || b() }; let h = a(); let b = || 7; h()", "expect": {"value": "7"}}
+{"id": "calls.fresh", "source": "let make = |n| { let f = || g(); let g = || n; f }; let a = make(1); let b = make(2); [a(),b()]", "expect": {"value": "[1, 2]"}}
+{"id": "calls.samecell", "source": "let a = || g; let b = || g; let g = || 1; [a() == b(), b() == g]", "expect": {"value": "[true, true]"}}
+{"id": "calls.mut", "source": "let a = || g(); let mut g = || 1; let firstValue = a(); g = || 2; [firstValue,a()]", "expect": {"value": "[1, 2]"}}
+{"id": "calls.memo", "source": "let a = || g(1); let g = memoize(|v| v + 3); a()", "expect": {"value": "4"}}
+{"id": "calls.lifted", "source": "let a = || g(1); let g = _ + 2; a()", "expect": {"value": "3"}}
+{"id": "calls.oldsyntax", "source": "let rec { a = || b(); b = || 7 }; a()", "expect": {"error": "Syntax"}}
+{"id": "calls.recname", "source": "let rec = |x| x + 1; rec(4)", "expect": {"value": "5"}}
 {"id": "calls.max", "source": "map(max, [[1,3],[2,4]])", "expect": {"value": "[3, 4]"}}
 {"id": "calls.metadata", "source": "map(|x,..r| r,[4,5])", "expect": {"value": "[[], []]"}}
 {"id": "calls.fixed", "source": "map(|v,i,..r| [v,i,r],[4])", "expect": {"value": "[[4, 0, []]]"}}

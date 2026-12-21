@@ -6,7 +6,7 @@ The [standalone specification](../docs/lang.txt) is the source of truth for revi
 
 1. Implement the lexer and [grammar](grammar.ebnf), including the resolution rules in §§2–3. Start with `syntax.` and `reject.` tests.
 2. Implement values, typed equality, display, errors and operators (§§4–5, 13). Test `num.`, `bool.`, `dict.` and `operator.`. Keep Integer and Decimal distinct in your host representation.
-3. Add bindings, closures, patterns, transfers and partial application (§§6–7). Test `scope.`, `match.` and `fn.`. Model captured variables as locations before optimizing.
+3. Add bindings, closures, patterns, transfers and partial application (§§6–7). Test `scope.`, `match.`, `fn.` and `calls.`. Reserve locations for later functions in the same body. Initialize them in execution order. Test both early access and captured bindings after shadowing.
 4. Implement the cursor and finite-bound rules (§8) before the standard library (§9). Test `idx.`, `range.`, `lazy.` and `bounds.`. Every standard function has a `library.NAME` success and an `invalid.NAME` rejection.
 5. Connect the [suite](../conformance/README.md) through an adapter or CLI. Run Core, then add Runner and CLI (§§10–11) as needed. Use the separate Embedded claim for §12.
 6. Check the [decision record](decisions.md) when porting a 1.x engine. The 76 disputed IDs remain stable. Each entry points to the operative section. For example, `--decision 2` selects both mixed division probes.

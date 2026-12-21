@@ -45,7 +45,7 @@ Decode strictly as UTF-8 (RFC 3629). Discard one initial U+FEFF if present. Pres
 
 Scan left to right. Outside strings ignore spaces, horizontal tabs and `//` through the next line break (excluding the break). Keep line breaks for §3. Use the longest token, including `??` before any question mark in a name, `..=` before `..`, `||` before `|` and `#{` as one token. Quoted punctuation in §3 forms tokens. The token Grave is U+0060. No other characters are permitted outside tokens and trivia.
 
-* Name matches ASCII `[A-Za-z][A-Za-z0-9_?]*` excluding the exact keywords `let mut if else match return break true false nil`. Stop scanning a name before two consecutive question marks. Thus `x??0` means `x ?? 0`. Separate a final predicate suffix with whitespace before `??`. Treat `rec` as a contextual keyword only in the token sequence `let rec {`. Names are case sensitive. Section names and built-ins are ordinary names. A single `_` is a token. Reject `_` immediately followed by a name continuation. In this and the numeric rule below, the first character of `??` is never a name continuation.
+* Name matches ASCII `[A-Za-z][A-Za-z0-9_?]*` excluding the exact keywords `let mut if else match return break true false nil`. Stop scanning a name before two consecutive question marks. Thus `x??0` means `x ?? 0`. Separate a final predicate suffix with whitespace before `??`. Names are case sensitive. Section names and built-ins are ordinary names. A single `_` is a token. Reject `_` immediately followed by a name continuation. In this and the numeric rule below, the first character of `??` is never a name continuation.
 * Digits is `[0-9](_?[0-9])*`. Integer is Digits. Decimal is Digits, a dot and Digits, with no intervening trivia. Remove separators before conversion. Signs are operators. Reject a numeric token followed immediately by a name continuation. No exponent, base prefix or leading dot. Thus `1..2` has three tokens.
 * String begins and ends with U+0022. It may span physical lines. Preserve literal newlines including their encoding as CR or LF scalars. Backslash must introduce one of `\" \\ \n \r \t \b \f` meaning quote, backslash, LF, CR, tab, backspace and form feed respectively. No interpolation.
 * A decoding, token, escape or grammar error is `Syntax`. Scan and parse the whole file and check static restrictions before running anything, even inside unreachable code or skipped tests.
@@ -61,10 +61,7 @@ Item        = Section | "return" Expr | "break" Expr | Expr .
 Section     = [ "@" Name [ Sep ] ] Name ":" Suite .
 Suite       = Block | Expr .
 Block       = "{" Body "}" .
-Expr        = "let" [ "mut" ] Bind "=" Expr | Name "=" Expr
-            | RecGroup | Coalesce .
-RecGroup    = "let" "rec" "{" [ Sep ] RecEntry { Sep RecEntry } [ Sep ] "}" .
-RecEntry    = Name "=" Lambda .
+Expr        = "let" [ "mut" ] Bind "=" Expr | Name "=" Expr | Coalesce .
 Coalesce    = Or [ "??" Coalesce ] .
 Or          = And { "||" And } .
 And         = Equality { "&&" Equality } .
@@ -110,7 +107,7 @@ Element     = Pattern | Rest .
 
 ### 3.1 Statement boundaries
 
-In a Body or recursive group, a physical line break separates items when the preceding item can end there. Continue an incomplete construct, including a required operand or block, and continue before `|>`, `>>`, `??` and an associated `else`. Ignore breaks within delimited argument, parameter, pattern, grouping, subscript, collection and arm lists except inside a nested Body or recursive group. A break never substitutes for a comma. A line ending in an eligible bare operator value or `..` completes that expression. An infix token already following its left operand requires its right operand except for `..`. A semicolon always separates, never continues. A line break after a section attribute belongs to the Section. An opening brace that can parse as a set takes that interpretation unless a block is required or the top level inside the braces contains a semicolon or significant statement break. Separator runs add no values. Adjacent statements on one line require a semicolon. Match arms use block delimiters and optional commas.
+In a Body, a physical line break separates items when the preceding item can end there. Continue an incomplete construct, including a required operand or block, and continue before `|>`, `>>`, `??` and an associated `else`. Ignore breaks within delimited argument, parameter, pattern, grouping, subscript, collection and arm lists except inside a nested Body. A break never substitutes for a comma. A line ending in an eligible bare operator value or `..` completes that expression. An infix token already following its left operand requires its right operand except for `..`. A semicolon always separates, never continues. A line break after a section attribute belongs to the Section. An opening brace that can parse as a set takes that interpretation unless a block is required or the top level inside the braces contains a semicolon or significant statement break. Separator runs add no values. Adjacent statements on one line require a semicolon. Match arms use block delimiters and optional commas.
 
 ### 3.2 Parsing choices
 
@@ -118,7 +115,7 @@ In a Body or recursive group, a physical line break separates items when the pre
 2. At the start of a Suite or required block, a brace opens a block. Elsewhere braces denote a set when they parse as Items or are empty, otherwise a block. A semicolon can force a single-item block. Use `({x})` to return a singleton set from a lambda. A dictionary entry with a colon uses the full key expression. A lone Name is shorthand for its spelling as String mapped to its value.
 3. In operand position, `||` opens a lambda. Following an expression it denotes disjunction. Parenthesize a zero-parameter argument, as in `f(|| 1)`. A single bar following an expression begins a trailing lambda. For adjacent nested lambda delimiters separate the bars with whitespace to avoid a double-bar token. An operator in primary position is a function value. Prefer unary minus when an operand follows, except when the next parentheses form an empty or comma-separated argument list. Thus `-(x)` negates x, while `-(_,1)` and `(-)(x,y)` call subtraction. Prefer `if let` over an ordinary let condition. Associate else with the nearest eligible if.
 4. A trailing lambda immediately following a call's closing parenthesis appends one final argument to that call. Otherwise it constructs a call with one argument. An unbraced trailing lambda ends before the next pipeline at its own delimiter depth. Parentheses or a block enclose an internal pipeline. Other lambda expressions consume a whole expression.
-5. Each list pattern has at most one Rest. In Params, Rest occurs at most once and last. All bound names within one pattern or parameter list must be distinct, recursively. A dictionary pattern allows at most one Rest, last. Key spellings after String decoding must be distinct in that pattern. A recursive group requires distinct names and literal lambda right sides. Repeated wildcards are allowed. Violations are `Syntax`. Section placement and attributes are validated in §10. Core alone rejects sections with `Section`.
+5. Each list pattern has at most one Rest. In Params, Rest occurs at most once and last. All bound names within one pattern or parameter list must be distinct, recursively. A dictionary pattern allows at most one Rest, last. Key spellings after String decoding must be distinct in that pattern. Repeated wildcards are allowed. Violations are `Syntax`. Section placement and attributes are validated in §10. Core alone rejects sections with `Section`.
 
 ## 4. Values and representation
 
@@ -167,7 +164,7 @@ Examples include `-7 / 2 == -4`, `7 % -3 == -2`, `1 + 2.5 == 3.5`, `3 * 1.9 == 5
 
 ## 6. Execution and bindings
 
-The abstract machine consists of an environment (an ordered chain of frames), a store from fresh locations to values, and an ordered sequence of host effects. Each frame maps names to locations and mutability flags. Start with immutable standard function bindings, external bindings if provided, and an empty program frame. Lookup searches innermost first. A program frame shadows outer host and standard frames. An unresolved executed name raises `Name`. Never resolve via the caller's local frame.
+The abstract machine consists of an environment (an ordered chain of frames), a store from fresh locations to values or the private marker Uninitialized, and an ordered sequence of host effects. Each frame maps names to locations and mutability flags. Start with immutable standard function bindings, external bindings if provided, and an empty program frame. Lookup searches innermost first. A program frame shadows outer host and standard frames. An unresolved executed name raises `Name`. Never resolve via the caller's local frame.
 
 Evaluation yields Normal(value), Return(value), Break(value) or Error(code,location). Evaluate subexpressions in source order except where a rule defers or skips one. Propagate the first non-Normal completion immediately, retaining effects. A body evaluates its executable items in order and returns the final value, or nil when empty. A block pushes an empty frame, evaluates the body and restores the previous environment on every exit. Captured locations survive. Grouping has no scope or evaluation effect.
 
@@ -175,6 +172,7 @@ Formally, let Eval(node, E, S) yield a triple (completion, E′, S′). E is a c
 
 ```text
 Eval(Body(items), E, S):
+    reserve fresh function locations for this execution of items (§6.1)
     v ← nil
     for node in items in source order:
         (v, E, S) ← ? Eval(node, E, S)
@@ -199,11 +197,30 @@ Binary here denotes arithmetic, equality, ordering, coalescing and Boolean opera
 
 ### 6.1 Binding algorithm
 
-1. Evaluate a let initializer once in the previous environment. A lambda directly defining a simple name may refer to itself. For `let f = |x| ...` reserve a fresh location for f and capture that binding in this lambda. Apply the same rule to the lambda directly wrapped by the standard `memoize` in this definition, with f denoting the resulting wrapper. Ignore grouping in these forms. Ordinary reads such as `let x = x + 1` use the previous x.
-2. Bind the resulting value using §6.2. After successful decomposition allocate a fresh cell per name and extend the current frame simultaneously. Cells are writable exactly for `let mut`. Return the original initializer value. Redeclaration shadows, including in the same frame. It never changes an older name-to-location mapping retained by a closure.
-3. For assignment, resolve the target and check writability (`Immutable` on failure), evaluate the right side, replace that location's contents, and return the assigned value. Only a Name can be assigned. Evaluate a lambda by capturing the visible mapping to locations, including the recursive exception above, at that point in execution.
+Evaluate declarations in source order. A function can refer to itself or to a function declared later in the same scope. The later function becomes usable when its declaration executes.
 
-A recursive group `let rec { even = |n| ... ; odd = |n| ... }` is one expression. Allocate fresh immutable locations for all its names and extend the current frame simultaneously. Construct every lambda in that environment, then initialize the locations together. No body runs during initialization. The expression yields nil. These closures may refer to one another regardless of source order. An earlier closure retains its original environment. Ordinary sequential lets do not gain forward references.
+```text
+let even? = |n| if n == 0 { true } else { odd?(n - 1) }
+let odd? = |n| if n == 0 { false } else { even?(n - 1) }
+even?(4)  // true
+```
+
+1. **Identify function bindings.** A simple name bound by `let` or `let mut` directly to a lambda is a function binding. Include lambdas produced by placeholder expansion (§7.1) and a lambda passed as the sole argument to `memoize` when that name resolves to the standard binding at the declaration. Determine this from lexical bindings without executing the initializer. Ignore grouping. An alias, ordinary call, partial application or composition does not qualify just because its result is callable.
+2. **Reserve locations.** On each entry to a program or block Body, reserve a fresh location per direct function declaration, including separate locations for redeclarations. Initialize these to Uninitialized. Reservation does not extend the visible frame or evaluate any code. A function binding outside a direct Body item still gets a fresh location for self-reference when evaluated.
+3. **Capture.** A lambda captures the visible mapping to locations at its definition. For a function binding include its own location under its name, even when it shadows a previous definition. In the memoized form that location will hold the wrapper. For other unresolved free names use the forward lookup rule below. Parameters and local bindings shadow captured names as usual.
+4. **Initialize.** Evaluate the initializer once in the previous environment with the capture rule above. Decompose in binding mode (§6.2). On success store the function in its reserved location, or allocate fresh initialized locations for ordinary bindings. Extend the current frame with all the bindings simultaneously and return the initializer value. Only `let mut` cells are writable. Ordinary reads such as `let x = x + 1` use the previous x. Redeclaration never retargets an existing capture.
+5. **Access and assignment.** Reading or assigning an uninitialized location raises `Name` at that access. Uninitialized is distinct from nil. For assignment resolve the name and check writability (`Immutable` on failure) before evaluating the right side. Replace the contents of that location and return the assigned value. Only a Name can be assigned.
+
+**Forward lookup.** For a name with no visible binding at lambda creation, inspect the remaining direct items of the same lexical Body in source order. Consider only the first subsequent `let` whose pattern binds that name. If it is a function binding, capture its reserved location. Otherwise the name stays unresolved. Never search a nested block, another section or the caller for a later declaration. Existing bindings, including outer, standard and host bindings, take priority. An unresolved name fails only if execution reaches the access.
+
+The lookup applies to the function value itself as well as a call. Multiple closures referring to the same later declaration share its location. Each execution of the enclosing Body has its own locations. A captured forward reference can be used by a nested closure through normal lexical capture.
+
+```text
+let double = |x| multiply(x, 2)
+// Calling double(5) here would raise Name.
+let multiply = |a, b| a * b
+double(5)  // 10
+```
 
 ### 6.2 Patterns
 

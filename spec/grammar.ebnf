@@ -4,10 +4,7 @@ Item        = Section | "return" Expr | "break" Expr | Expr .
 Section     = [ "@" Name [ Sep ] ] Name ":" Suite .
 Suite       = Block | Expr .
 Block       = "{" Body "}" .
-Expr        = "let" [ "mut" ] Bind "=" Expr | Name "=" Expr
-            | RecGroup | Coalesce .
-RecGroup    = "let" "rec" "{" [ Sep ] RecEntry { Sep RecEntry } [ Sep ] "}" .
-RecEntry    = Name "=" Lambda .
+Expr        = "let" [ "mut" ] Bind "=" Expr | Name "=" Expr | Coalesce .
 Coalesce    = Or [ "??" Coalesce ] .
 Or          = And { "||" And } .
 And         = Equality { "&&" Equality } .
