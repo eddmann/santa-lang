@@ -12,6 +12,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import catalog
+
 ROOT = Path(__file__).resolve().parent
 LEVELS = {
     "core": {"core"},
@@ -210,6 +212,30 @@ def decision_ids():
     return {int(n): re.findall("`([^`]+)`", s) for n, s in entries}
 
 
+GROUPS = ("language", "runtime", "library", "runner", "cli")
+
+
+def group(case):
+    profile = case.get("profile", "core")
+    if profile != "core":
+        return profile
+    prefix = case["id"].partition(".")[0]
+    if prefix in {
+        "bounds",
+        "idx",
+        "lazy",
+        "range",
+        "streams",
+        "order",
+        "unicode",
+        "runtime",
+    }:
+        return "runtime"
+    if prefix in {"library", "invalid", "agg", "col", "text", "strings"}:
+        return "library"
+    return "language"
+
+
 def validate():
     rows = [*cases(), *unicode_cases()]
     by_id = {c["id"]: c for c in rows}
@@ -231,7 +257,13 @@ def validate():
         "unresolved or duplicate grammar production",
     )
     names = re.findall(r"^#### `([a-z0-9_?]+)\(", spec, re.MULTILINE)
-    require(len(names) == len(set(names)) == 71, "library inventory changed")
+    require(len(names) == len(set(names)) == 73, "library inventory changed")
+    require(set(names) == set(catalog.check(spec)), "library headings disagree")
+    for prefix in ("invalid.", "library."):
+        require(
+            {k[len(prefix) :] for k in by_id if k.startswith(prefix)} == set(names),
+            f"unexpected {prefix} coverage",
+        )
     for name in names:
         negative = by_id["invalid." + name]
         require(
@@ -537,6 +569,9 @@ def main():
         help="lint the specification and fixtures without running an engine",
     )
     parser.add_argument("--profile", choices=LEVELS, default="cli")
+    parser.add_argument(
+        "--group", choices=GROUPS, help="select a test group within the profile"
+    )
     parser.add_argument("--match", default=".", help="regular expression on case IDs")
     parser.add_argument("--timeout", type=float, default=10)
     parser.add_argument("--jobs", type=int, default=1)
@@ -558,7 +593,7 @@ def main():
     rows = validate()
     if opts.check:
         print(
-            f"{len(rows)} fixtures, 71 built-ins, 11 operators, 43 decisions, 76 disputed cases"
+            f"{len(rows)} fixtures, 73 built-ins (64 Santa + 9 services), 11 operators, 43 decisions, 76 disputed cases"
         )
         return 0
     if opts.command[:1] == ["--"]:
@@ -570,6 +605,7 @@ def main():
         c
         for c in rows
         if c.get("profile", "core") in LEVELS[opts.profile]
+        and (opts.group is None or group(c) == opts.group)
         and re.search(opts.match, c["id"])
         and (allowed is None or c["id"] in allowed)
     ]
@@ -601,7 +637,8 @@ def main():
             json.dumps(
                 {
                     "edition": "2.0",
-                    "revision": "rc1",
+                    "revision": "rc1-revised",
+                    "group": opts.group,
                     "profile": opts.profile,
                     "match": opts.match,
                     "decision": opts.decision,

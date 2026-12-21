@@ -1,0 +1,16 @@
+{"id": "runtime.private", "source": "rtOpen([])", "expect": {"error": "Name"}}
+{"id": "runtime.shadow", "source": "let map = nil; let int = nil; let filter_map = nil; let rtOpen = nil; ints(\"x=4 y=-6\")", "expect": {"value": "[4, -6]"}}
+{"id": "runtime.identities", "source": "[by == by, unfold == unfold, by(2) == by(2), (<) == (<)]", "expect": {"value": "[true, true, false, true]"}}
+{"id": "runtime.nilitem", "source": "let s = unfold(0,|i| if i < 2 { [nil,i+1] }); take(3,s)", "expect": {"value": "[nil, nil]"}}
+{"id": "runtime.interleave", "source": "let s = unfold(0,|i| [i,i+1]); take(2,zip(s,s))", "expect": {"value": "[[0, 0], [1, 1]]"}}
+{"id": "runtime.bound", "source": "let mut n=0; let x = unfold(0,|i| {n=n+1; [i,i+1]}); let z=zip(x,[3]); [n,list(z),n]", "expect": {"value": "[0, [[0, 3]], 1]"}}
+{"id": "runtime.dropped", "source": "let mut n=0; let s=skip(3,map(|x| {n=n+1; x},1..3)); [n,first(s),n]", "expect": {"value": "[0, nil, 2]"}}
+{"id": "runtime.nonbreakable", "source": "fold(0,|a,x| take(1,map(|y| {break 8},1..)),[1])", "expect": {"value": "8"}}
+{"id": "runtime.breakstate", "source": "fold_s([0],|a,x| {break [42]},[1])", "expect": {"value": "[42]"}}
+{"id": "runtime.callback", "source": "take(1,map(|x,i| i,1..))", "expect": {"error": "Arity"}}
+{"id": "runtime.delayed", "source": "let f=by(0); type(f)", "expect": {"value": "\"Function\""}}
+{"id": "runtime.saturation", "source": "let f=by(0); f(nil)", "expect": {"error": "Type"}}
+{"id": "runtime.wide", "source": "take(2,range(-9223372036854775808,9223372036854775807,9223372036854775807))", "expect": {"value": "[-9223372036854775808, -1]"}}
+{"id": "runtime.singleton", "source": "list(range(9223372036854775807,9223372036854775807,-1))", "expect": {"value": "[9223372036854775807]"}}
+{"id": "runtime.presence", "source": "[0??3,map(_??9,[nil,false])]", "expect": {"value": "[0, [9, false]]"}}
+{"id": "runtime.nested", "source": "let rec { a = |x| if x == 0 { 7 } else { nil ?? b(x-1) }; b = |x| x |> a }; a(20000)", "expect": {"value": "7"}}

@@ -29,7 +29,7 @@
 {"id": "check.setdiff", "source": "size({1,2,3} - {1,2})", "expect": {"value": "1"}}
 {"id": "check.crlf", "source": "size(lines(\"a\\r\\nb\\r\\n\"))", "expect": {"value": "2"}}
 {"id": "check.split", "source": "size(split(\"\", \"abc\"))", "expect": {"value": "3"}}
-{"id": "check.intdec", "source": "int(\"12.7\")", "expect": {"value": "0"}}
+{"id": "check.intdec", "source": "int(\"12.7\")", "expect": {"value": "nil"}}
 {"id": "check.tab", "source": "size(\"a\\rb\")", "expect": {"value": "3"}}
 {"id": "check.lines", "source": "lines(\"a\\nb\\n\") == [\"a\",\"b\"]", "expect": {"value": "true"}}
 {"id": "check.unary", "source": "let x = [];\n!x", "expect": {"value": "true"}}

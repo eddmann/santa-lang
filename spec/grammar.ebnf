@@ -4,12 +4,18 @@ Item        = Section | "return" Expr | "break" Expr | Expr .
 Section     = [ "@" Name [ Sep ] ] Name ":" Suite .
 Suite       = Block | Expr .
 Block       = "{" Body "}" .
-Expr        = "let" [ "mut" ] Bind "=" Expr | Name "=" Expr | Or .
+Expr        = "let" [ "mut" ] Bind "=" Expr | Name "=" Expr
+            | RecGroup | Coalesce .
+RecGroup    = "let" "rec" "{" [ Sep ] RecEntry { Sep RecEntry } [ Sep ] "}" .
+RecEntry    = Name "=" Lambda .
+Coalesce    = Or [ "??" Coalesce ] .
 Or          = And { "||" And } .
 And         = Equality { "&&" Equality } .
 Equality    = Relation { ( "==" | "!=" ) Relation } .
-Relation    = Chain { ( "<" | "<=" | ">" | ">=" ) Chain } .
-Chain       = Sum { ( "|>" | ">>" | "..=" ) Sum | ".." [ Sum ] } .
+Relation    = Pipe { ( "<" | "<=" | ">" | ">=" ) Pipe } .
+Pipe        = Compose { "|>" Compose } .
+Compose     = Interval { ">>" Interval } .
+Interval    = Sum { "..=" Sum | ".." [ Sum ] } .
 Sum         = Product { ( "+" | "-" ) Product } .
 Product     = Prefix { ( "*" | "/" | "%" | Grave Name Grave ) Prefix } .
 Prefix      = ( "!" | "-" ) Prefix | Postfix .
@@ -30,12 +36,16 @@ Arm         = Pattern [ "if" Expr ] Block .
 Lambda      = ( "||" | "|" [ Params ] "|" ) Suite .
 Params      = Param { "," Param } [ "," ] .
 Param       = Bind | Rest .
-Bind        = Name | "_" | "[" [ BindItems ] "]" .
+Bind        = Name | "_" | "[" [ BindItems ] "]" | "#{" [ Fields ] "}" .
+Fields      = Field { "," Field } [ "," ] .
+Field       = Name [ ":" Bind ] | String ":" Bind | Rest .
 BindItems   = Param { "," Param } [ "," ] .
 Rest        = ".." ( Name | "_" ) .
 Pattern     = Name | "_" | String | "true" | "false" | "nil"
             | [ "-" ] Decimal | Signed [ ".." [ Signed ] | "..=" Signed ]
-            | "[" [ Patterns ] "]" .
+            | "[" [ Patterns ] "]" | "#{" [ Tests ] "}" .
+Tests       = Test { "," Test } [ "," ] .
+Test        = Name [ ":" Pattern ] | String ":" Pattern | Rest .
 Signed      = [ "-" ] Integer .
 Patterns    = Element { "," Element } [ "," ] .
 Element     = Pattern | Rest .

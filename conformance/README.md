@@ -27,17 +27,23 @@ Implementations without a native CLI can use a thin adapter. For Core and Embedd
 
 `--check` checks fixture structure, IDs, grammar consistency, the example program, the function inventory and all agreed disputed IDs. It does not run an engine. A run exits 0 for all selected cases passing and 1 for observed failures, including crashes, timeouts and malformed replies. Empty selections fail. The report maps case IDs to null on success or diagnostic text on failure. Record the executable revision and resource limits with the report. An implementation that reports the expected rejection without a 2.0 error code fails as unclassified. The suite never infers an error type from localized prose.
 
+## Focused checks
+
+Use `--group language`, `--group runtime`, `--group library`, `--group runner` or `--group cli`. The selection intersects with the profile and any ID or decision filters. Groups organize examples by primary subject. Several historical files cover more than one subject. Use an unfiltered profile for a complete run.
+
+The revised cases cover presence and fallback (`presence`), checked arithmetic (`numbers`), dictionary destructuring (`patterns`), function shape and recursion (`calls`), insertion order (`order`), bounded demand and generation (`streams`), and profile text units (`strings`). Every public function has a `library.NAME` and `invalid.NAME` case. Run both the [reference](../stdlib/README.md) and optimized implementations against this same suite. `--check` also verifies the signature table, source definitions and documentation for private operations.
+
 ## Fixture contract
 
 One JSON object per line in `cases/GROUP.jsonl`. IDs have the form `GROUP.name`. Preserve existing IDs even when a historical group such as `more` or `check` spans several clauses. Cases are independent and order-free.
 
 * `id`, `source` and `expect` are mandatory. The optional `profile` is the minimum host level, default Core. Optional `embedded` replaces the entire expectation for that profile.
-* `expect` selects one of `value` (Display String), `parts` (map from part names to Display Strings), `tests` (array), `error` (code), `version` or `usage` (true). `console` lists exact messages in order and defaults to empty. Display distinguishes `1`, `1.0` and `"1"`. Test unordered collections via language equality or invariants.
+* `expect` selects one of `value` (Display String), `parts` (map from part names to Display Strings), `tests` (array), `error` (code), `version` or `usage` (true). `console` lists exact messages in order and defaults to empty. Display distinguishes `1`, `1.0` and `"1"`. Test insertion order via Display or traversal and structural equality via language equality.
 * Each tests element has Boolean `slow` and each expected part as `[expectedDisplay, actualDisplay, passed]`. A slow record without parts is skipped. Counts, run success and process status follow from these assertions. This exercises the runner's own comparisons.
 * `mode` selects file, inline, stdin or version. `format` selects json or jsonl. `flags` provides additional options. `files` supplies UTF-8 sibling fixtures. No real AoC input or token is used.
 * `unicode.0001` through `unicode.1187` are synthesized from the unmodified [Unicode 15.1 GraphemeBreakTest](https://www.unicode.org/Public/15.1.0/ucd/auxiliary/GraphemeBreakTest.txt) under the [Unicode license](unicode/LICENSE.txt). Each checks the full segmentation via empty-separator split. Embedded compares against scalar boundaries. The puzzle fixtures exercise the public examples for Advent of Code 2022 [Day 1](https://adventofcode.com/2022/day/1) and [Day 10](https://adventofcode.com/2022/day/10).
 
-The `rc.` cases exercise the additional choices confirmed for RC1, including the comparator call sequence, range wraparound and rejection of lookaround. Select them with `--match '^rc\.'`. Reports identify edition 2.0 and revision `rc1`.
+The `rc.` cases exercise the additional choices confirmed for RC1, including the comparator call sequence, checked range exhaustion and rejection of lookaround. Select them with `--match '^rc\.'`. Reports identify edition 2.0 and revision `rc1-revised`.
 
 The [decision record](../spec/decisions.md) is the index for `--decision 1` through `--decision 43`. The 317 historical probes retain their IDs. Script probes now observe the result directly. CLI cases exercise console output separately. The [specification](../docs/lang.txt) governs any disagreement.
 

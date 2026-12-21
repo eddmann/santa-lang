@@ -69,3 +69,5 @@
 {"id": "invalid.md5", "source": "md5(nil)", "expect": {"error": "Type"}}
 {"id": "invalid.regex_match", "source": "regex_match(\"[\", \"\")", "expect": {"error": "Regex"}, "embedded": {"error": "Unsupported"}}
 {"id": "invalid.regex_match_all", "source": "regex_match_all(\"[\", \"\")", "expect": {"error": "Regex"}, "embedded": {"error": "Unsupported"}}
+{"id": "invalid.by", "source": "by(0,[])", "expect": {"error": "Domain"}}
+{"id": "invalid.unfold", "source": "unfold(0,nil)", "expect": {"error": "Type"}}

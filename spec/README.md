@@ -1,6 +1,6 @@
 # Implementing santa-lang 2.0
 
-The [standalone specification](../docs/lang.txt) is the source of truth for release candidate 1 (RC1). It is Markdown in a UTF-8 text file. It includes the grammar, semantics, standard library, runner, CLI, error model and Embedded profile. [1.0](1.0/lang.txt) is a frozen copy for migration. The older tutorials and existing executables describe released behaviour.
+The [standalone specification](../docs/lang.txt) is the source of truth for revised release candidate 1 (RC1). It is Markdown in a UTF-8 text file. It includes the grammar, semantics, standard library, runner, CLI, error model and Embedded profile. [1.0](1.0/lang.txt) is a frozen copy for migration. The older tutorials and existing executables describe released behaviour.
 
 ## Suggested implementation order
 
@@ -15,13 +15,19 @@ To revise the specification, change `docs/lang.txt` first. Keep the exact EBNF c
 
 ## Release candidate 1
 
-The original 43 decisions and the [eight additional areas](decisions.md#release-candidate-1) are agreed. RC1 identifies the specification and suite revision. Implementation conformance is assessed separately for each reindeer.
+See the [revised decisions](decisions.md#revised-rc1-design-record) for migration from the previous candidate. The historical decision and probe identifiers are preserved. RC1 identifies the specification and suite revision. Implementation conformance is assessed separately for each reindeer.
 
 Three consequences matter particularly when porting to a host language.
 
 * Reject lookaround and backreferences even when the host accepts them. A zero-length regex match advances by one Unicode scalar.
-* Enumerating an open range wraps from the maximum Integer to the minimum. An open match pattern still tests a lower bound.
+* Enumerating an open range raises Numeric on demand past the maximum Integer. Open range membership and patterns test the same lower bound.
 * Stable sorting preserves the specified comparison order when callbacks have observable effects. See §9.6 for the pairwise merge algorithm.
+
+## Reference library and profiles
+
+The [bootstrap guide](../stdlib/README.md) describes how to load the 64 [Santa definitions](../stdlib/standard.santa) and nine public services. The [signature table](../stdlib/catalog.json) is generated from §9 with `python3 conformance/catalog.py`. It also describes the variadic shapes and tag checks. A native implementation must exhibit the same observable behaviour.
+
+Core includes the entire library. A language or runtime test group can guide development, but a group alone cannot certify Core. Embedded uses the substitutions in §12. The design principles are informative. The source of truth for every behaviour remains the numbered specification.
 
 ## Distribution
 

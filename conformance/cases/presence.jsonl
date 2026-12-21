@@ -1,0 +1,17 @@
+{"id": "presence.false", "source": "if let x = false { x } else { 9 }", "expect": {"value": "false"}}
+{"id": "presence.empty", "source": "if let [x] = [] { [x] } else { 1 }", "expect": {"value": "[nil]"}}
+{"id": "presence.lazy", "source": "[false ?? (1/0), 0 ?? 9, \"\" ?? 9, [] ?? 9, nil ?? false]", "expect": {"value": "[false, 0, \"\", [], false]"}}
+{"id": "presence.once", "source": "let mut i=0; let f=|| { i=i+1; nil }; [f() ?? i,i]", "expect": {"value": "[1, 1]"}}
+{"id": "presence.chain", "source": "let x=nil; x??nil??7", "expect": {"value": "7"}}
+{"id": "presence.precedence", "source": "false || nil ?? 7", "expect": {"value": "false"}}
+{"id": "presence.name", "source": "let check? = false; check? ?? 1", "expect": {"value": "false"}}
+{"id": "presence.hole", "source": "map(_ ?? 9, [nil,0,false])", "expect": {"value": "[9, 0, false]"}}
+{"id": "presence.missing", "source": "nil ?? missing", "expect": {"error": "Name"}}
+{"id": "presence.incomplete", "source": "true ??", "expect": {"error": "Syntax"}}
+{"id": "presence.find", "source": "let mut i=0; let y=find_map(|v| {i=i+1; v},[nil,false,2]); [y,i]", "expect": {"value": "[false, 2]"}}
+{"id": "presence.filtered", "source": "filter_map(id,[nil,false,0,0.0,\"\",[],{},#{}])", "expect": {"value": "[false, 0, 0.0, \"\", [], {}, #{}]"}}
+{"id": "presence.stream", "source": "list(filter_map(id,0..3))", "expect": {"value": "[0, 1, 2]"}}
+{"id": "presence.predicate", "source": "filter(id,[nil,false,0,1])", "expect": {"value": "[1]"}}
+{"id": "presence.stored", "source": "update_d(\"k\",9,id,#{\"k\":nil})[\"k\"]", "expect": {"value": "nil"}}
+{"id": "presence.hash", "source": "filter_map(|x| #{}, {1})", "expect": {"error": "Hash"}}
+{"id": "presence.syntax", "source": "let rec = 3; rec", "expect": {"value": "3"}}

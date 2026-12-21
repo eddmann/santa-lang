@@ -1,6 +1,6 @@
 # santa-lang 2.0 decision record
 
-The 43 original decisions and the [eight additional areas for RC1](#release-candidate-1) are agreed. The 76 case IDs below identify the original disputed observations in [the conformance suite](../conformance/). The [specification](../docs/lang.txt) defines their normative semantics.
+The original 43 decision numbers and [eight areas for RC1](#release-candidate-1) remain stable. This record incorporates the later design and minimality reviews. The revised rules below supersede earlier choices, including 04 and 06. The 76 case IDs below identify the original disputed observations in [the conformance suite](../conformance/). The [specification](../docs/lang.txt) defines their normative semantics.
 
 ## Numbers
 
@@ -8,11 +8,11 @@ The 43 original decisions and the [eight additional areas for RC1](#release-cand
 - [x] 02 · Mixed division and floor semantics (§5) — `num.div`, `num.negmix`
 - [x] 03 · Modulo by zero (§5) — `num.mod0`
 - [x] 04 · Signed 64-bit overflow (§4.1) — `num.overflow`
-  - Wrap integer arithmetic modulo 2^64 and interpret the result as signed. The largest Integer plus one becomes the smallest Integer.
+  - Check ordinary Integer arithmetic and raise `Numeric` on overflow. Explicit bit operations retain signed 64-bit representations.
 - [x] 05 · Right shift of a negative integer (§9.8) — `num.shift`
   - Use arithmetic right shift, preserving the sign. `bit_shift_right(-8, 2)` gives `-2`.
 - [x] 06 · Integer parsing of whitespace, numeric prefixes and decimal strings (§9.1) — `num.intprefix`, `num.intspace`, `check.intdec`
-  - Trim surrounding whitespace, then accept only an optional sign and a full string of ASCII digits in range. Return 0 on failure, including `"12xyz"` and `"12.7"`.
+  - Trim surrounding whitespace, then accept only an optional sign and a full string of ASCII digits in range. Return nil on failure, including `"12xyz"` and `"12.7"`.
 - [x] 07 · Numeric promotion in sum (§9.5) — `agg.mixed`, `agg.reverse`
   - Return Decimal if any element is Decimal, regardless of order. Otherwise return Integer, including 0 for empty input.
 - [x] 08 · Nonnumeric elements in sum (§9.5) — `check.nonnumeric`
@@ -144,6 +144,20 @@ type(-5 / 2.5)   // "Decimal"
 
 Evaluating `x % 0` raises a runtime error. This applies equally to a literal zero and to a divisor that evaluates to zero.
 
+## Revised RC1 design record
+
+The earlier RC1 revision is preserved at `1d4305643ca08f13d2766f4b4b703c535b30596c`. The following points record the 33 review recommendations independently of the historical audit numbering.
+
+- **01–03 · Numbers.** Checked signed 64-bit arithmetic, nil for failed text and out-of-range numeric conversion, and demand-driven Numeric errors on open range exhaustion. Unsupported input tags still raise Type. See `numbers.*`.
+- **04 · Stepping.** `by(n, xs)` samples in traversal order. It works on sequences, including descending and open ranges. No new range operator.
+- **05–07 · Functions.** Recursive groups of lambdas, proper tail calls and positional requests for callback metadata. Rest alone never requests an index. See `calls.*`.
+- **08–11 · Syntax and data.** Dictionary patterns with aliases, nesting and remainder capture. Lazy right-associative `??`, tighter composition than piping, insertion order and existing brace rules. See `patterns.*`, `presence.*` and `order.*`. Successful binding requires a non-nil subject in if-let. Mapped selection preserves falsey non-nil results.
+- **12 · Generation.** `unfold(seed, f)` ends on nil and separates the emitted item from the next state.
+- **13–18 · Collections.** Boolean sort predicates mean strictly before. Use `sort(>)` to request descending numbers. String take, skip and chunk use profile units. A range or lazy input makes zip lazy. A range or lazy outer source makes flat_map lazy, with an unknown result bound unless the outer bound is zero. Vector dimensions must agree. See `streams.*` and `strings.*`.
+- **19–22 · Scope.** Keep `fold_s` because Break bypasses the projection and every state requires validation. Keep signed inclusive `range` and eager-fallback `update_d`. Only `by` and `unfold` join the original 71. Other additions are deferred.
+- **23–28 · Implementation.** The [reference library](../stdlib/README.md) defines 64 functions in Santa with nine public services. §8.3 specifies common capabilities. Native optimizations preserve the public contracts. The suite provides language, runtime, library, runner and CLI groups.
+- **29–33 · Packaging.** Preserve Runner, Embedded and CLI profiles, include design principles and publish this as revised RC1. Results from different revisions must identify their source.
+
 ## Release candidate 1
 
 The following choices complete the language definition alongside decisions 01–43. The original numbers and 76 audit IDs are unchanged. The last column lists representative conformance cases.
@@ -151,10 +165,10 @@ The following choices complete the language definition alongside decisions 01–
 | Area | Agreed behaviour | Cases |
 | --- | --- | --- |
 | Source and grammar (§§2–3) | Decode UTF-8 with an optional leading BOM. Count one-based scalar positions. Allow a single underscore between digits. Braces denote a Set unless the context requires a block or the contents form a statement body. A semicolon can force a block. | `rc.bom`, `rc.braces`, `reject.number` |
-| Numeric behaviour (§§4–5, 9.8) | Core uses finite binary64. Reject nonfinite results, collapse signed zero, keep a fractional digit on Decimal output and compare mixed magnitudes exactly. Modulo requires Integers. Shift counts must be 0–63. Open ranges wrap at the signed 64-bit boundary. | `rc.zeros`, `rc.wrap`, `rc.bounded`, `edge.bigcmp`, `reject.badshift` |
-| Equality and traversal (§§4, 8) | Functions and lazy sequences compare by identity. Set and dictionary order is unspecified but stable per value. Keys and values stay aligned. A negative position on finite lazy input uses one traversal. | `edge.identity`, `edge.stream`, `rc.alignment`, `rc.negative` |
-| Bindings and calls (§§6–7) | Named functions and directly memoized lambdas can recurse. Missing nested Lists fail binding. Supply the longest accepted callback prefix. Break exits the nearest active breakable traversal. Self tail calls require bounded stack growth. Optimizing mutual recursion is optional. | `more.fib`, `rc.nested`, `rc.break`, `fn.tail` |
-| Standard library (§9) | Core memo entries persist. Sort is stable with observable pairwise merge order. Reject negative counts and zero chunk sizes. Cycling empty input ends immediately. Union and intersection accept multiple collections or a List of collections. Empty replacement patterns use unit boundaries. Zip pulls left to right. | `rc.comparisons`, `rc.zip`, `rc.replace`, `library.cycle`, `library.union` |
+| Numeric behaviour (§§4–5, 9.8) | Core uses finite binary64. Reject nonfinite results, collapse signed zero, keep a fractional digit on Decimal output and compare mixed magnitudes exactly. Modulo requires Integers. Shift counts must be 0–63. Open ranges raise Numeric only when the next requested term would overflow. | `rc.zeros`, `rc.wrap`, `rc.bounded`, `edge.bigcmp`, `reject.badshift` |
+| Equality and traversal (§§4, 8) | Functions and lazy sequences compare by identity. Sets and dictionaries iterate in insertion order. Replacement preserves position. Keys and values stay aligned. A negative position on finite lazy input uses one traversal. | `edge.identity`, `edge.stream`, `rc.alignment`, `rc.negative` |
+| Bindings and calls (§§6–7) | Let-bound lambdas and directly memoized lambdas can recurse. Use explicit recursive groups for mutual references. Missing nested Lists fail binding. Supply metadata only on positional demand. Break exits the nearest active breakable traversal. All tail calls require bounded stack growth. | `more.fib`, `rc.nested`, `rc.break`, `fn.tail` |
+| Standard library (§9) | Core memo entries persist. Sort is stable with observable pairwise merge order and a strict before predicate. Reject negative counts and zero chunk sizes. Cycling empty input ends immediately. Union and intersection accept multiple collections or a List of collections. Empty replacement patterns use unit boundaries. Zip pulls left to right. | `rc.comparisons`, `rc.zip`, `rc.replace`, `library.cycle`, `library.union` |
 | Unicode and regex (§§2, 4, 9.9–9.10) | Pin Unicode 15.1.0, with no implicit normalization and locale-independent casing. Apply the specified portable regex subset. Reject lookaround, backreferences and malformed patterns. Advance one scalar after an empty match. | `rc.ahead`, `rc.behind`, `rc.advance`, `reject.regex`, `edge.no_normalize` |
 | Runner and CLI (§§10–11, 13) | Complete setup and input before isolating parts. Allow test-local helpers, run only asserted parts and accept an empty suite. Preserve structured JSON, standardize values and error codes, and use JSON Patch for streaming. | `fixture.snapshot`, `fixture.helpers`, `fixture.subset`, `fixture.empty`, `host.streamerror` |
 | Embedded (§§12–13) | Use binary32, scalar String units, bounded memoization (default 256) and no regex. Report resource exhaustion explicitly. Preserve other Core behaviour. | `num.precision`, `text.family`, `rc.replace`, `rc.ahead` |

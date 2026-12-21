@@ -6,14 +6,14 @@
 {"id": "edge.decimal", "source": "1_000.2_5", "expect": {"value": "1000.25"}}
 {"id": "edge.multiline", "source": "\"a\nb\"", "expect": {"value": "\"a\\nb\""}}
 {"id": "edge.comment", "source": "\"//\" // comment", "expect": {"value": "\"//\""}}
-{"id": "edge.negmin", "source": "-9223372036854775808 / -1", "expect": {"value": "-9223372036854775808"}}
+{"id": "edge.negmin", "source": "-9223372036854775808 / -1", "expect": {"error": "Numeric"}}
 {"id": "edge.remainder", "source": "-7 % -3", "expect": {"value": "-1"}}
 {"id": "edge.left", "source": "2.5 + 1", "expect": {"value": "3.5"}}
 {"id": "edge.divint", "source": "7.0 / 2", "expect": {"value": "3.5"}}
 {"id": "edge.promote", "source": "type(6 / 2.0)", "expect": {"value": "\"Decimal\""}}
 {"id": "edge.bigcmp", "source": "9007199254740993 > 9007199254740992.0", "expect": {"value": "true"}}
 {"id": "edge.late", "source": "sum([9223372036854775807,1,0.0]) > 0", "expect": {"value": "true"}}
-{"id": "edge.intmax", "source": "int(\"9223372036854775808\")", "expect": {"value": "0"}}
+{"id": "edge.intmax", "source": "int(\"9223372036854775808\")", "expect": {"value": "nil"}}
 {"id": "edge.intspace", "source": "int(\"\\t-12\\n\")", "expect": {"value": "-12"}}
 {"id": "edge.tags", "source": "[type(true),type(1),type(1.0),type(\"\"),type([]),type({}),type(#{}),type(+)]", "expect": {"value": "[\"Boolean\", \"Integer\", \"Decimal\", \"String\", \"List\", \"Set\", \"Dictionary\", \"Function\"]"}}
 {"id": "edge.truth", "source": "[!nil,!false,!0,!0.0,!\"\",![],!{},!#{},!(1..1),!repeat(0)]", "expect": {"value": "[true, true, true, true, true, true, true, true, false, false]"}}
@@ -47,7 +47,7 @@
 {"id": "edge.subzero", "source": "list(0..-3)", "expect": {"value": "[0, -1, -2]"}}
 {"id": "edge.zerocomb", "source": "list(combinations(0,[]))", "expect": {"value": "[[]]"}}
 {"id": "edge.ziptwo", "source": "take(2,zip(2..,4..))", "expect": {"value": "[[2, 4], [3, 5]]"}}
-{"id": "edge.zipempty", "source": "zip([],1..)", "expect": {"value": "[]"}}
+{"id": "edge.zipempty", "source": "zip([],1..)", "expect": {"value": "<LazySequence>"}}
 {"id": "edge.lonecr", "source": "lines(\"a\\rb\")", "expect": {"value": "[\"a\\rb\"]"}}
 {"id": "edge.no_normalize", "source": "\"é\" == \"é\"", "expect": {"value": "false"}}
 {"id": "edge.separate", "source": "split(\",\",\"\")", "expect": {"value": "[\"\"]"}}

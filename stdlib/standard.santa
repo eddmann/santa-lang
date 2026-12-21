@@ -1,0 +1,501 @@
+// santa-lang 2.0 RC1 reference library. Load with the private bindings in README.md.
+// The loader checks public signatures at saturation. Helpers are private.
+// Cursor End is nil. A pulled value is inside a nonempty List, even for nil.
+
+let id = |x| x
+let get = |k, xs| xs[k]
+let lazyInput = |xs| {
+  let t = type(xs)
+  t == "BoundedRange" || t == "UnboundedRange" || t == "LazySequence"
+}
+let finite = |xs| rtRequire(rtBound(xs) != nil, "Unbounded")
+let number = |x| rtRequire(type(x) == "Integer" || type(x) == "Decimal", "Type")
+let pairCheck = |p| rtRequire(type(p) == "List" && rtLength(p) == 2, "Pattern")
+let invoke = |f, item| rtCall(f, [item[0]], item[1..])
+let visit = |pull, action| {
+  let loop = || {
+    let item = pull()
+    if item == nil { return nil }
+    action(item)
+    loop()
+  }
+  loop()
+}
+
+let list = |xs| {
+  finite(xs)
+  if type(xs) != "Dictionary" { return [..xs] }
+  let mut pairs = []
+  visit(rtOpen(xs), |p| { pairs = pairs + [[p[1],p[0]]] })
+  pairs
+}
+let set = |xs| {
+  finite(xs)
+  let mut out = {}
+  visit(rtOpen(xs), |p| { out = out + {p[0]} })
+  out
+}
+let push = |x, xs| if type(xs) == "Set" { xs + {x} } else { xs + [x] }
+let assoc = |k, x, xs| {
+  if type(xs) == "Dictionary" { return xs + #{k: x} }
+  rtRequire(type(k) == "Integer", "Type")
+  let n = rtLength(xs)
+  let i = if k < 0 { n + k } else { k }
+  rtRequire(i >= 0, "Domain")
+  if i >= n { xs + ([nil] * (i - n)) + [x] }
+  else { xs[0..i] + [x] + xs[i + 1..] }
+}
+let dict = |xs| {
+  if type(xs) == "Dictionary" { return xs }
+  let mut d = #{}
+  visit(rtOpen(xs), |p| {
+    let pair = p[0]
+    pairCheck(pair)
+    d = assoc(pair[0],pair[1],d)
+  })
+  d
+}
+let update_d = |k, fallback, f, xs| {
+  let present = if type(xs) == "Dictionary" { rtHas(xs,k) } else {
+    rtRequire(type(k) == "Integer", "Type")
+    let n = rtLength(xs)
+    rtRequire(k >= -n, "Domain")
+    k < n
+  }
+  let old = if present { xs[k] } else { fallback }
+  assoc(k, rtCall(f,[old],[]), xs)
+}
+let update = |k, f, xs| update_d(k,nil,f,xs)
+
+// One pull loop, three choices of what to emit. Carry keys through eager insertion.
+let transform = |mode, f, xs| {
+  let factory = || {
+    let pull = rtOpen(xs)
+    let next = || {
+      let item = pull()
+      if item == nil { return nil }
+      let y = invoke(f,item)
+      if mode == "keep" {
+        if y { return item }
+      } else {
+        if mode == "map" || y != nil { return [y, ..item[1..]] }
+      }
+      next()
+    }
+    next
+  }
+  if lazyInput(xs) { return rtLazy(rtBound(xs),factory) }
+  let keyed = type(xs) == "Dictionary"
+  let mut out = if keyed { #{} } else { if type(xs) == "Set" { ({}) } else { [] } }
+  visit(factory(), |p| {
+    out = if keyed { assoc(p[1],p[0],out) } else { push(p[0],out) }
+  })
+  out
+}
+let map = |f, xs| transform("map",f,xs)
+let filter = |f, xs| transform("keep",f,xs)
+let filter_map = |f, xs| transform("choose",f,xs)
+let keys = |d| map(|[k,_]| k, list(d))
+let values = |d| map(|[_,v]| v, list(d))
+
+let flat_map = |f, xs| {
+  let lazy = lazyInput(xs)
+  let factory = || {
+    let outer = rtOpen(xs)
+    let mut inner = || nil
+    let next = || {
+      let part = inner()
+      if part != nil { return [part[0]] }
+      let item = outer()
+      if item == nil { return nil }
+      let group = invoke(f,item)
+      rtRequire(type(group) == "List" || lazyInput(group), "Type")
+      if !lazy { finite(group) }
+      inner = rtOpen(group)
+      next()
+    }
+    next
+  }
+  if lazy {
+    let bound = if rtBound(xs) == 0 { 0 } else { nil }
+    return rtLazy(bound,factory)
+  }
+  let mut out = []
+  visit(factory(), |p| { out = out + [p[0]] })
+  out
+}
+
+// Only these five traversals consume Break. A transfer bypasses normal projection.
+let each = |f, xs| {
+  rtBreak(|| visit(rtOpen(xs), |p| invoke(f,p)), id)
+  nil
+}
+let checkState = |state| {
+  rtRequire(type(state) == "List", "Type")
+  rtRequire(!!state, "Empty")
+}
+let accumulate = |mode, seed, f, xs| {
+  if mode == "scan" { finite(xs) }
+  if mode == "state" { checkState(seed) }
+  rtBreak(|| {
+    let pull = rtOpen(xs)
+    let mut a = seed
+    let mut history = [seed]
+    if mode == "reduce" {
+      let head = pull()
+      rtRequire(head != nil, "Empty")
+      a = head[0]
+    }
+    visit(pull, |p| {
+      a = rtCall(f,[a,p[0]],p[1..])
+      if mode == "state" { checkState(a) }
+      if mode == "scan" { history = history + [a] }
+    })
+    if mode == "state" { return a[0] }
+    if mode == "scan" { return history }
+    a
+  }, id)
+}
+let reduce = |f, xs| accumulate("reduce",nil,f,xs)
+let fold = |seed, f, xs| accumulate("fold",seed,f,xs)
+let fold_s = |seed, f, xs| accumulate("state",seed,f,xs)
+let scan = |seed, f, xs| accumulate("scan",seed,f,xs)
+
+let search = |mode, f, xs| {
+  let pull = rtOpen(xs)
+  let next = || {
+    let p = pull()
+    if p == nil { return nil }
+    let y = invoke(f,p)
+    if mode == "mapped" {
+      if y != nil { return y }
+    } else {
+      if y { return p[0] }
+    }
+    next()
+  }
+  next()
+}
+let find = |f, xs| search("original",f,xs)
+let find_map = |f, xs| search("mapped",f,xs)
+let any? = |f, xs| find_map(f >> (|x| if x { true }),xs) != nil
+let all? = |f, xs| !any?(f >> (|x| !x),xs)
+let count = |f, xs| {
+  finite(xs)
+  let counter = rtCounter()
+  visit(rtOpen(xs), |p| { if invoke(f,p) { counter[0]() } })
+  counter[1]()
+}
+let size = |xs| count(|| true,xs)
+let includes? = |xs, x| {
+  let t = type(xs)
+  if t == "Dictionary" || t == "Set" { return rtHas(xs,x) }
+  if t == "String" {
+    rtRequire(type(x) == "String","Type")
+    return x == "" || rtLength(split(x,xs)) > 1
+  }
+  if t == "BoundedRange" || t == "UnboundedRange" {
+    if type(x) != "Integer" { return false }
+    let [a,b,closed] = rtRangeParts(xs)
+    if b == nil { return x >= a }
+    if x == b { return closed }
+    if b < a { x <= a && x > b } else { x >= a && x < b }
+  } else {
+    any?(|v| v == x,xs)
+  }
+}
+let excludes? = |xs, x| !includes?(xs,x)
+
+let sum = |xs| {
+  finite(xs)
+  let mut items = []
+  let mut decimal = false
+  visit(rtOpen(xs), |p| {
+    number(p[0])
+    decimal = decimal || type(p[0]) == "Decimal"
+    items = items + [p[0]]
+  })
+  let zero = if decimal { 0.0 } else { 0 }
+  fold(zero,+,items)
+}
+let extreme = |better, x, more| {
+  let xs = if more { [x,..more] } else { x }
+  let t = type(xs)
+  rtRequire(t == "List" || t == "Set" || t == "Dictionary" || lazyInput(xs),"Type")
+  finite(xs)
+  let mut seen = false
+  let mut best = nil
+  visit(rtOpen(xs), |p| {
+    if !seen || better(p[0],best) { best = p[0] }
+    seen = true
+  })
+  best
+}
+let min = |x, ..more| extreme(<,x,more)
+let max = |x, ..more| extreme(>,x,more)
+
+// Limit demand without intercepting a user's Break.
+let take = |n, xs| {
+  rtRequire(n >= 0, "Domain")
+  if type(xs) == "String" { return xs[0..n] }
+  let pull = rtOpen(xs)
+  let loop = |left, out| {
+    if left == 0 { return out }
+    let p = pull()
+    if p == nil { return out }
+    loop(left-1, out + [p[0]])
+  }
+  loop(n,[])
+}
+let dropFrom = |n, pull| {
+  if n == 0 { return true }
+  if pull() == nil { return false }
+  dropFrom(n-1,pull)
+}
+let skip = |n, xs| {
+  rtRequire(n >= 0, "Domain")
+  let t = type(xs)
+  if t == "List" || t == "String" { return xs[n..] }
+  if t == "Set" { return set(list(xs)[n..]) }
+  if t == "BoundedRange" {
+    let [a,b,closed] = rtRangeParts(xs)
+    let start = xs[n]
+    if start == nil { return b..b }
+    if closed { return start..=b }
+    return start..b
+  }
+  rtLazy(rtDropBound(rtBound(xs),n), || {
+    let pull = rtOpen(xs)
+    let mut pending = n
+    return || {
+      dropFrom(pending,pull)
+      pending = 0
+      pull()
+    }
+  })
+}
+let first = |xs| take(1,xs)[0]
+let second = |xs| take(2,xs)[1]
+let last = |xs| if type(xs) == "Set" { list(xs)[-1] } else { xs[-1] }
+let rest = |xs| skip(1,xs)
+let join = |sep, xs| {
+  finite(xs)
+  let mut text = ""
+  let mut started = false
+  visit(rtOpen(xs), |p| {
+    if started { text = text + sep }
+    text = text + p[0]
+    started = true
+  })
+  text
+}
+let by = |n, xs| {
+  rtRequire(n > 0, "Domain")
+  let stream = rtCapped(rtStrideBound(rtBound(xs),n), || {
+    let pull = rtOpen(xs)
+    let mut started = false
+    return || {
+      if started { dropFrom(n-1,pull) }
+      started = true
+      pull()
+    }
+  })
+  if lazyInput(xs) { return stream }
+  if type(xs) == "String" { join("",stream) } else { list(stream) }
+}
+
+// Pairwise merges make the comparator trace portable, including ties.
+let mergeRuns = |f, a, b| {
+  let step = |i,j,out| {
+    if i == rtLength(a) { return out + b[j..] }
+    if j == rtLength(b) { return out + a[i..] }
+    let r = rtCall(f,[b[j],a[i]],[])
+    rtRequire(type(r) == "Boolean" || type(r) == "Integer","Type")
+    let right = if type(r) == "Boolean" { r } else { r < 0 }
+    if right { step(i,j+1,out + [b[j]]) } else { step(i+1,j,out + [a[i]]) }
+  }
+  step(0,0,[])
+}
+let chunk = |n, xs| {
+  rtRequire(n > 0,"Domain")
+  let length = rtLength(xs)
+  let loop = |i,out| {
+    if i == length { return out }
+    if length-i <= n { return out + [xs[i..]] }
+    loop(i+n,out + [xs[i..i+n]])
+  }
+  loop(0,[])
+}
+let sort = |f, xs| {
+  let pass = |runs| {
+    if !runs { return [] }
+    if rtLength(runs) == 1 { return runs[0] }
+    let combine = |pair| {
+      if rtLength(pair) == 1 { pair[0] } else { mergeRuns(f,pair[0],pair[1]) }
+    }
+    pass(map(combine,chunk(2,runs)))
+  }
+  pass(map(|x| [x],xs))
+}
+let reverse = |xs| {
+  let items = list(xs)
+  let result = 0..rtLength(items) |> map(|i| items[-1-i]) |> list
+  if type(xs) == "String" { join("",result) } else { result }
+}
+let rotate = |n, xs| {
+  let length = rtLength(xs)
+  if length == 0 { return [] }
+  let i = length - (n % length)
+  xs[i..] + xs[0..i]
+}
+let setGroups = |x, more, strings| {
+  let groups = if more { [x,..more] } else { x }
+  rtRequire(type(groups) == "List","Type")
+  map(|g| {
+    let t = type(g)
+    rtRequire(t == "List" || t == "Set" || t == "BoundedRange" || t == "UnboundedRange" || (strings && t == "String"),"Type")
+    set(g)
+  },groups)
+}
+let union = |x, ..more| fold({},+,setGroups(x,more,true))
+let intersection = |x, ..more| {
+  let groups = setGroups(x,more,false)
+  if !groups { return {} }
+  reduce(|a,b| filter(|item| includes?(b,item),a),groups)
+}
+
+// Build independent pull state for every traversal.
+let zip = |xs, ..more| {
+  let sources = [xs,..more]
+  let stream = rtCapped(rtMinBound(sources), || {
+    let pulls = map(rtOpen,sources)
+    let row = |i,out| {
+      if i == rtLength(pulls) { return [out] }
+      let p = pulls[i]()
+      if p == nil { return nil }
+      row(i+1,out + [p[0]])
+    }
+    return || row(0,[])
+  })
+  if any?(lazyInput,sources) { stream } else { list(stream) }
+}
+let unfold = |seed, f| {
+  rtLazy(nil, || {
+    let mut state = seed
+    return || {
+      let pair = rtCall(f,[state],[])
+      if pair == nil { return nil }
+      pairCheck(pair)
+      state = pair[1]
+      return [pair[0]]
+    }
+  })
+}
+let iterate = |f, seed| {
+  rtLazy(nil, || {
+    let mut x = seed
+    let mut started = false
+    return || {
+      if started { x = rtCall(f,[x],[]) }
+      started = true
+      return [x]
+    }
+  })
+}
+let repeat = |x| iterate(id,x)
+let cycle = |xs| {
+  let n = rtLength(xs)
+  if n == 0 { return map(id,0..0) }
+  map(|i| xs[i],iterate(|i| (i+1) % n,0))
+}
+let combinations = |n, xs| {
+  rtRequire(n >= 0,"Domain")
+  let m = rtLength(xs)
+  let advance = |indices,j| {
+    if j < 0 { return [] }
+    if indices[j] == m-n+j { return advance(indices,j-1) }
+    let start = indices[j]+1
+    indices[0..j] + list(start..start+(n-j))
+  }
+  rtCapped(rtChoose(m,n), || {
+    let mut indices = nil
+    return || {
+      indices = if indices == nil { list(0..n) } else { advance(indices,n-1) }
+      return [map(|i| xs[i],indices)]
+    }
+  })
+}
+let range = |a, b, step| {
+  rtRequire(step != 0 && ((b >= a && step > 0) || (b <= a && step < 0)),"Domain")
+  rtCapped(rtDistance(a,b,step), || {
+    let mut x = nil
+    return || {
+      x = if x == nil { a } else { x + step }
+      return [x]
+    }
+  })
+}
+
+let abs = |x| if x < 0 { -x } else { x }
+let signum = |x| if x < 0 { -1 } else { if x > 0 { 1 } else { 0 } }
+let vec_add = |a, b| {
+  rtRequire(rtLength(a) == rtLength(b),"Domain")
+  map(|[x,y]| { number(x); number(y); x+y },zip(a,b))
+}
+
+// Keep the sign bit separate so no ordinary addition or doubling overflows.
+let bit_and = |a, b| {
+  let low = |x,y,n,place,out| {
+    if n == 0 { return out }
+    let part = (x % 2) * (y % 2) * place
+    if n == 1 { return out + part }
+    low(x / 2,y / 2,n-1,place * 2,out + part)
+  }
+  let high = if a < 0 && b < 0 { (-9223372036854775807 - 1) } else { 0 }
+  low(a,b,63,1,high)
+}
+let bit_not = |a| -1 - a
+let bit_or = |a, b| bit_not(bit_and(bit_not(a),bit_not(b)))
+let bit_xor = |a, b| bit_and(bit_or(a,b),bit_not(bit_and(a,b)))
+let bit_shift_left = |a, n| {
+  rtRequire(n >= 0 && n < 64,"Domain")
+  let half = 4611686018427387904
+  fold(a, |x,_| {
+    let low = (x % half) * 2
+    if ((x / half) % 2 == 1) { (-9223372036854775807 - 1) + low } else { low }
+  },0..n)
+}
+let bit_shift_right = |a, n| {
+  rtRequire(n >= 0 && n < 64,"Domain")
+  fold(a, |x,_| x / 2,0..n)
+}
+
+let replace = |old, new, s| {
+  let fields = split(old,s)
+  if old == "" { join(new,["",..fields,""]) } else { join(new,fields) }
+}
+let lines = |s| {
+  let fields = split("\n",replace("\r\n","\n",s))
+  if fields[-1] == "" { fields[0..-1] } else { fields }
+}
+// The unused branch never resolves the unavailable Embedded regex binding.
+let ints = |s| {
+  if !rtEmbedded { return filter_map(int,regex_match_all("-?[0-9]+",s)) }
+  let mut sign = ""
+  let mut digits = ""
+  let mut out = []
+  visit(rtOpen(s + " "), |p| {
+    let ch = p[0]
+    if ch >= "0" && ch <= "9" {
+      digits = digits + ch
+    } else {
+      if digits != "" {
+        let value = int(sign + digits)
+        if value != nil { out = out + [value] }
+      }
+      digits = ""
+      sign = if ch == "-" { "-" } else { "" }
+    }
+  })
+  out
+}

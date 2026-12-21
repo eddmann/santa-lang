@@ -33,8 +33,8 @@ nav a {text-decoration:none}
 @media print {
  body {padding:0;max-width:none;font:10.4pt/1.43 'DejaVu Sans',sans-serif}
  h1 {font-size:25pt} h2 {font-size:17pt;margin-top:1.2em} h3 {font-size:13pt}
- h4 {font-size:11pt} pre {font-size:9pt} nav {grid-template-columns:1fr 1fr}
- h2#s9, h2#s10, h2#examples {break-before:page}
+ h4 {font-size:11pt} pre {font-size:9pt} nav {break-before:page; break-inside:avoid; grid-template-columns:1fr 1fr}
+ h2#s10, h2#examples {break-before:page}
  pre:not(:has(.language-ebnf)) {break-inside:avoid}
 }
 """
@@ -73,7 +73,7 @@ def render(markdown):
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        "<title>santa-lang 2.0 · Release candidate 1</title>"
+        "<title>santa-lang 2.0 · Release candidate 1 · Revised</title>"
         f"<style>{CSS}</style><body>{body}</body></html>"
     )
 
@@ -95,20 +95,35 @@ def export():
             print_background=True,
             display_header_footer=True,
             header_template="<span></span>",
-            footer_template='<div style="font:9px sans-serif;margin:auto;color:#31544c">santa-lang 2.0 &nbsp;·&nbsp; Release candidate 1 &nbsp; / &nbsp; <span class="pageNumber"></span></div>',
+            footer_template='<div style="font:9px sans-serif;margin:auto;color:#31544c">santa-lang 2.0 &nbsp;·&nbsp; Release candidate 1 · Revised &nbsp; / &nbsp; <span class="pageNumber"></span></div>',
         )
         browser.close()
     paths = [ROOT / "Makefile", ROOT / "docs/lang.txt"]
-    for name in ["conformance", "spec"]:
+    for name in ["conformance", "spec", "stdlib"]:
         paths += [
             p
             for p in (ROOT / name).rglob("*")
             if p.is_file()
             and OUT not in p.parents
             and "__pycache__" not in p.parts
-            and p.suffix in {".txt", ".py", ".jsonl", ".md", ".ebnf"}
+            and p.suffix in {".txt", ".py", ".jsonl", ".md", ".ebnf", ".santa", ".json"}
         ]
     with ZipFile(OUT / "santa-lang-2.0-rc1.zip", "w", ZIP_DEFLATED) as archive:
+        archive.writestr(
+            "README.md",
+            """# santa-lang 2.0 · Revised RC1
+
+Start with the [implementer guide](spec/README.md). The [standalone specification](docs/lang.txt) is authoritative. The HTML and PDF editions add an index and library examples.
+
+- [Grammar](spec/grammar.ebnf) and [decisions](spec/decisions.md)
+- [Reference standard library](stdlib/README.md) and [source](stdlib/standard.santa)
+- [Conformance instructions](conformance/README.md)
+
+From this directory, run `python3 conformance/run.py --check` and `python3 -m unittest discover -s conformance` with Python 3.10 or later. To generate the Core fixtures without an engine, run `python3 conformance/run.py --profile core --dump > core.jsonl`. To test an implementation, run `python3 conformance/run.py --profile core -- /path/to/adapter`.
+
+This distribution contains the specification, shared library source and test tools. Supply your own interpreter or compiler.
+""",
+        )
         for path in sorted(paths):
             archive.write(path, path.relative_to(ROOT))
         for ext in ("md", "html", "pdf", "txt"):

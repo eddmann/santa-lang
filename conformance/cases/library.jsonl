@@ -20,7 +20,7 @@
 {"id": "library.update_d", "source": "update_d(\"x\",2,_ * 3,#{})[\"x\"]", "expect": {"value": "6"}}
 {"id": "library.map", "source": "map(|v,i| [i,v],\"ab\")", "expect": {"value": "[[0, \"a\"], [1, \"b\"]]"}}
 {"id": "library.filter", "source": "filter(|v,k| k == 1,#{1:0,2:1}) == #{1:0}", "expect": {"value": "true"}}
-{"id": "library.filter_map", "source": "filter_map(_ - 1, #{1:1,2:2}) == #{2:1}", "expect": {"value": "true"}}
+{"id": "library.filter_map", "source": "filter_map(_ - 1, #{1:1,2:2}) == #{1:0,2:1}", "expect": {"value": "true"}}
 {"id": "library.flat_map", "source": "flat_map(id,[[[1]],[]])", "expect": {"value": "[[1]]"}}
 {"id": "library.each", "source": "let mut n = 0; each(|x| { n = n + x },1..=3); n", "expect": {"value": "6"}}
 {"id": "library.reduce", "source": "reduce(-,[10,3,2])", "expect": {"value": "5"}}
@@ -28,7 +28,7 @@
 {"id": "library.fold_s", "source": "fold_s([7], |a,x| [x], [1,2])", "expect": {"value": "2"}}
 {"id": "library.scan", "source": "scan(1,*,[2,3])", "expect": {"value": "[1, 2, 6]"}}
 {"id": "library.find", "source": "find(_ == 0,[0,1])", "expect": {"value": "0"}}
-{"id": "library.find_map", "source": "find_map(_ * 2, [0,3])", "expect": {"value": "6"}}
+{"id": "library.find_map", "source": "find_map(_ * 2, [0,3])", "expect": {"value": "0"}}
 {"id": "library.count", "source": "count(id,\"ab\")", "expect": {"value": "2"}}
 {"id": "library.any?", "source": "any?(_ == 3,1..)", "expect": {"value": "true"}}
 {"id": "library.all?", "source": "all?(_ < 3,1..4)", "expect": {"value": "false"}}
@@ -45,7 +45,7 @@
 {"id": "library.chunk", "source": "chunk(3,[])", "expect": {"value": "[]"}}
 {"id": "library.union", "source": "union([[1,2],2..4]) == {1,2,3}", "expect": {"value": "true"}}
 {"id": "library.intersection", "source": "intersection([[1,2],2..4]) == {2}", "expect": {"value": "true"}}
-{"id": "library.zip", "source": "zip(\"ab\",1.., [false])", "expect": {"value": "[[\"a\", 1, false]]"}}
+{"id": "library.zip", "source": "list(zip(\"ab\",1.., [false]))", "expect": {"value": "[[\"a\", 1, false]]"}}
 {"id": "library.repeat", "source": "take(2,repeat(nil))", "expect": {"value": "[nil, nil]"}}
 {"id": "library.cycle", "source": "list(cycle([]))", "expect": {"value": "[]"}}
 {"id": "library.iterate", "source": "take(4,iterate(_ + 2,1))", "expect": {"value": "[1, 3, 5, 7]"}}
@@ -69,3 +69,5 @@
 {"id": "library.md5", "source": "md5(\"\")", "expect": {"value": "\"d41d8cd98f00b204e9800998ecf8427e\""}}
 {"id": "library.regex_match", "source": "regex_match(\"(a*)(b)\",\"b\")", "expect": {"value": "[\"\", \"b\"]"}, "embedded": {"error": "Unsupported"}}
 {"id": "library.regex_match_all", "source": "regex_match_all(\"(a+)\", \"aa ba\")", "expect": {"value": "[\"aa\", \"a\"]"}, "embedded": {"error": "Unsupported"}}
+{"id": "library.by", "source": "list(by(2,10..1))", "expect": {"value": "[10, 8, 6, 4, 2]"}}
+{"id": "library.unfold", "source": "take(6,unfold([0,1], |[a,b]| [a,[b,a+b]]))", "expect": {"value": "[0, 1, 1, 2, 3, 5]"}}
