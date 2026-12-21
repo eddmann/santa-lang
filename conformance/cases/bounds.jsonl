@@ -5,7 +5,7 @@
 {"id": "bounds.4", "source": "sum(1..)", "expect": {"error": "Unbounded"}}
 {"id": "bounds.5", "source": "last(1..)", "expect": {"error": "Unbounded"}}
 {"id": "bounds.6", "source": "get(-1,1..)", "expect": {"error": "Unbounded"}}
-{"id": "bounds.7", "source": "scan(0,+,1..)", "expect": {"error": "Unbounded"}}
+{"id": "bounds.7", "source": "scan(0,+,1..)", "expect": {"value": "<LazySequence>"}}
 {"id": "bounds.8", "source": "reverse(1..)", "expect": {"error": "Unbounded"}}
 {"id": "bounds.9", "source": "[..1..]", "expect": {"error": "Unbounded"}}
 {"id": "bounds.10", "source": "list(filter_map(id,1..))", "expect": {"error": "Unbounded"}}

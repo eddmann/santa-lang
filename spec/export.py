@@ -29,13 +29,20 @@ pre code {color:#173a39}
 a {color:#0a655f; text-underline-offset:.18em}
 nav {display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));font-size:.9em}
 nav a {text-decoration:none}
+.directory {padding:1rem 0;border-top:1px solid #93b7ad;line-height:1.9}
+.directory a {white-space:nowrap;font: .85em monospace}
+h2,h3,h4 {scroll-margin:1rem}
+@media(max-width:550px){body{padding:1rem}nav{grid-template-columns:1fr}}
 @page {size:A4;margin:18mm 17mm 20mm}
 @media print {
  body {padding:0;max-width:none;font:10.4pt/1.43 'DejaVu Sans',sans-serif}
  h1 {font-size:25pt} h2 {font-size:17pt;margin-top:1.2em} h3 {font-size:13pt}
- h4 {font-size:11pt} pre {font-size:9pt} nav {break-before:page; break-inside:avoid; grid-template-columns:1fr 1fr}
- h2#s10, h2#examples {break-before:page}
+ h4 {font-size:11pt} pre {font-size:9pt} nav {break-inside:avoid; grid-template-columns:1fr 1fr}
+ h2#s10, h2#examples, h2#source {break-before:page}
  pre:not(:has(.language-ebnf)) {break-inside:avoid}
+ #examples ~ pre {padding:.48em;margin:.48em 0}
+ #source ~ pre {break-inside:auto;padding:1em}
+ nav {margin-top:2em;border-top:1px solid #93b7ad;padding-top:1em}
 }
 """
 
@@ -56,24 +63,37 @@ def render(markdown):
     parser = MarkdownIt("commonmark", {"html": False})
     tokens = parser.parse(markdown)
     toc = []
+    functions = {}
     for i, token in enumerate(tokens):
         if token.type != "heading_open":
             continue
         label = tokens[i + 1].content
         if token.tag == "h2":
-            key = "s" + label.split(".")[0] if label[0].isdigit() else "examples"
+            if label[0].isdigit():
+                key = "s" + label.split(".")[0]
+            else:
+                key = "source" if label == "Reference source" else "examples"
             toc.append(f'<a href="#{key}">{html.escape(label)}</a>')
         elif token.tag == "h4":
-            key = "fn-" + label[1:].split("(")[0].replace("?", "-predicate")
+            name = label[1:].split("(")[0]
+            key = "fn-" + name.replace("?", "-predicate")
+            functions[name] = f'<a href="#{key}">{html.escape(name)}</a>'
         else:
             continue
         token.attrSet("id", key)
     body = parser.renderer.render(tokens, parser.options, {})
     body = body.replace('<h2 id="s1">', "<nav>" + "".join(toc) + '</nav><h2 id="s1">')
+    directory = " · ".join(functions[n] for n in sorted(functions))
+    body = body.replace(
+        '<h2 id="s9">9. Standard library</h2>',
+        '<h2 id="s9">9. Standard library</h2><div class="directory">'
+        + directory
+        + "</div>",
+    )
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        "<title>santa-lang 2.0 · Release candidate 1 · Revised</title>"
+        "<title>santa-lang 2.0 · Release candidate 1 · rc1-revised.4</title>"
         f"<style>{CSS}</style><body>{body}</body></html>"
     )
 
@@ -83,7 +103,14 @@ def export():
     text = (ROOT / "docs/lang.txt").read_text(encoding="utf-8")
     for ext in ("txt", "md"):
         (OUT / f"santa-lang-2.0-rc1.{ext}").write_text(text, encoding="utf-8")
-    document = render(text + "\n" + examples())
+    reference = (ROOT / "stdlib/standard.santa").read_text(encoding="utf-8")
+    appendix = (
+        "## Reference source\n\n"
+        "This informative listing is the complete standard.santa from this edition. "
+        "Section 8.3 lists the public services it uses. The numbered rules govern conformance.\n\n"
+        "```santa\n" + reference + "```\n"
+    )
+    document = render(text + "\n" + examples() + "\n\n" + appendix)
     (OUT / "santa-lang-2.0-rc1.html").write_text(document, encoding="utf-8")
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM"))
@@ -95,7 +122,7 @@ def export():
             print_background=True,
             display_header_footer=True,
             header_template="<span></span>",
-            footer_template='<div style="font:9px sans-serif;margin:auto;color:#31544c">santa-lang 2.0 &nbsp;·&nbsp; Release candidate 1 · Revised &nbsp; / &nbsp; <span class="pageNumber"></span></div>',
+            footer_template='<div style="font:9px sans-serif;margin:auto;color:#31544c">santa-lang 2.0 &nbsp;·&nbsp; Release candidate 1 · rc1-revised.4 &nbsp; / &nbsp; <span class="pageNumber"></span></div>',
         )
         browser.close()
     paths = [ROOT / "Makefile", ROOT / "docs/lang.txt"]
@@ -112,9 +139,9 @@ def export():
     with ZipFile(OUT / "santa-lang-2.0-rc1.zip", "w", ZIP_DEFLATED) as archive:
         archive.writestr(
             "README.md",
-            """# santa-lang 2.0 · Revised RC1
+            """# santa-lang 2.0 · RC1 · rc1-revised.4
 
-Start with the [implementer guide](spec/README.md). The [standalone specification](docs/lang.txt) is authoritative. The HTML and PDF editions add an index and library examples.
+Start with the [implementer guide](spec/README.md). The [standalone specification](docs/lang.txt) is authoritative. The HTML and PDF editions add an index, executable examples and the full Santa library listing.
 
 - [Grammar](spec/grammar.ebnf) and [decisions](spec/decisions.md)
 - [Reference standard library](stdlib/README.md) and [source](stdlib/standard.santa)

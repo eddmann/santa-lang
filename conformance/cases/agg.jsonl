@@ -1,7 +1,7 @@
 {"id": "agg.reduce", "source": "reduce(|a,b| a+b, [])", "expect": {"error": "Empty"}}
 {"id": "agg.fold", "source": "fold(7, |a,b| a+b, [])", "expect": {"value": "7"}}
 {"id": "agg.scan", "source": "scan(0, |a,b| a+b, [1,2])", "expect": {"value": "[0, 1, 3]"}}
-{"id": "agg.state", "source": "fold_s([0,1], |[a,b],_| [b,a+b], 1..10)", "expect": {"value": "34"}}
+{"id": "agg.state", "source": "first(fold([0,1], |[a,b],_| [b,a+b], 1..10))", "expect": {"value": "34"}}
 {"id": "agg.break", "source": "fold(0, |a,b| if b == 3 { break 42 } else { a + b }, 1..6)", "expect": {"value": "42"}}
 {"id": "agg.each", "source": "each(|x| x + 1, [1,2])", "expect": {"value": "nil"}}
 {"id": "agg.sum", "source": "sum([])", "expect": {"value": "0"}}

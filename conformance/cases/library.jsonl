@@ -17,15 +17,13 @@
 {"id": "library.push", "source": "size(push(1,{1}))", "expect": {"value": "1"}}
 {"id": "library.assoc", "source": "assoc(-1,0,[1,2])", "expect": {"value": "[1, 0]"}}
 {"id": "library.update", "source": "update(0,id,[])", "expect": {"value": "[nil]"}}
-{"id": "library.update_d", "source": "update_d(\"x\",2,_ * 3,#{})[\"x\"]", "expect": {"value": "6"}}
-{"id": "library.map", "source": "map(|v,i| [i,v],\"ab\")", "expect": {"value": "[[0, \"a\"], [1, \"b\"]]"}}
-{"id": "library.filter", "source": "filter(|v,k| k == 1,#{1:0,2:1}) == #{1:0}", "expect": {"value": "true"}}
+{"id": "library.map", "source": "map(upper, \"ab\")", "expect": {"value": "[\"A\", \"B\"]"}}
+{"id": "library.filter", "source": "filter(_ == 0,#{1:0,2:1}) == #{1:0}", "expect": {"value": "true"}}
 {"id": "library.filter_map", "source": "filter_map(_ - 1, #{1:1,2:2}) == #{1:0,2:1}", "expect": {"value": "true"}}
 {"id": "library.flat_map", "source": "flat_map(id,[[[1]],[]])", "expect": {"value": "[[1]]"}}
 {"id": "library.each", "source": "let mut n = 0; each(|x| { n = n + x },1..=3); n", "expect": {"value": "6"}}
 {"id": "library.reduce", "source": "reduce(-,[10,3,2])", "expect": {"value": "5"}}
-{"id": "library.fold", "source": "fold(1, |a,v,k| a + v + k, #{2:3})", "expect": {"value": "6"}}
-{"id": "library.fold_s", "source": "fold_s([7], |a,x| [x], [1,2])", "expect": {"value": "2"}}
+{"id": "library.fold", "source": "fold(1, |a,[k,v]| a + v + k, seq(#{2:3}))", "expect": {"value": "6"}}
 {"id": "library.scan", "source": "scan(1,*,[2,3])", "expect": {"value": "[1, 2, 6]"}}
 {"id": "library.find", "source": "find(_ == 0,[0,1])", "expect": {"value": "0"}}
 {"id": "library.find_map", "source": "find_map(_ * 2, [0,3])", "expect": {"value": "0"}}
@@ -58,7 +56,7 @@
 {"id": "library.bit_or", "source": "bit_or(1,4)", "expect": {"value": "5"}}
 {"id": "library.bit_xor", "source": "bit_xor(5,5)", "expect": {"value": "0"}}
 {"id": "library.bit_not", "source": "bit_not(0)", "expect": {"value": "-1"}}
-{"id": "library.bit_shift_left", "source": "bit_shift_left(1,63)", "expect": {"value": "-9223372036854775808"}}
+{"id": "library.bit_shift_left", "source": "bit_shift_left(1,63)", "expect": {"value": "9223372036854775808"}}
 {"id": "library.bit_shift_right", "source": "bit_shift_right(-3,1)", "expect": {"value": "-2"}}
 {"id": "library.lines", "source": "lines(\"\\n\\n\")", "expect": {"value": "[\"\", \"\"]"}}
 {"id": "library.split", "source": "split(\"a\",\"aa\")", "expect": {"value": "[\"\", \"\", \"\"]"}}
@@ -71,3 +69,11 @@
 {"id": "library.regex_match_all", "source": "regex_match_all(\"(a+)\", \"aa ba\")", "expect": {"value": "[\"aa\", \"a\"]"}}
 {"id": "library.by", "source": "list(by(2,10..1))", "expect": {"value": "[10, 8, 6, 4, 2]"}}
 {"id": "library.unfold", "source": "take(6,unfold([0,1], |[a,b]| [a,[b,a+b]]))", "expect": {"value": "[0, 1, 1, 2, 3, 5]"}}
+{"id": "library.uncons", "source": "uncons([nil, 1])", "expect": {"value": "[nil, [1]]"}}
+{"id": "library.bound", "source": "bound(filter(_ > 2, 1..=5))", "expect": {"value": "5"}}
+{"id": "library.breakable", "source": "breakable(|| { break 99 })", "expect": {"value": "99"}}
+{"id": "library.require", "source": "require(true, \"Domain\")", "expect": {"value": "nil"}}
+{"id": "library.into", "source": "into([0], 1..=3)", "expect": {"value": "[0, 1, 2, 3]"}}
+{"id": "library.lazy?", "source": "lazy?(map(id, 3..))", "expect": {"value": "true"}}
+{"id": "library.transform", "source": "transform(|x| if x > 1 { [nil] }, [1,2])", "expect": {"value": "[nil]"}}
+{"id": "library.seq", "source": "seq([3,4,5]) |> map(_ * 2) |> take(2)", "expect": {"value": "[6, 8]"}}

@@ -6,9 +6,9 @@ A functional, C-like programming language designed for solving [Advent of Code](
 
 ## santa-lang 2.0
 
-**Do a lot with a little.** Functions, partial application and composition let small pieces express a complete puzzle solution. The [shared standard library](stdlib/README.md) defines 64 operations in Santa and uses nine runtime services.
+**Do a lot with a little.** Functions, partial application and composition let small pieces express a complete puzzle solution. The [shared standard library](stdlib/README.md) defines 65 operations in ordinary Santa using 14 public services. RC1 includes exact integers, type patterns, explicit lazy views with `seq` and destructuring across Lists, ranges and streams.
 
-The [revised 2.0 release candidate 1](docs/lang.txt) defines the language, standard library, puzzle runner and CLI. Start with the [implementer guide](spec/README.md), [grammar](spec/grammar.ebnf), [decision record](spec/decisions.md) or [conformance suite](conformance/README.md).
+The [2.0 release candidate 1 · rc1-revised.4](docs/lang.txt) defines the language, standard library, puzzle runner and CLI. Start with the [implementer guide](spec/README.md), [grammar](spec/grammar.ebnf), [decision record](spec/decisions.md) or [conformance suite](conformance/README.md).
 
 Run `make check-spec` with Python 3.10 or later. Run `make conformance SANTA=/path/to/santa` against a 2.0 CLI. The [1.0 specification](spec/1.0/lang.txt) remains available for existing releases.
 

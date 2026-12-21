@@ -17,7 +17,6 @@
 {"id": "invalid.push", "source": "push(nil, nil)", "expect": {"error": "Type"}}
 {"id": "invalid.assoc", "source": "assoc(\"x\", 1, [])", "expect": {"error": "Type"}}
 {"id": "invalid.update", "source": "update(nil, nil, nil)", "expect": {"error": "Type"}}
-{"id": "invalid.update_d", "source": "update_d(0, 0, 1, [])", "expect": {"error": "Type"}}
 {"id": "invalid.map", "source": "map(1, [])", "expect": {"error": "Type"}}
 {"id": "invalid.filter", "source": "filter(nil, nil)", "expect": {"error": "Type"}}
 {"id": "invalid.filter_map", "source": "filter_map(nil, nil)", "expect": {"error": "Type"}}
@@ -25,7 +24,6 @@
 {"id": "invalid.each", "source": "each(nil, [])", "expect": {"error": "Type"}}
 {"id": "invalid.reduce", "source": "reduce(+, [])", "expect": {"error": "Empty"}}
 {"id": "invalid.fold", "source": "fold(nil, nil, nil)", "expect": {"error": "Type"}}
-{"id": "invalid.fold_s", "source": "fold_s(nil, nil, nil)", "expect": {"error": "Type"}}
 {"id": "invalid.scan", "source": "scan(nil, nil, nil)", "expect": {"error": "Type"}}
 {"id": "invalid.find", "source": "find(nil, nil)", "expect": {"error": "Type"}}
 {"id": "invalid.find_map", "source": "find_map(nil, nil)", "expect": {"error": "Type"}}
@@ -71,3 +69,11 @@
 {"id": "invalid.regex_match_all", "source": "regex_match_all(\"[\", \"\")", "expect": {"error": "Regex"}}
 {"id": "invalid.by", "source": "by(0,[])", "expect": {"error": "Domain"}}
 {"id": "invalid.unfold", "source": "unfold(0,nil)", "expect": {"error": "Type"}}
+{"id": "invalid.require", "source": "require(false, \"Domain\")", "expect": {"error": "Domain"}}
+{"id": "invalid.breakable", "source": "breakable(42)", "expect": {"error": "Type"}}
+{"id": "invalid.uncons", "source": "uncons(nil)", "expect": {"error": "Type"}}
+{"id": "invalid.bound", "source": "bound(true)", "expect": {"error": "Type"}}
+{"id": "invalid.seq", "source": "seq(42)", "expect": {"error": "Type"}}
+{"id": "invalid.lazy?", "source": "lazy?(1,2)", "expect": {"error": "Arity"}}
+{"id": "invalid.into", "source": "into(42, [])", "expect": {"error": "Type"}}
+{"id": "invalid.transform", "source": "transform(id, [1])", "expect": {"error": "Pattern"}}

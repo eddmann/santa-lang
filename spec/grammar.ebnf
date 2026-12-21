@@ -33,12 +33,12 @@ Arm         = Pattern [ "if" Expr ] Block .
 Lambda      = ( "||" | "|" [ Params ] "|" ) Suite .
 Params      = Param { "," Param } [ "," ] .
 Param       = Bind | Rest .
-Bind        = Name | "_" | "[" [ BindItems ] "]" | "#{" [ Fields ] "}" .
+Bind        = Name "(" Bind ")" | Name | "_" | "[" [ BindItems ] "]" | "#{" [ Fields ] "}" .
 Fields      = Field { "," Field } [ "," ] .
 Field       = Name [ ":" Bind ] | String ":" Bind | Rest .
 BindItems   = Param { "," Param } [ "," ] .
 Rest        = ".." ( Name | "_" ) .
-Pattern     = Name | "_" | String | "true" | "false" | "nil"
+Pattern     = Name "(" Pattern ")" | Name | "_" | String | "true" | "false" | "nil"
             | [ "-" ] Decimal | Signed [ ".." [ Signed ] | "..=" Signed ]
             | "[" [ Patterns ] "]" | "#{" [ Tests ] "}" .
 Tests       = Test { "," Test } [ "," ] .

@@ -1,6 +1,5 @@
 {"id": "reject.lex", "source": "\"abc", "expect": {"error": "Syntax"}}
 {"id": "reject.escape", "source": "\"\\q\"", "expect": {"error": "Syntax"}}
-{"id": "reject.literal", "source": "9223372036854775808", "expect": {"error": "Numeric"}}
 {"id": "reject.number", "source": "1__2", "expect": {"error": "Syntax"}}
 {"id": "reject.decimal", "source": "1.", "expect": {"error": "Syntax"}}
 {"id": "reject.keyword", "source": "let if = 1", "expect": {"error": "Syntax"}}
@@ -17,9 +16,9 @@
 {"id": "reject.call", "source": "3()", "expect": {"error": "Type"}}
 {"id": "reject.hash", "source": "size({1..4})", "expect": {"error": "Hash"}}
 {"id": "reject.builtin", "source": "id(1,2)", "expect": {"error": "Arity"}}
-{"id": "reject.callback", "source": "map(|a,b,c| c,[1])", "expect": {"error": "Arity"}}
+{"id": "reject.callback", "source": "map(|a,b,c| c,[1])", "expect": {"value": "[<Function>]"}}
 {"id": "reject.decimalmod", "source": "2.0 % 1", "expect": {"error": "Type"}}
-{"id": "reject.badshift", "source": "bit_shift_left(1,64)", "expect": {"error": "Domain"}}
+{"id": "reject.badshift", "source": "bit_shift_left(1,-1)", "expect": {"error": "Domain"}}
 {"id": "reject.right", "source": "bit_shift_right(1,-1)", "expect": {"error": "Domain"}}
 {"id": "reject.badint", "source": "int([])", "expect": {"error": "Type"}}
 {"id": "reject.index", "source": "assoc(-2,0,[1])", "expect": {"error": "Domain"}}
@@ -29,8 +28,10 @@
 {"id": "reject.repeat", "source": "\"x\" * -1", "expect": {"error": "Domain"}}
 {"id": "reject.combo", "source": "combinations(-1,[1])", "expect": {"error": "Domain"}}
 {"id": "reject.dict", "source": "dict([[1]])", "expect": {"error": "Pattern"}}
-{"id": "reject.fold_s", "source": "fold_s([],id,[])", "expect": {"error": "Empty"}}
 {"id": "reject.flat", "source": "flat_map(id,[1])", "expect": {"error": "Type"}}
 {"id": "reject.sort", "source": "sort(|a,b| \"yes\",[1,2])", "expect": {"error": "Type"}}
 {"id": "reject.type", "source": "map(2,[])", "expect": {"error": "Type"}}
 {"id": "reject.regex", "source": "regex_match(\"(a)\\\\1\",\"aa\")", "expect": {"error": "Regex"}}
+{"id": "reject.literal", "source": "1e99", "expect": {"error": "Syntax"}}
+{"id": "reject.fold_s", "source": "fold_s([],id,[])", "expect": {"error": "Name"}}
+{"id": "reject.update_d", "source": "update_d(0,1,id,[])", "expect": {"error": "Name"}}

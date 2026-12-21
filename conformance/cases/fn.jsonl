@@ -10,7 +10,7 @@
 {"id": "fn.lambda", "source": "[1,2,3] |> fold(0) |a,b| a + b", "expect": {"value": "6"}}
 {"id": "fn.rest", "source": "let f = |x,..more| x + sum(more);\nf(1,2,3)", "expect": {"value": "6"}}
 {"id": "fn.spread", "source": "let f = |a,b| a+b;\nf(..[1,2])", "expect": {"value": "3"}}
-{"id": "fn.index", "source": "map(|v,i| v + i, [5,5]) == [5,6]", "expect": {"value": "true"}}
-{"id": "fn.dict", "source": "map(|v,k| v - k, #{2: 8})[2]", "expect": {"value": "6"}}
+{"id": "fn.index", "source": "list(map(|[i,v]| v + i, zip(0.., [5,5]))) == [5,6]", "expect": {"value": "true"}}
+{"id": "fn.dict", "source": "map(|[k,v]| v - k, list(#{2:8}))[0]", "expect": {"value": "6"}}
 {"id": "fn.memo", "source": "let mut x = 0; let f = memoize |n| { x = x + 1; n }; f(1); f(1);\nx", "expect": {"value": "1"}}
 {"id": "fn.tail", "source": "let f = |n| if n == 0 { 42 } else { f(n - 1) };\nf(20000)", "expect": {"value": "42"}}

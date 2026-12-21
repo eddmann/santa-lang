@@ -1,16 +1,54 @@
-{"id": "runtime.private", "source": "rtOpen([])", "expect": {"error": "Name"}}
-{"id": "runtime.shadow", "source": "let map = nil; let int = nil; let filter_map = nil; let rtOpen = nil; ints(\"x=4 y=-6\")", "expect": {"value": "[4, -6]"}}
+{"id": "runtime.shadow", "source": "let map = nil; let int = nil; let uncons = nil; let require = nil; ints(\"x=4 y=-6\")", "expect": {"value": "[4, -6]"}}
 {"id": "runtime.identities", "source": "[by == by, unfold == unfold, by(2) == by(2), (<) == (<)]", "expect": {"value": "[true, true, false, true]"}}
 {"id": "runtime.nilitem", "source": "let s = unfold(0,|i| if i < 2 { [nil,i+1] }); take(3,s)", "expect": {"value": "[nil, nil]"}}
 {"id": "runtime.interleave", "source": "let s = unfold(0,|i| [i,i+1]); take(2,zip(s,s))", "expect": {"value": "[[0, 0], [1, 1]]"}}
 {"id": "runtime.bound", "source": "let mut n=0; let x = unfold(0,|i| {n=n+1; [i,i+1]}); let z=zip(x,[3]); [n,list(z),n]", "expect": {"value": "[0, [[0, 3]], 1]"}}
-{"id": "runtime.dropped", "source": "let mut n=0; let s=skip(3,map(|x| {n=n+1; x},1..3)); [n,first(s),n]", "expect": {"value": "[0, nil, 2]"}}
+{"id": "runtime.dropped", "source": "let mut n=0; let s=skip(3,map(|x| {n=n+1; x},1..3)); [n,first(s),n]", "expect": {"value": "[0, nil, 0]"}}
 {"id": "runtime.nonbreakable", "source": "fold(0,|a,x| take(1,map(|y| {break 8},1..)),[1])", "expect": {"value": "8"}}
-{"id": "runtime.breakstate", "source": "fold_s([0],|a,x| {break [42]},[1])", "expect": {"value": "[42]"}}
-{"id": "runtime.callback", "source": "take(1,map(|x,i| i,1..))", "expect": {"error": "Arity"}}
+{"id": "runtime.breakstate", "source": "fold([0],|a,x| {break [42]},[1])", "expect": {"value": "[42]"}}
+{"id": "runtime.callback", "source": "take(1,map(|x,i| i,1..))[0](99)", "expect": {"value": "99"}}
 {"id": "runtime.delayed", "source": "let f=by(0); type(f)", "expect": {"value": "\"Function\""}}
 {"id": "runtime.saturation", "source": "let f=by(0); f(nil)", "expect": {"error": "Type"}}
 {"id": "runtime.wide", "source": "take(2,range(-9223372036854775808,9223372036854775807,9223372036854775807))", "expect": {"value": "[-9223372036854775808, -1]"}}
 {"id": "runtime.singleton", "source": "list(range(9223372036854775807,9223372036854775807,-1))", "expect": {"value": "[9223372036854775807]"}}
 {"id": "runtime.presence", "source": "[0??3,map(_??9,[nil,false])]", "expect": {"value": "[0, [9, false]]"}}
 {"id": "runtime.nested", "source": "let a = |x| if x == 0 { 7 } else { nil ?? b(x-1) }; let b = |x| x |> a; a(20000)", "expect": {"value": "7"}}
+{"id": "runtime.public", "source": "[type(bound), type(require), type(uncons), type(breakable), type(unfold)]", "expect": {"value": "[\"Function\", \"Function\", \"Function\", \"Function\", \"Function\"]"}}
+{"id": "runtime.requirecode", "source": "require(true, \"Syntax\")", "expect": {"error": "Domain"}}
+{"id": "runtime.requirebool", "source": "require(1, \"Domain\")", "expect": {"error": "Type"}}
+{"id": "runtime.handler", "source": "breakable(|| [breakable(|| {break 3}), 4])", "expect": {"value": "[3, 4]"}}
+{"id": "runtime.cannotcatch", "source": "breakable(|| require(false,\"Empty\"))", "expect": {"error": "Empty"}}
+{"id": "runtime.caparity", "source": "unfold(0,id,1,2)", "expect": {"error": "Arity"}}
+{"id": "runtime.captype", "source": "unfold(0,id,false)", "expect": {"error": "Type"}}
+{"id": "runtime.caphole", "source": "let make=unfold(0,|i| [i,i+1],_); list(make(2))", "expect": {"value": "[0, 1]"}}
+{"id": "runtime.stepArity", "source": "first(unfold(0,|| nil))", "expect": {"error": "Arity"}}
+{"id": "runtime.demand", "source": "let xs = unfold(0, |i| [i,i+1], 4); [bound(xs), bound(uncons(xs)[1])]", "expect": {"value": "[4, 3]"}}
+{"id": "runtime.nilcap", "source": "bound(unfold(0,id,nil))", "expect": {"value": "nil"}}
+{"id": "runtime.spread", "source": "[..#{\"b\":1,\"a\":2}]", "expect": {"value": "[[\"b\", 1], [\"a\", 2]]"}}
+{"id": "runtime.custom", "source": "let odds = transform(|i| if i%2 == 1 { [i] }); odds(1..) |> take(3)", "expect": {"value": "[1, 3, 5]"}}
+{"id": "runtime.rows", "source": "seq([[[\"a\",1]], [[\"b\",2]]]) |> fold(#{},into)", "expect": {"value": "#{\"a\": 1, \"b\": 2}"}}
+{"id": "runtime.skipguard", "source": "skip(1,seq([1])) |> list", "expect": {"value": "[]"}}
+{"id": "runtime.lazybreak", "source": "breakable(|| take(3,scan(0,|a,x| {break x},1..)))", "expect": {"value": "1"}}
+{"id": "runtime.rest", "source": "let [x,..xs] = 1..; type(xs)", "expect": {"value": "\"UnboundedRange\""}}
+{"id": "runtime.capEmpty", "source": "let xs = seq([]); bound(xs)", "expect": {"value": "0"}}
+{"id": "runtime.closed", "source": "let x=seq([1]); [x==seq(x), x==x]", "expect": {"value": "[false, true]"}}
+{"id": "runtime.seqsum", "source": "sum(map(_ * 2, seq([1,2])))", "expect": {"value": "6"}}
+{"id": "runtime.nopair", "source": "first(unfold(0,|i| seq([0,1])))", "expect": {"error": "Pattern"}}
+{"id": "runtime.unbounded", "source": "let xs=unfold(1,|x| 1/0); sort(<,xs)", "expect": {"error": "Unbounded"}}
+{"id": "runtime.collect", "source": "1..=3 |> map(|x| [x,x]) |> fold([],into)", "expect": {"value": "[1, 1, 2, 2, 3, 3]"}}
+{"id": "runtime.chunkend", "source": "let mut n=0; let s=unfold(1,|x| {n=n+1; if x<2 { [x,x+1] }},3); [list(chunk(2,s)),n]", "expect": {"value": "[[[1]], 2]"}}
+{"id": "runtime.dictmap", "source": "map(_+1, #{\"a\":2})", "expect": {"value": "#{\"a\": 3}"}}
+{"id": "runtime.dictseq", "source": "list(seq(#{\"a\":2}))", "expect": {"value": "[[\"a\", 2]]"}}
+{"id": "runtime.private", "source": "let rtOpen=42; rtOpen", "expect": {"value": "42"}}
+{"id": "runtime.validentity", "source": "let s=seq([1]); values(s)==s", "expect": {"value": "true"}}
+{"id": "runtime.string", "source": "into(\"x\", [1,false])", "expect": {"value": "\"x1false\""}}
+{"id": "runtime.index", "source": "[1,2] |> seq |> rotate(1)", "expect": {"value": "[2, 1]"}}
+{"id": "runtime.forced", "source": "combinations(2,seq([1,2,3])) |> list", "expect": {"value": "[[1, 2], [1, 3], [2, 3]]"}}
+{"id": "runtime.cycle", "source": "cycle(seq([1,2])) |> take(3)", "expect": {"value": "[1, 2, 1]"}}
+{"id": "runtime.vec", "source": "vec_add(seq([1,2]),1..=2)", "expect": {"value": "[2, 4]"}}
+{"id": "runtime.range", "source": "type(1.. |> scan(0,+))", "expect": {"value": "\"LazySequence\""}}
+{"id": "runtime.boundfalse", "source": "bound(filter(|_| false,seq([1,2])))", "expect": {"value": "2"}}
+{"id": "runtime.shadowseq", "source": "let uncons=nil; let bound=nil; let unfold=nil; list(seq([1,2]))", "expect": {"value": "[1, 2]"}}
+{"id": "runtime.union", "source": "union(seq([1,2]),seq([2,3]))", "expect": {"value": "{1, 2, 3}"}}
+{"id": "runtime.boundNone", "source": "bound(1..)", "expect": {"value": "nil"}}
+{"id": "runtime.emptyreplace", "source": "replace(\"\",\"x\",\"\")", "expect": {"value": "\"x\""}}

@@ -2,7 +2,7 @@
 
 Language, standard library and execution specification
 
-Edition 2.0 · Release candidate 1 · Revised RC1 · Edd Mann's santa-lang
+Edition 2.0 · Release candidate 1 · rc1-revised.4 · Edd Mann's santa-lang
 
 **Do a lot with a little.** Santa is an expression-oriented language for solving problems, especially Advent of Code puzzles. A small set of rules lets a programmer build a vocabulary for the problem at hand.
 
@@ -26,13 +26,22 @@ One application rule makes `fold(1, *)` a function waiting for its input. Compos
 * **Design for solving problems.** Keep puzzle input, fixtures and independent solution parts easy to express. Isolate their host effects so the same language can run in a browser or terminal.
 * **One language, many implementations.** Judge programs by their specified observations. A bytecode VM, tree interpreter and native compiler share the same contracts.
 
+For example, a programmer can define a lazy view with the same three public operations used by the library.
+
+```text
+let seq = |xs| unfold(xs, uncons, bound(xs))
+let squares = [1, 2, 3, 4] |> seq |> map(|x| x * x)
+let [a, b, ..more] = squares
+[a, b, take(1, more)]   // [1, 4, [9]]
+```
+
 These principles guide evolution. The numbered rules below decide conformance.
 
 ## 1. Conformance
 
 This document defines the observable behaviour of a santa-lang program. A reader can implement it without consulting a reindeer. The normative parts are the rules, grammar, algorithms and library contracts. Examples, rationale, the decision record and tests are informative. If a test conflicts with a rule, correct the test. Within this document a specific rule overrides a general rule. The key words MUST, MUST NOT, SHOULD and MAY have the meanings of BCP 14 (RFC 2119 and RFC 8174) only in capitals. Indicative statements of behaviour are requirements too.
 
-* **Core** implements §§2–9 and §12, including all 73 named functions and the eleven operator functions. Its host supplies UTF-8 source and receives a value or a language error. The Core entry point accepts a script without sections.
+* **Core** implements §§2–9 and §12, including all 79 named functions and the eleven operator functions. Its host supplies UTF-8 source and receives a value or a language error. The Core entry point accepts a script without sections.
 * **Runner** adds §10 to Core. **CLI** adds §11 to Runner. Optional hosts can provide external bindings in an outer environment. They MUST document these and any additional section handlers. In standard mode extensions MUST NOT change standard behaviour.
 * A claim identifies the edition, profile, resource limits and extensions. It covers all valid inputs and all specified rejections. A finite test suite supplies evidence only. Timing, physical representation, diagnostic wording and explicitly unspecified orders may vary. Implementations MAY optimize when all required observations, including effects, demand, errors and termination, are preserved.
 
@@ -89,12 +98,12 @@ Arm         = Pattern [ "if" Expr ] Block .
 Lambda      = ( "||" | "|" [ Params ] "|" ) Suite .
 Params      = Param { "," Param } [ "," ] .
 Param       = Bind | Rest .
-Bind        = Name | "_" | "[" [ BindItems ] "]" | "#{" [ Fields ] "}" .
+Bind        = Name "(" Bind ")" | Name | "_" | "[" [ BindItems ] "]" | "#{" [ Fields ] "}" .
 Fields      = Field { "," Field } [ "," ] .
 Field       = Name [ ":" Bind ] | String ":" Bind | Rest .
 BindItems   = Param { "," Param } [ "," ] .
 Rest        = ".." ( Name | "_" ) .
-Pattern     = Name | "_" | String | "true" | "false" | "nil"
+Pattern     = Name "(" Pattern ")" | Name | "_" | String | "true" | "false" | "nil"
             | [ "-" ] Decimal | Signed [ ".." [ Signed ] | "..=" Signed ]
             | "[" [ Patterns ] "]" | "#{" [ Tests ] "}" .
 Tests       = Test { "," Test } [ "," ] .
@@ -115,6 +124,7 @@ In a Body, a physical line break separates items when the preceding item can end
 3. In operand position, `||` opens a lambda. Following an expression it denotes disjunction. Parenthesize a zero-parameter argument, as in `f(|| 1)`. A single bar following an expression begins a trailing lambda. For adjacent nested lambda delimiters separate the bars with whitespace to avoid a double-bar token. An operator in primary position is a function value. Prefer unary minus when an operand follows, except when the next parentheses form an empty or comma-separated argument list. Thus `-(x)` negates x, while `-(_,1)` and `(-)(x,y)` call subtraction. Prefer `if let` over an ordinary let condition. Associate else with the nearest eligible if.
 4. A trailing lambda immediately following a call's closing parenthesis appends one final argument to that call. Otherwise it constructs a call with one argument. An unbraced trailing lambda ends before the next pipeline at its own delimiter depth. Parentheses or a block enclose an internal pipeline. Other lambda expressions consume a whole expression.
 5. Each list pattern has at most one Rest. In Params, Rest occurs at most once and last. All bound names within one pattern or parameter list must be distinct, recursively. A dictionary pattern allows at most one Rest, last. Key spellings after String decoding must be distinct in that pattern. Repeated wildcards are allowed. Violations are `Syntax`. Section placement and attributes are validated in §10. Core alone rejects sections with `Section`.
+6. In a binding or matching pattern, Name followed by an opening parenthesis introduces a tag test. The name MUST be one of the twelve exact tag spellings in §4. Reject an unknown tag with `Syntax`, including in unreachable code. A bare Name binds normally even if it spells a tag. A tag introduces no binding of its own. Its argument is exactly one pattern of the surrounding mode. In expressions the same spelling remains an ordinary call.
 
 ## 4. Values and representation
 
@@ -122,9 +132,9 @@ The disjoint tags returned by `type` are Nil, Boolean, Integer, Decimal, String,
 
 ### 4.1 Numbers
 
-Integer is a signed two's-complement 64-bit value. Define Wrap(n) as ((n + 2^63) mod 2^64) − 2^63 using nonnegative mathematical mod. Compute each ordinary Integer operation exactly and raise `Numeric` if the result is outside [−2^63, 2^63−1]. Only bitwise operations use Wrap. Check the result of each operation before the next one, including unary negation. Integer literals must fit, allowing magnitude 2^63 only as the immediate operand of unary minus or a negative signed pattern. Violations are static `Numeric` errors. Counts and internal indices are mathematical integers. Returning an unrepresentable count is `Numeric`.
+Integer represents every mathematical integer. Literal conversion, arithmetic, counts, indices and range terms have arbitrary precision. There is no wraparound or machine-word limit. Bitwise operations use the infinite two’s-complement expansion with sign extension. Implementations may use a fixed-width fast path and must promote before loss of information. Actual storage exhaustion is governed by §12.
 
-Decimal is finite IEEE 754 binary64. Round source decimals from exact base ten, Integer conversions and each operation separately to nearest with ties to even. Preserve subnormals, collapse both zeros to positive zero and reject nonfinite results with `Numeric` (static for literals). No fused rounding across operators. Division by either kind of zero is `ZeroDivision` after type checks.
+Decimal is finite IEEE 754 binary64. Round source decimals from exact base ten, Integer conversions and each operation separately to nearest with ties to even. Preserve subnormals, collapse both zeros to positive zero and reject nonfinite results with `Numeric` (static for literals). No fused rounding across operators. Check a zero divisor after operand type checks and before converting an Integer to Decimal. Raise `ZeroDivision` for either kind of zero. Conversion to a nonfinite Decimal raises `Numeric` even when a later operation might reduce the magnitude.
 
 ### 4.2 Data
 
@@ -152,10 +162,12 @@ Double-quote Strings and escape quote, backslash and the five named control char
 
 Always evaluate operands left to right once, subject to short circuiting and §7. The following exhaustive rules apply both in expressions and to the eleven binary Operator values of §3. Unsupported operand combinations raise `Type`.
 
-* For numeric `+ - * /`, if either operand is Decimal, convert both to Decimal before the operation. Return Decimal even for a whole result. Otherwise use Integer arithmetic. Integer division gives the checked result floor(a/b). Integer-only `%` gives a − b × floor(a/b) using the exact mathematical quotient even when that quotient does not fit. The remainder of the minimum Integer divided by −1 is zero. Zero divisor raises `ZeroDivision`. Unary `-` negates a number in its type.
+* For numeric `+ - * /`, if either operand is Decimal, convert both to Decimal before the operation. Return Decimal even for a whole result. Otherwise use Integer arithmetic. Integer division gives floor(a/b). Integer-only `%` gives a − b × floor(a/b). A zero divisor raises `ZeroDivision`. Unary `-` negates a number in its type.
+
 * String plus any value appends Text of the right operand. List plus List concatenates. Set plus Set is union. Dictionary plus Dictionary inserts all right entries into the left, replacing duplicates. Set minus Set removes right members. A List or String times an Integer repeats the left operand that many times, zero yielding the corresponding empty value. Negative count raises `Domain`.
 * `==` applies Equal and `!=` negates it. `< <= > >=` test Order. `!` negates Truth. `a && b` returns false if a is falsey, otherwise Truth(b). `a || b` returns true if a is truthy, otherwise Truth(b). Skip b in the decisive cases.
-* `a .. b` and `a ..= b` require Integers and construct BoundedRange with step −1 if b < a and +1 otherwise. Emit a + i × step for i starting at zero until reaching (exclusive) or passing (inclusive) b. Check termination using mathematical integers before computing another language value. `a..` requires an Integer and constructs UnboundedRange with step +1 and no end. Pull i produces a + i or raises `Numeric` when that term exceeds the largest Integer. Never wrap, prefetch or signal End at the maximum. `take(1, 9223372036854775807..)` succeeds. Stepping is ordinary application of `by` (§9.6).
+* `a .. b` and `a ..= b` require Integers and construct BoundedRange with step −1 if b < a and +1 otherwise. Emit a + i × step for i starting at zero until reaching (exclusive) or passing (inclusive) b. Check termination using mathematical integers before computing another language value. `a..` requires an Integer and constructs UnboundedRange with step +1 and no end. Pull i produces a + i for every nonnegative i. Stepping is ordinary application of `by` (§9.6).
+
 * `a ?? b` evaluates a once. Return that value immediately unless it is nil, in which case evaluate and return b. This preserves zero, false, empty values and identity. `??` has no eager operator value.
 * Evaluate `collection[key]` as collection then key and use `get` semantics. A backtick call evaluates its left operand, resolves the named function, evaluates its right operand and calls with both. For `x |> f` evaluate x then f and call f with x. For `f >> g` evaluate and require both functions immediately. The result accepts the remaining argument shape of f and calls g with the completed result of calling f. A partially supplied composition waits for f's required arguments before calling either.
 
@@ -225,16 +237,30 @@ double(5)  // 10
 
 Binding mode applies to let, if-let and parameters. Matching mode applies to match arms. Walk a pattern recursively from left to right. A wildcard succeeds with an empty mapping. A name succeeds with that name bound to the subject. A literal tests Equal. An integer range tests that the subject is Integer and lies between the bounds in traversal direction, respecting inclusion. An open pattern `a..` is a lower-bound test (subject ≥ a), identical to Integer membership in that range.
 
-A list pattern requires a List. Let n be its length, p the number of patterns before Rest (all patterns if absent), and q the number after. In matching mode require n = p without Rest and n ≥ p + q with Rest. In binding mode neither check applies.
+A tag pattern `Tag(p)` compares the exact §4 tag of the subject with Tag. On agreement, apply p to that same value in the same mode. Otherwise fail without traversing or converting it. The tag is independent of lexical shadowing. For example, `List([a,b])` accepts only a concrete List, while `[Integer(a),Integer(b)]` can also inspect a range or stream.
 
-* Give prefix slot i the item at i or nil if missing.
-* Give suffix slot j the item at n − q + j if that index is at least p, otherwise nil.
-* Give Rest the List of remaining positions from p up to but excluding n − q, empty if the interval is empty. Without Rest ignore binding surplus.
-* Recurse on each selected value in the same mode. Combine bindings only when every pattern succeeds. A non-List where a list pattern is required fails, including a missing nested List.
+A bracket pattern accepts a List, either range or a LazySequence. Other tags fail. Use `seq` to request positional enumeration of a String, Set or Dictionary. Let p be the number of positions before Rest (all positions if absent) and q the number after Rest. Visit subpatterns from left to right, stopping on the first failure. For a List in matching mode check length before visiting children. Require exactly p items without Rest or at least p + q with Rest. For a range or stream use the following demand algorithm, even when a ceiling is available.
+
+1. If q > 0, require a known bound before probing this subject, or raise `Unbounded`. The rule applies in both modes. Without a suffix, no such check is made.
+2. Read each prefix position by §8 in order and immediately test its subpattern. On End, fail in matching mode. In binding mode give nil to it and each missing position. Missing nested structures can still fail. A wildcard occupies one position.
+3. Without Rest, binding stops here and ignores surplus. Matching requires End at position p. Probe at most one further item. Thus an empty match pattern probes for End, while an empty binding pattern consumes nothing.
+4. With a final Rest, stop without probing further. Give its name the remainder starting after the prefix, preserving List, range or lazy traversal as in repeated uncons. Discard `.._` without evaluating that remainder. An exhausted lazy remainder has ceiling zero once End is observed.
+5. With a suffix, read to End to determine the actual length n. Matching requires n ≥ p + q. Give Rest a concrete List of positions p through n − q exclusive, empty when n − q ≤ p. Give suffix slot j (starting at zero) position n − q + j if that position is at least p, otherwise nil. Test these slots in order. For example, binding `[a, ..mid, y, z]` to `seq([1,2])` gives 1, [], nil and 2.
+
+Within one match, evaluate the subject once. Pattern probes at each structural path (root followed by absolute positions or dictionary keys) share one traversal. Remember inspected items and End across failed arms and guards. A shorter successful prefix passes any already observed remainder to its tail, then continues from the saved state. For a lazy tail use the remaining ceiling after the prefix, refined to the actual remaining count if End has been observed when binding the tail. Such a tail fixes the previously inspected items at binding time. Future probes through the original subject or another arm do not extend this fixed prefix. Each captured lazy tail is a fresh value. A range retains its descriptor after the corresponding drops. Guard and body expressions start ordinary traversals of any sequences they use. Distinct paths and separate bindings have independent observations. Errors and transfers during probes propagate immediately, even when a producer raises `Pattern`. Only failure of the test itself selects another arm. No partial bindings escape.
+
+```text
+let mut calls = 0
+let xs = 1.. |> map(|n| { calls = calls + 1; n })
+match xs {
+  [a, b]      { false }
+  [a, ..tail] { [calls, take(3, tail), calls] }
+} // [3, [2, 3, 4], 4]
+```
 
 A dictionary pattern requires a Dictionary. A different tag fails the pattern. In a pattern `#{x}` means `#{"x": x}` and `#{x: y}` means `#{"x": y}`. A key name denotes its literal spelling here, unlike a key expression in a dictionary value. A quoted key permits arbitrary Strings. Visit each named field in pattern order. Binding mode supplies nil for an absent key. Matching mode requires presence even if the subpattern would accept nil. Recurse in the same mode. Extra keys are permitted in either mode. A final `..remaining` receives a Dictionary of all unselected entries in their original order, including non-String keys. `.._` discards them. No partial bindings escape failure.
 
-A binding failure raises `Pattern` except in if-let, where it selects the alternative. A failed match proceeds to the next arm.
+A binding failure raises `Pattern` except in if-let, where it selects the alternative. An empty sequence is still a present subject. Consequently `if let [x] = seq([])` binds x to nil. To test for a first item, use `if let [x, tail] = uncons(xs)`. A failed match proceeds to the next arm.
 
 ### 6.3 Branching and transfers
 
@@ -242,7 +268,7 @@ If evaluates the condition once, then only the selected branch. If-let evaluates
 
 Match evaluates the subject once. Try arms in order. After pattern success, install immutable bindings in a fresh frame and evaluate its optional guard there. Falsey guards discard that frame and continue, preserving external mutations. The first accepted arm evaluates its block in that environment and supplies the result. No accepted arm means nil.
 
-`return e` and `break e` evaluate e then issue Return and Break respectively. The nearest user function invocation consumes Return and yields its value. Break crosses user calls and is consumed by the nearest dynamically active traversal specified in §9 as breakable, including while pulling its input. Its result replaces the traversal result, except `each` always returns nil. Other contexts propagate it. Uncaught transfers at script or section boundaries raise `Control`.
+`return e` and `break e` evaluate e then issue Return and Break respectively. The nearest user function invocation consumes Return and yields its value. Break crosses user calls and is consumed by the nearest dynamically active `breakable` invocation (§9.4), including while pulling a traversal input. Its result replaces the traversal result, except `each` always returns nil. Other contexts propagate it. Uncaught transfers at script or section boundaries raise `Control`.
 
 ## 7. Functions
 
@@ -263,7 +289,7 @@ Evaluate the callee then the arguments left to right, expanding spreads and reta
 3. For a user function bind fixed arguments in binding mode, capture surplus values into a List for Rest, and execute the body in a fresh frame of immutable parameters over its captured environment. Return the normal body result or consumed Return value. For built-ins dispatch by §9. An explicit zero-argument call to a zero-required function executes it.
 4. Proper tail calls are required. A chain of calls in tail position between Santa functions, including mutual, indirect and partial calls that saturate, MUST run without unbounded growth of the control stack. The final expression of a function and every explicit return operand are in tail position. Propagate tail position through grouping, the final item of a block, selected if and match branches, the fallback of `??`, the final invocation of a pipeline or backtick call, and the last stage of a saturated composition. Arguments, conditions, guards, the left side of `??` and earlier composition stages have pending work. Preserve fresh captured locations and dynamic Break handlers. Tail calls can still allocate data, including memo entries and closures.
 
-Equivalently, the arguments of every callable have the following abstract representation. A fresh function has an empty stored vector. Hole is a private marker distinct from every language value, including nil. Shape is the original function's minimum arity and variadic flag. Partial invocation always retains the original shape and underlying target.
+Equivalently, the arguments of every callable have the following abstract representation. A fresh function has an empty stored vector. Hole is an abstract marker distinct from every language value, including nil. Shape is the original function's minimum arity and variadic flag. Partial invocation always retains the original shape and underlying target.
 
 ```text
 Supply(target, stored, required, variadic, actual):
@@ -279,38 +305,39 @@ Supply(target, stored, required, variadic, actual):
     return Invoke(target, slots)
 ```
 
-For callback adaptation a partial's remaining required count is its number of holes. Its remaining capacity is that count for a fixed target and unlimited for a variadic target. A composition over a partial uses this remaining shape.
+A partial’s remaining required count is its number of holes. Its remaining capacity is that count for a fixed target and unlimited for a variadic target. A composition over a partial uses this remaining shape.
 
 ### 7.3 Library callbacks
 
-Check a callback is a Function when the enclosing call saturates. At each invocation separate primary arguments from optional metadata. Let r be the remaining required position count (§7.2). Append the metadata only when present and r exceeds the primary count. If fewer than r values are now available raise `Arity` at invocation. A fixed callback gets the first r values. A variadic callback receives all primary values and any requested metadata. A Rest parameter alone never requests metadata. This rule also applies to partials, compositions and memo wrappers. Direct calls use §7.2. Thus `map(max, [[1,3],[2,4]])` gives `[3, 4]` and `map(|v,i| i, [8,9])` gives `[0, 1]`.
+Use ordinary §7.2 application for every callback. Check that the callback is a Function when its enclosing library call saturates. Check its own arguments only when actually invoked. An element callback receives one argument, a reduction step receives accumulator and item, and a comparator receives two items. An unfold step receives state, an iterate step receives the preceding value and an update receives the previous value or nil. A nullary body of breakable receives no arguments.
 
-* Element callbacks receive a primary value, with optional metadata given by zero-based index for List and String or key for Dictionary. Set, range and LazySequence offer only the element.
-* Reduction callbacks prepend a primary accumulator to that vector. For reduce the second source item retains index 1.
-* Update, unfold and iterate offer one primary value. Sort offers two primary values. A fixed nullary callback ignores all offered arguments.
+No implicit index, key or arity adjustment occurs. A callback with too few supplied arguments returns a partial, which is then used like any other result. A nullary mapper raises `Arity` when called. Write `map(|_| 4, xs)` for a constant. For positions use `zip(0.., xs) |> map(|[i,x]| i+x)`. For dictionary entries use `seq(d) |> map(|[k,v]| [k,f(v)]) |> dict`.
 
 ## 8. Iteration, bounds and indexing
 
-An iterable is a List, Set, Dictionary, String, range or LazySequence. Enumeration yields list elements in order, String units in order, range terms in order and lazy items as constructed. Visit Set members and Dictionary entries in insertion order (§4.2). Dictionary enumeration yields values with associated keys. Only pair conversion in `list` yields key-value Lists.
+An Iterable is a List, Set, Dictionary, String, range or LazySequence. Enumeration yields List elements, String units, range terms and lazy items in order. A Set yields members and a Dictionary yields concrete `[key, value]` Lists in first-insertion order. This is the order used by uncons, seq, into, constructors and spread. Dictionary transformations in §9.3 operate on values while retaining keys. Reductions, searches and numeric aggregates on a Dictionary use its values in key order. Membership uses keys.
 
-Opening a traversal creates a fresh cursor at the beginning. Pull returns one item or End, or propagates an abrupt completion. After End it always returns End. No callback runs just to construct a lazy value. Each traversal recomputes with the captured cells as they stand when demanded. Interleaved traversals have independent cursor positions. A consumer stops immediately when answered. In particular take(0) pulls nothing and iterate produces its seed before calling its generator.
-
-For example the pull semantics shared by map, filter and filter_map are as follows. Each Open invocation owns its source cursor and callback index. The collection-specific callback vector is specified by §7.3. A pull returning End latches End. On abrupt completion discard this traversal.
+Each traversal begins at the start. A probe produces End, one item and a continuation, or an abrupt completion. End is permanent for that traversal. A yielded nil, false or empty collection is a real item. A continuation resumes without replaying earlier pulls. Each traversal of the original value recomputes using captured locations as they stand on demand. Each traversal of a continuation starts from its saved state. Independent positions may share references to mutable cells. Stop immediately once the consumer is answered.
 
 ```text
-PullTransform(kind, cursor, f):
-    loop:
-        item ← ? Pull(cursor)
-        if item is End: return End
-        y ← ? Callback(f, item)
-        if kind = map: return Yield(y)
-        if kind = filter and Truth(y): return Yield(item.value)
-        if kind = filter_map and y ≠ nil: return Yield(y)
+Probe(unfold(seed, f, cap)):
+    if cap = 0: return End
+    pair ← ? Apply(f, [seed])
+    if pair is nil: return End
+    if pair is not a List of length 2: raise Pattern
+    nextCap ← nil if cap is nil else cap − 1
+    return Yield(pair[0], unfold(pair[1], f, nextCap))
 ```
+
+The initial constructor executes no step. The cap is enforced before any further step, including at zero. When a producer issues several upstream probes per step, a ceiling limits its outputs only. A filter on an infinite source may never produce even its first item.
 
 ### 8.1 Finite bounds
 
-All eager collections and bounded ranges have known finite bounds. Open ranges, unfold, repeat, nonempty cycle and iterate are unknown. A transformation carries only bounds specified by its contract. A known bound may exceed the actual length and is independent of resource limits. A whole-input operation marked finite MUST raise `Unbounded` before pulling an unknown input. Explicit short-circuit searches and breakable traversals over unknown sources may run indefinitely. An implementation cannot change acceptance by inferring stronger bounds from user code.
+`bound(xs)` is either a nonnegative Integer ceiling B or nil for unknown. A concrete collection, String or bounded syntax range has an exact count. For a range use |end − start| plus one if inclusive. An open range, uncapped unfold, repeat, nonempty cycle and iterate have unknown bounds. All other propagation follows §9. Never invoke a step to discover a ceiling. A lazy ceiling may exceed the actual count. An implementation MUST NOT infer a stronger public bound from a callback body or earlier independent traversal.
+
+A finite input requirement means raise `Unbounded` before pulling that source if its bound is nil. This includes whole-input construction, spread, negative indexing and bracket suffixes. It applies even when an unknown producer would end quickly. A prefix, explicit fold, traversal with a break handler or short-circuit search may run indefinitely. `take` materializes a prefix. A programmer can define a lazy cap as `let limit = |n, xs| unfold(xs, uncons, n)`. This deliberately truncates the output.
+
+For lazy results, seq, map, filter, filter_map and transform carry B. Skip carries max(0, B − n), by and chunk carry ceil(B/n), and scan carries B + 1. These rules propagate nil. Zip takes the minimum known ceiling, nil if none. Lazy flat_map has bound zero for an outer ceiling of zero and nil otherwise. A finite outer input cannot establish the length of a callback result. To collect finite groups as they arrive, use `map(f) |> fold([], into)`. Each group must itself satisfy the finite check.
 
 ### 8.2 Position and slice algorithm
 
@@ -328,19 +355,15 @@ result       = positions lo through hi − 1, empty when hi ≤ lo
 
 Reassemble in forward order and preserve the receiver type. Range traversal direction does not reverse a slice. For example `"abcd"[1..-1]` is `"bc"` and `[1,2,3][1..=-1]` is `[2, 3]`.
 
-### 8.3 Runtime capabilities
+### 8.3 Standard environment
 
-The following abstract operations connect the evaluator to the standard library. These contracts concern observable behaviour. Implementations may inline, fuse or replace the operations. They introduce no public names.
+Install the eleven operators and fourteen public services once. The services are `int`, `type`, `memoize`, `bound`, `uncons`, `unfold`, `breakable`, `require`, `split`, `upper`, `lower`, `md5`, `regex_match` and `regex_match_all`. The remaining 65 named operations have ordinary Santa definitions in the distribution. Evaluate those definitions in order using lexical scope, ordinary application and forward references (§6.1). Place the program in a fresh child frame. A program declaration can shadow a name without changing the bindings captured by earlier definitions. No reserved helper names, special callback invocation, catalog-injected guards or privileged language operations are needed.
 
-* Inspect a value tag without forcing it. Look up a key or position with separate Absent and Present(value) outcomes. Validate writable positions before user callbacks. Preserve the storage, ordering, text and identity rules in §4.
-* Open, Pull and Bound follow §§8–8.1. A pull carries optional metadata separately from its value. End, Yield(nil) and Yield(false) are distinct. A lazy constructor stores its bound and a factory that creates new cursor state per opening.
-* Invoke callbacks by §7.3. A breakable driver installs a handler around both pulling and invocation. A normal return and a Break carrying the same value remain distinct until the handler applies the public operation's rule. Ordinary helpers must propagate transfers transparently.
-* Check signatures at saturation. Dynamic checks run at the point specified by the operation. Report terminal failures by §12, preserving the responsible call site and user callback frames. Hide internal helper names and frames.
-* Install each public function once in the standard environment. Resolve library dependencies in a private environment so a user shadowing `map` cannot change `ints`. A reference implementation may use runtime services for numeric conversion, type inspection, memoization, Unicode, literal search, regular expressions and digest computation.
+An implementation MAY implement any operation directly while preserving its observable contract. The numbered rules decide conflicts. Preserve ordering, types, errors, identity, callback counts, termination, demand and control transfers. Report a library failure at the responsible program call, preserving failures in user callbacks at their origin.
 
 ## 9. Standard library
 
-Each heading gives the public spelling, argument order, arity and ordinary result. A union uses `|`. Value means any value, Number means Integer or Decimal, Range means either syntax range, Lazy means LazySequence, Iterable means §8, Sequence means Iterable except Dictionary, and Source means List, Set, Range or Lazy. A parameter named f is a Function. A parameter named n is an Integer. Other untyped parameters accept Value unless narrowed in the contract. Variadic tails are written with two dots before the final parameter. The word finite invokes §8.1. Check parameter types left to right before domain and bound checks. Wrong types raise `Type`. Errors, callback adaptation, partial application, hashability and abrupt completions apply uniformly. All indices start at zero.
+Each heading gives the public spelling, argument order, arity and ordinary result. A union uses `|`. Value means any value, Number means Integer or Decimal, Range means either syntax range, Lazy means LazySequence, Iterable means §8, Sequence means Iterable except Dictionary, and Source means List, Set, Range or Lazy. A parameter named f is a Function. The names in signatures document positional parameters and introduce no call-site syntax. A parameter named n is an Integer. Other untyped parameters accept Value unless narrowed in the contract. Variadic tails are written with two dots before the final parameter. The word finite invokes §8.1. Check parameter types left to right before domain and bound checks. Wrong types raise `Type`. Errors, ordinary callback calls, partial application, hashability and abrupt completions apply uniformly. All indices start at zero.
 
 The machine-readable catalog and reference source in the distribution illustrate one implementation of this section. The public signatures below are authoritative.
 
@@ -350,23 +373,27 @@ The eleven Operator functions in §3 also belong to the immutable initial enviro
 
 #### `int(x)` → Integer | Nil
 
-Integer is unchanged. Boolean yields 1 or 0. Decimal rounds to nearest with ties away from zero, returning nil outside Integer range. For String trim Unicode White_Space at both ends, accept exactly an optional ASCII plus or minus followed by one or more ASCII digits, and convert in base ten. Invalid or out-of-range text gives nil. The valid text `"0"` gives Integer zero. Use `int(text) ?? 0` to request a fallback. Reject other tags.
+Integer is unchanged. Boolean yields 1 or 0. Decimal rounds to the nearest Integer with ties away from zero. For String trim Unicode White_Space at both ends, accept exactly an optional ASCII plus or minus followed by one or more ASCII digits, and convert in base ten. Invalid text gives nil. The valid text `"0"` gives Integer zero. Use `int(text) ?? 0` to request a fallback. Reject other tags.
 
 #### `ints(s: String)` → List
 
-Scan left to right for non-overlapping maximal occurrences of `-?[0-9]+` and apply int to each. Omit failed conversions, including out-of-range runs, and ignore intervening text. A leading zero never makes a valid run disappear. Thus `"3-4 +5"` gives `[3, -4, 5]`.
+Scan left to right for non-overlapping maximal occurrences of `-?[0-9]+` and apply int to each. Keep all runs regardless of magnitude and ignore intervening text. A leading zero never makes a valid run disappear. Thus `"3-4 +5"` gives `[3, -4, 5]`.
+
+#### `into(target: List | Set | String | Dictionary, xs: Iterable)` → List | Set | String | Dictionary
+
+Require finite xs. Starting with target, apply push(item, current) to each enumerated item and use the result as the next target. Return the final target, preserving its kind. Stop at the first failure. This traversal installs no Break handler.
 
 #### `list(xs: Iterable)` → List
 
 Materialize finite xs in order, using `[key, value]` for each dictionary entry.
 
-#### `set(xs: Sequence)` → Set
+#### `set(xs: Iterable)` → Set
 
 Insert each element of finite xs, collapsing duplicates.
 
-#### `dict(xs: List | Dictionary)` → Dictionary
+#### `dict(xs: Iterable)` → Dictionary
 
-Return a Dictionary unchanged. Otherwise require each item to be a List of exactly two values (`Pattern` on failure). Insert first as key and second as value, last duplicate winning.
+Require finite xs. For each enumerated item require it to be a List of exactly two values (`Pattern` on failure). Insert first as key and second as value, last duplicate winning.
 
 #### `type(x)` → String
 
@@ -378,13 +405,29 @@ Return x unchanged, preserving identity.
 
 #### `memoize(f)` → Function
 
-Return a wrapper of the same shape and a private initially empty cache. After saturation require a hashable List of supplied arguments, including variadic elements in order. On a hit return the stored value. On a miss call f once and store its normal result including nil. Never cache an error, Break or incomplete computation. Recursive reentry before storage is a miss. Retain entries for the wrapper's lifetime subject to resource failure. Memoizing a function with effects skips those effects on cache hits.
+Return a wrapper of the same shape and its own initially empty cache. After saturation require a hashable List of supplied arguments, including variadic elements in order. On a hit return the stored value. On a miss call f once and store its normal result including nil. Never cache an error, Break or incomplete computation. Recursive reentry before storage is a miss. Retain entries for the wrapper's lifetime subject to resource failure. Memoizing a function with effects skips those effects on cache hits.
 
 ### 9.2 Access and persistent modification
 
 #### `get(k, xs: Iterable)` → Value
 
-For Dictionary return the value of k or nil. For Set return k if present or nil. For List and String with Range k slice by §8.2. In remaining cases use positional lookup.
+The evaluator implements subscript directly and get delegates to that operation. For Dictionary return the value of k or nil. For Set return k if present or nil. For List and String with Range k slice by §8.2. In remaining cases use positional lookup.
+
+#### `bound(xs: Iterable)` → Integer | Nil
+
+Return the §8.1 ceiling without opening the source or invoking user code. Count String units and Dictionary entries. A nil result makes no assertion about termination.
+
+#### `lazy?(xs)` → Boolean
+
+Return true exactly for BoundedRange, UnboundedRange and LazySequence. No traversal occurs.
+
+#### `uncons(xs: Iterable)` → List | Nil
+
+Make one §8 probe. Return nil on End, otherwise a new List `[item, tail]`. List, String, Set and Dictionary tails retain their kind with the first element, unit, member or entry removed. A bounded range tail advances its start by the step, keeping its end and inclusivity. After the final term return the empty exclusive range with both endpoints at the old end. An open range advances by one. A lazy tail is a fresh LazySequence over the saved continuation, with the ceiling reduced by one if known. Thus `uncons([nil])` returns `[nil, []]`.
+
+#### `seq(xs: Iterable)` → Lazy
+
+Return a fresh lazy view with the source ceiling. Equivalent to `unfold(xs, uncons, bound(xs))`. Construction performs no pull, including on an already lazy source.
 
 #### `size(xs: Iterable)` → Integer
 
@@ -410,13 +453,13 @@ Drop the first String unit and return the remaining String, empty if exhausted. 
 
 List the keys of d in traversal order.
 
-#### `values(d: Dictionary)` → List
+#### `values(xs: Iterable)` → Iterable
 
-List the corresponding values in the same order, preserving duplicates.
+For Dictionary return a List of values in key order, preserving duplicates. For any other Iterable return xs unchanged, preserving identity.
 
-#### `push(x, xs: List | Set)` → List | Set
+#### `push(x, xs: List | Set | String | Dictionary)` → List | Set | String | Dictionary
 
-Append x to the List or insert it in the Set. Return the updated collection of the same type.
+Append x to a List, insert it in a Set or append Text(x) to a String. For a Dictionary require a concrete two-element List x (`Pattern` otherwise), then insert or replace its first element as key with its second as value. Return the updated collection of the same type.
 
 #### `assoc(k, x, xs: List | Dictionary)` → List | Dictionary
 
@@ -426,14 +469,15 @@ Insert or replace k with x. For List require Integer k, normalize negatives once
 
 Validate the destination as for assoc. Call f with the old value, nil if absent, and assoc the result at k.
 
-#### `update_d(k, fallback, f, xs: List | Dictionary)` → List | Dictionary
-
-As update, supplying fallback only for absence. An existing nil, including padding, is present. Evaluate fallback eagerly like every ordinary argument.
-
+For a nil fallback use `update(k, |v| (v ?? 0) + 1, d)`. To distinguish a stored nil from absence, test `includes?(d, k)` first.
 
 ### 9.3 Transformation
 
-For map, filter and filter_map, visit once per source item with an element callback. Preserve List, Set and Dictionary shape, inserting retained results under their original keys for Dictionary and deduplicating for Set. String gives a List. Range and Lazy give a new LazySequence with the same upper bound as the source. On a pull, continue through discarded items until the next output or End. For eager inputs complete the traversal before returning.
+For transform, map, filter and filter_map, visit once per source item with an element callback. Preserve List, Set and Dictionary shape, inserting retained results under their original keys for Dictionary and deduplicating for Set. String gives a List. Range and Lazy give a new LazySequence with the same upper bound as the source. On a pull, continue through discarded items until the next output or End. For eager inputs complete the traversal before returning.
+
+#### `transform(f, xs: Iterable)` → Iterable
+
+Call f exactly once per visited item. A nil result skips it. A concrete singleton List emits its element, including nil for `[nil]`. Any other result raises `Pattern` at that step. A Dictionary passes only its value to f and pairs a retained result with its original key. For example map is `transform(|x| [f(x)], xs)`.
 
 #### `map(f, xs: Iterable)` → Iterable
 
@@ -457,7 +501,15 @@ Breakable. Invoke f for each element in order, discarding results. Return nil on
 
 ### 9.4 Reductions and search
 
-A reduction step calls f with the current accumulator and the next element as in §7.3, replacing the accumulator with the result. All four reductions below are breakable. A Break returns its operand immediately without postprocessing.
+A reduction step calls f with the current accumulator and the next element as in §7.3, replacing the accumulator with the result. Fold, reduce and eager scan are breakable. A Break returns its operand immediately without postprocessing. Each uses the same handler and discards the result. Collection constructors, searches and numeric aggregations install no handler.
+
+#### `breakable(f)` → Value
+
+Call f() once with ordinary application under a fresh dynamic Break handler. Remove the handler on exit. Return its normal result or the payload of the first Break that reaches it, including nil. A required argument left open by f() produces a partial as usual. Neither errors nor ordinary returns are intercepted by this handler.
+
+#### `require(ok: Boolean, code: String)` → Nil
+
+Accept exactly the codes `Type`, `Arity`, `Pattern`, `Domain`, `Empty`, `Hash`, `Unbounded`, `Numeric`, `ZeroDivision` and `Regex`. An unsupported code raises `Domain` even on success. If ok is true return nil. Otherwise terminate with the given error at the call. This function never recovers from an error.
 
 #### `reduce(f, xs: Iterable)` → Value
 
@@ -467,13 +519,9 @@ Use the first item as accumulator, raising `Empty` if absent. Step through the r
 
 Step from seed through all items. Return the final accumulator or seed for empty input.
 
-#### `fold_s(seed: List, f, xs: Iterable)` → Value
+#### `scan(seed, f, xs: Iterable)` → List | Lazy
 
-Perform fold with a nonempty List as the entire state. Require a nonempty List at the start and after every step (`Type` for non-List, `Empty` for empty). Return only the first element of the final state. Nine steps from `[0,1]` using `|[a,b],_| [b,a+b]` return 34.
-
-#### `scan(seed, f, xs: Iterable)` → List
-
-Require finite xs. Start the output with seed. Append each new accumulator after a step. Empty input yields `[seed]`.
+Emit seed, then each successive accumulator. A concrete input gives an eager List, including `[seed]` for empty input. A range or Lazy gives a fresh LazySequence with ceiling B + 1 if known. Emit seed before pulling any item. Each later step probes one input item and calls f once if present. Deferred steps run under the consumer’s active handlers. Construction installs no persistent Break handler.
 
 #### `find(f, xs: Iterable)` → Value
 
@@ -521,7 +569,7 @@ As max, replacing only for a strictly smaller candidate.
 
 #### `skip(n, xs: Sequence)` → Sequence
 
-Require n ≥ 0 (`Domain` otherwise). Drop at most n items. List, String and Set return the same kind. Strings drop units and Sets drop the earliest members. For BoundedRange preserve the bound, step and inclusive flag and advance the start by n steps when items remain. On exhaustion return the empty exclusive descriptor with both endpoints at the old end and step +1, including for empty input. Open ranges and Lazy yield a LazySequence dropping on the first demand of each traversal, even when that demand reaches End, with known upper bound B reduced to max(0,B − n) if available.
+Require n ≥ 0 (`Domain` otherwise). Drop at most n items. List, String and Set return the same kind. Strings drop units and Sets drop the earliest members. For BoundedRange preserve the bound, step and inclusive flag and advance the start by n steps when items remain. On exhaustion return the empty exclusive descriptor with both endpoints at the old end and step +1, including for empty input. Open ranges and Lazy yield a LazySequence dropping on the first demand of each traversal, with known upper bound B reduced to max(0,B − n) if available. A zero output ceiling ends immediately without performing the drop.
 
 #### `take(n, xs: Sequence)` → List | String
 
@@ -531,31 +579,31 @@ Require n ≥ 0 (`Domain` otherwise). Return up to n items in traversal order as
 
 Require n > 0 (`Domain` otherwise). Retain source positions 0, n, 2n and so on. The source determines direction and endpoint inclusion. For List or Set return a List in traversal order. For String rejoin the selected units. For Range or Lazy return a fresh LazySequence carrying upper bound ceil(B/n) when B is known, unknown otherwise. Pull the first item only when requested. For each subsequent output skip n−1 items then pull one, stopping on End. All skipped source effects occur. Do not start another group once the output bound has been reached. `10..1 |> by(2) |> list` gives `[10, 8, 6, 4, 2]`. This operation is independent of the signed inclusive `range` constructor.
 
-#### `sort(f, xs: List)` → List
+#### `sort(f, xs: Sequence)` → List
 
-Stable order. A Boolean comparator specifies that its first argument strictly precedes its second. An Integer comparator specifies this by a negative result. Raise `Type` for any other result. Thus `sort(<, [3,1,2])` gives `[1, 2, 3]` and `sort(>, [3,1,2])` gives `[3, 2, 1]`.
+Collect finite xs into a List once before comparing. Stable order. A Boolean comparator specifies that its first argument strictly precedes its second. An Integer comparator specifies this by a negative result. Raise `Type` for any other result. Thus `sort(<, [3,1,2])` gives `[1, 2, 3]` and `sort(>, [3,1,2])` gives `[3, 2, 1]`.
 
 For deterministic callback order, start with singleton runs. Merge adjacent runs in pairs left to right, carrying a spare run unchanged. At each comparison call f(rightHead, leftHead) once. Take the right head if the answer is true or a negative Integer, otherwise the left. This preserves ties for strict predicates. When either run is exhausted append the remainder without further calls. Repeat until at most one run remains. Empty gives empty. Even an inconsistent comparator follows this schedule. Sorting `[3,1,2]` with `<` compares `(1,3)`, `(2,1)` and `(2,3)` in that order.
 
-#### `reverse(xs: List | String | Range | Lazy)` → List | String
+#### `reverse(xs: Sequence)` → List | String
 
 Reverse finite traversal order. Return joined units for String, a List otherwise.
 
-#### `rotate(n, xs: List)` → List
+#### `rotate(n, xs: Sequence)` → List
 
-Move item i to (i + n) mod length using nonnegative mod. Positive rotates right, negative left. Empty yields empty.
+Collect finite xs into a List once. Move item i to (i + n) mod length using nonnegative mod. Positive rotates right, negative left. Empty yields empty.
 
-#### `chunk(n, xs: List | String)` → List
+#### `chunk(n, xs: List | String | Range | Lazy)` → List | Lazy
 
-Require n > 0 (`Domain` otherwise). Partition from the start into consecutive nonempty chunks of n, retaining a shorter final chunk. List input gives Lists. String input gives Strings of consecutive original units. Empty gives empty.
+Require n > 0 (`Domain` otherwise). Partition from the start into consecutive nonempty chunks of n, retaining a shorter final chunk. List input gives Lists. String input gives Strings of consecutive original units. Range and Lazy inputs yield a fresh lazy sequence of Lists with ceiling ceil(B/n) when known. Pull up to n items on demand for each chunk. Never probe ahead after a full chunk. An early End after a partial chunk is remembered. Empty gives empty.
 
 #### `union(x, ..more)` → Set
 
-With one argument require a List of input collections. Otherwise each argument is one collection. Each must be a finite List, Set, Range or String. Insert all their items in order. No input collections gives an empty Set via `union([])`.
+With one argument require a List of input collections. Otherwise each argument is one collection. Process groups left to right. Each must be a finite Sequence. Check every group tag before pulling any group, then check each group’s bound as it is reached. The outer loop is a breakable fold. Insert all their items in order. No input collections gives an empty Set via `union([])`.
 
 #### `intersection(x, ..more)` → Set
 
-Use the union calling convention with finite List, Set or Range inputs. Convert each to Set, then keep members present in all, in the order of the first Set. Zero collections gives an empty Set.
+Use the union calling convention and validation order with finite Sequence inputs. Materialize groups in order without a Break handler before reducing. Convert each to Set, then keep members present in all, in the order of the first Set. Zero collections gives an empty Set.
 
 ### 9.7 Generators
 
@@ -567,21 +615,21 @@ Require each argument to be a Sequence. Open independent cursors. If any input i
 
 Emit x indefinitely, preserving identity.
 
-#### `cycle(xs: List | String)` → Lazy
+#### `cycle(xs: Sequence)` → Lazy
 
-Repeatedly emit the same items in original order. Empty input yields an immediately exhausted sequence of bound zero.
+Collect finite xs into a List once at construction. Repeatedly emit the same items in original order. Empty input yields an immediately exhausted sequence of bound zero.
 
 #### `iterate(f, seed)` → Lazy
 
 Emit seed. Each subsequent pull computes and emits f(previous).
 
-#### `unfold(seed, f)` → Lazy
+#### `unfold(seed, f, ..cap: Integer | Nil)` → Lazy
 
-Return a fresh LazySequence with unknown bound. Each traversal starts with state equal to seed. On each pull call f once with the current state. A nil result ends the traversal permanently. Otherwise require a List of exactly two values (`Pattern` on failure), emit its first element and retain its second as the next state. Either element may be nil. The seed itself is never emitted automatically. Callback type is checked at saturation, result shape only on demand. For example `unfold([0,1], |[a,b]| [a,[b,a+b]]) |> take(6)` yields `[0, 1, 1, 2, 3, 5]`.
+Accept zero or one cap argument. More raises `Arity`. Omitted or nil means unknown. A negative cap raises `Domain`. Return a fresh LazySequence with this ceiling, enforcing it as in §8. Each traversal starts with state equal to seed. On each pull call f once with the current state. A nil result ends the traversal permanently. Otherwise require a List of exactly two values (`Pattern` on failure), emit its first element and retain its second as the next state. Either element may be nil. The seed itself is never emitted automatically. Callback type is checked at saturation, result shape only on demand. For example `unfold([0,1], |[a,b]| [a,[b,a+b]]) |> take(6)` yields `[0, 1, 1, 2, 3, 5]`.
 
-#### `combinations(n, xs: List)` → Lazy
+#### `combinations(n, xs: Sequence)` → Lazy
 
-Require n ≥ 0 (`Domain` otherwise). Enumerate strictly increasing n-tuples of indices in lexicographic order. Emit each selection as a List, even when values coincide. Bound is the binomial coefficient, zero when n exceeds length. For n = 0 emit exactly one empty List.
+Require n ≥ 0 (`Domain` otherwise). Collect finite xs once at construction, even for n = 0. Enumerate strictly increasing n-tuples of indices in lexicographic order. Emit each selection as a List, even when values coincide. Bound is the binomial coefficient, zero when n exceeds length. For n = 0 emit exactly one empty List.
 
 #### `range(a: Integer, b: Integer, step: Integer)` → Lazy
 
@@ -591,39 +639,39 @@ Reject zero step or (b − a) × step < 0 with `Domain` at construction, using e
 
 #### `abs(x: Number)` → Number
 
-Return x if nonnegative, otherwise unary negation. This preserves type and raises `Numeric` for the minimum Integer.
+Return x if nonnegative, otherwise unary negation. Preserve the input type.
 
 #### `signum(x: Number)` → Integer
 
 Return −1 for negative, 0 for zero and 1 for positive.
 
-#### `vec_add(a: List, b: List)` → List
+#### `vec_add(a: List | Range | Lazy, b: List | Range | Lazy)` → List
 
-Require equal lengths (`Domain` on mismatch before checking elements). Require numbers in each corresponding pair and append their numeric sum using §5. For deliberate truncation combine `zip` with `map`.
+Collect finite a then finite b once each. Require equal lengths (`Domain` on mismatch before checking elements). Require numbers in each corresponding pair and append their numeric sum using §5. For deliberate truncation combine `zip` with `map`.
 
 #### `bit_and(a: Integer, b: Integer)` → Integer
 
-On the two 64-bit representations set exactly the bits present in both and interpret as signed.
+On the two infinite sign-extended representations set exactly the bits present in both and interpret as signed.
 
 #### `bit_or(a: Integer, b: Integer)` → Integer
 
-Set bits present in either operand, interpreting the 64-bit result as signed.
+Set bits present in either operand, using infinite sign extension.
 
 #### `bit_xor(a: Integer, b: Integer)` → Integer
 
-Set bits present in exactly one operand, interpreting the 64-bit result as signed.
+Set bits present in exactly one operand, using infinite sign extension.
 
 #### `bit_not(a: Integer)` → Integer
 
-Complement all 64 bits, giving −1 − a.
+Complement every bit, giving −1 − a.
 
 #### `bit_shift_left(a: Integer, n)` → Integer
 
-Require 0 ≤ n < 64 (`Domain` otherwise). Return Wrap(a × 2^n).
+Require n ≥ 0 (`Domain` otherwise). Return a × 2^n exactly.
 
 #### `bit_shift_right(a: Integer, n)` → Integer
 
-Require 0 ≤ n < 64 (`Domain` otherwise). Arithmetic shift with sign extension, equivalent to floor(a / 2^n).
+Require n ≥ 0 (`Domain` otherwise). Arithmetic shift with sign extension, equivalent to floor(a / 2^n).
 
 ### 9.9 Text
 
@@ -750,9 +798,9 @@ Each subsequent line is a nonempty RFC 6902 JSON Patch array. Use `replace` on e
 
 A language error is terminal for this invocation. No catch construct exists. Report the first failing phase in order of decoding, tokenization, parsing and pattern validation, literal range validation, section validation and evaluation. Prefer the earliest offending source position within a static phase. During evaluation use execution order. A host exception or abnormal process termination does not satisfy an expected error.
 
-* `Syntax`, `Numeric` and `Section` cover the static failures above. Numeric also covers nonfinite results, unrepresentable counts, checked arithmetic overflow and exhaustion of the Integer representation by an open range. A failed in-domain `int` conversion returns nil.
+* `Syntax`, `Numeric` and `Section` cover the static failures above. Numeric also covers nonfinite results, including a conversion outside the finite Decimal range. A failed in-domain `int` conversion returns nil.
 * `Name` and `Immutable` cover failed lookup and forbidden assignment.
-* `Type` covers incompatible arguments, operands and non-callable invocation. `Arity` covers excessive direct arguments and inadequate callback inputs. `Pattern` covers failed binding, malformed dictionary pairs and malformed unfold results.
+* `Type` covers incompatible arguments, operands and non-callable invocation. `Arity` covers excess arguments, including those in ordinary callback calls. `Pattern` covers failed binding, malformed dictionary pairs and malformed transform or unfold results.
 * `ZeroDivision`, `Domain`, `Empty`, `Hash`, `Unbounded` and `Regex` cover the explicit operation failures in §§4–9. `Control` indicates an uncaught control transfer.
 * `Resource` signals exhaustion of a disclosed implementation limit such as heap, stack or representable storage. It cannot substitute for a required earlier rejection. A timeout is an inconclusive execution failure, never a language result.
 

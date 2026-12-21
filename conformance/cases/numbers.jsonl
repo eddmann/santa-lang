@@ -1,12 +1,20 @@
-{"id": "numbers.negate", "source": "let x = -9223372036854775808; -x", "expect": {"error": "Numeric"}}
-{"id": "numbers.abs", "source": "abs(-9223372036854775808)", "expect": {"error": "Numeric"}}
-{"id": "numbers.sub", "source": "-9223372036854775808 - 1", "expect": {"error": "Numeric"}}
-{"id": "numbers.mul", "source": "4611686018427387904 * 2", "expect": {"error": "Numeric"}}
+{"id": "numbers.negate", "source": "let x = -9223372036854775808; -x", "expect": {"value": "9223372036854775808"}}
+{"id": "numbers.abs", "source": "abs(-9223372036854775808)", "expect": {"value": "9223372036854775808"}}
+{"id": "numbers.sub", "source": "-9223372036854775808 - 1", "expect": {"value": "-9223372036854775809"}}
+{"id": "numbers.mul", "source": "4611686018427387904 * 2", "expect": {"value": "9223372036854775808"}}
 {"id": "numbers.rem", "source": "-9223372036854775808 % -1", "expect": {"value": "0"}}
-{"id": "numbers.sum", "source": "sum([9223372036854775807,1])", "expect": {"error": "Numeric"}}
+{"id": "numbers.sum", "source": "sum([9223372036854775807,1])", "expect": {"value": "9223372036854775808"}}
 {"id": "numbers.open", "source": "take(1,9223372036854775807..)", "expect": {"value": "[9223372036854775807]"}}
 {"id": "numbers.member", "source": "[includes?(1..,0),includes?(1..,1),includes?(1..,1.0)]", "expect": {"value": "[false, true, false]"}}
 {"id": "numbers.parse", "source": "filter_map(int, [\"-1\",\"\",\"x\",\"0\",\"12\"])", "expect": {"value": "[-1, 0, 12]"}}
-{"id": "numbers.limit", "source": "int(9223372036854775808.0)", "expect": {"value": "nil"}}
-{"id": "numbers.extract", "source": "ints(\"0 9223372036854775808 -1\")", "expect": {"value": "[0, -1]"}}
-{"id": "numbers.mask", "source": "bit_shift_left(9223372036854775807,1)", "expect": {"value": "-2"}}
+{"id": "numbers.limit", "source": "int(9223372036854775808.0)", "expect": {"value": "9223372036854775808"}}
+{"id": "numbers.extract", "source": "ints(\"0 9223372036854775808 -1\")", "expect": {"value": "[0, 9223372036854775808, -1]"}}
+{"id": "numbers.mask", "source": "bit_shift_left(9223372036854775807,1)", "expect": {"value": "18446744073709551614"}}
+{"id": "numbers.wideshift", "source": "bit_shift_left(1,128)", "expect": {"value": "340282366920938463463374607431768211456"}}
+{"id": "numbers.widebits", "source": "bit_xor(bit_shift_left(-1,130), -1)", "expect": {"value": "1361129467683753853853498429727072845823"}}
+{"id": "numbers.widecount", "source": "size(-9223372036854775808..=9223372036854775807)", "expect": {"value": "18446744073709551616"}}
+{"id": "numbers.wideindex", "source": "get(18446744073709551616,1..)", "expect": {"value": "18446744073709551617"}}
+{"id": "numbers.exact", "source": "int(\"1234567890123456789012345678901234567890\") + 1", "expect": {"value": "1234567890123456789012345678901234567891"}}
+{"id": "numbers.round", "source": "bit_shift_left(1,1024) + 1.0", "expect": {"error": "Numeric"}}
+{"id": "numbers.compare", "source": "bit_shift_left(1,1024) > 1.0", "expect": {"value": "true"}}
+{"id": "numbers.zero", "source": "bit_shift_left(1,1024) / 0.0", "expect": {"error": "ZeroDivision"}}

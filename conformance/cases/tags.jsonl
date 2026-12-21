@@ -1,0 +1,13 @@
+{"id": "tags.unknown", "source": "match 1 { Number(n) { n } }", "expect": {"error": "Syntax"}}
+{"id": "tags.unknownBinding", "source": "let Wrong(x) = 2", "expect": {"error": "Syntax"}}
+{"id": "tags.invalid", "source": "let Integer() = 1", "expect": {"error": "Syntax"}}
+{"id": "tags.bare", "source": "let Integer = 1; match 2 { Integer(x) { Integer+x } }", "expect": {"value": "3"}}
+{"id": "tags.nested", "source": "match #{\"point\":[3,-4]} { #{point:[Integer(x), Integer(y)]} { abs(x)+abs(y) } }", "expect": {"value": "7"}}
+{"id": "tags.mismatch", "source": "let Integer(n) = 1.0", "expect": {"error": "Pattern"}}
+{"id": "tags.iflet", "source": "if let Decimal(n) = 1 { n } else { false }", "expect": {"value": "false"}}
+{"id": "tags.delayed", "source": "let f=|Integer(x), y| x+y; type(f(false))", "expect": {"value": "\"Function\""}}
+{"id": "tags.parameter", "source": "let f=|Integer(x), y| x+y; f(false)(1)", "expect": {"error": "Pattern"}}
+{"id": "tags.duplicate", "source": "let [Integer(x), Decimal(x)] = [1,2.0]", "expect": {"error": "Syntax"}}
+{"id": "tags.nil", "source": "match nil { Nil(v) { v == nil } }", "expect": {"value": "true"}}
+{"id": "tags.guard", "source": "match 0 { Integer(i) if i > 0 { 1 } Integer(_) { 2 } }", "expect": {"value": "2"}}
+{"id": "tags.all", "source": "match [nil,true,1,1.0,\"\",[],{},#{},1..2,1..,seq([]),id] { [Nil(_),Boolean(_),Integer(_),Decimal(_),String(_),List(_),Set(_),Dictionary(_),BoundedRange(_),UnboundedRange(_),LazySequence(_),Function(_)] { true } }", "expect": {"value": "true"}}

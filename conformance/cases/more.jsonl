@@ -20,7 +20,6 @@
 {"id": "more.reduce", "source": "reduce(+, [])", "expect": {"error": "Empty"}}
 {"id": "more.filter", "source": "type(filter(_ > 2, 1..))", "expect": {"value": "\"LazySequence\""}}
 {"id": "more.cycle", "source": "take(4,cycle(\"ab\")) == [\"a\",\"b\",\"a\",\"b\"]", "expect": {"value": "true"}}
-{"id": "more.fold_s", "source": "fold_s([4,7], |xs,x| xs, [])", "expect": {"value": "4"}}
 {"id": "more.fib", "source": "let fib = memoize |n| if n < 2 { n } else { fib(n-1) + fib(n-2) };\nfib(12)", "expect": {"value": "144"}}
 {"id": "more.truncate", "source": "int(2.5)", "expect": {"value": "3"}}
 {"id": "more.combos", "source": "first(combinations(3,[1,2,3,4,5]) |> filter(|x| sum(x) == 10))", "expect": {"value": "[1, 4, 5]"}}
@@ -43,3 +42,4 @@
 {"id": "more.closureargs", "source": "let f = |x| { let g = || x; let x = 5; g() };\nf(4)", "expect": {"value": "4"}}
 {"id": "more.ifzero", "source": "let y = if let x = 0 { 1 } else { 2 };\ny", "expect": {"value": "1"}}
 {"id": "more.maprange", "source": "type(1.. |> map(_ + 1))", "expect": {"value": "\"LazySequence\""}}
+{"id": "more.fold_s", "source": "first(fold([4,7], |xs,x| xs, []))", "expect": {"value": "4"}}

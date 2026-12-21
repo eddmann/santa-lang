@@ -1,6 +1,6 @@
 {"id": "col.assocextend", "source": "assoc(3, 9, [1])", "expect": {"value": "[1, nil, nil, 9]"}}
-{"id": "col.update", "source": "update(1, || 1, [])", "expect": {"value": "[nil, 1]"}}
-{"id": "col.default", "source": "update_d(1, 0, _ + 1, [])", "expect": {"value": "[nil, 1]"}}
+{"id": "col.update", "source": "update(1, |_| 1, [])", "expect": {"value": "[nil, 1]"}}
+{"id": "col.default", "source": "update(1, |v| (v ?? 0) + 1, [])", "expect": {"value": "[nil, 1]"}}
 {"id": "col.spread", "source": "[0,..[1,2]]", "expect": {"value": "[0, 1, 2]"}}
 {"id": "col.setspread", "source": "size({0,..[1,2]})", "expect": {"value": "3"}}
 {"id": "col.dictspread", "source": "#{..#{1:2}}[1]", "expect": {"error": "Syntax"}}

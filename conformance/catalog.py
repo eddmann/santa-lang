@@ -6,6 +6,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = {
+    "bound",
+    "uncons",
+    "unfold",
+    "breakable",
+    "require",
     "int",
     "type",
     "memoize",
@@ -44,6 +49,8 @@ def build(text):
                 entry["rest"] = field
             else:
                 entry["parameters"].append(field)
+        if name == "unfold":
+            entry["rest"]["maximum"] = 1
         catalog[name] = entry
     return catalog
 
@@ -54,24 +61,36 @@ def check(text):
     if expected != actual:
         raise ValueError("stale library signatures, run python3 conformance/catalog.py")
     source = (ROOT / "stdlib/standard.santa").read_text(encoding="utf8")
-    bindings = re.findall(r"^let (\w+\??) = \|([^|]*)\|", source, re.MULTILINE)
+    # Derived values have no parameter syntax. Check their defining expressions
+    # and shapes as well as the ordinary lambda declarations.
+    derived = {
+        "list": "into([])",
+        "set": "into({})",
+        "dict": "into(#{})",
+        "first": "take(1) >> get(0)",
+        "second": "take(2) >> get(1)",
+        "rest": "skip(1)",
+        "repeat": "iterate(id)",
+        "ints": 'regex_match_all("-?[0-9]+") >> map(int)',
+    }
+    bindings = re.findall(r"^let (\w+\??) = (.+)$", source, re.MULTILINE)
     if len(dict(bindings)) != len(bindings):
         raise ValueError("duplicate reference binding")
     definitions = dict(bindings)
-    for name, entry in expected.items():
-        if name in SERVICES:
-            if name in definitions:
-                raise ValueError(f"shadowed service {name}")
-            continue
+    if set(definitions) != set(expected) - SERVICES:
+        raise ValueError("reference must define exactly the public Santa functions")
+    if re.search(r"\brt[A-Z]\w*", source):
+        raise ValueError("unexpected runtime operation")
+    for name, body in bindings:
+        entry = expected[name]
         args = [p["name"] for p in entry["parameters"]]
         if "rest" in entry:
             args.append(".." + entry["rest"]["name"])
-        if definitions.get(name, "").replace(" ", "") != ",".join(args):
-            raise ValueError(f"missing reference definition or wrong shape for {name}")
-    docs = (ROOT / "stdlib/README.md").read_text(encoding="utf8")
-    for helper in set(re.findall(r"\brt[A-Z]\w*", source)):
-        if f"`{helper}(" not in docs and f"`{helper}`" not in docs:
-            raise ValueError(f"undocumented private operation {helper}")
+        if name in derived:
+            if body != derived[name] or len(args) != 1 or "rest" in entry:
+                raise ValueError(f"unexpected derived definition for {name}")
+        elif not body.startswith("|" + ", ".join(args) + "| "):
+            raise ValueError(f"wrong reference shape for {name}")
     return expected
 
 

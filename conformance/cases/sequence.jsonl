@@ -1,0 +1,65 @@
+{"id": "sequence.seq_shape", "source": "[type(seq([])),type(seq(1..)),type(seq(seq([1])))]", "expect": {"value": "[\"LazySequence\", \"LazySequence\", \"LazySequence\"]"}}
+{"id": "sequence.no_pull", "source": "let xs = unfold(0, |n| 1/0); [bound(seq(xs)),take(0,seq(xs))]", "expect": {"value": "[nil, []]"}}
+{"id": "sequence.zero", "source": "let xs = unfold(0, |n| 1/0, 0); [list(xs),size(xs),uncons(xs)]", "expect": {"value": "[[], 0, nil]"}}
+{"id": "sequence.unknown", "source": "let xs = unfold(0, |n| if n < 3 { [n, n+1] }); [bound(xs),take(4,xs),fold(0,+,xs)]", "expect": {"value": "[nil, [0, 1, 2], 3]"}}
+{"id": "sequence.guard", "source": "list(unfold(0, |n| if n < 3 { [n,n+1] }))", "expect": {"error": "Unbounded"}}
+{"id": "sequence.no_inference", "source": "bound(flat_map(|v| [v,v],seq([1,2])))", "expect": {"value": "nil"}}
+{"id": "sequence.empty_flat", "source": "bound(flat_map(id,seq([])))", "expect": {"value": "0"}}
+{"id": "sequence.flat_fold", "source": "let xs = flat_map(|v| [v,v],seq([1,2])); fold([],|out,x| push(x,out),xs)", "expect": {"value": "[1, 1, 2, 2]"}}
+{"id": "sequence.flat_bad", "source": "list(flat_map(|v| 1/0,seq([1])))", "expect": {"error": "Unbounded"}}
+{"id": "sequence.limit", "source": "let limit = |n,xs| unfold(xs,uncons,n); let xs = 1.. |> limit(3) |> map(_ * 2); [bound(xs), list(xs)]", "expect": {"value": "[3, [2, 4, 6]]"}}
+{"id": "sequence.limit_early", "source": "list(unfold([1], uncons, 3))", "expect": {"value": "[1]"}}
+{"id": "sequence.limit_effect", "source": "let mut c=0; let xs=unfold(1,|n| { c=c+1; [n,n+1] },2); [bound(xs), c,list(xs),c]", "expect": {"value": "[2, 0, [1, 2], 2]"}}
+{"id": "sequence.propagate", "source": "let xs=seq([0,1,2,3,4]) |> filter(_ > 2); [bound(xs), size(xs),bound(map(id,xs)),bound(skip(2,xs)),bound(by(2,xs)),bound(chunk(2,xs)),bound(scan(0,+,xs)),bound(zip(xs,1..,[0,1]))]", "expect": {"value": "[5, 2, 5, 3, 3, 3, 6, 2]"}}
+{"id": "sequence.zip_zero", "source": "zip(unfold(0, |n| 1/0), []) |> list", "expect": {"value": "[]"}}
+{"id": "sequence.zip_last", "source": "let mut c=0; let xs=map(|n|{c=c+1;n},1..); [list(zip(xs,[5,6])),c]", "expect": {"value": "[[[1, 5], [2, 6]], 2]"}}
+{"id": "sequence.zip_early", "source": "let mut c=0; let xs=map(|n|{c=c+1;n},1..); [list(zip(xs,filter(_ == 1,1..=3))),c]", "expect": {"value": "[[[1, 1]], 2]"}}
+{"id": "sequence.scan_seed", "source": "take(1,scan(5,+,unfold(0,|n| 1/0)))", "expect": {"value": "[5]"}}
+{"id": "sequence.scan", "source": "1.. |> scan(0,+) |> take(5)", "expect": {"value": "[0, 1, 3, 6, 10]"}}
+{"id": "sequence.chunk", "source": "1.. |> chunk(3) |> take(2)", "expect": {"value": "[[1, 2, 3], [4, 5, 6]]"}}
+{"id": "sequence.short_chunk", "source": "list(chunk(2,seq([1,2,3])))", "expect": {"value": "[[1, 2], [3]]"}}
+{"id": "sequence.empty_chunk", "source": "list(chunk(2,seq([])))", "expect": {"value": "[]"}}
+{"id": "sequence.entry", "source": "let [[k,v],..tail]=seq(#{\"a\":1,\"b\":2}); [k,v,list(tail)]", "expect": {"value": "[\"a\", 1, [[\"b\", 2]]]"}}
+{"id": "sequence.text", "source": "let [x,..xs]=seq(\"áb\"); [x,list(xs)]", "expect": {"value": "[\"á\", [\"b\"]]"}}
+{"id": "sequence.set", "source": "let [x,..xs]=seq({2,1,2}); [x,list(xs)]", "expect": {"value": "[2, [1]]"}}
+{"id": "sequence.explicit", "source": "let [x]=\"abc\"; x", "expect": {"error": "Pattern"}}
+{"id": "sequence.set_explicit", "source": "let [x]={1,2}; x", "expect": {"error": "Pattern"}}
+{"id": "sequence.dict_explicit", "source": "let [x]=#{\"a\":1}; x", "expect": {"error": "Pattern"}}
+{"id": "sequence.list", "source": "let [x,..xs]=[1,2,3]; [x,xs]", "expect": {"value": "[1, [2, 3]]"}}
+{"id": "sequence.range", "source": "let [a,b,..r]=6..=3; [a,b,r,list(r)]", "expect": {"value": "[6, 5, 4..=3, [4, 3]]"}}
+{"id": "sequence.open", "source": "let [a,b,..r]=10..; [a,b,take(2,r)]", "expect": {"value": "[10, 11, [12, 13]]"}}
+{"id": "sequence.range_short", "source": "let [a,b,..r]=1..2; [a,b,list(r)]", "expect": {"value": "[1, nil, []]"}}
+{"id": "sequence.stream", "source": "let [x,..xs]=seq([1,2,3]); [x,bound(xs),list(xs)]", "expect": {"value": "[1, 2, [2, 3]]"}}
+{"id": "sequence.short", "source": "let [x,y,..xs]=seq([false]); [x,y,list(xs)]", "expect": {"value": "[false, nil, []]"}}
+{"id": "sequence.if_let", "source": "if let [x] = seq([]) { [true,x] } else { false }", "expect": {"value": "[true, nil]"}}
+{"id": "sequence.if_uncons", "source": "if let [x,t] = uncons(seq([])) { true } else { false }", "expect": {"value": "false"}}
+{"id": "sequence.nil_item", "source": "match seq([nil]) { [] { 0 } [nil] { 1 } _ { 2 } }", "expect": {"value": "1"}}
+{"id": "sequence.nil_head", "source": "match seq([nil,2]) { [nil,..tail] { list(tail) } _ { false } }", "expect": {"value": "[2]"}}
+{"id": "sequence.absent", "source": "match seq([]) { [nil] { 0 } [] { 1 } }", "expect": {"value": "1"}}
+{"id": "sequence.match_open", "source": "let xs=1..; match xs { [x,y] { false } [x,..tail] { [x,first(tail)] } }", "expect": {"value": "[1, 2]"}}
+{"id": "sequence.param", "source": "let plus=|[Integer(x),Integer(y)]| x+y; plus(2..)", "expect": {"value": "5"}}
+{"id": "sequence.nested", "source": "let [[x,y],[a,b]]=seq([seq([1,2]),3..]); [x,y,a,b]", "expect": {"value": "[1, 2, 3, 4]"}}
+{"id": "sequence.concrete", "source": "match seq([1,2]) { List([x,y]) { false } LazySequence([x,y]) { x+y } }", "expect": {"value": "3"}}
+{"id": "sequence.tag_only", "source": "match unfold(0,|n| 1/0) { List([a]) { 0 } LazySequence(_) { 1 } }", "expect": {"value": "1"}}
+{"id": "sequence.prefix_only", "source": "let mut c=0; let xs=map(|n|{c=c+1;n},1..); let [a,b]=xs; [a,b,c]", "expect": {"value": "[1, 2, 2]"}}
+{"id": "sequence.prefix_match", "source": "let mut c=0; let xs=map(|n|{c=c+1;n},1..); match xs { [a,b,.._] { c } }", "expect": {"value": "2"}}
+{"id": "sequence.rest_demand", "source": "let mut c=0; let [x,..xs]=map(|n|{c=c+1;n},1..); [c,x,take(2,xs),c]", "expect": {"value": "[1, 1, [2, 3], 3]"}}
+{"id": "sequence.exact_only", "source": "let mut c=0; let xs=map(|n|{c=c+1;n},1..); match xs { [a,b] { 0 } _ { c } }", "expect": {"value": "3"}}
+{"id": "sequence.short_circuit", "source": "let mut c=0; let xs=map(|n|{c=c+1;n},1..); match xs { [0,b] { 0 } _ { c } }", "expect": {"value": "1"}}
+{"id": "sequence.backtrack", "source": "let mut c=0; let xs=map(|n|{c=c+1;n},1..); match xs { [a,b] { 0 } [a,..tail] { [c,take(3,tail),c] } }", "expect": {"value": "[3, [2, 3, 4], 4]"}}
+{"id": "sequence.shared_guard", "source": "let mut c=0; let xs=map(|n|{c=c+1;n},1..); match xs { [a,.._] if a>1 { 0 } [b,.._] { [b,c] } }", "expect": {"value": "[1, 1]"}}
+{"id": "sequence.nested_cache", "source": "let mut c=0; let xs=[map(|n|{c=c+1;n},1..)]; match xs { [[a,b]] { 0 } [[a,..tail]] { [c,take(3,tail),c] } }", "expect": {"value": "[3, [2, 3, 4], 4]"}}
+{"id": "sequence.end_once", "source": "let mut c=0; let xs=unfold(0,|n|{c=c+1; if n<1 { [n,n+1] }}); match xs { [a,b] { 0 } [a,..tail] { [a,c,list(tail),c] } }", "expect": {"value": "[0, 2, [], 2]"}}
+{"id": "sequence.fresh_traversal", "source": "let mut c=0; let xs=map(|n|{c=c+1;n},1..); let [x]=xs; let [y]=xs; [x,y,c]", "expect": {"value": "[1, 1, 2]"}}
+{"id": "sequence.suffix", "source": "let [a,..mid,z]=seq([1,2,3,4]); [a,mid,z]", "expect": {"value": "[1, [2, 3], 4]"}}
+{"id": "sequence.suffix_short", "source": "let [a,..mid,y,z]=seq([1,2]); [a,mid,y,z]", "expect": {"value": "[1, [], nil, 2]"}}
+{"id": "sequence.suffix_exact", "source": "match seq([1,2]) { [a,..mid,y,z] { 0 } [a,b] { a+b } }", "expect": {"value": "3"}}
+{"id": "sequence.suffix_loose_bound", "source": "let [..mid,z]=filter(_<4,1..=9); [mid,z]", "expect": {"value": "[[1, 2], 3]"}}
+{"id": "sequence.suffix_unbounded", "source": "let [a,..mid,z]=unfold(0,|x| 1/0); a", "expect": {"error": "Unbounded"}}
+{"id": "sequence.suffix_match", "source": "let xs=1..; match xs { [..mid,z] { z } _ { false } }", "expect": {"error": "Unbounded"}}
+{"id": "sequence.suffix_if", "source": "if let [..mid,z]=unfold(0,|x|1/0) { z } else { false }", "expect": {"error": "Unbounded"}}
+{"id": "sequence.failed_step", "source": "match unfold(0,|x|[x]) { [x,.._] { 1 } _ { 2 } }", "expect": {"error": "Pattern"}}
+{"id": "sequence.failed_callback", "source": "match map(|[a]| a, 1..) { [x,.._] { 1 } _ { 2 } }", "expect": {"error": "Pattern"}}
+{"id": "sequence.failed_pull", "source": "if let [a]=unfold(0,|x|1/0) { 0 } else { 1 }", "expect": {"error": "ZeroDivision"}}
+{"id": "sequence.dict_pair", "source": "dict([seq([1,2])])", "expect": {"error": "Pattern"}}
+{"id": "sequence.transform_one", "source": "transform(|x| seq([x]),[1])", "expect": {"error": "Pattern"}}

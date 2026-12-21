@@ -11,6 +11,6 @@
 {"id": "dict.numeric", "source": "size({1,1.0})", "expect": {"value": "2"}}
 {"id": "dict.nil", "source": "#{nil: 42}[nil]", "expect": {"value": "42"}}
 {"id": "dict.persist", "source": "let a = #{1:2}; let b = update(1,_ + 1,a);\n[a[1],b[1]]", "expect": {"value": "[2, 3]"}}
-{"id": "dict.default", "source": "update_d(1, 4, id, #{1:nil})[1]", "expect": {"value": "nil"}}
-{"id": "dict.key", "source": "find(|v,k| k == 2, #{2: 8})", "expect": {"value": "8"}}
+{"id": "dict.default", "source": "let d = #{1:nil}; if includes?(d,1) { d[1] } else { 4 }", "expect": {"value": "nil"}}
+{"id": "dict.key", "source": "second(find(|[k,v]| k == 2, seq(#{2:8})))", "expect": {"value": "8"}}
 {"id": "dict.literal", "source": "#{1:2} == #{1:2}", "expect": {"value": "true"}}

@@ -9,12 +9,12 @@
 {"id": "streams.bycap", "source": "let mut n=0; let xs=map(|x| {n=n+1; x},0..4); let r=list(by(2,xs)); [r,n]", "expect": {"value": "[[0, 2], 3]"}}
 {"id": "streams.unfold", "source": "take(8,unfold(0,|n| if n<3 { [n,n+1] }))", "expect": {"value": "[0, 1, 2]"}}
 {"id": "streams.nil", "source": "take(3,unfold(nil, |n| if n==nil { [nil,1] }))", "expect": {"value": "[nil]"}}
-{"id": "streams.empty", "source": "take(2,unfold(0,|| nil))", "expect": {"value": "[]"}}
-{"id": "streams.bad", "source": "first(unfold(0,|| [1]))", "expect": {"error": "Pattern"}}
-{"id": "streams.false", "source": "first(unfold(0,|| false))", "expect": {"error": "Pattern"}}
-{"id": "streams.deferred", "source": "take(0,unfold(0,|| 1/0))", "expect": {"value": "[]"}}
+{"id": "streams.empty", "source": "take(2,unfold(0,|_| nil))", "expect": {"value": "[]"}}
+{"id": "streams.bad", "source": "first(unfold(0,|_| [1]))", "expect": {"error": "Pattern"}}
+{"id": "streams.false", "source": "first(unfold(0,|_| false))", "expect": {"error": "Pattern"}}
+{"id": "streams.deferred", "source": "take(0,unfold(0,|_| 1/0))", "expect": {"value": "[]"}}
 {"id": "streams.replay", "source": "let s=unfold(1,|n| [n,n+1]); [take(2,s),take(1,s)]", "expect": {"value": "[[1, 2], [1]]"}}
-{"id": "streams.unknown", "source": "list(unfold(0,|| nil))", "expect": {"error": "Unbounded"}}
+{"id": "streams.unknown", "source": "list(unfold(0,|_| nil))", "expect": {"error": "Unbounded"}}
 {"id": "streams.flat", "source": "take(4,flat_map(|x| [x,x],1..))", "expect": {"value": "[1, 1, 2, 2]"}}
 {"id": "streams.inner", "source": "take(3,flat_map(|x| repeat(x),3..4))", "expect": {"value": "[3, 3, 3]"}}
 {"id": "streams.flatbound", "source": "size(flat_map(|x| [x],0..2))", "expect": {"error": "Unbounded"}}
@@ -30,5 +30,5 @@
 {"id": "streams.zipnil", "source": "list(zip([nil],[1]))", "expect": {"value": "[[nil, 1]]"}}
 {"id": "streams.zipzero", "source": "list(zip([],map(|x| 1/0,1..)))", "expect": {"value": "[]"}}
 {"id": "streams.break", "source": "fold(0,|a,x| a+x,unfold(0,|n| {break 42}))", "expect": {"value": "42"}}
-{"id": "streams.foldstate", "source": "fold_s([1],|a,x| {break 42},[0])", "expect": {"value": "42"}}
-{"id": "streams.foldbad", "source": "fold_s([1],|a,x| [],[0])", "expect": {"error": "Empty"}}
+{"id": "streams.foldstate", "source": "fold([1],|a,x| {break 42},[0])", "expect": {"value": "42"}}
+{"id": "streams.foldbad", "source": "fold([1],|a,x| [],[0])", "expect": {"value": "[]"}}

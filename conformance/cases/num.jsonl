@@ -12,7 +12,7 @@
 {"id": "num.eq", "source": "1 == 1.0", "expect": {"value": "false"}}
 {"id": "num.booleq", "source": "true == 1", "expect": {"value": "false"}}
 {"id": "num.large", "source": "9007199254740993 - 9007199254740992", "expect": {"value": "1"}}
-{"id": "num.overflow", "source": "9223372036854775807 + 1", "expect": {"error": "Numeric"}}
+{"id": "num.overflow", "source": "9223372036854775807 + 1", "expect": {"value": "9223372036854775808"}}
 {"id": "num.intneg", "source": "int(-3.5)", "expect": {"value": "-4"}}
 {"id": "num.intprefix", "source": "int(\"12xyz\")", "expect": {"value": "nil"}}
 {"id": "num.intspace", "source": "int(\" 42 \")", "expect": {"value": "42"}}

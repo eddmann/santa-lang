@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 import catalog
+import sequences
 
 ROOT = Path(__file__).resolve().parent
 LEVELS = {
@@ -220,6 +221,9 @@ def group(case):
         "lazy",
         "range",
         "streams",
+        "sequence",
+        "ceilings",
+        "traversal",
         "order",
         "unicode",
         "runtime",
@@ -231,7 +235,7 @@ def group(case):
 
 
 def validate():
-    rows = [*cases(), *unicode_cases()]
+    rows = [*cases(), *sequences.positions(), *sequences.ceilings(), *unicode_cases()]
     by_id = {c["id"]: c for c in rows}
     require(len(by_id) == len(rows), "duplicate generated case id")
     repo = ROOT.parent
@@ -251,7 +255,7 @@ def validate():
         "unresolved or duplicate grammar production",
     )
     names = re.findall(r"^#### `([a-z0-9_?]+)\(", spec, re.MULTILINE)
-    require(len(names) == len(set(names)) == 73, "library inventory changed")
+    require(len(names) == len(set(names)) == 79, "library inventory changed")
     require(set(names) == set(catalog.check(spec)), "library headings disagree")
     for prefix in ("invalid.", "library."):
         require(
@@ -586,7 +590,7 @@ def main():
     rows = validate()
     if opts.check:
         print(
-            f"{len(rows)} fixtures, 73 built-ins (64 Santa + 9 services), 11 operators, 43 decisions, 76 disputed cases"
+            f"{len(rows)} fixtures, 79 functions (65 Santa + 14 services), 11 operators, 43 decisions, 76 disputed cases"
         )
         return 0
     if opts.command[:1] == ["--"]:
@@ -626,7 +630,7 @@ def main():
             json.dumps(
                 {
                     "edition": "2.0",
-                    "revision": "rc1-revised.3",
+                    "revision": "rc1-revised.4",
                     "group": opts.group,
                     "profile": opts.profile,
                     "match": opts.match,

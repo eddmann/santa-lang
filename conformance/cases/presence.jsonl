@@ -12,6 +12,6 @@
 {"id": "presence.filtered", "source": "filter_map(id,[nil,false,0,0.0,\"\",[],{},#{}])", "expect": {"value": "[false, 0, 0.0, \"\", [], {}, #{}]"}}
 {"id": "presence.stream", "source": "list(filter_map(id,0..3))", "expect": {"value": "[0, 1, 2]"}}
 {"id": "presence.predicate", "source": "filter(id,[nil,false,0,1])", "expect": {"value": "[1]"}}
-{"id": "presence.stored", "source": "update_d(\"k\",9,id,#{\"k\":nil})[\"k\"]", "expect": {"value": "nil"}}
+{"id": "presence.stored", "source": "let d = #{\"k\":nil}; [includes?(d,\"k\"), includes?(d,\"missing\"), update(\"k\",id,d)[\"k\"]]", "expect": {"value": "[true, false, nil]"}}
 {"id": "presence.hash", "source": "filter_map(|x| #{}, {1})", "expect": {"error": "Hash"}}
 {"id": "presence.syntax", "source": "let rec = 3; rec", "expect": {"value": "3"}}

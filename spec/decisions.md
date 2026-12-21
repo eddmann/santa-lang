@@ -1,18 +1,18 @@
 # santa-lang 2.0 decision record
 
-The 43 original decision numbers remain stable. See the [seven RC1 areas](#release-candidate-1) for additional implementation rules. This record incorporates the later design and minimality reviews. The revised rules below supersede earlier choices, including 04 and 06. The 76 case IDs below identify the original disputed observations in [the conformance suite](../conformance/). The [specification](../docs/lang.txt) defines their normative semantics.
+The 43 original decision numbers remain stable. See the [seven RC1 areas](#release-candidate-1) for additional implementation rules. This record incorporates the later design and minimality reviews. The revised rules below supersede earlier choices, including 04, 06, 12, 19 and 35. The 76 case IDs below identify the original disputed observations in [the conformance suite](../conformance/). The [specification](../docs/lang.txt) defines their normative semantics.
 
 ## Numbers
 
 - [x] 01 · Mixed Integer and Decimal addition, subtraction and multiplication (§5) — `num.mult`, `num.sub`, `check.mul`, `check.mixnegative`
 - [x] 02 · Mixed division and floor semantics (§5) — `num.div`, `num.negmix`
 - [x] 03 · Modulo by zero (§5) — `num.mod0`
-- [x] 04 · Signed 64-bit overflow (§4.1) — `num.overflow`
-  - Check ordinary Integer arithmetic and raise `Numeric` on overflow. Explicit bit operations retain signed 64-bit representations.
+- [x] 04 · Integer precision beyond signed 64-bit (§4.1) — `num.overflow`
+  - Integers and range terms have arbitrary precision. Bit operations have infinite sign extension.
 - [x] 05 · Right shift of a negative integer (§9.8) — `num.shift`
   - Use arithmetic right shift, preserving the sign. `bit_shift_right(-8, 2)` gives `-2`.
 - [x] 06 · Integer parsing of whitespace, numeric prefixes and decimal strings (§9.1) — `num.intprefix`, `num.intspace`, `check.intdec`
-  - Trim surrounding whitespace, then accept only an optional sign and a full string of ASCII digits in range. Return nil on failure, including `"12xyz"` and `"12.7"`.
+  - Trim surrounding whitespace, then accept only an optional sign and a full string of ASCII digits of any magnitude. Return nil on failure, including `"12xyz"` and `"12.7"`.
 - [x] 07 · Numeric promotion in sum (§9.5) — `agg.mixed`, `agg.reverse`
   - Return Decimal if any element is Decimal, regardless of order. Otherwise return Integer, including 0 for empty input.
 - [x] 08 · Nonnumeric elements in sum (§9.5) — `check.nonnumeric`
@@ -26,8 +26,8 @@ The 43 original decision numbers remain stable. See the [seven RC1 areas](#relea
   - Compare start, bound, step and inclusivity. `1..3` and `1..=2` are unequal even though they enumerate the same values.
 - [x] 11 · Duplicate dictionary keys in literals and conversion (§4.2) — `dict.dup`, `more.convert`
   - The last occurrence wins in literals and when building a dictionary from pairs.
-- [x] 12 · Present nil versus missing key in update_d (§9.2) — `dict.default`
-  - Apply the default only to absent keys. Pass an explicitly stored nil to the updater.
+- [x] 12 · Present nil versus missing key (§9.2) — `dict.default`
+  - Use `includes?(d, k)` for presence. `update` passes nil for both cases. Use `??` when both should receive the same default.
 - [x] 13 · Spread in set literals (§4.2) — `col.setspread`
   - Accept spread of finite iterables in sets and deduplicate by normal set equality.
 - [x] 14 · Empty input to any? and all? (§9.4) — `agg.any`, `agg.all`
@@ -46,8 +46,8 @@ The 43 original decision numbers remain stable. See the [seven RC1 areas](#relea
 
 - [x] 18 · Extra arguments to a fixed-arity function (§7.2) — `fn.extra`
   - Reject excess arguments in direct fixed-arity calls. Rest parameters explicitly accept extras.
-- [x] 19 · Optional index arguments to list mappers (§7.3) — `fn.index`
-  - List map passes the value and, when requested, its zero-based index. A unary callback receives one argument.
+- [x] 19 · Explicit positions in list mapping (§7.3) — `fn.index`
+  - Map calls f(value). For zero-based positions use `zip(0.., xs)` with a pair pattern. For dictionary entries use `seq(d)`.
 - [x] 20 · Scope of implicit placeholder expressions (§7.1) — `fn.complex`, `fn.predicate`
   - Lift the whole operator expression inside one argument. Each free underscore introduces a distinct parameter from left to right. Keep positional holes in calls. `_ % 2 == 1` means `|x| x % 2 == 1`.
 - [x] 21 · Trailing lambda boundary before a pipeline (§3.2) — `check.trailing`
@@ -88,7 +88,7 @@ The 43 original decision numbers remain stable. See the [seven RC1 areas](#relea
 - [x] 34 · Choosing zero items in combinations (§9.7) — `lazy.zero`
   - Choosing zero items produces exactly one empty choice, so collecting the result yields `[[]]`.
 - [x] 35 · Finite lazy input to count, scan and join (§8.1, 9.4, 9.9) — `lazy.count`, `lazy.scan`, `lazy.join`
-  - Accept known finite lazy inputs for count, scan and join. Return Integer, seed-inclusive List and String respectively.
+  - Accept known finite lazy inputs for count, scan and join. Return Integer, seed-inclusive LazySequence and String respectively. Scan is also productive on open sources.
 
 ## Text and regular expressions
 
@@ -146,17 +146,15 @@ Evaluating `x % 0` raises a runtime error. This applies equally to a literal zer
 
 ## Revised RC1 design record
 
-The earlier RC1 revision is preserved at `1d4305643ca08f13d2766f4b4b703c535b30596c`. The following points record the 33 review recommendations independently of the historical audit numbering.
+Revision `rc1-revised.4` consolidates the language and sequence reviews. The preceding version is preserved at `3fa5ff65ace44d1f4df1d0e83cb47e52e385bab1`. The 43 audit decisions above retain the original 76 probe IDs. A probe exercises the current contract and can have a revised program or expected observation.
 
-- **01–03 · Numbers.** Checked signed 64-bit arithmetic, nil for failed text and out-of-range numeric conversion, and demand-driven Numeric errors on open range exhaustion. Unsupported input tags still raise Type. See `numbers.*`.
-- **04 · Stepping.** `by(n, xs)` samples in traversal order. It works on sequences, including descending and open ranges. No new range operator.
-- **05–07 · Functions.** Ordinary `let` supports mutual recursion. An unresolved name may capture a later function in the same lexical body. An early read raises `Name`. Visible bindings keep their identity. Proper tail calls include mutual calls. Only an explicit positional parameter requests metadata. Rest alone never requests an index. See `calls.*`.
-- **08–11 · Syntax and data.** Dictionary patterns with aliases, nesting and remainder capture. Lazy right-associative `??`, tighter composition than piping, insertion order and existing brace rules. See `patterns.*`, `presence.*` and `order.*`. Successful binding requires a non-nil subject in if-let. Mapped selection preserves falsey non-nil results.
-- **12 · Generation.** `unfold(seed, f)` ends on nil and separates the emitted item from the next state.
-- **13–18 · Collections.** Boolean sort predicates mean strictly before. Use `sort(>)` to request descending numbers. String take, skip and chunk use grapheme clusters. A range or lazy input makes zip lazy. A range or lazy outer source makes flat_map lazy, with an unknown result bound unless the outer bound is zero. Vector dimensions must agree. See `streams.*` and `strings.*`.
-- **19–22 · Scope.** Keep `fold_s` because Break bypasses the projection and every state requires validation. Keep signed inclusive `range` and eager-fallback `update_d`. Only `by` and `unfold` join the original 71. Other additions are deferred.
-- **23–28 · Implementation.** The [reference library](../stdlib/README.md) defines 64 functions in Santa with nine public services. §8.3 specifies common capabilities. Native optimizations preserve the public contracts. The suite provides language, runtime, library, runner and CLI groups.
-- **29–33 · Packaging.** Define Core, Runner and CLI profiles, include design principles and publish this as revised RC1. Results from different revisions must identify their source.
+- **Numbers.** Arbitrary-precision Integer, signed bit operations, finite Decimal and exact mixed comparisons. Test `numbers.` and `num.`.
+- **Expression syntax.** Lazy right-associative `??`, composition tighter than piping, dictionary patterns and ordinary let-bound mutual recursion. Closures capture visible locations. Early access to a later function raises Name.
+- **Patterns.** Exact tag tests refine existing patterns. Brackets accept Lists, ranges and lazy sequences. Binding tolerates missing slots. Match tests length and shares observed positions. A suffix after Rest requires a ceiling. Test `tags.`, `sequence.` and `positions.`.
+- **Collections.** Preserve concrete shapes and order. `seq` requests a lazy view. Dictionary enumeration yields pairs while map preserves keys. Use `zip(0.., xs)` for explicit positions. Callbacks follow ordinary application, including partial results.
+- **Demand.** Bounds are ceilings or nil. Finite operations reject unknown sources before pulling. Take is eager. Scan and chunk are lazy on ranges and streams. Unfold accepts an optional cap and emits nil through a pair. See `ceilings.`, `streams.` and `traversal.`.
+- **Composition.** Replace `fold_s` with fold and explicit projection when appropriate. Apply the projection only when the result has the expected shape, including a possible Break payload. Replace `update_d` with update and a nil fallback or explicit key presence. Both former names are available to programs.
+- **Library.** The 79 names comprise 65 ordinary Santa definitions and 14 public services. User code can use the same traversal, construction, validation and Break facilities. The eleven binary operators remain callable. The profiles are Core, Runner and CLI.
 
 ## Release candidate 1
 
@@ -165,9 +163,9 @@ The following choices complete the language definition alongside decisions 01–
 | Area | Agreed behaviour | Cases |
 | --- | --- | --- |
 | Source and grammar (§§2–3) | Decode UTF-8 with an optional leading BOM. Count one-based scalar positions. Allow a single underscore between digits. Braces denote a Set unless the context requires a block or the contents form a statement body. A semicolon can force a block. | `rc.bom`, `rc.braces`, `reject.number` |
-| Numeric behaviour (§§4–5, 9.8) | Core uses finite binary64. Reject nonfinite results, collapse signed zero, keep a fractional digit on Decimal output and compare mixed magnitudes exactly. Modulo requires Integers. Shift counts must be 0–63. Open ranges raise Numeric only when the next requested term would overflow. | `rc.zeros`, `rc.wrap`, `rc.bounded`, `edge.bigcmp`, `reject.badshift` |
+| Numeric behaviour (§§4–5, 9.8) | Core uses arbitrary-precision Integers and finite binary64 Decimals. Reject nonfinite results, collapse signed zero, keep a fractional digit on Decimal output and compare mixed magnitudes exactly. Modulo requires Integers. Shift counts must be nonnegative. Open ranges continue across machine-word boundaries. | `rc.zeros`, `rc.wrap`, `rc.bounded`, `edge.bigcmp`, `reject.badshift` |
 | Equality and traversal (§§4, 8) | Functions and lazy sequences compare by identity. Sets and dictionaries iterate in insertion order. Replacement preserves position. Keys and values stay aligned. A negative position on finite lazy input uses one traversal. | `edge.identity`, `edge.stream`, `rc.alignment`, `rc.negative` |
-| Bindings and calls (§§6–7) | Let-bound lambdas and directly memoized lambdas can recurse. Forward function references use the same let syntax and preserve sequential initialization. Missing nested Lists fail binding. Supply metadata only on positional demand. Break exits the nearest active breakable traversal. All tail calls require bounded stack growth. | `more.fib`, `rc.nested`, `rc.break`, `fn.tail` |
+| Bindings and calls (§§6–7) | Let-bound lambdas and directly memoized lambdas can recurse. Forward function references use the same let syntax and preserve sequential initialization. Missing nested structures fail binding. Callback application follows the ordinary call rules. Break exits the nearest active breakable handler. All tail calls require bounded stack growth. | `more.fib`, `rc.nested`, `rc.break`, `fn.tail` |
 | Standard library (§9) | Core memo entries persist. Sort is stable with observable pairwise merge order and a strict before predicate. Reject negative counts and zero chunk sizes. Cycling empty input ends immediately. Union and intersection accept multiple collections or a List of collections. Empty replacement patterns use unit boundaries. Zip pulls left to right. | `rc.comparisons`, `rc.zip`, `rc.replace`, `library.cycle`, `library.union` |
 | Unicode and regex (§§2, 4, 9.9–9.10) | Pin Unicode 15.1.0, with no implicit normalization and locale-independent casing. Apply the specified portable regex subset. Reject lookaround, backreferences and malformed patterns. Advance one scalar after an empty match. | `rc.ahead`, `rc.behind`, `rc.advance`, `reject.regex`, `edge.no_normalize` |
 | Runner and CLI (§§10–12) | Complete setup and input before isolating parts. Allow test-local helpers, run only asserted parts and accept an empty suite. Preserve structured JSON, standardize values and error codes, and use JSON Patch for streaming. | `fixture.snapshot`, `fixture.helpers`, `fixture.subset`, `fixture.empty`, `host.streamerror` |

@@ -1,49 +1,45 @@
-# santa-lang 2.0 RC1 reference standard library
+# santa-lang 2.0 RC1 standard library
 
-[Section 9](../docs/lang.txt) defines all 73 public functions. [standard.santa](standard.santa) contains 64 Santa definitions. The nine services below complete the library. The source is a reference implementation for an engine bootstrap environment. Its private bindings are deliberately absent from ordinary programs.
+[Section 9](../docs/lang.txt) specifies all 79 named functions. [standard.santa](standard.santa) defines 65 in the language itself. Its only dependencies are ordinary evaluator facilities, the eleven operator values and 14 public functions. Every top-level name in the file is public.
 
-## Loader
+## Bootstrap
 
-1. Read [catalog.json](catalog.json). Each entry specifies the parameter names and required tags, optional variadic tail, ordinary result and implementation. Each item in a variadic tail is checked separately. The tag aliases come from §9. For single-argument overloads of min, max, union and intersection, the body checks the narrower shape.
-2. Build a private frame containing the eleven operators, the runtime operations below and the nine services. Evaluate standard.santa in order. Its helper declarations use ordinary lexical binding. At each top-level declaration listed in the catalog, give the function the public signature checks **before** binding the resulting function in the private frame. Recursive self references retain their normal meaning. The guard preserves the argument shape. Check types from left to right once saturated. Holes delay invocation. Domain and finite-input checks in the body follow validation.
-3. Install only catalog names in the immutable public standard environment. Reuse each function identity. A user may declare a name such as rtOpen, with no effect on this frame.
-4. Attribute errors in library machinery to the calling program. Preserve locations and dynamic transfers from user code. A library frame never absorbs a Break except through the explicit handler. User callbacks see their ordinary lexical scope. Preserve the user-visible behaviour when optimizing. Private counters, pull closures and the helper calls implementing a traversal never become public results.
-5. Run the same conformance suite in reference and optimized modes. Report the revision and mode separately. Native replacements must preserve order, arity, validation, callback counts, pulls, identity and transfers, even when a faster algorithm produces the same final value.
+1. Implement §§2–8 of the language, including tag patterns, dictionary and sequence binding, ordinary partial application, lexical captures and proper tail calls. Implement subscript lookup directly by §§5 and 8.2. The Santa function `get` uses this syntax.
+2. Install the operators and the services below as immutable values. Use the arities and errors of §9. A service receives only its ordinary supplied arguments. Partial application precedes all parameter validation.
+3. Evaluate the complete UTF-8 source in one standard environment, in declaration order. Keep its lexical locations alive. The file includes computed bindings such as `let list = into([])`, compositions and local recursive closures. One evaluation establishes the standard function identities. A compiler can perform this step ahead of time.
+4. Evaluate each program in a fresh child frame. Shadowing a service or a Santa definition cannot retarget an earlier capture. Use the snapshot rules in §10 for puzzle execution.
+5. Run the same [suite](../conformance/README.md) against this library and any native replacements. Validate the errors, demand and callback effects as well as the results. Report revision, profile and implementation mode.
 
-A bootstrap loader can compile and link these definitions ahead of time. This requires no public imports, new syntax or source concatenation with the user's program.
+[catalog.json](catalog.json) is a generated index of headings in §9. The `parameters` array gives the required positions. A `rest` object describes extra arguments. Only unfold has a finite maximum for its extra arguments. Single-argument collection overloads and dependent checks are specified in prose. The catalog supplies documentation and tooling data. Evaluating standard.santa requires no automatic signature checks or privileged helpers.
 
 ## Public services
 
-- `int` uses checked conversion (§9.1). Invalid numeric text yields nil. `type` exposes the §4 tag without enumeration.
-- `memoize` preserves the wrapped shape and manages the §9.1 cache. The recursive binding rule refers to this standard identity.
-- `split` uses literal scalar search or grapheme clusters for an empty delimiter. `upper` and `lower` implement Unicode 15.1 default full mappings.
-- `md5` delegates to a digest library using the §9.9 encoding and spelling.
-- `regex_match` and `regex_match_all` share the §9.10 pattern compiler and search semantics. `ints` converts signed ASCII runs and drops failed conversions.
+| Services | Engine responsibility |
+| --- | --- |
+| `type`, `int` | Inspect exact tags and convert scalar values under §§4 and 9.1. Support arbitrary-precision Integer and finite binary64 Decimal. |
+| `memoize` | Preserve the callable's shape, cache completed values by typed argument equality, and respect §6.1 recursion and §10 snapshots. |
+| `bound`, `uncons`, `unfold` | Inspect the public ceiling, request one item and continuation, or construct a replayable sequence with an optional enforced cap. |
+| `breakable`, `require` | Delimit dynamic Break transfers and issue terminal validation errors. See §9.4 for permitted error codes. |
+| `split`, `upper`, `lower` | Literal search, grapheme segmentation and locale-independent full case mappings from Unicode 15.1.0. |
+| `regex_match`, `regex_match_all` | Compile the portable §9.10 subset. Preserve missing capture slots, scalar progression and specified search order. |
+| `md5` | Return the §9.9 digest spelling for UTF-8 puzzle data. |
 
-## Private runtime interface
+## Building more Santa
 
-Only the behaviour is required. The following spellings let an implementer run the shared source unchanged. The names have the fixed arities shown. Internal bounds use exact mathematical counts. A host may use integers for small bounds and private handles for large ones, with zero represented by 0 and unknown by nil. This representation cannot appear in a user's collection, result, or callback arguments.
+```santa
+let product = fold(1, *)
+let frequencies = fold(#{}, |counts, key| {
+  update(key, |old| (old ?? 0) + 1, counts)
+})
+let indexed = zip(0.., _)
+let limit = |n, xs| unfold(xs, uncons, n)
+```
 
-### Execution and storage
+These are examples a user can write. The first two wait for a collection. The last definition caps demand without materializing a List. A dictionary can be enumerated as entries with seq or transformed by value with map. Use `includes?(d,k)` to distinguish absence from a key containing nil.
 
-- `rtRequire(ok, code)` returns nil on true or terminates with the specified language error on false.
-- `rtCall(f, args, extra)` invokes §7.3 using primary List args and optional metadata extra. The latter is [] or a singleton, even for a nil key.
-- `rtBreak(body, handler)` invokes body() once under a fresh Break handler. Return its normal result. On Break remove this handler and invoke handler(payload). Propagate errors. Do not intercept ordinary returns from the user's own function.
-- `rtHas(xs, k)` tests Set membership or Dictionary key presence with Hash validation.
-- `rtLength(xs)` counts stored List elements or String units. It never traverses a lazy sequence. `rtRangeParts(xs)` returns [start, end or nil, inclusive] for syntax ranges. All syntax ranges have a unit step.
-- `rtCounter()` returns [increment, read], two nullary functions sharing a fresh exact count initially zero. Increment returns nil. Read checks representability and raises Numeric on overflow. A count overflow is detected when returning it, after all required callbacks.
+## Observations to preserve
 
-### Traversal
-
-- `rtOpen(xs)` returns a fresh nullary pull function. It returns nil on End or a List [value] with the optional index or key appended as a second item, following §8. It stays exhausted after End.
-- `rtLazy(bound, factory)` returns a fresh LazySequence. On each opening call factory() once to obtain an independent pull function with the protocol above. Call it only on demand, latch End, and expose only the first field of an item as the yielded value. Private metadata never passes through the lazy boundary. A bound describes finiteness. It does not by itself suppress an upstream pull, for example the first demand through skip.
-- `rtCapped(bound, factory)` follows rtLazy and additionally ends before calling the pull function once it has emitted bound items. For bound zero the factory need never run. This implements the explicit stopping rules of by, zip, combinations and range. Unknown imposes no cap.
-- `rtBound(xs)` returns the §8.1 upper bound without pulling. `rtMinBound(sources)` takes the smallest known bound or nil if there is none.
-- `rtDropBound(b, n)` returns max(0, b − n). `rtStrideBound(b, n)` returns ceil(b / n). Both propagate an unknown b.
-- `rtChoose(m, n)` returns the exact binomial coefficient or zero for n > m. `rtDistance(a, b, step)` returns floor(abs(b − a) / abs(step)) + 1 after direction validation. Use exact intermediates even across both signed limits.
-
-## Implementation notes
-
-Each pull communicates End independently of the value nil. In particular, unfold emits a nil from [nil, nextState]. Applying by to an effectful stream consumes the skipped items only when a later output is requested. A known bound on zip makes a whole-input operation possible without causing a pull during construction.
-
-The reference favours small definitions and observable order. Builders, direct access to persistent storage, compact cursors, elimination of temporary instruction frames and native bit operations are reasonable optimizations. A drop-in engine should avoid quadratic copying for large inputs. The language contract takes priority over a defect in the reference source.
+- An exhausted uncons returns nil. A yielded nil gives `[nil, tail]`. Transform skips nil and emits nil from `[nil]`. An unfold step emits nil from `[nil, next]`.
+- A finite ceiling is an upper limit. Avoid allocating an array of that size just to store a short prefix. A zero cap performs no step. A lazy suffix pattern uses the actual end.
+- Operators and callbacks obey ordinary application. In particular, a two-argument mapper receiving one argument produces a partial. Pass indexes explicitly with zip or keys with seq.
+- Keep the original error and transfer when a user callback fails. Attribute library machinery failures to the responsible program call. Optimizations such as direct range arithmetic, transient collection builders and native bit operations must preserve the public behaviour.
