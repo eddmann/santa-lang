@@ -10,10 +10,16 @@ import signal
 import subprocess
 import sys
 import tempfile
+from collections import Counter
+from contextlib import ExitStack
 from pathlib import Path
 
 import catalog
+import cli_cases
+import loopback
+import runner_cases
 import sequences
+from protocol import PARTS, compare, decode, require
 
 ROOT = Path(__file__).resolve().parent
 LEVELS = {
@@ -21,7 +27,6 @@ LEVELS = {
     "runner": {"core", "runner"},
     "cli": {"core", "runner", "cli"},
 }
-PARTS = {"part_one", "part_two"}
 ERRORS = {
     "Syntax",
     "Numeric",
@@ -42,34 +47,11 @@ ERRORS = {
 }
 
 
-def require(ok, reason):
-    if not ok:
-        raise ValueError(reason)
-
-
-def unique(pairs):
-    obj = dict(pairs)
-    require(len(pairs) == len(obj), "duplicate JSON key")
-    return obj
-
-
-def bad_number(token):
-    raise ValueError("invalid JSON number " + token)
-
-
-def decode(data):
-    return json.loads(data, object_pairs_hook=unique, parse_constant=bad_number)
-
-
-def integer(n, minimum=0):
-    return type(n) is int and n >= minimum
-
-
 def check_expect(e):
     kinds = set(e) - {"console"}
     require(
         len(kinds) == 1
-        and kinds <= {"value", "parts", "error", "tests", "version", "usage"},
+        and kinds <= {"value", "parts", "error", "tests", "version", "usage", "help"},
         "invalid expectation",
     )
     require(
@@ -83,7 +65,7 @@ def check_expect(e):
         require(isinstance(v, str), "display must be a string")
     if k == "error":
         require(v in ERRORS, "unknown error")
-    if k in {"version", "usage"}:
+    if k in {"version", "usage", "help"}:
         require(v is True, "invalid flag")
     if k == "parts":
         require(
@@ -112,57 +94,153 @@ def check_expect(e):
                 )
 
 
+def check_case(c):
+    require(
+        set(c)
+        <= {
+            "id",
+            "source",
+            "expect",
+            "profile",
+            "files",
+            "mode",
+            "format",
+            "flags",
+            "argv",
+            "isolated",
+            "empty_token",
+            "trace",
+            "events",
+            "frames",
+            "location",
+            "static",
+            "http",
+            "mock_aoc",
+            "invalid_utf8",
+        },
+        "unknown field",
+    )
+    require(re.fullmatch(r"[a-z]+\.[a-zA-Z0-9_?]+", c["id"]), "invalid id")
+    require(
+        isinstance(c["source"], str) and c.get("profile", "core") in LEVELS["cli"],
+        "invalid source or profile",
+    )
+    require(
+        c.get("mode", "file") in {"file", "inline", "stdin", "version"}
+        and c.get("format", "json") in {"json", "jsonl", "text"},
+        "invalid mode",
+    )
+    require(
+        c.get("flags", []) in ([], ["-t"], ["-t", "-s"], ["-o", "bad"]), "invalid flags"
+    )
+    if "argv" in c:
+        require(
+            c.get("profile") == "cli"
+            and "flags" not in c
+            and type(c["argv"]) is list
+            and all(isinstance(a, str) for a in c["argv"]),
+            "invalid argv",
+        )
+    for name, body in c.get("files", {}).items():
+        require(
+            re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_]+", name)
+            and name != "case.santa",
+            "invalid fixture name",
+        )
+        fixture_bytes(body)
+    check_expect(c["expect"])
+    for flag in ("static", "isolated", "invalid_utf8", "empty_token"):
+        if flag in c:
+            require(c[flag] is True, "invalid fixture option")
+    if "http" in c:
+        require(
+            c["http"] in loopback.RESPONSES
+            and "@origin@" in c["source"]
+            and "mock_aoc" not in c,
+            "invalid HTTP fixture",
+        )
+    if "mock_aoc" in c:
+        require(
+            c["mock_aoc"] in loopback.MOCK and c["profile"] == "cli",
+            "invalid transport fixture",
+        )
+    if c.get("invalid_utf8"):
+        require(
+            c.get("mode") in ("file", "stdin") and c["expect"] == {"error": "Syntax"},
+            "invalid decoding fixture",
+        )
+    if c.get("static"):
+        require(c["expect"].get("error") == "Numeric", "unexpected static flag")
+    if "trace" in c:
+        require(
+            "error" in c["expect"] and c.get("format") == "jsonl",
+            "unexpected partial trace",
+        )
+        trace = c["trace"]
+        require(
+            type(trace.get("active")) is bool and type(trace.get("finished")) is int,
+            "invalid trace state",
+        )
+        units = trace.get("tests", trace.get("parts", []))
+        require(0 <= trace["finished"] < len(units), "invalid completion count")
+        if "tests" in trace:
+            check_expect({"tests": trace["tests"][: trace["finished"]]})
+            for row in trace["tests"][trace["finished"] :]:
+                require(
+                    type(row["slow"]) is bool
+                    and all(row[p] is None for p in PARTS & row.keys()),
+                    "unexpected pending assertion",
+                )
+        else:
+            require(
+                set(units) <= PARTS
+                and all(
+                    (
+                        type(units[p]) is str
+                        if i < trace["finished"]
+                        else units[p] is None
+                    )
+                    for i, p in enumerate(sorted(units))
+                ),
+                "unexpected pending part",
+            )
+    if "events" in c:
+        require(
+            c.get("format") == "jsonl"
+            and len(c["events"]) == len(c.get("trace", c["expect"])["console"])
+            and all(type(i) is int and i >= 0 for i in c["events"]),
+            "invalid event phases",
+        )
+    if "frames" in c:
+        require(
+            "error" in c["expect"]
+            and all(isinstance(s, str) and s for s in c["frames"]),
+            "invalid stack",
+        )
+    if "location" in c:
+        require(
+            "error" in c["expect"]
+            and len(c["location"]) == 2
+            and all(type(v) == int and v > 0 for v in c["location"]),
+            "bad position",
+        )
+
+
+def fixture_bytes(body):
+    if isinstance(body, str):
+        return body.encode("utf-8")
+    require(type(body) is dict and set(body) == {"hex"}, "invalid binary fixture")
+    return bytes.fromhex(body["hex"])
+
+
 def cases():
-    seen = set()
     for path in sorted((ROOT / "cases").glob("*.jsonl")):
         for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
             if not line:
                 continue
             try:
                 c = decode(line)
-                require(
-                    set(c)
-                    <= {
-                        "id",
-                        "source",
-                        "expect",
-                        "profile",
-                        "files",
-                        "mode",
-                        "format",
-                        "flags",
-                    },
-                    "unknown field",
-                )
-                key = c["id"]
-                require(
-                    re.fullmatch(re.escape(path.stem) + r"\.[a-zA-Z0-9_?]+", key)
-                    and key not in seen,
-                    "invalid or duplicate case id",
-                )
-                seen.add(key)
-                require(
-                    isinstance(c["source"], str)
-                    and c.get("profile", "core") in LEVELS["cli"],
-                    "invalid source or profile",
-                )
-                require(
-                    c.get("mode", "file") in {"file", "inline", "stdin", "version"}
-                    and c.get("format", "json") in {"json", "jsonl"},
-                    "invalid mode",
-                )
-                require(
-                    c.get("flags", []) in ([], ["-t"], ["-t", "-s"], ["-o", "bad"]),
-                    "invalid flags",
-                )
-                for name, body in c.get("files", {}).items():
-                    require(
-                        re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_]+", name)
-                        and name != "case.santa"
-                        and isinstance(body, str),
-                        "invalid fixture file",
-                    )
-                check_expect(c["expect"])
+                require(c["id"].partition(".")[0] == path.stem, "wrong case prefix")
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"{path.name}:{number} {exc}") from exc
             yield c
@@ -235,7 +313,19 @@ def group(case):
 
 
 def validate():
-    rows = [*cases(), *sequences.positions(), *sequences.ceilings(), *unicode_cases()]
+    rows = [
+        *cases(),
+        *sequences.positions(),
+        *sequences.ceilings(),
+        *unicode_cases(),
+        *runner_cases.cases(),
+        *cli_cases.cases(),
+    ]
+    for c in rows:
+        try:
+            check_case(c)
+        except (TypeError, KeyError, ValueError) as exc:
+            raise ValueError(f"{c.get('id')}: {exc}") from exc
     by_id = {c["id"]: c for c in rows}
     require(len(by_id) == len(rows), "duplicate generated case id")
     repo = ROOT.parent
@@ -301,230 +391,75 @@ def validate():
     return rows
 
 
-def equal(actual, want, label):
-    require(
-        type(actual) is type(want) and actual == want,
-        f"{label} expected {want!r}, received {actual!r}",
+def invocation(c, command, path, source):
+    mode = c.get("mode", "file")
+    if "argv" in c:
+        tokens = {
+            "{file}": str(path),
+            "{source}": source,
+            "{missing}": str(path.parent / "absent.santa"),
+            "{directory}": str(path.parent),
+        }
+        return command + [tokens.get(a, a) for a in c["argv"]]
+    args = command + ["-o", c.get("format", "json")] + c.get("flags", [])
+    return args + {"stdin": [], "inline": ["-e", source], "version": ["-v"]}.get(
+        mode, [str(path)]
     )
 
 
-def position(x):
-    require(integer(x["line"], 1) and integer(x["column"], 1), "invalid location")
-
-
-def diagnostic(obj, code):
-    equal(obj["code"], code, "error")
-    require(isinstance(obj["message"], str) and obj["message"], "missing diagnostic")
-    position(obj["location"])
-    require(type(obj["stack"]) is list, "invalid stack")
-    for frame in obj["stack"]:
-        position(frame)
-        require(isinstance(frame["function"], str), "missing function")
-    if code in {"Syntax", "Section"}:
-        equal(obj["stack"], [], "static error stack")
-
-
-def patch_stream(out):
-    """The CLI uses a deliberately narrow subset of RFC 6902."""
-    require(out.endswith("\n"), "unterminated JSONL")
-    first, *updates = out[:-1].split("\n")
-    obj = decode(first)
-    if not updates:
-        require(
-            obj.get("type") == "error" or "version" in obj, "missing stream updates"
-        )
-        return obj
-    require(
-        obj["status"] == "pending" and obj["console"] == [], "invalid initial state"
-    )
-    require(obj["type"] in {"script", "solution", "test"}, "invalid stream type")
-    if obj["type"] == "script":
-        require(obj["value"] is None and obj["duration_ms"] is None, "script template")
-    for p in PARTS & obj.keys():
-        require(
-            obj[p]["status"] == "pending"
-            and obj[p]["value"] is None
-            and obj[p]["duration_ms"] is None,
-            "part template",
-        )
-    if obj["type"] == "test":
-        require(
-            obj["success"] is None
-            and all(t["status"] == "pending" for t in obj["tests"]),
-            "test template",
-        )
-        equal(
-            obj["summary"],
-            {"total": len(obj["tests"]), "passed": 0, "failed": 0, "skipped": 0},
-            "initial counts",
-        )
-        for record in obj["tests"]:
-            require(
-                all(record[p] is None for p in PARTS & record.keys()),
-                "test template requires null assertions",
-            )
-    for line in updates:
-        require(obj["status"] in ("pending", "running"), "patch after terminal status")
-        ops = decode(line)
-        require(isinstance(ops, list) and ops, "empty or invalid patch")
-        for op in ops:
-            path = op["path"]
-            v = op["value"]
-            if obj["status"] == "pending":
-                require(
-                    path == "/status" and v == "running", "expected running transition"
-                )
-            if op["op"] == "add":
-                if path == "/console/-":
-                    obj["console"].append(v)
-                elif path == "/error" and "error" not in obj:
-                    obj["error"] = v
-                else:
-                    raise ValueError("invalid add path")
-                continue
-            require(
-                op["op"] == "replace" and path.startswith("/"),
-                "invalid patch operation",
-            )
-            require(
-                re.fullmatch(
-                    r"/(status|value|duration_ms|success|summary/(passed|skipped|failed)|part_(one|two)/(status|value|duration_ms)|tests/[0-9]+/(status|part_one|part_two))",
-                    path,
-                ),
-                "unexpected patch target",
-            )
-            *parents, key = path[1:].split("/")
-            node = obj
-            for field in parents:
-                if type(node) is list:
-                    require(re.fullmatch("0|[1-9][0-9]*", field), "invalid array index")
-                    node = node[int(field)]
-                else:
-                    node = node[field]
-            require(isinstance(node, dict) and key in node, "missing patch target")
-            if key == "status":
-                allowed = {
-                    "pending": ["running", "skipped"],
-                    "running": ["complete", "error"],
-                }
-                require(v in allowed.get(node[key], []), "invalid status transition")
-            node[key] = v
-    require(("error" in obj) == (obj["status"] == "error"), "stream error field")
-    if obj["status"] == "error":
-        return dict(obj["error"], type="error")
-    return obj
-
-
-def test_result(obj, tests):
-    require(isinstance(obj["tests"], list), "tests must be an array")
-    equal(len(obj["tests"]), len(tests), "test count")
-    counts = {"total": len(tests), "passed": 0, "failed": 0, "skipped": 0}
-    for i, (got, want) in enumerate(zip(obj["tests"], tests), 1):
-        equal(got["index"], i, "index")
-        equal(got["slow"], want["slow"], "slow")
-        parts = PARTS & want.keys()
-        equal(PARTS & got.keys(), parts, "assertion fields")
-        equal(got["status"], "complete" if parts else "skipped", "test status")
-        outcome = "passed" if parts else "skipped"
-        for part in parts:
-            for name, val in zip(("expected", "actual", "passed"), want[part]):
-                equal(got[part][name], val, f"test {i} {part} {name}")
-            if not want[part][2]:
-                outcome = "failed"
-        counts[outcome] += 1
-    for name, val in counts.items():
-        equal(obj["summary"][name], val, name)
-    equal(obj["success"], not counts["failed"], "success")
-    return 3 if counts["failed"] else 0
-
-
-def result(obj, want):
-    equal(obj["status"], "complete", "completion")
-    equal(obj["value"], want, "value")
-    require(integer(obj["duration_ms"]), "invalid duration")
-
-
-def compare(c, exit_code, out, err=""):
-    want = c["expect"]
-    if "usage" in want:
-        equal(exit_code, 1, "usage exit")
-        require(err.strip(), "missing usage diagnostic")
-        return
-    if (
-        c.get("format") == "jsonl"
-        and "error" in want
-        and want["error"] == "ZeroDivision"
-    ):
-        require(out.count("\n") > 1, "runtime errors must be streamed")
-    obj = patch_stream(out) if c.get("format") == "jsonl" else decode(out)
-    require(type(obj) is dict, "object required")
-    if obj.get("type") == "error" and "error" not in want:
-        raise ValueError(
-            f"unexpected language error {obj.get('code', '(unclassified)')} {obj.get('message', '')}"
-        )
-    if (
-        "error" in want
-        and exit_code == 2
-        and obj.get("type") == "error"
-        and "code" not in obj
-    ):
-        raise ValueError("unclassified error, missing 2.0 code")
-    if "version" in want:
-        equal(set(obj), {"reindeer", "version"}, "version fields")
-        require(all(isinstance(v, str) and v for v in obj.values()), "invalid version")
-        equal(exit_code, 0, "version exit")
-        return
-    if "error" in want:
-        equal(exit_code, 2, "error exit")
-        equal(obj["type"], "error", "error type")
-        diagnostic(obj, want["error"])
-        return
-    require("error" not in obj, "error on successful output")
-    equal(obj["status"], "complete", "status")
-    require(type(obj["console"]) is list, "invalid console")
-    equal(
-        [item["message"] for item in obj["console"]], want.get("console", []), "console"
-    )
-    timestamp = 0
-    for item in obj["console"]:
-        require(integer(item["timestamp_ms"], timestamp), "invalid timestamp")
-        timestamp = item["timestamp_ms"]
-    status = 0
-    if "value" in want:
-        equal(obj["type"], "script", "run type")
-        result(obj, want["value"])
-    elif "parts" in want:
-        equal(obj["type"], "solution", "run type")
-        equal(PARTS & obj.keys(), set(want["parts"]), "parts")
-        for p, v in want["parts"].items():
-            result(obj[p], v)
-    else:
-        equal(obj["type"], "test", "run type")
-        status = test_result(obj, want["tests"])
-    equal(exit_code, status, "exit")
+def local_path(arg):
+    # Interpreter arguments may include arbitrary scripts, not just paths.
+    try:
+        if Path(arg).is_file():
+            return str(Path(arg).resolve())
+    except OSError:
+        pass
+    return arg
 
 
 def execute(c, opts):
     try:
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "case.santa"
-            src = c["source"].encode("utf-8")
-            path.write_bytes(src)
-            for name, body in c.get("files", {}).items():
-                (path.parent / name).write_bytes(body.encode("utf-8"))
-            args = opts.command + ["-o", c.get("format", "json")] + c.get("flags", [])
+        with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
+            root = Path(folder).resolve()
+            cwd = None
+            command = opts.command
+            if c.get("isolated"):
+                cwd = root / "working"
+                cwd.mkdir()
+                # Keep command paths usable when testing relative stdin/inline reads.
+                command = [local_path(a) for a in command]
+            path = root / "case.santa"
             mode = c.get("mode", "file")
-            args += {"stdin": [], "inline": ["-e", c["source"]], "version": ["-v"]}.get(
-                mode, [str(path)]
-            )
             env = os.environ.copy()
             env.pop("SANTA_CLI_SESSION_TOKEN", None)
+            env.pop("SANTA_CONFORMANCE_AOC_ORIGIN", None)
+            if c.get("empty_token"):
+                env["SANTA_CLI_SESSION_TOKEN"] = ""
+            probe = None
+            stdout = subprocess.PIPE
+            source = c["source"]
+            if "http" in c or "mock_aoc" in c:
+                if "mock_aoc" in c:
+                    require(opts.mock_aoc, "requires an instrumented transport")
+                probe = loopback.Probe(c, root)
+                source = probe.prepare(stack, env)
+                if probe.log:
+                    stdout = stack.enter_context(probe.log.open("wb"))
+            src = source.encode("utf-8")
+            if c.get("invalid_utf8"):
+                src += b"\xff"
+            path.write_bytes(src)
+            for name, body in c.get("files", {}).items():
+                directory = cwd if cwd and mode in {"inline", "stdin"} else root
+                (directory / name).write_bytes(fixture_bytes(body))
+            args = invocation(c, command, path, source)
             with subprocess.Popen(
                 args,
                 stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
+                stdout=stdout,
                 stderr=subprocess.PIPE,
                 env=env,
+                cwd=cwd,
                 start_new_session=os.name == "posix",
             ) as proc:
                 try:
@@ -538,6 +473,10 @@ def execute(c, opts):
                         proc.kill()
                     proc.communicate()
                     return "timeout"
+                if probe:
+                    if probe.log:
+                        out = probe.log.read_bytes()
+                    probe.verify(out, err)
                 compare(
                     c,
                     proc.returncode,
@@ -573,6 +512,11 @@ def main():
     parser.add_argument("--timeout", type=float, default=10)
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--report", type=Path)
+    parser.add_argument(
+        "--mock-aoc",
+        action="store_true",
+        help="include HTTPS cases only with an isolated test transport (see host-coverage.md)",
+    )
     parser.add_argument("command", nargs=argparse.REMAINDER)
     parser.add_argument(
         "--decision",
@@ -588,7 +532,14 @@ def main():
     )
     opts = parser.parse_args()
     rows = validate()
+    extra = sum("mock_aoc" in c for c in rows)
+    if not opts.mock_aoc:
+        rows = [c for c in rows if "mock_aoc" not in c]
     if opts.check:
+        print(
+            f"{extra} additional transport fixtures validated ({'included' if opts.mock_aoc else 'opt-in'})"
+        )
+        print(dict(Counter(c.get("profile", "core") for c in rows)))
         print(
             f"{len(rows)} fixtures, 79 functions (65 Santa + 14 services), 11 operators, 43 decisions, 76 disputed cases"
         )
@@ -631,7 +582,11 @@ def main():
                 {
                     "edition": "2.0",
                     "revision": "rc1-revised.4",
+                    "suite": "rc1-revised.4-host.1",
                     "group": opts.group,
+                    "mock_aoc": opts.mock_aoc,
+                    "command": opts.command,
+                    "jobs": opts.jobs,
                     "profile": opts.profile,
                     "match": opts.match,
                     "decision": opts.decision,

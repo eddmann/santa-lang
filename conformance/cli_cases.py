@@ -1,0 +1,428 @@
+"""Black-box RC1 §11 fixtures. argv is an argument vector, never a shell command."""
+
+from itertools import permutations, product
+
+
+def cli(key, source, expect, **options):
+    return dict(id=key, profile="cli", source=source, expect=expect, **options)
+
+
+def invocation():
+    source = "part_one: input; @slow test: { input: 17; part_one: 17 }"
+    # Vary spelling, option order, transport and reporting independently.
+    for mode, fmt, long_form, slow in product(
+        ("file", "stdin", "inline"), ("json", "jsonl"), (False, True), (False, True)
+    ):
+        eval_flag, test_flag, slow_flag, output = (
+            ("--eval", "--test", "--slow", "--output")
+            if long_form
+            else ("-e", "-t", "-s", "-o")
+        )
+        options = {"o": [output, fmt], "t": [test_flag]}
+        if slow:
+            options["s"] = [slow_flag]
+        if mode == "inline":
+            options["e"] = [eval_flag, "{source}"]
+        record = {"slow": True}
+        if slow:
+            record["part_one"] = ["17", "17", True]
+        for order in permutations(options):
+            args = [v for k in order for v in options[k]]
+            if mode == "file":
+                args.append("{file}")
+            key = f"options.{mode}_{fmt}_{'long' if long_form else 'short'}_{''.join(order)}"
+            yield cli(
+                key, source, {"tests": [record]}, mode=mode, format=fmt, argv=args
+            )
+    for flag, fmt in product(("-v", "--version"), ("text", "json", "jsonl")):
+        args = [flag] if fmt == "text" else ["--output", fmt, flag]
+        yield cli(
+            "options.version_" + flag.lstrip("-") + "_" + fmt,
+            "",
+            {"version": True},
+            format=fmt,
+            argv=args,
+        )
+        yield cli(
+            "options.versionFirst_" + flag.lstrip("-") + "_" + fmt,
+            "",
+            {"version": True},
+            format=fmt,
+            argv=[flag, "-o", fmt],
+        )
+    for flag in ("-h", "--help"):
+        yield cli(
+            "options." + flag.lstrip("-"),
+            "",
+            {"help": True},
+            format="text",
+            argv=[flag],
+        )
+    for mode, argv in [
+        ("inline", ["--eval", "{source}", "-o", "json"]),
+        ("file", ["-o", "json", "{file}"]),
+        ("stdin", ["--output", "json"]),
+    ]:
+        yield cli("options.empty_" + mode, "", {"value": "nil"}, mode=mode, argv=argv)
+    for key, argv in {
+        "emptyEval": ["-e"],
+        "emptyEvalLong": ["--eval"],
+        "emptyOutput": ["-o"],
+        "emptyOutputLong": ["--output"],
+        "slow": ["-s", "{file}"],
+        "slowLong": ["--slow"],
+        "badOutput": ["--output", "yaml", "{file}"],
+        "unknown": ["--no-such-rc1-option"],
+        "twoFiles": ["{file}", "{file}"],
+        "fileAndEval": ["-e", "1", "{file}"],
+        "missingFile": ["{missing}"],
+        "directory": ["{directory}"],
+        "duplicateOutput": ["-o", "json", "--output", "jsonl", "{file}"],
+        "duplicateTest": ["--test", "-t", "{file}"],
+        "duplicateSlow": ["-s", "-t", "--slow"],
+        "duplicateEval": ["-e", "1", "--eval", "2"],
+        "duplicateHelp": ["-h", "--help"],
+        "duplicateVersion": ["--version", "-v"],
+        "versionEval": ["-v", "-e", "1"],
+        "versionTest": ["--version", "--test"],
+        "versionFile": ["-v", "{file}"],
+        "testAndMissing": ["--test", "{missing}"],
+    }.items():
+        yield cli("usage." + key, "1/0", {"usage": True}, argv=argv)
+    for key, src, expect, argv in [
+        (
+            "default",
+            'puts("alpha"); puts("beta"); 74519',
+            {"value": "74519", "console": ["alpha", "beta"]},
+            ["{file}"],
+        ),
+        (
+            "explicit",
+            "part_two: 20982; part_one: 31459",
+            {"parts": {"part_one": "31459", "part_two": "20982"}},
+            ["-o", "text", "{file}"],
+        ),
+        (
+            "failed",
+            "part_one: 2; test: { part_one: 1 }",
+            {"tests": [{"slow": False, "part_one": ["1", "2", False]}]},
+            ["-t", "{file}"],
+        ),
+        (
+            "passed",
+            "part_two: 3; test: { part_two: 3 }",
+            {"tests": [{"slow": False, "part_two": ["3", "3", True]}]},
+            ["--test", "{file}"],
+        ),
+        (
+            "mixed",
+            "part_one: input; test: { input: 4; part_one: 4 }; @slow test: { part_one: 1 }; test: { input: 3; part_one: 5 }",
+            {
+                "tests": [
+                    {"slow": False, "part_one": ["4", "4", True]},
+                    {"slow": True},
+                    {"slow": False, "part_one": ["5", "3", False]},
+                ]
+            },
+            ["--test", "--output", "text", "{file}"],
+        ),
+        ("error", "1/0", {"error": "ZeroDivision"}, ["--eval", "{source}"]),
+    ]:
+        yield cli("text." + key, src, expect, format="text", argv=argv)
+
+
+def files():
+    for mode in ("file", "inline", "stdin"):
+        for key, filename, content, value in [
+            ("plain", "a.txt", "abc", '"abc"'),
+            ("empty", "empty.txt", "", '""'),
+            ("lines", "lines.txt", "🐧\r\nx\ry\n", '"🐧\\r\\nx\\ry\\n"'),
+            ("absent", "absent.txt", None, "nil"),
+            ("invalid", "bad.txt", {"hex": "61ff62"}, "nil"),
+            ("cached", "aoc2022_day1.input", "8\n", '"8\\n"'),
+        ]:
+            path = "aoc://2022/01" if key == "cached" else filename
+            yield cli(
+                f"files.{mode}_{key}",
+                f'read("{path}")',
+                {"value": value},
+                mode=mode,
+                files={} if content is None else {filename: content},
+                isolated=True,
+            )
+    for key, uri, filename, expected in [
+        ("first", "2015/1", "aoc2015_day1.input", '"hit"'),
+        ("last", "2024/25", "aoc2024_day25.input", '"hit"'),
+        ("old", "2014/1", "aoc2014_day1.input", "nil"),
+        ("zero", "2022/0", "aoc2022_day0.input", "nil"),
+        ("late", "2022/26", "aoc2022_day26.input", "nil"),
+        ("long", "02022/1", "aoc2022_day1.input", "nil"),
+        ("short", "222/1", "aoc222_day1.input", "nil"),
+        ("suffix", "2022/1/more", "aoc2022_day1.input", "nil"),
+        ("letters", "2022/x", "aoc2022_dayx.input", "nil"),
+        ("unicode", "２０２２/1", "aoc2022_day1.input", "nil"),
+        ("miss", "2022/1", "decoy.txt", "nil"),
+    ]:
+        yield cli(
+            "cache." + key,
+            f'read("aoc://{uri}")',
+            {"value": expected},
+            files={filename: "hit"},
+            isolated=True,
+        )
+    yield cli(
+        "cache.emptyToken",
+        'read("aoc://2018/4")',
+        {"value": "nil"},
+        empty_token=True,
+        isolated=True,
+    )
+    yield cli("files.invalidPath", 'read("http://[")', {"value": "nil"})
+    yield cli("files.readType", "read(1)", {"error": "Type"})
+    yield cli("files.readArity", 'read("a","b")', {"error": "Arity"})
+    yield cli("files.readDirectory", 'read(".")', {"value": "nil"}, isolated=True)
+
+
+def reports():
+    for fmt in ("json", "jsonl"):
+
+        def case(key, src, expect, fmt=fmt, **opts):
+            if fmt == "jsonl":
+                if key == "solution":
+                    opts["events"] = [0, 0, 1, 2]
+                if key == "testEvents":
+                    opts["events"] = [1] * 7 + [3] * 2
+                if key == "partial":
+                    opts["events"] = [1, 2]
+            return cli("protocol." + fmt + "_" + key, src, expect, format=fmt, **opts)
+
+        yield case(
+            "events",
+            'puts(); puts(""); puts("α",1,nil,false,["x"]); puts("a\\nb"); puts("last")',
+            {"value": "nil", "console": ["", 'α 1 nil false ["x"]', "a\nb", "last"]},
+        )
+        yield case(
+            "script",
+            'puts("setup"); input: 1/0; [1, 1.0, "1", nil]',
+            {"value": '[1, 1.0, "1", nil]', "console": ["setup"]},
+        )
+        yield case(
+            "solution",
+            """part_two: { puts("two"); input + 2 }
+input: { puts("input"); 1 }
+part_one: { puts("one"); input + 1 }
+puts("setup")
+test: { puts("never"); part_one: 0 }""",
+            {
+                "parts": {"part_one": "2", "part_two": "3"},
+                "console": ["setup", "input", "one", "two"],
+            },
+        )
+        yield case("oneOnly", "part_one: nil", {"parts": {"part_one": "nil"}})
+        yield case("twoOnly", 'part_two: "x"', {"parts": {"part_two": '"x"'}})
+        yield case("empty", "1/0", {"tests": []}, flags=["-t"])
+        yield case(
+            "testEvents",
+            """puts("setup")
+input: puts("never")
+part_two: { puts("two",input); input }
+part_one: { puts("one",input); input }
+test: {
+  puts("helper")
+  input: { puts("fixture"); 3 }
+  part_two: { puts("expect two"); 4 }
+  part_one: { puts("expect one"); 2 }
+}
+@slow test: { puts("skipped"); part_one: 1 }
+test: { input: 5; part_two: 5 }""",
+            {
+                "tests": [
+                    {
+                        "slow": False,
+                        "part_one": ["2", "3", False],
+                        "part_two": ["4", "3", False],
+                    },
+                    {"slow": True},
+                    {"slow": False, "part_two": ["5", "5", True]},
+                ],
+                "console": [
+                    "setup",
+                    "helper",
+                    "fixture",
+                    "expect one",
+                    "one 3",
+                    "expect two",
+                    "two 3",
+                    "setup",
+                    "two 5",
+                ],
+            },
+            flags=["-t"],
+        )
+        yield case(
+            "afterFailure",
+            "part_one: input; test: { input: 1; part_one: 9 }; test: { input: 2; part_one: 1/0 }; test: { part_one: missing }",
+            {"error": "ZeroDivision"},
+            flags=["-t"],
+            **(
+                {
+                    "trace": {
+                        "tests": [
+                            {"slow": False, "part_one": ["9", "1", False]},
+                            {"slow": False, "part_one": None},
+                            {"slow": False, "part_one": None},
+                        ],
+                        "finished": 1,
+                        "active": True,
+                    }
+                }
+                if fmt == "jsonl"
+                else {}
+            ),
+        )
+        yield case(
+            "partial",
+            'part_two: { puts("before"); 1/0 }; part_one: { puts("first"); 42 }',
+            {"error": "ZeroDivision"},
+            **(
+                {
+                    "trace": {
+                        "parts": {"part_one": "42", "part_two": None},
+                        "finished": 1,
+                        "active": True,
+                        "console": ["first", "before"],
+                    }
+                }
+                if fmt == "jsonl"
+                else {}
+            ),
+        )
+        yield case(
+            "beforeParts",
+            "input: absent; part_one: 1",
+            {"error": "Name"},
+            **(
+                {"trace": {"parts": {"part_one": None}, "finished": 0, "active": False}}
+                if fmt == "jsonl"
+                else {}
+            ),
+        )
+        yield case(
+            "anonymous",
+            "1 + (|x| 10 / x)(0)",
+            {"error": "ZeroDivision"},
+            location=[1, 13],
+            frames=["<lambda>", "<top-level>"],
+        )
+        yield case(
+            "syntaxFirst", "part_one: 1; part_one: 2; let x = ;", {"error": "Syntax"}
+        )
+        yield case(
+            "literalFirst",
+            "part_one: 1; part_one: 2; " + "9" * 320 + ".0",
+            {"error": "Numeric"},
+            static=True,
+        )
+        yield case(
+            "firstSection", "bad: 1\nalso_bad: 0", {"error": "Section"}, location=[1, 1]
+        )
+        yield case(
+            "firstRuntime", "1/0; missing", {"error": "ZeroDivision"}, location=[1, 2]
+        )
+        yield case("librarySite", "\n  by(0,[])", {"error": "Domain"}, location=[2, 3])
+        for key, src, code, location in [
+            ("static", "let x = ;", "Syntax", None),
+            ("section", "part_one: 1; part_one: 2", "Section", None),
+            ("control", "break 8", "Control", None),
+            ("call", "1()", "Type", None),
+            ("unknown", "missing", "Name", [1, 1]),
+            ("immutable", "let x = 1\nx = 2", "Immutable", [2, 1]),
+            ("operator", "// test\r\n\t42 / 0", "ZeroDivision", [2, 5]),
+            ("scalar", '"🐧"; 1 / 0', "ZeroDivision", [1, 8]),
+            ("nested", "let f = |x| 10 / x\n1 + f(0)", "ZeroDivision", [1, 16]),
+            ("numeric", "bit_shift_left(1,1024) + 1.0", "Numeric", None),
+            ("library", "count(|x| 1/0,1..)", "Unbounded", None),
+            ("literal", "9" * 320 + ".0", "Numeric", None),
+        ]:
+            opts = {"location": location} if location else {}
+            if key == "literal":
+                opts["static"] = True
+            yield case(key, src, {"error": code}, **opts)
+
+
+def cases():
+    yield from invocation()
+    yield from files()
+    yield from reports()
+    yield from transport()
+    for mode in ("file", "stdin"):
+        for fmt in ("json", "jsonl"):
+            yield cli(
+                f"files.{mode}_{fmt}_decode",
+                "1/0",
+                {"error": "Syntax"},
+                mode=mode,
+                format=fmt,
+                invalid_utf8=True,
+            )
+            yield cli(
+                f"files.{mode}_{fmt}_bom",
+                "\ufeff42",
+                {"value": "42"},
+                mode=mode,
+                format=fmt,
+            )
+
+
+def transport():
+    for key, value in [
+        ("ok", '"☃\\r\\nx\\n"'),
+        ("empty", '""'),
+        ("created", '"data"'),
+        ("invalid", "nil"),
+        ("missing", "nil"),
+        ("failure", "nil"),
+        ("disconnect", "nil"),
+    ]:
+        yield cli("http." + key, f'read("@origin@/{key}")', {"value": value}, http=key)
+    yield cli(
+        "http.flush",
+        'part_one: 42; part_two: { puts("before"); read("@origin@/flush") }',
+        {"parts": {"part_one": "42", "part_two": '"data"'}, "console": ["before"]},
+        http="flush",
+        format="jsonl",
+    )
+    yield cli(
+        "http.testFlush",
+        'part_one: input; @slow test: { part_one: 0 }; test: { input: { puts("before"); read("@origin@/testFlush") }; part_one: "data" }',
+        {
+            "tests": [
+                {"slow": True},
+                {"slow": False, "part_one": ['"data"', '"data"', True]},
+            ],
+            "console": ["before"],
+        },
+        http="testFlush",
+        format="jsonl",
+        flags=["-t"],
+    )
+    # Only run with an explicitly instrumented HTTPS transport in a sandbox.
+    for key, value in [
+        ("fetch", '"☃\\r\\nx\\n"'),
+        ("reuse", '["☃\\r\\nx\\n", "☃\\r\\nx\\n"]'),
+        ("writeFailure", '"☃\\r\\nx\\n"'),
+        ("invalid", "nil"),
+        ("missing", "nil"),
+        ("failure", "nil"),
+        ("redirect", "nil"),
+        ("cached", '"cached"'),
+        ("ordinary", '"☃\\r\\nx\\n"'),
+    ]:
+        source = 'read("aoc://2020/03")'
+        if key == "reuse":
+            source = "[" + source + ', read("aoc://2020/3")]'
+        if key == "ordinary":
+            source = 'read("https://adventofcode.com/2020/day/3/input")'
+        yield cli(
+            "transport." + key, source, {"value": value}, mock_aoc=key, isolated=True
+        )
