@@ -67,7 +67,7 @@
 {"id": "library.upper", "source": "upper(\"straße\")", "expect": {"value": "\"STRASSE\""}}
 {"id": "library.lower", "source": "lower(\"ΟΣ\")", "expect": {"value": "\"ος\""}}
 {"id": "library.md5", "source": "md5(\"\")", "expect": {"value": "\"d41d8cd98f00b204e9800998ecf8427e\""}}
-{"id": "library.regex_match", "source": "regex_match(\"(a*)(b)\",\"b\")", "expect": {"value": "[\"\", \"b\"]"}, "embedded": {"error": "Unsupported"}}
-{"id": "library.regex_match_all", "source": "regex_match_all(\"(a+)\", \"aa ba\")", "expect": {"value": "[\"aa\", \"a\"]"}, "embedded": {"error": "Unsupported"}}
+{"id": "library.regex_match", "source": "regex_match(\"(a*)(b)\",\"b\")", "expect": {"value": "[\"\", \"b\"]"}}
+{"id": "library.regex_match_all", "source": "regex_match_all(\"(a+)\", \"aa ba\")", "expect": {"value": "[\"aa\", \"a\"]"}}
 {"id": "library.by", "source": "list(by(2,10..1))", "expect": {"value": "[10, 8, 6, 4, 2]"}}
 {"id": "library.unfold", "source": "take(6,unfold([0,1], |[a,b]| [a,[b,a+b]]))", "expect": {"value": "[0, 1, 1, 2, 3, 5]"}}

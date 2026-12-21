@@ -478,24 +478,4 @@ let lines = |s| {
   let fields = split("\n",replace("\r\n","\n",s))
   if fields[-1] == "" { fields[0..-1] } else { fields }
 }
-// The unused branch never resolves the unavailable Embedded regex binding.
-let ints = |s| {
-  if !rtEmbedded { return filter_map(int,regex_match_all("-?[0-9]+",s)) }
-  let mut sign = ""
-  let mut digits = ""
-  let mut out = []
-  visit(rtOpen(s + " "), |p| {
-    let ch = p[0]
-    if ch >= "0" && ch <= "9" {
-      digits = digits + ch
-    } else {
-      if digits != "" {
-        let value = int(sign + digits)
-        if value != nil { out = out + [value] }
-      }
-      digits = ""
-      sign = if ch == "-" { "-" } else { "" }
-    }
-  })
-  out
-}
+let ints = |s| filter_map(int,regex_match_all("-?[0-9]+",s))

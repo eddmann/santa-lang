@@ -1,20 +1,20 @@
-{"id": "text.family", "source": "size(\"👨‍👩‍👧‍👦\")", "expect": {"value": "1"}, "embedded": {"value": "7"}}
-{"id": "text.accent", "source": "size(\"é\")", "expect": {"value": "1"}, "embedded": {"value": "2"}}
-{"id": "text.at", "source": "\"👨‍👩‍👧‍👦\"[0]", "expect": {"value": "\"👨‍👩‍👧‍👦\""}, "embedded": {"value": "\"👨\""}}
-{"id": "text.slice", "source": "\"a👨‍👩‍👧‍👦b\"[1..2]", "expect": {"value": "\"👨‍👩‍👧‍👦\""}, "embedded": {"value": "\"👨\""}}
-{"id": "text.rev", "source": "reverse(\"a👨‍👩‍👧‍👦b\")", "expect": {"value": "\"b👨‍👩‍👧‍👦a\""}, "embedded": {"value": "\"b👦‍👧‍👩‍👨a\""}}
-{"id": "text.split", "source": "size(split(\"\", \"a👨‍👩‍👧‍👦b\"))", "expect": {"value": "3"}, "embedded": {"value": "9"}}
+{"id": "text.family", "source": "size(\"👨‍👩‍👧‍👦\")", "expect": {"value": "1"}}
+{"id": "text.accent", "source": "size(\"é\")", "expect": {"value": "1"}}
+{"id": "text.at", "source": "\"👨‍👩‍👧‍👦\"[0]", "expect": {"value": "\"👨‍👩‍👧‍👦\""}}
+{"id": "text.slice", "source": "\"a👨‍👩‍👧‍👦b\"[1..2]", "expect": {"value": "\"👨‍👩‍👧‍👦\""}}
+{"id": "text.rev", "source": "reverse(\"a👨‍👩‍👧‍👦b\")", "expect": {"value": "\"b👨‍👩‍👧‍👦a\""}}
+{"id": "text.split", "source": "size(split(\"\", \"a👨‍👩‍👧‍👦b\"))", "expect": {"value": "3"}}
 {"id": "text.empty", "source": "size(lines(\"\"))", "expect": {"value": "0"}}
 {"id": "text.end", "source": "size(lines(\"a\\nb\\n\"))", "expect": {"value": "2"}}
 {"id": "text.crlf", "source": "lines(\"a\\r\\nb\")[0] == \"a\"", "expect": {"value": "true"}}
 {"id": "text.blanks", "source": "size(lines(\"a\\n\\nb\"))", "expect": {"value": "3"}}
 {"id": "text.sep", "source": "size(split(\",\", \"a,b,\"))", "expect": {"value": "3"}}
 {"id": "text.ints", "source": "ints(\"x-2 3-4 +5\")", "expect": {"value": "[-2, 3, -4, 5]"}}
-{"id": "text.re_none", "source": "regex_match(\"(x)\", \"abc\")", "expect": {"value": "[]"}, "embedded": {"error": "Unsupported"}}
-{"id": "text.re_plain", "source": "regex_match(\"b\", \"abc\")", "expect": {"value": "[]"}, "embedded": {"error": "Unsupported"}}
-{"id": "text.re_opt", "source": "size(regex_match(\"(a)?(b)\", \"b\"))", "expect": {"value": "2"}, "embedded": {"error": "Unsupported"}}
-{"id": "text.re_unicode", "source": "size(regex_match_all(\"\\\\w+\", \"é\"))", "expect": {"value": "1"}, "embedded": {"error": "Unsupported"}}
-{"id": "text.re_invalid", "source": "regex_match(\"[\", \"hello\")", "expect": {"error": "Regex"}, "embedded": {"error": "Unsupported"}}
+{"id": "text.re_none", "source": "regex_match(\"(x)\", \"abc\")", "expect": {"value": "[]"}}
+{"id": "text.re_plain", "source": "regex_match(\"b\", \"abc\")", "expect": {"value": "[]"}}
+{"id": "text.re_opt", "source": "size(regex_match(\"(a)?(b)\", \"b\"))", "expect": {"value": "2"}}
+{"id": "text.re_unicode", "source": "size(regex_match_all(\"\\\\w+\", \"é\"))", "expect": {"value": "1"}}
+{"id": "text.re_invalid", "source": "regex_match(\"[\", \"hello\")", "expect": {"error": "Regex"}}
 {"id": "text.replace", "source": "replace(\".\", \"x\", \"a.b\")", "expect": {"value": "\"axb\""}}
 {"id": "text.join", "source": "join(\",\", [1, 2, 3])", "expect": {"value": "\"1,2,3\""}}
 {"id": "text.lower", "source": "lower(\"Å\")", "expect": {"value": "\"å\""}}

@@ -51,10 +51,10 @@
 {"id": "edge.lonecr", "source": "lines(\"a\\rb\")", "expect": {"value": "[\"a\\rb\"]"}}
 {"id": "edge.no_normalize", "source": "\"é\" == \"é\"", "expect": {"value": "false"}}
 {"id": "edge.separate", "source": "split(\",\",\"\")", "expect": {"value": "[\"\"]"}}
-{"id": "edge.regex_digit", "source": "regex_match_all(\"\\\\d+\", \"a٣١b\")", "expect": {"value": "[\"٣١\"]"}, "embedded": {"error": "Unsupported"}}
-{"id": "edge.regex_class", "source": "regex_match_all(\"[a-z]{2,3}\", \"abcd 12 ef\")", "expect": {"value": "[\"abc\", \"ef\"]"}, "embedded": {"error": "Unsupported"}}
-{"id": "edge.regex_empty", "source": "regex_match_all(\"\", \"ab\")", "expect": {"value": "[\"\", \"\", \"\"]"}, "embedded": {"error": "Unsupported"}}
-{"id": "edge.regex_lazy", "source": "regex_match(\"(a+?)(a+)\", \"aaa\")", "expect": {"value": "[\"a\", \"aa\"]"}, "embedded": {"error": "Unsupported"}}
-{"id": "edge.regex_start", "source": "regex_match_all(\"^(?:ab|x)$\",\"ab\")", "expect": {"value": "[\"ab\"]"}, "embedded": {"error": "Unsupported"}}
-{"id": "edge.regex_word", "source": "regex_match_all(\"\\\\b\\\\w+\\\\b\",\"é 42\")", "expect": {"value": "[\"é\", \"42\"]"}, "embedded": {"error": "Unsupported"}}
-{"id": "edge.regex_group", "source": "regex_match(\"((a)|(b))+\", \"ab\")", "expect": {"value": "[\"b\", nil, \"b\"]"}, "embedded": {"error": "Unsupported"}}
+{"id": "edge.regex_digit", "source": "regex_match_all(\"\\\\d+\", \"a٣١b\")", "expect": {"value": "[\"٣١\"]"}}
+{"id": "edge.regex_class", "source": "regex_match_all(\"[a-z]{2,3}\", \"abcd 12 ef\")", "expect": {"value": "[\"abc\", \"ef\"]"}}
+{"id": "edge.regex_empty", "source": "regex_match_all(\"\", \"ab\")", "expect": {"value": "[\"\", \"\", \"\"]"}}
+{"id": "edge.regex_lazy", "source": "regex_match(\"(a+?)(a+)\", \"aaa\")", "expect": {"value": "[\"a\", \"aa\"]"}}
+{"id": "edge.regex_start", "source": "regex_match_all(\"^(?:ab|x)$\",\"ab\")", "expect": {"value": "[\"ab\"]"}}
+{"id": "edge.regex_word", "source": "regex_match_all(\"\\\\b\\\\w+\\\\b\",\"é 42\")", "expect": {"value": "[\"é\", \"42\"]"}}
+{"id": "edge.regex_group", "source": "regex_match(\"((a)|(b))+\", \"ab\")", "expect": {"value": "[\"b\", nil, \"b\"]"}}

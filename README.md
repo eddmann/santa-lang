@@ -8,7 +8,7 @@ A functional, C-like programming language designed for solving [Advent of Code](
 
 **Do a lot with a little.** Functions, partial application and composition let small pieces express a complete puzzle solution. The [shared standard library](stdlib/README.md) defines 64 operations in Santa and uses nine runtime services.
 
-The [revised 2.0 release candidate 1](docs/lang.txt) defines the language, standard library, puzzle runner, CLI and Embedded profile. Start with the [implementer guide](spec/README.md), [grammar](spec/grammar.ebnf), [decision record](spec/decisions.md) or [conformance suite](conformance/README.md).
+The [revised 2.0 release candidate 1](docs/lang.txt) defines the language, standard library, puzzle runner and CLI. Start with the [implementer guide](spec/README.md), [grammar](spec/grammar.ebnf), [decision record](spec/decisions.md) or [conformance suite](conformance/README.md).
 
 Run `make check-spec` with Python 3.10 or later. Run `make conformance SANTA=/path/to/santa` against a 2.0 CLI. The [1.0 specification](spec/1.0/lang.txt) remains available for existing releases.
 
@@ -83,7 +83,6 @@ The language has multiple implementations (affectionately called "reindeer") exp
 | [Blitzen](https://github.com/eddmann/santa-lang-blitzen) | Bytecode VM              | Rust       |
 | [Dasher](https://github.com/eddmann/santa-lang-dasher)   | LLVM native compiler     | Rust       |
 | [Donner](https://github.com/eddmann/santa-lang-donner)   | JVM bytecode compiler    | Kotlin     |
-| [Vixen](https://github.com/eddmann/santa-lang-vixen)     | Embedded bytecode VM     | C          |
 | [Prancer](https://github.com/eddmann/santa-lang-prancer) | Tree-walking interpreter | TypeScript |
 
 ## Tooling

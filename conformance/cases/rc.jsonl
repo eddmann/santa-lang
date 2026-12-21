@@ -10,7 +10,7 @@
 {"id": "rc.break", "source": "let stop = |x| { break x }; fold(0, |a,b| if b == 3 { stop(42) } else { a+b }, 1..6)", "expect": {"value": "42"}}
 {"id": "rc.comparisons", "source": "let mut calls = []; let cmp = |a,b| { calls = push([a,b], calls); a < b }; let xs = sort(cmp, [3,1,2]); [xs, calls]", "expect": {"value": "[[1, 2, 3], [[1, 3], [2, 1], [2, 3]]]"}}
 {"id": "rc.zip", "source": "let mut trace = \"\"; let l = map(|x| { trace = trace + \"L\"; x }, 1..4); let r = map(|x| { trace = trace + \"R\"; x }, 1..3); zip(l,r); trace", "expect": {"value": "\"\""}}
-{"id": "rc.replace", "source": "replace(\"\", \"-\", \"éb\")", "expect": {"value": "\"-é-b-\""}, "embedded": {"value": "\"-e-́-b-\""}}
-{"id": "rc.ahead", "source": "regex_match_all(\"a(?=b)\", \"ab\")", "expect": {"error": "Regex"}, "embedded": {"error": "Unsupported"}}
-{"id": "rc.behind", "source": "regex_match(\"(?<=a)(b)\", \"ab\")", "expect": {"error": "Regex"}, "embedded": {"error": "Unsupported"}}
-{"id": "rc.advance", "source": "size(regex_match_all(\"\", \"é\"))", "expect": {"value": "3"}, "embedded": {"error": "Unsupported"}}
+{"id": "rc.replace", "source": "replace(\"\", \"-\", \"éb\")", "expect": {"value": "\"-é-b-\""}}
+{"id": "rc.ahead", "source": "regex_match_all(\"a(?=b)\", \"ab\")", "expect": {"error": "Regex"}}
+{"id": "rc.behind", "source": "regex_match(\"(?<=a)(b)\", \"ab\")", "expect": {"error": "Regex"}}
+{"id": "rc.advance", "source": "size(regex_match_all(\"\", \"é\"))", "expect": {"value": "3"}}

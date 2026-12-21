@@ -6,19 +6,19 @@
 
 1. Read [catalog.json](catalog.json). Each entry specifies the parameter names and required tags, optional variadic tail, ordinary result and implementation. Each item in a variadic tail is checked separately. The tag aliases come from §9. For single-argument overloads of min, max, union and intersection, the body checks the narrower shape.
 2. Build a private frame containing the eleven operators, the runtime operations below and the nine services. Evaluate standard.santa in order. Its helper declarations use ordinary lexical binding. At each top-level declaration listed in the catalog, give the function the public signature checks **before** binding the resulting function in the private frame. Recursive self references retain their normal meaning. The guard preserves the argument shape. Check types from left to right once saturated. Holes delay invocation. Domain and finite-input checks in the body follow validation.
-3. Install only catalog names in the immutable public standard environment. Reuse each function identity. Public lookup of an unavailable Embedded service fails with Unsupported. Capturing the private frame must not look up an excluded binding early. A user may declare a name such as rtOpen, with no effect on this frame.
+3. Install only catalog names in the immutable public standard environment. Reuse each function identity. A user may declare a name such as rtOpen, with no effect on this frame.
 4. Attribute errors in library machinery to the calling program. Preserve locations and dynamic transfers from user code. A library frame never absorbs a Break except through the explicit handler. User callbacks see their ordinary lexical scope. Preserve the user-visible behaviour when optimizing. Private counters, pull closures and the helper calls implementing a traversal never become public results.
-5. Run the same conformance suite in reference and optimized modes. Report the revision and mode separately. Native replacements must preserve order, arity, validation, callback counts, pulls, identity, profile substitutions and transfers, even when a faster algorithm produces the same final value.
+5. Run the same conformance suite in reference and optimized modes. Report the revision and mode separately. Native replacements must preserve order, arity, validation, callback counts, pulls, identity and transfers, even when a faster algorithm produces the same final value.
 
 A bootstrap loader can compile and link these definitions ahead of time. This requires no public imports, new syntax or source concatenation with the user's program.
 
 ## Public services
 
 - `int` uses checked conversion (§9.1). Invalid numeric text yields nil. `type` exposes the §4 tag without enumeration.
-- `memoize` preserves the wrapped shape and manages the §9.1 cache. The recursive binding rule refers to this standard identity. Embedded follows §12.
-- `split` uses literal scalar search or profile units for an empty delimiter. `upper` and `lower` implement Unicode 15.1 default full mappings.
+- `memoize` preserves the wrapped shape and manages the §9.1 cache. The recursive binding rule refers to this standard identity.
+- `split` uses literal scalar search or grapheme clusters for an empty delimiter. `upper` and `lower` implement Unicode 15.1 default full mappings.
 - `md5` delegates to a digest library using the §9.9 encoding and spelling.
-- `regex_match` and `regex_match_all` share the §9.10 pattern compiler and search semantics. Both names are excluded on Embedded. Its `ints` implementation walks scalar units.
+- `regex_match` and `regex_match_all` share the §9.10 pattern compiler and search semantics. `ints` converts signed ASCII runs and drops failed conversions.
 
 ## Private runtime interface
 
@@ -26,7 +26,6 @@ Only the behaviour is required. The following spellings let an implementer run t
 
 ### Execution and storage
 
-- `rtEmbedded` is a Boolean profile constant.
 - `rtRequire(ok, code)` returns nil on true or terminates with the specified language error on false.
 - `rtCall(f, args, extra)` invokes §7.3 using primary List args and optional metadata extra. The latter is [] or a singleton, even for a nil key.
 - `rtBreak(body, handler)` invokes body() once under a fresh Break handler. Return its normal result. On Break remove this handler and invoke handler(payload). Propagate errors. Do not intercept ordinary returns from the user's own function.

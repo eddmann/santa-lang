@@ -1,5 +1,5 @@
-{"id": "strings.take", "source": "take(1,\"éb\")", "expect": {"value": "\"é\""}, "embedded": {"value": "\"e\""}}
-{"id": "strings.skip", "source": "skip(1,\"éb\")", "expect": {"value": "\"b\""}, "embedded": {"value": "\"́b\""}}
+{"id": "strings.take", "source": "take(1,\"éb\")", "expect": {"value": "\"é\""}}
+{"id": "strings.skip", "source": "skip(1,\"éb\")", "expect": {"value": "\"b\""}}
 {"id": "strings.chunk", "source": "chunk(2,\"abcde\")", "expect": {"value": "[\"ab\", \"cd\", \"e\"]"}}
 {"id": "strings.empty", "source": "[take(0,\"abc\"),skip(9,\"abc\"),chunk(1,\"\")]", "expect": {"value": "[\"\", \"\", []]"}}
 {"id": "strings.dimension", "source": "vec_add([false],[1,2])", "expect": {"error": "Domain"}}

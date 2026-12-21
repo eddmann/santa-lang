@@ -23,7 +23,7 @@ One application rule makes `fold(1, *)` a function waiting for its input. Compos
 * **Keep information until the programmer discards it.** Distinguish absence from falsehood, a stored nil from a missing key, an emitted nil from exhaustion, and a finite upper bound from an exact length.
 * **Make effects predictable.** A reader should be able to work out what gets evaluated, how many times and in what order. Test these observations across implementations.
 * **Write Santa in Santa.** Start with the simplest library definition that composes existing rules. Specialize a common operation when useful. Preserve the full observable contract, including errors and demand.
-* **Design for solving problems.** Keep puzzle input, fixtures and independent solution parts easy to express. Isolate their host effects so the same language can run in a browser, terminal or device.
+* **Design for solving problems.** Keep puzzle input, fixtures and independent solution parts easy to express. Isolate their host effects so the same language can run in a browser or terminal.
 * **One language, many implementations.** Judge programs by their specified observations. A bytecode VM, tree interpreter and native compiler share the same contracts.
 
 These principles guide evolution. The numbered rules below decide conformance.
@@ -32,12 +32,11 @@ These principles guide evolution. The numbered rules below decide conformance.
 
 This document defines the observable behaviour of a santa-lang program. A reader can implement it without consulting a reindeer. The normative parts are the rules, grammar, algorithms and library contracts. Examples, rationale, the decision record and tests are informative. If a test conflicts with a rule, correct the test. Within this document a specific rule overrides a general rule. The key words MUST, MUST NOT, SHOULD and MAY have the meanings of BCP 14 (RFC 2119 and RFC 8174) only in capitals. Indicative statements of behaviour are requirements too.
 
-* **Core** implements §§2–9 and §13, including all 73 named functions and the eleven operator functions. Its host supplies UTF-8 source and receives a value or a language error. The Core entry point accepts a script without sections.
+* **Core** implements §§2–9 and §12, including all 73 named functions and the eleven operator functions. Its host supplies UTF-8 source and receives a value or a language error. The Core entry point accepts a script without sections.
 * **Runner** adds §10 to Core. **CLI** adds §11 to Runner. Optional hosts can provide external bindings in an outer environment. They MUST document these and any additional section handlers. In standard mode extensions MUST NOT change standard behaviour.
-* **Embedded** uses Core with exactly the substitutions in §12. It is a separate claim. Libraries and adapters may implement multiple profiles.
 * A claim identifies the edition, profile, resource limits and extensions. It covers all valid inputs and all specified rejections. A finite test suite supplies evidence only. Timing, physical representation, diagnostic wording and explicitly unspecified orders may vary. Implementations MAY optimize when all required observations, including effects, demand, errors and termination, are preserved.
 
-Read §§2–3 for syntax, §§4–5 for values and operators, §6 for bindings and control flow, §7 for calls, §8 for traversal, §9 for the library and §§10–12 for hosts. §13 defines failures across all layers. Section numbers refer to this edition.
+Read §§2–3 for syntax, §§4–5 for values and operators, §6 for bindings and control flow, §7 for calls, §8 for traversal, §9 for the library and §§10–11 for hosts. §12 defines failures across all layers. Section numbers refer to this edition.
 
 ## 2. Source and tokens
 
@@ -336,7 +335,7 @@ The following abstract operations connect the evaluator to the standard library.
 * Inspect a value tag without forcing it. Look up a key or position with separate Absent and Present(value) outcomes. Validate writable positions before user callbacks. Preserve the storage, ordering, text and identity rules in §4.
 * Open, Pull and Bound follow §§8–8.1. A pull carries optional metadata separately from its value. End, Yield(nil) and Yield(false) are distinct. A lazy constructor stores its bound and a factory that creates new cursor state per opening.
 * Invoke callbacks by §7.3. A breakable driver installs a handler around both pulling and invocation. A normal return and a Break carrying the same value remain distinct until the handler applies the public operation's rule. Ordinary helpers must propagate transfers transparently.
-* Check signatures at saturation. Dynamic checks run at the point specified by the operation. Report terminal failures by §13, preserving the responsible call site and user callback frames. Hide internal helper names and frames.
+* Check signatures at saturation. Dynamic checks run at the point specified by the operation. Report terminal failures by §12, preserving the responsible call site and user callback frames. Hide internal helper names and frames.
 * Install each public function once in the standard environment. Resolve library dependencies in a private environment so a user shadowing `map` cannot change `ints`. A reference implementation may use runtime services for numeric conversion, type inspection, memoization, Unicode, literal search, regular expressions and digest computation.
 
 ## 9. Standard library
@@ -379,7 +378,7 @@ Return x unchanged, preserving identity.
 
 #### `memoize(f)` → Function
 
-Return a wrapper of the same shape and a private initially empty cache. After saturation require a hashable List of supplied arguments, including variadic elements in order. On a hit return the stored value. On a miss call f once and store its normal result including nil. Never cache an error, Break or incomplete computation. Recursive reentry before storage is a miss. Core retains entries for the wrapper's lifetime subject to resource failure. Use pure functions for portability across profiles.
+Return a wrapper of the same shape and a private initially empty cache. After saturation require a hashable List of supplied arguments, including variadic elements in order. On a hit return the stored value. On a miss call f once and store its normal result including nil. Never cache an error, Break or incomplete computation. Recursive reentry before storage is a miss. Retain entries for the wrapper's lifetime subject to resource failure. Memoizing a function with effects skips those effects on cache hits.
 
 ### 9.2 Access and persistent modification
 
@@ -719,7 +718,7 @@ Exit 0 on success including skipped tests, 2 on any language error and 3 on comp
 * `puts(..xs)` returns nil. With arguments emit one console event containing Text of each argument joined by one space. In text mode append a newline. With no arguments emit nothing.
 * `read(path: String)` returns a UTF-8 String with line endings preserved. For local files resolve relative paths against the source file's directory, or the working directory for inline and stdin. For absolute HTTP(S) URLs perform GET without puzzle credentials. Require a successful 2xx response. Missing data, denied access, malformed URLs, decoding failures and transport or service failures yield nil. Host access restrictions MUST be documented.
 * For `aoc://YEAR/DAY` accept four ASCII year digits from 2015 and a decimal day 1–25. Check `aoc{year}_day{day}.input` in the source directory first, using canonical unpadded numbers. On a miss require a nonempty `SANTA_CLI_SESSION_TOKEN`. GET `https://adventofcode.com/{year}/day/{day}/input` with the session cookie restricted to that origin. Never echo credentials or forward them on redirects. Cache a successfully decoded response when writable. Cache failure leaves the result unchanged. Absent credentials on a miss give nil.
-* An optional REPL uses a persistent program environment across submissions. Its `env()` prints visible user bindings and returns nil. Presentation, device APIs, web bridges and additional host handlers are outside the portable interface.
+* An optional REPL uses a persistent program environment across submissions. Its `env()` prints visible user bindings and returns nil. Presentation, web bridges and additional host handlers are outside the portable interface.
 
 ### 11.3 JSON
 
@@ -728,7 +727,7 @@ Emit one object. The following schemas use field names literally. Omit undeclare
 * `type` equal to `"script"` requires `value` and `duration_ms`.
 * `type` equal to `"solution"` requires one field per declared part named `part_one` or `part_two`. Each contains `status` equal to `"complete"`, `value` and `duration_ms`.
 * `type` equal to `"test"` requires `success` (Boolean, true exactly when failed is zero), `summary` and `tests`. The summary contains integer counts `total`, `passed`, `failed` and `skipped` of tests, counting each once. The tests array has one record per test with one-based `index`, Boolean `slow` and `status` equal to `"skipped"` or `"complete"`. A completed record includes exactly the expected part fields, each containing Boolean `passed` and Display strings `expected` and `actual`. Skipped records have no part fields.
-* Errors replace the whole result with `type` equal to `"error"`, `code` from §13, nonempty String `message`, `location` with positive integer `line` and `column`, and `stack`, an innermost-first array of frames with String `function`, `line` and `column`. Use the offending token or operator, or the responsible call site for a library failure. Use `<lambda>` and `<top-level>` for anonymous and program frames. Static errors have empty stacks. Tail-eliminated frames may be absent.
+* Errors replace the whole result with `type` equal to `"error"`, `code` from §12, nonempty String `message`, `location` with positive integer `line` and `column`, and `stack`, an innermost-first array of frames with String `function`, `line` and `column`. Use the offending token or operator, or the responsible call site for a library failure. Use `<lambda>` and `<top-level>` for anonymous and program frames. Static errors have empty stacks. Tail-eliminated frames may be absent.
 * Version emits only nonempty strings `reindeer` and `version`. Implementations MAY supply extra diagnostic metadata on run objects without changing required fields.
 
 ```json
@@ -747,18 +746,14 @@ Each subsequent line is a nonempty RFC 6902 JSON Patch array. Use `replace` on e
 [{"op":"replace","path":"/value","value":"42"},{"op":"replace","path":"/duration_ms","value":0},{"op":"replace","path":"/status","value":"complete"}]
 ```
 
-## 12. Embedded profile
-
-Use IEEE 754 binary32 wherever Core uses binary64, including shortest round-trip display. Use individual Unicode scalars as String units. Keep checked signed 64-bit Integers and the fixed-width bit operations. Memo wrappers use a bounded cache, by default 256 successful entries. Publish the positive capacity and deterministic eviction policy. A hit within capacity must reuse the result. Programs cannot rely on any particular key surviving eviction. The regex functions are unavailable. Executing a lookup of either standard regex binding raises `Unsupported`. All other Core rules apply. Optional I/O, Runner and CLI capabilities must be declared separately. A device may use a desktop test adapter. It must report actual device results and documented limits. Silent truncation or a fabricated nil is never a resource diagnostic.
-
-## 13. Failures and conformance evidence
+## 12. Failures and conformance evidence
 
 A language error is terminal for this invocation. No catch construct exists. Report the first failing phase in order of decoding, tokenization, parsing and pattern validation, literal range validation, section validation and evaluation. Prefer the earliest offending source position within a static phase. During evaluation use execution order. A host exception or abnormal process termination does not satisfy an expected error.
 
 * `Syntax`, `Numeric` and `Section` cover the static failures above. Numeric also covers nonfinite results, unrepresentable counts, checked arithmetic overflow and exhaustion of the Integer representation by an open range. A failed in-domain `int` conversion returns nil.
 * `Name` and `Immutable` cover failed lookup and forbidden assignment.
 * `Type` covers incompatible arguments, operands and non-callable invocation. `Arity` covers excessive direct arguments and inadequate callback inputs. `Pattern` covers failed binding, malformed dictionary pairs and malformed unfold results.
-* `ZeroDivision`, `Domain`, `Empty`, `Hash`, `Unbounded` and `Regex` cover the explicit operation failures in §§4–9. `Control` indicates an uncaught control transfer. `Unsupported` is confined to profile exclusions.
+* `ZeroDivision`, `Domain`, `Empty`, `Hash`, `Unbounded` and `Regex` cover the explicit operation failures in §§4–9. `Control` indicates an uncaught control transfer.
 * `Resource` signals exhaustion of a disclosed implementation limit such as heap, stack or representable storage. It cannot substitute for a required earlier rejection. A timeout is an inconclusive execution failure, never a language result.
 
 For verification run the matching profile of the accompanying conformance suite. Record edition, implementation revision, profile, command, limits, selected cases and failures. Compare actual values with their specified types, errors by code and host results by the fields above. Check collection order explicitly when traversal, Display or callbacks can observe it. A filtered run only covers the selected cases.

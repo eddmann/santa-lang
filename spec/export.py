@@ -105,6 +105,7 @@ def export():
             for p in (ROOT / name).rglob("*")
             if p.is_file()
             and OUT not in p.parents
+            and ROOT / "spec/1.0" not in p.parents
             and "__pycache__" not in p.parts
             and p.suffix in {".txt", ".py", ".jsonl", ".md", ".ebnf", ".santa", ".json"}
         ]

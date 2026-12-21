@@ -2,8 +2,8 @@
 {"id": "check.scanempty", "source": "scan(7, |a,b| a+b, [])", "expect": {"value": "[7]"}}
 {"id": "check.decimals", "source": "sum([1.5,2.5]) == 4.0", "expect": {"value": "true"}}
 {"id": "check.nonnumeric", "source": "sum([1,\"x\",2])", "expect": {"error": "Type"}}
-{"id": "check.mul", "source": "let mul = |a,b| a*b;\nmul(3,1.9)", "expect": {"value": "5.699999999999999"}, "embedded": {"value": "5.7"}}
-{"id": "check.mixnegative", "source": "-3 * 1.9", "expect": {"value": "-5.699999999999999"}, "embedded": {"value": "-5.7"}}
+{"id": "check.mul", "source": "let mul = |a,b| a*b;\nmul(3,1.9)", "expect": {"value": "5.699999999999999"}}
+{"id": "check.mixnegative", "source": "-3 * 1.9", "expect": {"value": "-5.699999999999999"}}
 {"id": "check.divzero", "source": "let div = |a,b| a/b;\ndiv(1,0)", "expect": {"error": "ZeroDivision"}}
 {"id": "check.big", "source": "4611686018427387904 / 2", "expect": {"value": "2305843009213693952"}}
 {"id": "check.bigadd", "source": "4611686018427387903 + 1", "expect": {"value": "4611686018427387904"}}
@@ -33,7 +33,7 @@
 {"id": "check.tab", "source": "size(\"a\\rb\")", "expect": {"value": "3"}}
 {"id": "check.lines", "source": "lines(\"a\\nb\\n\") == [\"a\",\"b\"]", "expect": {"value": "true"}}
 {"id": "check.unary", "source": "let x = [];\n!x", "expect": {"value": "true"}}
-{"id": "check.accents", "source": "split(\"\", \"é\") == [\"é\"]", "expect": {"value": "true"}, "embedded": {"value": "false"}}
+{"id": "check.accents", "source": "split(\"\", \"é\") == [\"é\"]", "expect": {"value": "true"}}
 {"id": "check.upper", "source": "upper(\"ß\")", "expect": {"value": "\"SS\""}}
-{"id": "check.optional", "source": "regex_match(\"(a)?(b)\", \"b\") == [nil,\"b\"]", "expect": {"value": "true"}, "embedded": {"error": "Unsupported"}}
+{"id": "check.optional", "source": "regex_match(\"(a)?(b)\", \"b\") == [nil,\"b\"]", "expect": {"value": "true"}}
 {"id": "check.undefined", "source": "k", "expect": {"error": "Name"}}

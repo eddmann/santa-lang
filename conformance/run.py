@@ -19,7 +19,6 @@ LEVELS = {
     "core": {"core"},
     "runner": {"core", "runner"},
     "cli": {"core", "runner", "cli"},
-    "embedded": {"core"},
 }
 PARTS = {"part_one", "part_two"}
 ERRORS = {
@@ -38,7 +37,6 @@ ERRORS = {
     "Unbounded",
     "Regex",
     "Control",
-    "Unsupported",
     "Resource",
 }
 
@@ -128,7 +126,6 @@ def cases():
                         "source",
                         "expect",
                         "profile",
-                        "embedded",
                         "files",
                         "mode",
                         "format",
@@ -165,8 +162,6 @@ def cases():
                         "invalid fixture file",
                     )
                 check_expect(c["expect"])
-                if "embedded" in c:
-                    check_expect(c["embedded"])
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"{path.name}:{number} {exc}") from exc
             yield c
@@ -197,7 +192,6 @@ def unicode_cases():
             "id": f"unicode.{number:04}",
             "source": f'split("", {quote(s)}) == [{values}]',
             "expect": {"value": "true"},
-            "embedded": {"value": "true" if clusters == list(s) else "false"},
         }
     require(number == 1187, "Unicode boundary corpus changed")
 
@@ -285,7 +279,7 @@ def validate():
     )
     refs = re.findall(r"`([a-z]+\.[a-z_?]+)`", rc_record)
     require(
-        len(re.findall(r"^\| [^|]+\(§", rc_record, re.MULTILINE)) == 8
+        len(re.findall(r"^\| [^|]+\(§", rc_record, re.MULTILINE)) == 7
         and set(refs) <= by_id.keys(),
         "incomplete RC1 decision record or missing case",
     )
@@ -446,8 +440,8 @@ def result(obj, want):
     require(integer(obj["duration_ms"]), "invalid duration")
 
 
-def compare(c, profile, exit_code, out, err=""):
-    want = c.get("embedded", c["expect"]) if profile == "embedded" else c["expect"]
+def compare(c, exit_code, out, err=""):
+    want = c["expect"]
     if "usage" in want:
         equal(exit_code, 1, "usage exit")
         require(err.strip(), "missing usage diagnostic")
@@ -542,7 +536,6 @@ def execute(c, opts):
                     return "timeout"
                 compare(
                     c,
-                    opts.profile,
                     proc.returncode,
                     out.decode(),
                     err.decode(errors="replace"),
@@ -613,11 +606,7 @@ def main():
         parser.error("no cases selected")
     if opts.dump:
         for c in selected:
-            row = c.copy()
-            embedded = row.pop("embedded", None)
-            if opts.profile == "embedded" and embedded:
-                row["expect"] = embedded
-            print(json.dumps(row))
+            print(json.dumps(c))
         return 0
     with concurrent.futures.ThreadPoolExecutor(opts.jobs) as pool:
         results = dict(
@@ -637,7 +626,7 @@ def main():
             json.dumps(
                 {
                     "edition": "2.0",
-                    "revision": "rc1-revised.2",
+                    "revision": "rc1-revised.3",
                     "group": opts.group,
                     "profile": opts.profile,
                     "match": opts.match,

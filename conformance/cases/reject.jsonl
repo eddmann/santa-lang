@@ -33,4 +33,4 @@
 {"id": "reject.flat", "source": "flat_map(id,[1])", "expect": {"error": "Type"}}
 {"id": "reject.sort", "source": "sort(|a,b| \"yes\",[1,2])", "expect": {"error": "Type"}}
 {"id": "reject.type", "source": "map(2,[])", "expect": {"error": "Type"}}
-{"id": "reject.regex", "source": "regex_match(\"(a)\\\\1\",\"aa\")", "expect": {"error": "Regex"}, "embedded": {"error": "Unsupported"}}
+{"id": "reject.regex", "source": "regex_match(\"(a)\\\\1\",\"aa\")", "expect": {"error": "Regex"}}

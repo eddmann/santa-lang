@@ -13,8 +13,8 @@ class Protocol(unittest.TestCase):
     def setUpClass(cls):
         cls.cases = {c["id"]: c for c in run.validate()}
 
-    def check(self, key, data, status=0, profile="cli"):
-        run.compare(self.cases[key], profile, status, json.dumps(data))
+    def check(self, key, data, status=0):
+        run.compare(self.cases[key], status, json.dumps(data))
 
     def test_typed_display(self):
         data = {
@@ -29,7 +29,7 @@ class Protocol(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.check("runner.script", dict(data, value=value))
 
-    def test_embedded(self):
+    def test_grapheme_size(self):
         data = {
             "type": "script",
             "status": "complete",
@@ -37,7 +37,7 @@ class Protocol(unittest.TestCase):
             "console": [],
             "duration_ms": 0,
         }
-        self.check("text.family", data, profile="embedded")
+        self.check("text.family", dict(data, value="1"))
         with self.assertRaises(ValueError):
             self.check("text.family", data)
 
@@ -98,7 +98,7 @@ class Protocol(unittest.TestCase):
         text = (run.ROOT.parent / "docs/lang.txt").read_text(encoding="utf-8")
         stream = text.split("```jsonl\n")[1].split("```")[0]
         c = self.cases["runner.stream"]
-        run.compare(c, "cli", 0, stream)
+        run.compare(c, 0, stream)
         for bad in [
             stream.rstrip(),
             stream.replace('"running"', '"complete"'),
@@ -106,7 +106,7 @@ class Protocol(unittest.TestCase):
             stream + "[]\n",
         ]:
             with self.assertRaises(ValueError):
-                run.compare(c, "cli", 0, bad)
+                run.compare(c, 0, bad)
 
     def test_reject_invalid_json(self):
         for src in ['{"a":1,"a":2}', "null\n{}", "NaN"]:
@@ -124,7 +124,7 @@ assert pathlib.Path(sys.argv[3]).read_text()=='1+2'
 print(json.dumps(dict(type='script',status='complete',value='3',duration_ms=0,console=[])))
 """,
         ]
-        opts = Namespace(command=command, profile="cli", timeout=5)
+        opts = Namespace(command=command, timeout=5)
         self.assertIsNone(run.execute(self.cases["runner.script"], opts))
         opts.command = [sys.executable, "-c", "import sys; sys.exit(2)"]
         self.assertTrue(run.execute(self.cases["num.div0"], opts))
