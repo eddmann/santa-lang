@@ -12,6 +12,10 @@
 
 [catalog.json](catalog.json) is a generated index of headings in §9. The `parameters` array gives the required positions. A `rest` object describes extra arguments. Only unfold has a finite maximum for its extra arguments. Single-argument collection overloads and dependent checks are specified in prose. The catalog supplies documentation and tooling data. Evaluating standard.santa requires no automatic signature checks or privileged helpers.
 
+Every entry reports total `arity.min` and `arity.max` (null means unlimited). For example, unfold accepts two or three positions, including holes. The optional `break_handler` records its dynamic scope and result. A caught payload may change the result type of an eager scan or union. Deferred scan leaves the handler to the consumer. Each discards its caught payload.
+
+Min and max check the ceiling, then compare on each pull using uncons. They install no handler. A comparison error stops the producer before another item is requested. Sum validates each item as it arrives and delays arithmetic until the numeric mode is known. Preserve those schedules when optimizing.
+
 ## Public services
 
 | Services | Engine responsibility |

@@ -6,3 +6,6 @@ docs/assets/*.wasm
 __pycache__/
 .ruff_cache/
 /spec/dist/
+
+/core-source.json
+/core-optimized.json

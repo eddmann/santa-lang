@@ -23,7 +23,7 @@ The 43 original decision numbers remain stable. See the [seven RC1 areas](#relea
 - [x] 09 · Equality across types and set membership (§4.3) — `num.eq`, `num.booleq`, `dict.numeric`
   - Keep equality type-sensitive, including in sets and dictionary keys. `1`, `1.0` and `true` are distinct.
 - [x] 10 · Equality of ranges with identical or equivalent bounds (§4.3) — `range.eq`, `more.noteq`
-  - Compare start, bound, step and inclusivity. `1..3` and `1..=2` are unequal even though they enumerate the same values.
+  - Compare start, endpoint or absence, and inclusivity. Direction follows from the endpoints. `1..3` and `1..=2` are unequal even though they enumerate the same values.
 - [x] 11 · Duplicate dictionary keys in literals and conversion (§4.2) — `dict.dup`, `more.convert`
   - The last occurrence wins in literals and when building a dictionary from pairs.
 - [x] 12 · Present nil versus missing key (§9.2) — `dict.default`
@@ -155,6 +155,20 @@ Revision `rc1-revised.4` consolidates the language and sequence reviews. The pre
 - **Demand.** Bounds are ceilings or nil. Finite operations reject unknown sources before pulling. Take is eager. Scan and chunk are lazy on ranges and streams. Unfold accepts an optional cap and emits nil through a pair. See `ceilings.`, `streams.` and `traversal.`.
 - **Composition.** Replace `fold_s` with fold and explicit projection when appropriate. Apply the projection only when the result has the expected shape, including a possible Break payload. Replace `update_d` with update and a nil fallback or explicit key presence. Both former names are available to programs.
 - **Library.** The 79 names comprise 65 ordinary Santa definitions and 14 public services. User code can use the same traversal, construction, validation and Break facilities. The eleven binary operators remain callable. The profiles are Core, Runner and CLI.
+
+## Implementation review
+
+Revision `rc1-revised.5` resolves nine questions from the [preceding revision](https://github.com/eddmann/santa-lang/tree/96b17776278fd939031b6a7d8ae61563e4de0af7). P1–P9 identify these decisions independently of the historical numbers above. Each entry links the rule to distinguishing cases.
+
+- **P1 · Braces (§3).** Apply Body line rules at the brace's own depth before suppressing newlines. An unfinished operator continues the expression. A comma continues an item list across a newline. See `audit.braces`, `audit.bracesComma`, `audit.bracesInfix`.
+- **P2 · Placeholder scope (§7.1).** The initial input belongs to the enclosing expression. Each following pipeline stage has independent placeholder scope. See `audit.pipelineInput`, `audit.pipelineStages`, `audit.returnLift`.
+- **P3 · Callable shape (§7.2).** Count holes toward maximum arity before returning a partial. Preserve remaining capacity through partial application, composition and memoization. See `audit.holeCap`, `audit.partialWrapped`, `audit.capMemoPartial`.
+- **P4 · Keys (§4).** Check literal keys for hashability before evaluating their values. Keep the first equal representative and its position when replacing a value. See `audit.keyOrder`, `audit.firstKey`, `audit.firstMerge`.
+- **P5 · Aggregation (§9.5).** Compare each min/max item before the next pull. Keep the first tie and propagate Break. For sum validate items during traversal before choosing the numeric mode. See `audit.maxOrder`, `audit.minBreak`, `audit.sumOrder`.
+- **P6 · Range tails (§§4–5, 9.6).** Derive direction anew from the endpoints. Equal endpoints give +1, including singleton and exhausted tails. See `audit.rangeSingleton`, `audit.rangeTails`, `audit.rangeEnd`.
+- **P7 · Identity (§§4.3, 10).** Snapshots preserve existing identities and isolate mutable state. Fresh allocations in different branches are distinct. See `audit.snapshot_closure`, `audit.snapshot_stream`, `audit.snapshot_newClosure`.
+- **P8 · Puzzle tests (§10).** Give every section a local frame. Run each expectation before its solution on independent snapshots. Continue on mismatch and stop on error. See `audit.roleOrder`, `audit.fixtureFrame`, `audit.helperIsolation`.
+- **P9 · Nested capture (§6.1).** Visible bindings win. Resolve remaining needs from the innermost eligible forward declaration outward, respecting intervening ordinary declarations. See `audit.dynamicForward`, `audit.forwardVisible`, `audit.forwardBlocked`, `audit.forwardConditional`, `audit.forwardBoth`.
 
 ## Release candidate 1
 

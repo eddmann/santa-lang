@@ -242,19 +242,36 @@ let sum = |xs| {
   let zero = if decimal { 0.0 } else { 0 }
   fold(zero, +, items)
 }
+// Compare before the next pull. Neither traversal catches Break.
 let min = |x, ..more| {
-  let xs = if more { [x, ..more] } else {
-    if let String(_) = x { require(false, "Type") }
-    list(values(x))
+  let xs = if more { [x, ..more] } else { x }
+  if let String(_) = xs { require(false, "Type") }
+  require(bound(xs) != nil, "Unbounded")
+  let value = match xs { Dictionary(_) { get(1) } _ { id } }
+  let loop = |best, remaining| {
+    if let [item, tail] = uncons(remaining) {
+      let v = value(item)
+      if v < best { return loop(v, tail) }
+      return loop(best, tail)
+    }
+    best
   }
-  if xs { reduce(|a, b| if b < a { b } else { a }, xs) }
+  if let [item, tail] = uncons(xs) { loop(value(item), tail) }
 }
 let max = |x, ..more| {
-  let xs = if more { [x, ..more] } else {
-    if let String(_) = x { require(false, "Type") }
-    list(values(x))
+  let xs = if more { [x, ..more] } else { x }
+  if let String(_) = xs { require(false, "Type") }
+  require(bound(xs) != nil, "Unbounded")
+  let value = match xs { Dictionary(_) { get(1) } _ { id } }
+  let loop = |best, remaining| {
+    if let [item, tail] = uncons(remaining) {
+      let v = value(item)
+      if v > best { return loop(v, tail) }
+      return loop(best, tail)
+    }
+    best
   }
-  if xs { reduce(|a, b| if b > a { b } else { a }, xs) }
+  if let [item, tail] = uncons(xs) { loop(value(item), tail) }
 }
 
 // 5. Take materializes a prefix. Skip and stride preserve lazy demand.

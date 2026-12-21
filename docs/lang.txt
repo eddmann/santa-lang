@@ -2,7 +2,7 @@
 
 Language, standard library and execution specification
 
-Edition 2.0 · Release candidate 1 · rc1-revised.4 · Edd Mann's santa-lang
+Edition 2.0 · Release candidate 1 · rc1-revised.5 · Edd Mann's santa-lang
 
 **Do a lot with a little.** Santa is an expression-oriented language for solving problems, especially Advent of Code puzzles. A small set of rules lets a programmer build a vocabulary for the problem at hand.
 
@@ -49,7 +49,7 @@ Read §§2–3 for syntax, §§4–5 for values and operators, §6 for bindings 
 
 ## 2. Source and tokens
 
-Decode strictly as UTF-8 (RFC 3629). Discard one initial U+FEFF if present. Preserve all other scalar values without normalization. Locations start at line 1 column 1. Count one column per Unicode scalar including tabs. CRLF counts as one line break, as do lone CR and LF. An EOF location follows the final scalar. Unicode properties throughout are from Unicode 15.1.0, including its versions of UAX #29, UnicodeData, SpecialCasing and derived properties.
+Decode strictly as UTF-8 (RFC 3629). Discard one initial U+FEFF if present. Preserve all other scalar values without normalization. Locations start at line 1 column 1. Count one column per Unicode scalar including tabs. CRLF counts as one line break, as do lone CR and LF. An EOF location follows the final scalar. A discarded BOM occupies no column. Locate a decoding failure immediately after the longest valid decoded prefix, including when the final encoding is incomplete. Unicode properties throughout are from Unicode 15.1.0, including its versions of UAX #29, UnicodeData, SpecialCasing and derived properties.
 
 Scan left to right. Outside strings ignore spaces, horizontal tabs and `//` through the next line break (excluding the break). Keep line breaks for §3. Use the longest token, including `??` before any question mark in a name, `..=` before `..`, `||` before `|` and `#{` as one token. Quoted punctuation in §3 forms tokens. The token Grave is U+0060. No other characters are permitted outside tokens and trivia.
 
@@ -115,16 +115,25 @@ Element     = Pattern | Rest .
 
 ### 3.1 Statement boundaries
 
-In a Body, a physical line break separates items when the preceding item can end there. Continue an incomplete construct, including a required operand or block, and continue before `|>`, `>>`, `??` and an associated `else`. Ignore breaks within delimited argument, parameter, pattern, grouping, subscript, collection and arm lists except inside a nested Body. A break never substitutes for a comma. A line ending in an eligible bare operator value or `..` completes that expression. An infix token already following its left operand requires its right operand except for `..`. A semicolon always separates, never continues. A line break after a section attribute belongs to the Section. An opening brace that can parse as a set takes that interpretation unless a block is required or the top level inside the braces contains a semicolon or significant statement break. Separator runs add no values. Adjacent statements on one line require a semicolon. Match arms use block delimiters and optional commas.
+In a Body, a physical line break separates items when the preceding item can end there. Continue an incomplete construct, including a required operand or block, and continue before `|>`, `>>`, `??` and an associated `else`. Ignore breaks within delimited argument, parameter, pattern, grouping, subscript, collection and arm lists except inside a nested Body. A break never substitutes for a comma. A line ending in an eligible bare operator value or `..` completes that expression. An infix token already following its left operand requires its right operand except for `..`. A semicolon always separates, never continues. A line break after a section attribute belongs to the Section. Resolve braces by §3.2 before suppressing line breaks inside a collection. Separator runs add no values. Adjacent statements on one line require a semicolon. Match arms use block delimiters and optional commas.
 
 ### 3.2 Parsing choices
 
 1. Use the indicated precedence, from weakest Expr to strongest Postfix. Repeat binary and postfix operators left to right. Prefix, assignment and `??` nest to the right. Thus `xs |> f >> g` means `xs |> (f >> g)`, and `a || b ?? c` means `(a || b) ?? c`. Extend each expression as far as permitted. A range end is present if a Sum starts here, except before a required body brace or a pipeline, composition or coalescing operator. Interpret a following relational or equality token as infix on the open range. Use parentheses around an operator value in an ambiguous position. Thus `1.. |> take(3)` uses an open range. At a required body boundary the brace after a complete subject, guard or condition starts its block.
-2. At the start of a Suite or required block, a brace opens a block. Elsewhere braces denote a set when they parse as Items or are empty, otherwise a block. A semicolon can force a single-item block. Use `({x})` to return a singleton set from a lambda. A dictionary entry with a colon uses the full key expression. A lone Name is shorthand for its spelling as String mapped to its value.
+2. At the start of a Suite or required block, a brace opens a block. For an undecided brace, first inspect its own top level with Body line-break rules. Ignore leading and trailing line breaks. Respect nested delimiters. A comma requires continuation and an unfinished infix expression continues on the next line. Any top-level semicolon or significant break between items selects a block, even if suppressing that break would produce valid set syntax. Otherwise prefer a Set if empty or if the contents parse as Items, then try Block. For example, in an initializer, `{x}` is a Set and `{x;}` is a block. Use `({x})` to return a singleton set from a lambda. A dictionary entry with a colon uses the full key expression. A lone Name is shorthand for its spelling as String mapped to its value.
 3. In operand position, `||` opens a lambda. Following an expression it denotes disjunction. Parenthesize a zero-parameter argument, as in `f(|| 1)`. A single bar following an expression begins a trailing lambda. For adjacent nested lambda delimiters separate the bars with whitespace to avoid a double-bar token. An operator in primary position is a function value. Prefer unary minus when an operand follows, except when the next parentheses form an empty or comma-separated argument list. Thus `-(x)` negates x, while `-(_,1)` and `(-)(x,y)` call subtraction. Prefer `if let` over an ordinary let condition. Associate else with the nearest eligible if.
 4. A trailing lambda immediately following a call's closing parenthesis appends one final argument to that call. Otherwise it constructs a call with one argument. An unbraced trailing lambda ends before the next pipeline at its own delimiter depth. Parentheses or a block enclose an internal pipeline. Other lambda expressions consume a whole expression.
 5. Each list pattern has at most one Rest. In Params, Rest occurs at most once and last. All bound names within one pattern or parameter list must be distinct, recursively. A dictionary pattern allows at most one Rest, last. Key spellings after String decoding must be distinct in that pattern. Repeated wildcards are allowed. Violations are `Syntax`. Section placement and attributes are validated in §10. Core alone rejects sections with `Section`.
 6. In a binding or matching pattern, Name followed by an opening parenthesis introduces a tag test. The name MUST be one of the twelve exact tag spellings in §4. Reject an unknown tag with `Syntax`, including in unreachable code. A bare Name binds normally even if it spells a tag. A tag introduces no binding of its own. Its argument is exactly one pattern of the surrounding mode. In expressions the same spelling remains an ordinary call.
+
+```text
+let a = {1
+-2}            // block yielding -2
+let b = {1,
+-2}            // Set {1, -2}
+let c = {1 +
+2}             // Set {3}
+```
 
 ## 4. Values and representation
 
@@ -142,11 +151,11 @@ A String is an immutable sequence of Unicode scalars. Its **units** are default 
 
 Lists are finite ordered sequences of values. Sets are finite collections of distinct hashable values. Dictionaries are finite partial functions from hashable keys to arbitrary values. All are persistent. A change produces a value and leaves every prior value observable as before. Elements may still reference closures with mutable captured cells.
 
-Hashable values are Nil, Boolean, Integer, Decimal, String, recursively hashable Lists and Sets. Every set insertion or lookup and dictionary key operation checks this restriction and raises `Hash` on failure. Equal keys are indistinguishable. In a literal evaluate each item in order, key before value, inserting before evaluating the next item. Keep Set members and Dictionary keys in first-insertion order. A repeated Set member leaves that order intact. A repeated key replaces the earlier value in place. Removing then reinserting appends at the end. Merge and union process right entries in order. Difference, intersection, filtering and updates retain the relative order of surviving entries. When mapping collapses duplicates the first emitted occurrence determines position. Order affects traversal and Display. Equal ignores order. Spread expands a known finite iterable (§8) in place into list elements, set members or arguments. Dictionary literals have no spread form.
+Hashable values are Nil, Boolean, Integer, Decimal, String, recursively hashable Lists and Sets. Every set insertion or lookup and dictionary key operation checks this restriction and raises `Hash` on failure. Equal keys select the same entry. In a Dictionary literal evaluate the key, check its hashability immediately, evaluate the value, then insert. An invalid key suppresses the value expression. In a Set literal evaluate and check each member before inserting. Complete each insertion before starting the next item. Ordinary calls still evaluate their arguments before dispatch (§7.2). Keep Set members and Dictionary keys in first-insertion order. For equal members or keys preserve the first representative and its position, even when two equal Sets have different display order. A repeated key replaces only the associated value. This applies equally to constructors, push, assoc, updates, merges, transformations and spread. Removing then reinserting appends at the end. Merge and union process right entries in order. Difference, intersection, filtering and updates retain the relative order of surviving entries. When mapping collapses duplicates the first emitted occurrence determines position. Order affects traversal and Display. Equal ignores order. Spread expands a known finite iterable (§8) in place into list elements, set members or arguments. Dictionary literals have no spread form.
 
 ### 4.3 Equality, order and truth
 
-Equal(a,b) is false for unlike tags. For like tags compare scalar values by value, Lists by length and pairwise Equal, Sets by membership, Dictionaries by key domain and Equal values, and ranges by start, end or absence, step and inclusivity. Functions and LazySequences compare by identity of the constructed value. Copying a reference retains identity. Each closure evaluation, partial, composition, memo wrapper or lazy constructor creates a fresh identity. Repeated lookup of one built-in or operator denotes the same function. Equality never executes callbacks or enumerates streams.
+Equal(a,b) is false for unlike tags. For like tags compare scalar values by value, Lists by length and pairwise Equal, Sets by membership, Dictionaries by key domain and Equal values, and syntax ranges by start, end or absence and inclusivity. Direction is derived (§5). Functions and LazySequences compare by identity of the constructed value. Copying a reference retains identity, including across Runner snapshots (§10). Each closure evaluation, partial, composition, memo wrapper or lazy constructor creates a fresh identity. Repeated lookup of one built-in or operator denotes the same function. Equality never executes callbacks or enumerates streams.
 
 Order compares two numbers by exact mathematical magnitude of the represented values, including mixed tags. Two Strings compare lexicographically by Unicode scalar number, proper prefix first. Other pairs raise `Type`. Numeric order ties need not imply Equal.
 
@@ -166,7 +175,7 @@ Always evaluate operands left to right once, subject to short circuiting and §7
 
 * String plus any value appends Text of the right operand. List plus List concatenates. Set plus Set is union. Dictionary plus Dictionary inserts all right entries into the left, replacing duplicates. Set minus Set removes right members. A List or String times an Integer repeats the left operand that many times, zero yielding the corresponding empty value. Negative count raises `Domain`.
 * `==` applies Equal and `!=` negates it. `< <= > >=` test Order. `!` negates Truth. `a && b` returns false if a is falsey, otherwise Truth(b). `a || b` returns true if a is truthy, otherwise Truth(b). Skip b in the decisive cases.
-* `a .. b` and `a ..= b` require Integers and construct BoundedRange with step −1 if b < a and +1 otherwise. Emit a + i × step for i starting at zero until reaching (exclusive) or passing (inclusive) b. Check termination using mathematical integers before computing another language value. `a..` requires an Integer and constructs UnboundedRange with step +1 and no end. Pull i produces a + i for every nonnegative i. Stepping is ordinary application of `by` (§9.6).
+* `a .. b` and `a ..= b` require Integers and construct BoundedRange with start a, end b and the corresponding inclusivity. Derive step −1 if b < a and +1 otherwise on every construction, including tails. Equal endpoints always give direction +1, with one item if inclusive and none otherwise. Emit a + i × step for i starting at zero until reaching (exclusive) or passing (inclusive) b. Check termination using mathematical integers before computing another language value. `a..` requires an Integer and constructs UnboundedRange with step +1 and no end. Pull i produces a + i for every nonnegative i. A syntax range has no independently stored direction observable by Equal or Display. Sampling a syntax range with `by` (§9.6) yields a LazySequence. Constructing a stepped sequence from Integers with `range` (§9.7) also yields a LazySequence.
 
 * `a ?? b` evaluates a once. Return that value immediately unless it is nil, in which case evaluate and return b. This preserves zero, false, empty values and identity. `??` has no eager operator value.
 * Evaluate `collection[key]` as collection then key and use `get` semantics. A backtick call evaluates its left operand, resolves the named function, evaluates its right operand and calls with both. For `x |> f` evaluate x then f and call f with x. For `f >> g` evaluate and require both functions immediately. The result accepts the remaining argument shape of f and calls g with the completed result of calling f. A partially supplied composition waits for f's required arguments before calling either.
@@ -218,13 +227,25 @@ even?(4)  // true
 
 1. **Identify function bindings.** A simple name bound by `let` or `let mut` directly to a lambda is a function binding. Include lambdas produced by placeholder expansion (§7.1) and a lambda passed as the sole argument to `memoize` when that name resolves to the standard binding at the declaration. Determine this from lexical bindings without executing the initializer. Ignore grouping. An alias, ordinary call, partial application or composition does not qualify just because its result is callable.
 2. **Reserve locations.** On each entry to a program or block Body, reserve a fresh location per direct function declaration, including separate locations for redeclarations. Initialize these to Uninitialized. Reservation does not extend the visible frame or evaluate any code. A function binding outside a direct Body item still gets a fresh location for self-reference when evaluated.
-3. **Capture.** A lambda captures the visible mapping to locations at its definition. For a function binding include its own location under its name, even when it shadows a previous definition. In the memoized form that location will hold the wrapper. For other unresolved free names use the forward lookup rule below. Parameters and local bindings shadow captured names as usual.
+3. **Capture.** A lambda captures the visible mapping to locations at its definition. For a function binding include its own location under its name, even when it shadows a previous definition. In the memoized form that location will hold the wrapper. Resolve each remaining free occurrence by the forward lookup rule below. A reservation used by one reference does not install a visible binding for other occurrences. Parameters and local bindings shadow captured names as usual.
 4. **Initialize.** Evaluate the initializer once in the previous environment with the capture rule above. Decompose in binding mode (§6.2). On success store the function in its reserved location, or allocate fresh initialized locations for ordinary bindings. Extend the current frame with all the bindings simultaneously and return the initializer value. Only `let mut` cells are writable. Ordinary reads such as `let x = x + 1` use the previous x. Redeclaration never retargets an existing capture.
 5. **Access and assignment.** Reading or assigning an uninitialized location raises `Name` at that access. Uninitialized is distinct from nil. For assignment resolve the name and check writability (`Immutable` on failure) before evaluating the right side. Replace the contents of that location and return the assigned value. Only a Name can be assigned.
 
-**Forward lookup.** For a name with no visible binding at lambda creation, inspect the remaining direct items of the same lexical Body in source order. Consider only the first subsequent `let` whose pattern binds that name. If it is a function binding, capture its reserved location. Otherwise the name stays unresolved. Never search a nested block, another section or the caller for a later declaration. Existing bindings, including outer, standard and host bindings, take priority. An unresolved name fails only if execution reaches the access.
+**Forward lookup.** First use a binding already visible at closure creation, including parameters, the self binding and visible outer, standard or host bindings. Determine visibility from actual frame extensions on the evaluated path (§6). A skipped declaration inside an expression creates no binding. A capture made solely to service another forward reference is not a visible frame extension.
 
-The lookup applies to the function value itself as well as a call. Multiple closures referring to the same later declaration share its location. Each execution of the enclosing Body has its own locations. A captured forward reference can be used by a nested closure through normal lexical capture.
+For a still-unresolved occurrence inside a lambda, search from the innermost enclosing lambda outward. At each lambda creation site inspect only the remaining direct items of its lexical Body, after the containing item. The first subsequent direct let binding the name in that Body decides eligibility. A function binding supplies its reserved location. An ordinary binding blocks further forward search for that name. Do not search inside sibling blocks, sections or callers. If no candidate occurs there, propagate the unresolved need through the enclosing closure and repeat at its definition site. A block without an intervening enclosing lambda does not itself extend the search to a parent Body. An unresolved name raises `Name` only on access.
+
+Resolve inner needs before propagating them outward. Multiple closures targeting the same declaration in a given execution share its location. Capture a location even when its declaration has not run. Never initialize it early. The rule applies to reads and assignments as well as calls. For the special memoized form use the actual lexical binding of `memoize` at the declaration, never the value returned by executing an initializer. If that binding depends on an earlier conditional frame extension, reserve a candidate location and confirm eligibility when the declaration is reached. An ineligible candidate stays unresolved for earlier captures.
+
+```text
+let f = || {
+  let h = || g()
+  let g = || 2
+  h()
+}
+let g = || 3
+f()  // 2. With a visible let g = || 1 before f, the answer would be 1.
+```
 
 ```text
 let double = |x| multiply(x, 2)
@@ -239,7 +260,7 @@ Binding mode applies to let, if-let and parameters. Matching mode applies to mat
 
 A tag pattern `Tag(p)` compares the exact §4 tag of the subject with Tag. On agreement, apply p to that same value in the same mode. Otherwise fail without traversing or converting it. The tag is independent of lexical shadowing. For example, `List([a,b])` accepts only a concrete List, while `[Integer(a),Integer(b)]` can also inspect a range or stream.
 
-A bracket pattern accepts a List, either range or a LazySequence. Other tags fail. Use `seq` to request positional enumeration of a String, Set or Dictionary. Let p be the number of positions before Rest (all positions if absent) and q the number after Rest. Visit subpatterns from left to right, stopping on the first failure. For a List in matching mode check length before visiting children. Require exactly p items without Rest or at least p + q with Rest. For a range or stream use the following demand algorithm, even when a ceiling is available.
+A bracket pattern accepts a List, either range or a LazySequence. Other tags fail. Use `seq` to request positional enumeration of a String, Set or Dictionary. Let p be the number of positions before Rest (all positions if absent) and q the number after Rest. Visit subpatterns from left to right, stopping on the first failure. Only for a List in matching mode, preflight length before visiting children. Require exactly p items without Rest or at least p + q with Rest in that preflight. Then use the following algorithm for all eligible subjects in both modes. A range or stream never uses the List preflight, even when a ceiling is available.
 
 1. If q > 0, require a known bound before probing this subject, or raise `Unbounded`. The rule applies in both modes. Without a suffix, no such check is made.
 2. Read each prefix position by §8 in order and immediately test its subpattern. On End, fail in matching mode. In binding mode give nil to it and each missing position. Missing nested structures can still fail. A wildcard occupies one position.
@@ -274,38 +295,42 @@ Match evaluates the subject once. Try arms in order. After pattern success, inst
 
 ### 7.1 Placeholder expansion
 
-Before execution, treat each statement expression, initializer, assignment right side, control subject, guard, branch body, lambda body, collection item, entry key or value, argument, subscript key, pipeline stage and composition operand as a separate region. Parentheses alone preserve the region. A pattern wildcard never contributes. Process nested regions first.
+Before execution, treat each statement expression, initializer, assignment right side, return or break operand, control subject, guard, branch body, lambda body, direct section expression, collection item, entry key or value, argument, subscript key, right operand of `|>` and composition operand as a separate region. Parentheses alone preserve the region. A pattern wildcard never contributes. Process nested regions first.
 
 * A bare `_` occupying a complete call argument reserves one argument position. A spread of a hole is `Syntax`.
 * Within the remaining expression, replace free placeholders in source order by distinct fresh names and wrap the entire region in a lambda over those names. A single free placeholder alone gives the identity lambda. A call's callee and an index's receiver belong to the enclosing region. Prefix, arithmetic, logical, coalescing, comparison and range operators do not split regions.
 * Evaluate the resulting code by the ordinary rules. In particular effects in a lifted expression occur at invocation. `filter(_ % 2 == 1)` passes one unary predicate. `_ * _` takes two arguments. `f(_,2)` is a positional partial.
 
+A pipeline splits off each stage **after** a pipe. Its initial input stays in the enclosing region. In `let solve = _ |> filter(_ > 0) |> map(_ * 2) |> sum` the expansion is `|xs| xs |> filter(|a| a > 0) |> map(|b| b * 2) |> sum`. Names in expansions are fresh. In contrast, `f(_)` holds an argument open, `_(2)` expands to `|g| g(2)`, `_[0]` to `|xs| xs[0]` and `xs[_]` indexes with the identity function. Parentheses alone do not turn a complete argument hole into a function. In `map |x| x+1 |> sum` the pipe is outside the lambda. In `map |x| x+1 >> sum` composition remains inside the unbraced body. Use `map(|x| x+1) >> sum` to compose after mapping.
+
 ### 7.2 Application
 
-Evaluate the callee then the arguments left to right, expanding spreads and retaining holes. Require a Function (`Type`). Its shape has required positions followed by zero or one variadic tail. Fixed library signatures use the indicated number of positions. Operator values require two.
+Evaluate the callee then the arguments left to right, expanding spreads and retaining holes. Require a Function (`Type`). The callable's shape is a pair (minimum, maximum) of argument counts. The minimum is the number of required positions. The maximum is the total capacity, possibly infinity. For fixed arity k both counts are k. For a user Rest parameter or an unrestricted variadic service the maximum is infinity. Operators have shape (2, 2). The optional cap gives unfold shape (2, 3). A composition takes the remaining shape of its first stage. A memo wrapper takes the remaining shape of its target.
 
-1. For a partial, fill existing open positions in positional order, counting a new hole as leaving that position open. Append remaining arguments. Previously supplied values are retained without reevaluation. For a new function start with the supplied vector.
-2. If fixed capacity is exceeded raise `Arity`. Pad missing required positions with holes. If holes remain, including explicit holes in a variadic tail, return a partial accepting those positions and any original variadic tail. Delay argument type and pattern checks until saturated.
+1. For a partial, fill existing holes from left to right. A new hole consumes a position but leaves it open. Append any remaining arguments. Retain previously supplied values without reevaluation.
+2. Check total capacity **including holes** before testing saturation. Excess positions raise `Arity` even if other positions remain open. Pad missing required positions with holes. If holes remain return a fresh partial. Otherwise invoke immediately. An omitted optional position creates no hole. Delay type, domain and pattern checks until invocation.
 3. For a user function bind fixed arguments in binding mode, capture surplus values into a List for Rest, and execute the body in a fresh frame of immutable parameters over its captured environment. Return the normal body result or consumed Return value. For built-ins dispatch by §9. An explicit zero-argument call to a zero-required function executes it.
 4. Proper tail calls are required. A chain of calls in tail position between Santa functions, including mutual, indirect and partial calls that saturate, MUST run without unbounded growth of the control stack. The final expression of a function and every explicit return operand are in tail position. Propagate tail position through grouping, the final item of a block, selected if and match branches, the fallback of `??`, the final invocation of a pipeline or backtick call, and the last stage of a saturated composition. Arguments, conditions, guards, the left side of `??` and earlier composition stages have pending work. Preserve fresh captured locations and dynamic Break handlers. Tail calls can still allocate data, including memo entries and closures.
 
-Equivalently, the arguments of every callable have the following abstract representation. A fresh function has an empty stored vector. Hole is an abstract marker distinct from every language value, including nil. Shape is the original function's minimum arity and variadic flag. Partial invocation always retains the original shape and underlying target.
+A fresh target starts with an empty stored vector. Hole is distinct from every language value, including nil. A partial retains its original target and original limits. Infinity minus a finite count is infinity.
 
 ```text
-Supply(target, stored, required, variadic, actual):
+Supply(target, stored, minimum, maximum, actual):
     slots ← copy(stored)
     pending ← indices of Hole in stored, ascending
     for x in actual:
         if pending is empty: append x to slots
         else: slots[removeFirst(pending)] ← x
-    if not variadic and length(slots) > required: raise Arity
-    while length(slots) < required: append Hole to slots
-    if slots contains Hole:
-        return Partial(target, slots, required, variadic)
+    if length(slots) > maximum: raise Arity
+    while length(slots) < minimum: append Hole to slots
+    h ← number of holes in slots
+    if h > 0:
+        remaining ← (h, h + maximum − length(slots))
+        return Partial(target, slots, minimum, maximum, remaining)
     return Invoke(target, slots)
 ```
 
-A partial’s remaining required count is its number of holes. Its remaining capacity is that count for a fixed target and unlimited for a variadic target. A composition over a partial uses this remaining shape.
+Thus `unfold(0)` has shape (1, 2), `unfold(0, f)` executes with no cap and `unfold(0, f, _)` has shape (1, 1). Both `unfold(_, f, 0, 1)` and `memoize(unfold)(_, f, 0, 1)` raise Arity. The same capacity rule applies after composition.
 
 ### 7.3 Library callbacks
 
@@ -405,7 +430,7 @@ Return x unchanged, preserving identity.
 
 #### `memoize(f)` → Function
 
-Return a wrapper of the same shape and its own initially empty cache. After saturation require a hashable List of supplied arguments, including variadic elements in order. On a hit return the stored value. On a miss call f once and store its normal result including nil. Never cache an error, Break or incomplete computation. Recursive reentry before storage is a miss. Retain entries for the wrapper's lifetime subject to resource failure. Memoizing a function with effects skips those effects on cache hits.
+Return a wrapper of the same remaining shape and its own initially empty cache. After saturation require a hashable List of arguments supplied to this wrapper, including variadic elements in order. Exclude values already stored by a wrapped partial. Cache keys use Equal, so `let f=memoize(list); [f({1,2}),f({2,1})]` gives `[[1, 2], [1, 2]]`. On a hit return the stored value. On a miss call f once and store its normal result including nil. Never cache an error, Break or incomplete computation. Recursive reentry before storage is a miss. Retain entries for the wrapper's lifetime subject to resource failure. Memoizing a function with effects skips those effects on cache hits.
 
 ### 9.2 Access and persistent modification
 
@@ -423,7 +448,7 @@ Return true exactly for BoundedRange, UnboundedRange and LazySequence. No traver
 
 #### `uncons(xs: Iterable)` → List | Nil
 
-Make one §8 probe. Return nil on End, otherwise a new List `[item, tail]`. List, String, Set and Dictionary tails retain their kind with the first element, unit, member or entry removed. A bounded range tail advances its start by the step, keeping its end and inclusivity. After the final term return the empty exclusive range with both endpoints at the old end. An open range advances by one. A lazy tail is a fresh LazySequence over the saved continuation, with the ceiling reduced by one if known. Thus `uncons([nil])` returns `[nil, []]`.
+Make one §8 probe. Return nil on End, otherwise a new List `[item, tail]`. List, String, Set and Dictionary tails retain their kind with the first element, unit, member or entry removed. A nonempty bounded range tail advances its start by the derived step, keeping its end and inclusivity. Derive direction afresh, including for a singleton. After the final term return the empty exclusive range with both endpoints at the old end. An open range advances by one. A lazy tail is a fresh LazySequence over the saved continuation, with the ceiling reduced by one if known. Thus `uncons([nil])` returns `[nil, []]`.
 
 #### `seq(xs: Iterable)` → Lazy
 
@@ -519,9 +544,9 @@ Use the first item as accumulator, raising `Empty` if absent. Step through the r
 
 Step from seed through all items. Return the final accumulator or seed for empty input.
 
-#### `scan(seed, f, xs: Iterable)` → List | Lazy
+#### `scan(seed, f, xs: Iterable)` → Value
 
-Emit seed, then each successive accumulator. A concrete input gives an eager List, including `[seed]` for empty input. A range or Lazy gives a fresh LazySequence with ceiling B + 1 if known. Emit seed before pulling any item. Each later step probes one input item and calls f once if present. Deferred steps run under the consumer’s active handlers. Construction installs no persistent Break handler.
+Emit seed, then each successive accumulator. A Break reaching eager scan returns its payload directly, of any tag. A concrete input gives an eager List, including `[seed]` for empty input. A range or Lazy gives a fresh LazySequence with ceiling B + 1 if known. Emit seed before pulling any item. Each later step probes one input item and calls f once if present. Deferred steps run under the consumer’s active handlers. Construction installs no persistent Break handler.
 
 #### `find(f, xs: Iterable)` → Value
 
@@ -555,11 +580,11 @@ Negate includes? with identical evaluation, validation and demand.
 
 #### `sum(xs: List | Set | Dictionary | Range | Lazy)` → Number
 
-Require finite input. Traverse once, rejecting the first nonnumeric item. If any item is Decimal, add all values converted to Decimal in traversal order from 0.0, even those before the first Decimal. Otherwise add as Integers from 0. Empty input gives Integer 0. Implementations may buffer values to choose the type without repeating effects.
+Require finite input. Traverse once, validating each item as pulled and immediately rejecting the first nonnumeric item with Type. Finish validation before reporting conversion or arithmetic errors. If any item is Decimal, add all values converted to Decimal in traversal order from 0.0, even those before the first Decimal. Otherwise add as Integers from 0. Empty input gives Integer 0. Implementations may buffer values to choose the type without repeating effects.
 
 #### `max(x, ..more)` → Value
 
-With one argument require a finite List, Set, Dictionary, Range or Lazy and use its elements. With two or more use the arguments themselves. Retain the first item, replacing it whenever Order gives a strictly larger candidate. Return nil if empty. A singleton performs no comparison.
+With one argument require a finite List, Set, Dictionary, Range or Lazy. Check the bound before traversal. Use Dictionary values. With two or more use the arguments themselves after ordinary argument evaluation. Pull the first item as the candidate, returning nil on End. Then pull one item at a time and immediately compare it to the candidate before requesting another. Replace the candidate only for a strictly larger item. Stop on any error or transfer. A singleton performs no comparison. Install no Break handler. Thus `max(map(|i| if i==2 { 1/0 } else { [1,"a"][i] },0..3))` raises Type on the second item without evaluating the third.
 
 #### `min(x, ..more)` → Value
 
@@ -569,7 +594,7 @@ As max, replacing only for a strictly smaller candidate.
 
 #### `skip(n, xs: Sequence)` → Sequence
 
-Require n ≥ 0 (`Domain` otherwise). Drop at most n items. List, String and Set return the same kind. Strings drop units and Sets drop the earliest members. For BoundedRange preserve the bound, step and inclusive flag and advance the start by n steps when items remain. On exhaustion return the empty exclusive descriptor with both endpoints at the old end and step +1, including for empty input. Open ranges and Lazy yield a LazySequence dropping on the first demand of each traversal, with known upper bound B reduced to max(0,B − n) if available. A zero output ceiling ends immediately without performing the drop.
+Require n ≥ 0 (`Domain` otherwise). Drop at most n items. List, String and Set return the same kind. Strings drop units and Sets drop the earliest members. For BoundedRange with items remaining advance the start by n original steps, preserve the endpoint and inclusive flag, then derive direction again. Thus `skip(1,3..=2) == 2..=2` is true. Recompute the remaining count by §8.1. This applies also to rest, uncons and bracket tails. On exhaustion return the empty exclusive descriptor with both endpoints at the old end and step +1, including for empty input. Open ranges and Lazy yield a LazySequence dropping on the first demand of each traversal, with known upper bound B reduced to max(0,B − n) if available. A zero output ceiling ends immediately without performing the drop.
 
 #### `take(n, xs: Sequence)` → List | String
 
@@ -597,9 +622,9 @@ Collect finite xs into a List once. Move item i to (i + n) mod length using nonn
 
 Require n > 0 (`Domain` otherwise). Partition from the start into consecutive nonempty chunks of n, retaining a shorter final chunk. List input gives Lists. String input gives Strings of consecutive original units. Range and Lazy inputs yield a fresh lazy sequence of Lists with ceiling ceil(B/n) when known. Pull up to n items on demand for each chunk. Never probe ahead after a full chunk. An early End after a partial chunk is remembered. Empty gives empty.
 
-#### `union(x, ..more)` → Set
+#### `union(x, ..more)` → Value
 
-With one argument require a List of input collections. Otherwise each argument is one collection. Process groups left to right. Each must be a finite Sequence. Check every group tag before pulling any group, then check each group’s bound as it is reached. The outer loop is a breakable fold. Insert all their items in order. No input collections gives an empty Set via `union([])`.
+With one argument require a List of input collections. Otherwise each argument is one collection. Process groups left to right. Each must be a finite Sequence. Check every group tag before pulling any group, then check each group’s bound as it is reached. The outer loop is a breakable fold. Insert all their items in order. Return a Set on normal exhaustion or the unmodified payload of a caught Break, of any tag. No input collections gives an empty Set via `union([])`.
 
 #### `intersection(x, ..more)` → Set
 
@@ -717,7 +742,7 @@ The following language operates on the decoded pattern String. Thus a source lit
 
 * A pattern is one or more alternatives separated by `|`. Each alternative is a possibly empty sequence of atoms, each optionally quantified. A bare scalar matches itself except the metacharacters `\ . ^ $ | ? * + ( ) [ ] { }`. Dot consumes one scalar except LF. `^` and `$` assert absolute start and end. Parentheses enclose a capturing pattern. `(?:...)` groups without capture.
 * Outside and inside classes, backslash escapes a metacharacter, hyphen or slash literally. `\n \r \t \f` denote LF, CR, tab and form feed. `\d` is Unicode Decimal_Number, `\s` is White_Space and `\w` is the union of Alphabetic, Mark, Decimal_Number, Connector_Punctuation and Join_Control. Uppercase forms complement those sets. Outside classes `\b` asserts a transition between word and nonword, treating outside the input as nonword. `\B` asserts its complement. No other escapes.
-* A class encloses one or more scalar literals, escapes or ascending inclusive scalar ranges in brackets. Initial `^` complements the union. Only unescaped closing bracket ends the class. Unescaped hyphen between items forms a range requiring single scalar endpoints. Leading or trailing hyphen is literal. Parse left to right, consuming each range before starting the next item.
+* A class encloses one or more scalar literals, escapes or ascending inclusive scalar ranges in brackets. Initial `^` complements the union. Only unescaped closing bracket ends the class. Unescaped hyphen between items forms a range requiring single scalar endpoints. Leading or trailing hyphen is literal. Parse left to right, consuming each range before starting the next item. A remaining unescaped hyphen that is neither first nor last and lacks an unconsumed left endpoint is invalid. Thus `[a-b-c]` raises Regex.
 * `? * + {m} {m,} {m,n}` give repetition intervals 0–1, 0–unlimited, 1–unlimited, m–m, m–unlimited and m–n. Counts use nonempty ASCII digits and m ≤ n. Assertions cannot be quantified directly. A single following `?` makes repetition reluctant.
 * Search candidate starts in scalar order including the end. At each start try alternatives in source order, concatenations left to right and repetitions by trying another iteration before stopping (reverse these choices for reluctant forms). Respect limits. After a zero-width iteration stop repeating that atom once its minimum is satisfied. Backtrack on failure, restoring candidate position and captures at each choice. Keep the first complete success. Initialize groups as absent. Entering a repeated atom clears its enclosed captures for that iteration, including its own group. A closing capture stores the substring consumed by that group on this path. Equivalent search algorithms are permitted.
 
@@ -730,16 +755,24 @@ A section declares a deferred Suite. Allow at most one each of `input`, `part_on
 
 ### 10.2 Run
 
-1. Register sections without evaluating them. Execute ordinary top-level items once in source order. A script with no parts produces the last ordinary value, nil if none. Do not execute declarations as ordinary expressions.
+1. Register sections without evaluating them. Execute ordinary top-level items once in source order. A script with no parts produces the last ordinary value, nil if none. Skip section declarations during ordinary execution. Execute ordinary let declarations normally.
 2. For a solution evaluate the input Suite once, if present, in a fresh frame over the resulting program environment. Bind its result as immutable `input` for the parts. Omitting the section adds no binding. Lookup remains lexical, including inside helpers defined before this binding. A helper defined at top level must receive the section input as an argument if it needs that binding. Each Suite has its own local frame. Discard input-local declarations when the Suite returns.
 3. Snapshot after input. Execute the declared parts in order one then two, each from an independent copy of that snapshot. Preserve aliasing within each copy, including closures, lazy captures, memo tables and mutable cells reachable through input. A mutation or cache fill in one part cannot affect another. External effects such as console messages persist in execution order.
 4. Return the present part values. Never run test fixtures in this mode.
 
+A snapshot preserves logical identities created before the split, recursively through captured environments, containers, continuations and cache entries. Snapshotting never counts as constructing a function or sequence. Allocate new identities independently in each branch, even at the same source site. Mutable storage, including memo table updates, is isolated per branch. This rule also applies when comparing values from different test branches.
+
 ### 10.3 Test
 
-In test mode skip the real input entirely. Process tests in declaration order. Skip slow tests before any evaluation for them unless slow tests are enabled. For each active test start from a fresh program, execute ordinary top-level items then ordinary test helpers in their own frame. Evaluate its local input once if present. A missing fixture is valid. An unresolved use of input raises `Name`.
+In test mode skip the real input entirely. Process tests in declaration order. Skip slow tests before any evaluation for them unless slow tests are enabled. For each active test start from a fresh program, execute ordinary top-level items then ordinary test helpers in their own frame. Evaluate its local input once if present. Each Suite, including a bare expression after a colon, runs in a fresh frame. Discard that frame on exit, preserving returned values, captured locations and mutations of outer cells. Bind the input result immutably. A missing fixture adds no binding. An unresolved use of input raises `Name`.
 
-Evaluate only expected parts, in part order. For each, evaluate the expected Suite in an independent copy of the fixture environment and the solution Suite in another copy. Both see the fixture input if provided. Only the expectation sees unexported test-local names. Preserve mutations of outer cells from fixture setup in the starting snapshot. Compare using Equal before display conversion. Continue after a mismatch. A test passes exactly if all its assertions pass. An error aborts the run. With zero tests there is no execution and the result succeeds with all counts zero.
+Take the fixture snapshot after setup and local input, retaining mutations of outer cells. Visit only asserted parts, one before two. For each part perform these operations in order.
+
+1. Evaluate the expectation to completion in an independent copy of the snapshot, with the program, test helpers and any fixture input visible.
+2. Only after success evaluate the solution in another independent copy of the original snapshot. Expose the program and any fixture input. Do not expose test-local helpers through lexical lookup.
+3. Compare using Equal before display conversion. Record the assertion and continue even after a mismatch. Returning the same pre-snapshot closure or lazy sequence on both sides passes. Constructing one independently on each side fails.
+
+Any language error immediately aborts the run, including before starting the solution if the expectation failed. A test passes exactly if all its assertions pass. With zero tests there is no execution and the result succeeds with all counts zero.
 
 ```santa
 let totals = split("\n\n") >> map(ints >> sum)
@@ -759,28 +792,46 @@ test: {
 
 Accept one file path, `-e SOURCE` (`--eval`) or standard input when neither is supplied. Accept options before the path in any order. `-t` (`--test`) selects §10.3, otherwise §10.2. `-s` (`--slow`) requires test mode. `-o FORMAT` (`--output`) selects text (default), json or jsonl. `-v` (`--version`) with optional output format gives the implementation and its version. `-h` (`--help`) gives usage. Invalid combinations, missing option arguments, repeated options, unreadable source files and unsupported options give a diagnostic on stderr and exit 1. A CLI MAY document additional tooling options.
 
+The following are the complete standard forms. Switch order within the options is free. Each option occurs at most once across its two spellings. An option taking a value consumes the next argument verbatim, including an empty source or a leading dash. No combined short flags or attached values are required.
+
+| Form | Accepted arguments |
+| --- | --- |
+| Run or test | Optional output, test, slow (with test) and one source. Eval is an option. A path is the final argument, optionally preceded by `--` to treat the next token as a path even if it starts with a dash. A bare `--` is invalid. With no source use stdin. |
+| Version | Version with optional output only |
+| Help | Help alone |
+
+Reject options after a path. For any invocation failure, including failure to open a source, leave stdout empty regardless of format. Invalid UTF-8 in a readable program is a language error.
+
 Exit 0 on success including skipped tests, 2 on any language error and 3 on completed tests with one or more mismatches. A later language error takes priority over a mismatch. Text mode reports script result, labelled part results or test outcomes and summary, plus output events in order and diagnostics on error. Styling and timing presentation are implementation-defined. Structured modes reserve stdout for UTF-8 JSON (RFC 8259) and use Display strings for language values including nil.
+
+In text mode print the script value using Display on its own line, or one labelled Display per declared part in execution order. Print each one-based test index and outcome (pass, fail or skip) on its own line in order, then the total, passed, failed and skipped counts including zeros. Print console events on stdout and diagnostics on stderr. Help includes the supported source forms and switches. Text version includes the implementation name and version separated by whitespace. Wording, translations, colors and optional timing lines are free.
 
 ### 11.2 External functions
 
 * `puts(..xs)` returns nil. With arguments emit one console event containing Text of each argument joined by one space. In text mode append a newline. With no arguments emit nothing.
-* `read(path: String)` returns a UTF-8 String with line endings preserved. For local files resolve relative paths against the source file's directory, or the working directory for inline and stdin. For absolute HTTP(S) URLs perform GET without puzzle credentials. Require a successful 2xx response. Missing data, denied access, malformed URLs, decoding failures and transport or service failures yield nil. Host access restrictions MUST be documented.
-* For `aoc://YEAR/DAY` accept four ASCII year digits from 2015 and a decimal day 1–25. Check `aoc{year}_day{day}.input` in the source directory first, using canonical unpadded numbers. On a miss require a nonempty `SANTA_CLI_SESSION_TOKEN`. GET `https://adventofcode.com/{year}/day/{day}/input` with the session cookie restricted to that origin. Never echo credentials or forward them on redirects. Cache a successfully decoded response when writable. Cache failure leaves the result unchanged. Absent credentials on a miss give nil.
+* `read(path: String)` returns a UTF-8 String with line endings preserved. For local files resolve relative paths against the source file's directory, or the working directory for inline and stdin. For absolute HTTP(S) URLs perform GET without puzzle credentials. Follow up to five HTTP(S) redirects (301, 302, 303, 307 or 308), resolving Location against the current URL and rechecking access policy at every hop. A missing or invalid target or an exceeded limit yields nil. Require a final 2xx response. Missing data, denied access, malformed URLs, decoding failures and transport or service failures yield nil. Host access restrictions MUST be documented.
+* For `aoc://YEAR/DAY` require the entire spelling, with exactly four ASCII year digits from 2015 and one or more ASCII day digits representing 1–25. Allow leading day zeros. Reject suffixes, queries, fragments, signs and other spellings with nil. Use canonical unpadded numbers for both lookup and GET. Check `aoc{year}_day{day}.input` in the same base directory as local reads, including inline and stdin. Return a cached file verbatim as UTF-8. An unreadable or invalid cached file yields nil without a request. A missing file or a directory occupying its name is a cache miss. On a miss require a nonempty `SANTA_CLI_SESSION_TOKEN`. GET `https://adventofcode.com/{year}/day/{day}/input` with the session cookie restricted to that origin. Never echo credentials. For this authenticated request accept only a direct 2xx response. Decline all redirects, including same-origin redirects, without sending a second request. Cache a successfully decoded response byte for byte when writable. Cache failure leaves the result unchanged. Absent credentials on a miss give nil.
 * An optional REPL uses a persistent program environment across submissions. Its `env()` prints visible user bindings and returns nil. Presentation, web bridges and additional host handlers are outside the portable interface.
 
 ### 11.3 JSON
 
-Emit one object. The following schemas use field names literally. Omit undeclared parts. All durations and timestamps are nonnegative integer milliseconds. Measure timestamps from CLI start, in nondecreasing order. Every completed run includes `status` equal to `"complete"` and `console`, an ordered array of objects with `message` String and `timestamp_ms` for all emitted events across the run.
+Emit one object. In both structured formats reject duplicate field names and non-JSON numbers. The following schemas use field names literally. Omit undeclared parts. All durations and timestamps are nonnegative integer milliseconds. Measure timestamps from CLI start, in nondecreasing order. Every completed run includes `status` equal to `"complete"` and `console`, an ordered array of objects with `message` String and `timestamp_ms` for all emitted events across the run.
 
 * `type` equal to `"script"` requires `value` and `duration_ms`.
 * `type` equal to `"solution"` requires one field per declared part named `part_one` or `part_two`. Each contains `status` equal to `"complete"`, `value` and `duration_ms`.
 * `type` equal to `"test"` requires `success` (Boolean, true exactly when failed is zero), `summary` and `tests`. The summary contains integer counts `total`, `passed`, `failed` and `skipped` of tests, counting each once. The tests array has one record per test with one-based `index`, Boolean `slow` and `status` equal to `"skipped"` or `"complete"`. A completed record includes exactly the expected part fields, each containing Boolean `passed` and Display strings `expected` and `actual`. Skipped records have no part fields.
-* Errors replace the whole result with `type` equal to `"error"`, `code` from §12, nonempty String `message`, `location` with positive integer `line` and `column`, and `stack`, an innermost-first array of frames with String `function`, `line` and `column`. Use the offending token or operator, or the responsible call site for a library failure. Use `<lambda>` and `<top-level>` for anonymous and program frames. Static errors have empty stacks. Tail-eliminated frames may be absent.
+* Errors replace the whole result with `type` equal to `"error"`, `code` from §12, nonempty String `message`, `location` with positive integer `line` and `column`, and `stack`, an innermost-first array of frames with a nonempty String `function` and positive integer `line` and `column`. Use the offending token or operator, or the responsible call site for a library failure. Use `<lambda>` and `<top-level>` for anonymous and program frames. Static errors have empty stacks. Tail-eliminated frames may be absent.
 * Version emits only nonempty strings `reindeer` and `version`. Implementations MAY supply extra diagnostic metadata on run objects without changing required fields.
 
 ```json
 {"type":"script","status":"complete","value":"\"hello\"","duration_ms":0,"console":[]}
 ```
+
+#### Diagnostic anchors
+
+* Count positions by §2, including EOF immediately after the last scalar. Use the offending token for static errors, the start of the second declaration for a duplicate section and the start of a numeric literal for overflow. A missing token points at the unexpected token or EOF. Use the name for failed lookup or assignment, the operator for arithmetic failure, the opening bracket for subscript failure, and the failing pattern's first token for a binding mismatch. Anchor uncaught transfers at the return or break keyword, and literal Hash errors at the offending key or member expression.
+* For a direct call use the first token of the callee expression. For an operator used as a function use its operator token at a direct call or the invoking call site when passed as a value. For a partial use the saturating call. Use the operator token for a pipeline invocation, the opening grave for a backtick invocation and the call of the composed function for its internal dispatch. A delayed library contract failure retains the responsible construction site even if a different consumer forced it. Errors inside a user callback retain their own origin.
+* A runtime stack ends with `<top-level>`, including for section execution. Its first frame gives the failing location. Each subsequent frame gives the call site in the caller that entered the preceding retained frame. Keep the original binding name of a directly let-bound function (§6.1), including a memoized lambda. Use `<lambda>` for other user lambdas. Omit implementation, standard library, partial, composition and memo wrapper frames. When omitting tail frames retain the call site that entered the eliminated chain. Static errors have an empty stack. Errors replace the result, with no part, test, success, status or value fields.
 
 ### 11.4 JSON Lines
 
@@ -794,6 +845,41 @@ Each subsequent line is a nonempty RFC 6902 JSON Patch array. Use `replace` on e
 [{"op":"replace","path":"/value","value":"42"},{"op":"replace","path":"/duration_ms","value":0},{"op":"replace","path":"/status","value":"complete"}]
 ```
 
+Use one transition per flushed line. Publish the root start by itself. Start a part immediately before its Suite and an active test before its setup. A test record is the unit of progress, including both assertions. Finish a child and publish its results and updated counts in one patch before moving on. Console events append in their emitting phase. Complete the root separately, setting script value and duration or test success in this last patch. On a runtime failure preserve all completed children and counts. An active child stays running with its unfinished fields null. Later children stay pending. Publish the root error and its payload together.
+
+The portable patch subset allows replacement of a status, associated result or summary counts, and equivalent replacements of the current child, tests array or summary object. Other children, total, indices and slow flags stay unchanged. Existing additional root diagnostic fields may be replaced as whole values. Use RFC 6901 escaping for their names. Do not replace a target twice in a patch. Use only the two add paths specified above, appending each event once. A transition cannot be hidden inside a later transition in the same patch. The following examples show a skip followed by an error after a mismatch, then a separate failure in part two.
+
+~~~text
+part_one: 1
+@slow test: { part_one: 0 }
+test: { part_one: 9 }
+test: { part_one: 1/0 }
+~~~
+
+~~~jsonl
+{"type":"test","status":"pending","console":[],"success":null,"summary":{"total":3,"passed":0,"failed":0,"skipped":0},"tests":[{"index":1,"slow":true,"status":"pending"},{"index":2,"slow":false,"status":"pending","part_one":null},{"index":3,"slow":false,"status":"pending","part_one":null}]}
+[{"op":"replace","path":"/status","value":"running"}]
+[{"op":"replace","path":"/tests/0/status","value":"skipped"},{"op":"replace","path":"/summary/skipped","value":1}]
+[{"op":"replace","path":"/tests/1/status","value":"running"}]
+[{"op":"replace","path":"/tests/1/part_one","value":{"expected":"9","actual":"1","passed":false}},{"op":"replace","path":"/tests/1/status","value":"complete"},{"op":"replace","path":"/summary/failed","value":1}]
+[{"op":"replace","path":"/tests/2/status","value":"running"}]
+[{"op":"replace","path":"/status","value":"error"},{"op":"add","path":"/error","value":{"code":"ZeroDivision","message":"division by zero","location":{"line":4,"column":20},"stack":[{"function":"<top-level>","line":4,"column":20}]}}]
+~~~
+
+~~~text
+part_one: 42
+part_two: 1/0
+~~~
+
+~~~jsonl
+{"type":"solution","status":"pending","console":[],"part_one":{"status":"pending","value":null,"duration_ms":null},"part_two":{"status":"pending","value":null,"duration_ms":null}}
+[{"op":"replace","path":"/status","value":"running"}]
+[{"op":"replace","path":"/part_one/status","value":"running"}]
+[{"op":"replace","path":"/part_one/status","value":"complete"},{"op":"replace","path":"/part_one/value","value":"42"},{"op":"replace","path":"/part_one/duration_ms","value":1}]
+[{"op":"replace","path":"/part_two/status","value":"running"}]
+[{"op":"replace","path":"/status","value":"error"},{"op":"add","path":"/error","value":{"code":"ZeroDivision","message":"division by zero","location":{"line":2,"column":12},"stack":[{"function":"<top-level>","line":2,"column":12}]}}]
+~~~
+
 ## 12. Failures and conformance evidence
 
 A language error is terminal for this invocation. No catch construct exists. Report the first failing phase in order of decoding, tokenization, parsing and pattern validation, literal range validation, section validation and evaluation. Prefer the earliest offending source position within a static phase. During evaluation use execution order. A host exception or abnormal process termination does not satisfy an expected error.
@@ -804,4 +890,4 @@ A language error is terminal for this invocation. No catch construct exists. Rep
 * `ZeroDivision`, `Domain`, `Empty`, `Hash`, `Unbounded` and `Regex` cover the explicit operation failures in §§4–9. `Control` indicates an uncaught control transfer.
 * `Resource` signals exhaustion of a disclosed implementation limit such as heap, stack or representable storage. It cannot substitute for a required earlier rejection. A timeout is an inconclusive execution failure, never a language result.
 
-For verification run the matching profile of the accompanying conformance suite. Record edition, implementation revision, profile, command, limits, selected cases and failures. Compare actual values with their specified types, errors by code and host results by the fields above. Check collection order explicitly when traversal, Display or callbacks can observe it. A filtered run only covers the selected cases.
+For verification run the matching profile of the accompanying conformance suite. Record edition, suite and implementation revisions, profile, command, limits, library mode, selected cases and failures. Identify omitted, inconclusive and manual checks separately. Exercise Core section rejection through a section-free entry point. Run the same Core cases with the distributed source and optimized operations where available. Compare actual values with their specified types, errors by code and host results by the fields above. Check collection order explicitly when traversal, Display or callbacks can observe it. A filtered run only covers the selected cases.

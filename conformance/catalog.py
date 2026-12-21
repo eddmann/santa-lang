@@ -51,6 +51,19 @@ def build(text):
                 entry["parameters"].append(field)
         if name == "unfold":
             entry["rest"]["maximum"] = 1
+        minimum = len(entry["parameters"])
+        maximum = minimum
+        if "rest" in entry:
+            extra = entry["rest"].get("maximum")
+            maximum = minimum + extra if extra is not None else None
+        entry["arity"] = {"min": minimum, "max": maximum}
+        if name in ("breakable", "reduce", "fold", "each", "scan", "union"):
+            entry["break_handler"] = {
+                "scope": {"scan": "eager traversal", "union": "outer fold"}.get(
+                    name, "invocation"
+                ),
+                "result": "Nil" if name == "each" else "payload",
+            }
         catalog[name] = entry
     return catalog
 
@@ -81,6 +94,9 @@ def check(text):
         raise ValueError("reference must define exactly the public Santa functions")
     if re.search(r"\brt[A-Z]\w*", source):
         raise ValueError("unexpected runtime operation")
+    # All computed initializers in this edition compose unary partials of
+    # already installed binary functions. Their operands must also be in scope.
+    available = set(SERVICES)
     for name, body in bindings:
         entry = expected[name]
         args = [p["name"] for p in entry["parameters"]]
@@ -89,8 +105,20 @@ def check(text):
         if name in derived:
             if body != derived[name] or len(args) != 1 or "rest" in entry:
                 raise ValueError(f"unexpected derived definition for {name}")
+            for stage in body.split(" >> "):
+                target, argument = stage[:-1].split("(", 1)
+                if target not in available or expected[target]["arity"] != {
+                    "min": 2,
+                    "max": 2,
+                }:
+                    raise ValueError(
+                        f"cannot form a unary partial of {target} for {name}"
+                    )
+                if argument.isidentifier() and argument not in available:
+                    raise ValueError(f"unbound {argument} in initializer of {name}")
         elif not body.startswith("|" + ", ".join(args) + "| "):
             raise ValueError(f"wrong reference shape for {name}")
+        available.add(name)
     return expected
 
 

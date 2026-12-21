@@ -1,6 +1,7 @@
 """Independent wire examples, malformed responses, and local process probes."""
 
 import json
+import re
 import sys
 import unittest
 from argparse import Namespace
@@ -32,7 +33,7 @@ ERROR = {
     "message": "division by zero",
     "code": "ZeroDivision",
     "location": {"line": 1, "column": 3},
-    "stack": [],
+    "stack": [{"line": 1, "column": 3, "function": "<top-level>"}],
 }
 ABORT = [replace("status", "error"), add("error", ERROR)]
 PENDING = {"value": None, "duration_ms": None, "status": "pending"}
@@ -106,10 +107,14 @@ class Host(unittest.TestCase):
     def test_matrices(self):
         rows = list(self.cases.values())
         self.assertEqual(
-            Counter(c.get("profile", "core") for c in rows if "mock_aoc" not in c),
-            {"core": 3568, "runner": 432, "cli": 353},
+            Counter(
+                c.get("profile", "core")
+                for c in rows
+                if "mock_aoc" not in c and not c.get("core_only")
+            ),
+            {"core": 3659, "runner": 445, "cli": 391},
         )
-        self.assertEqual(len([c for c in rows if "mock_aoc" in c]), 9)
+        self.assertEqual(len([c for c in rows if "mock_aoc" in c]), 11)
         for prefix, width in [
             ("registration.run_", 120),
             ("registration.test_", 120),
@@ -231,13 +236,19 @@ class Host(unittest.TestCase):
 
     def test_diagnostics(self):
         key = "protocol.jsonl_literal"
-        error = dict(ERROR, type="error", code="Numeric")
+        error = dict(
+            ERROR,
+            type="error",
+            code="Numeric",
+            stack=[],
+            location={"line": 1, "column": 1},
+        )
         self.check(key, [error], 2)
         frame = {"line": 1, "column": 5, "function": "<lambda>"}
         self.reject(key, [dict(error, stack=[frame])], 2)
         self.reject("protocol.jsonl_numeric", [error], 2)
         key = "protocol.json_anonymous"
-        stack = [frame, dict(frame, function="<top-level>")]
+        stack = [dict(frame, column=13), dict(frame, function="<top-level>")]
         error = dict(
             ERROR, type="error", location={"line": 1, "column": 13}, stack=stack
         )
@@ -260,6 +271,114 @@ class Host(unittest.TestCase):
         for out in ["beta\nalpha\n74519\n", "alpha beta\n74519\n", "alpha\nbeta\n"]:
             with self.assertRaises(ValueError):
                 run.compare(default, 0, out)
+
+    def test_text_information(self):
+        for key, code, output in [
+            ("text.mixed", 3, "x"),
+            ("text.passed", 0, "x"),
+            ("options.h", 0, "x"),
+            ("options.version_v_text", 0, "x"),
+            ("text.default", 0, "alpha\nbeta\n1745198\n"),
+            ("text.explicit", 0, "Part one 1314598\nPart two 1209828\n"),
+            ("text.explicit", 0, "Part two 20982\nPart one 31459\n"),
+            (
+                "text.mixed",
+                3,
+                "1 pass\n2 skip\n3 fail\nTotal 3 passed 2 failed 1 skipped 0\n",
+            ),
+        ]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                run.compare(self.cases[key], code, output + "\n")
+        run.compare(self.cases["text.explicit"], 0, "Part one 31459\nPart two 20982\n")
+        run.compare(
+            self.cases["text.mixed"],
+            3,
+            "1 pass\n2 skip\n3 fail\nTotal 3 passed 1 failed 1 skipped 1\n",
+        )
+
+    def test_site_validation(self):
+        error = {
+            "type": "error",
+            "code": "Syntax",
+            "message": "bad",
+            "stack": [],
+            "location": {"line": 1, "column": 9},
+        }
+        self.check("protocol.json_static", [error], 2)
+        for line, column in [(999, 999), (1, 999), (1, 0)]:
+            self.reject(
+                "protocol.json_static",
+                [dict(error, location={"line": line, "column": column})],
+                2,
+            )
+        stack = [
+            {"function": f, "line": l, "column": c}
+            for f, l, c in (("inner", 1, 19), ("outer", 2, 21), ("<top-level>", 3, 5))
+        ]
+        error.update(
+            code="ZeroDivision", location={"line": 1, "column": 19}, stack=stack
+        )
+        self.check("protocol.json_frames", [error], 2)
+        for column in (20, 999):
+            stack[1]["column"] = column
+            self.reject("protocol.json_frames", [error], 2)
+
+    def test_published_interrupted_streams(self):
+        text = (run.ROOT.parent / "docs/lang.txt").read_text(encoding="utf-8")
+        samples = re.findall(
+            r"~~~text\n(.*?)\n~~~\n\n~~~jsonl\n(.*?)~~~", text, re.DOTALL
+        )
+        self.assertEqual(len(samples), 2)
+        for name, (source, stream) in zip(("skippedFailure", "partFailure"), samples):
+            case = self.cases["protocol.jsonl_" + name]
+            self.assertEqual(case["source"], source)
+            run.compare(case, 2, stream)
+
+    def test_patch_metadata(self):
+        pending = {
+            "type": "script",
+            "status": "pending",
+            "console": [],
+            "value": None,
+            "duration_ms": None,
+            "a/b~": "",
+            "backend_note": "",
+        }
+        done = [replace("value", "42"), replace("duration_ms", 0), *FINISH]
+        for path in ("backend_note", "a~1b~0"):
+            edit = replace(path, "optimized")
+            self.check("runner.stream", [pending, START, [edit, *done]])
+            self.reject("runner.stream", [pending, START, [edit, edit, *done]])
+        for path in ("new", "a/b~", "type"):
+            self.reject(
+                "runner.stream", [pending, START, [replace(path, "script"), *done]]
+            )
+
+    def test_ordinary_redirects(self):
+        client = """
+import json,pathlib,sys,urllib.request,urllib.error
+class Redirect(urllib.request.HTTPRedirectHandler):
+    max_redirections=5
+source=pathlib.Path(sys.argv[-1]).read_text()
+url=source.split('"')[1]
+try:
+    with urllib.request.build_opener(Redirect).open(url) as response:
+        value=json.dumps(response.read().decode())
+except urllib.error.HTTPError:
+    value="nil"
+print(json.dumps(dict(type="script",status="complete",value=value,console=[],duration_ms=0)))
+"""
+        for case in ("http.redirectOK", "http.redirectLimit"):
+            self.assertIsNone(self.invoke(case, client))
+
+    def test_dash_path(self):
+        script = """
+import json,sys,pathlib
+assert sys.argv[-2:]==["--","-case.santa"]
+value=pathlib.Path(sys.argv[-1]).read_text()
+print(json.dumps(dict(type="script",status="complete",value=value,console=[],duration_ms=0)))
+"""
+        self.assertIsNone(self.invoke("invocation.path", script))
 
     def test_isolation(self):
         script = """
@@ -312,6 +431,7 @@ print(sys.argv[2],end="")
         for key, bug, reason in [
             ("fetch", "noCookie", "missing session cookie"),
             ("redirect", "forward", "credential on unprotected"),
+            ("sameOrigin", "follow", "followed authenticated redirect"),
             ("ordinary", "forward", "credential on unprotected"),
             ("fetch", "echo", "credential leaked"),
             ("fetch", "noCache", "wrong cache contents"),
@@ -335,14 +455,19 @@ cache=path.parent/"aoc2020_day3.input"
 url=os.environ["SANTA_CONFORMANCE_AOC_ORIGIN"]+"/2020/day/3/input"
 token=os.environ["SANTA_CLI_SESSION_TOKEN"]
 if bug=="echo": print(token,file=sys.stderr)
+class Direct(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,*args):return None
 def read():
     protected="aoc://" in source
-    if protected and cache.is_file(): return cache.read_bytes().decode()
+    if protected and cache.is_file():
+        try: return cache.read_bytes().decode()
+        except UnicodeError: return None
     request=urllib.request.Request(url)
     if bug=="forward": request.add_header("Cookie","session="+token)
     elif protected and bug!="noCookie": request.add_unredirected_header("Cookie","session="+token)
     try:
-        with urllib.request.urlopen(request) as response:
+        client=urllib.request.build_opener(Direct()) if protected and bug not in ("forward","follow") else urllib.request.build_opener()
+        with client.open(request) as response:
             data=response.read()
             value=data.decode()
     except (UnicodeError,urllib.error.HTTPError): return None

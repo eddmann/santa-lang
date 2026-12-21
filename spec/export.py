@@ -22,6 +22,9 @@ h2 {border-bottom:1px solid #93b7ad; padding-bottom:.35em; margin-top:2em}
 h3 {margin-top:1.8em; color:#12605a}
 h4 {margin:1.6em 0 .4em}
 h4+p {margin-top:.35em}
+table {border-collapse:collapse; width:100%; break-inside:avoid}
+th,td {padding:.45em .65em; vertical-align:top; text-align:left; border-bottom:1px solid #93b7ad}
+th {background:#f0f6f4} td:first-child {width:22%;font-weight:600}
 p,li {orphans:3;widows:3}
 code {font: .89em 'DejaVu Sans Mono',monospace; color:#923425; overflow-wrap:anywhere}
 pre {background:#f0f6f4;padding:.95em;white-space:pre-wrap;line-height:1.35;border-left:3px solid #266960}
@@ -60,7 +63,7 @@ def examples():
 
 
 def render(markdown):
-    parser = MarkdownIt("commonmark", {"html": False})
+    parser = MarkdownIt("commonmark", {"html": False}).enable("table")
     tokens = parser.parse(markdown)
     toc = []
     functions = {}
@@ -74,13 +77,16 @@ def render(markdown):
             else:
                 key = "source" if label == "Reference source" else "examples"
             toc.append(f'<a href="#{key}">{html.escape(label)}</a>')
-        elif token.tag == "h4":
+        elif token.tag == "h4" and label.startswith("`"):
             name = label[1:].split("(")[0]
             key = "fn-" + name.replace("?", "-predicate")
             functions[name] = f'<a href="#{key}">{html.escape(name)}</a>'
         else:
             continue
         token.attrSet("id", key)
+    catalog = json.loads((ROOT / "stdlib/catalog.json").read_text(encoding="utf-8"))
+    if functions.keys() != catalog.keys():
+        raise ValueError("published index differs from the standard library catalog")
     body = parser.renderer.render(tokens, parser.options, {})
     body = body.replace('<h2 id="s1">', "<nav>" + "".join(toc) + '</nav><h2 id="s1">')
     directory = " · ".join(functions[n] for n in sorted(functions))
@@ -93,7 +99,7 @@ def render(markdown):
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        "<title>santa-lang 2.0 · Release candidate 1 · rc1-revised.4</title>"
+        "<title>santa-lang 2.0 · Release candidate 1 · rc1-revised.5</title>"
         f"<style>{CSS}</style><body>{body}</body></html>"
     )
 
@@ -122,7 +128,7 @@ def export():
             print_background=True,
             display_header_footer=True,
             header_template="<span></span>",
-            footer_template='<div style="font:9px sans-serif;margin:auto;color:#31544c">santa-lang 2.0 &nbsp;·&nbsp; Release candidate 1 · rc1-revised.4 &nbsp; / &nbsp; <span class="pageNumber"></span></div>',
+            footer_template='<div style="font:9px sans-serif;margin:auto;color:#31544c">santa-lang 2.0 &nbsp;·&nbsp; Release candidate 1 · rc1-revised.5 &nbsp; / &nbsp; <span class="pageNumber"></span></div>',
         )
         browser.close()
     paths = [ROOT / "Makefile", ROOT / "docs/lang.txt"]
@@ -139,7 +145,7 @@ def export():
     with ZipFile(OUT / "santa-lang-2.0-rc1.zip", "w", ZIP_DEFLATED) as archive:
         archive.writestr(
             "README.md",
-            """# santa-lang 2.0 · RC1 · rc1-revised.4
+            """# santa-lang 2.0 · RC1 · rc1-revised.5
 
 Start with the [implementer guide](spec/README.md). The [standalone specification](docs/lang.txt) is authoritative. The HTML and PDF editions add an index, executable examples and the full Santa library listing.
 

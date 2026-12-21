@@ -22,7 +22,20 @@ Use `--dump` to export all selected cases including the generated Unicode cases.
 
 Implementations without a native CLI can use a thin adapter. For Core the harness appends `-o json /absolute/path/case.santa`. Evaluate the file in a fresh environment. On success exit 0 and print a §11.3 script object, e.g. `{"type":"script","status":"complete","value":"3","duration_ms":0,"console":[]}`. For language errors exit 2 and return the actual error code, diagnostic, position and stack. A harness adapter can supply timing and serialize observations. It must preserve execution, types and errors. Runner adds `-t` and `-s`. CLI also exercises `-e`, stdin, version, invalid usage and JSONL.
 
-`--check` checks fixture structure, IDs, grammar consistency, the example program, the function inventory and all agreed disputed IDs. It does not run an engine. A run exits 0 for all selected cases passing and 1 for observed failures, including crashes, timeouts and malformed replies. Empty selections fail. The report records the command and maps case IDs to null on success or diagnostic text on failure. Record the executable revision and resource limits with the report. An implementation that reports the expected rejection without a 2.0 error code fails as unclassified. The suite never infers an error type from localized prose.
+`--check` checks fixture structure, IDs, grammar consistency, the example program, the function inventory and all agreed disputed IDs. It does not run an engine. A run exits 0 for all selected cases passing and 1 for observed failures, including crashes, timeouts and malformed replies. Empty selections fail. The report records the command and maps case IDs to null on automated success or diagnostic text on failure. Supply `--implementation-revision REV` and `--limits TEXT`. The report lists timeouts as `inconclusive`, unselected adapter-only IDs as `unavailable`, and successful text cases as `additional_review`. Record completed manual checks with repeatable `--reviewed TEXT`. A timeout makes the run unsuccessful. A filtered run cannot certify the full profile. An implementation that reports the expected rejection without a 2.0 error code fails as unclassified. The suite never infers an error type from localized prose.
+
+## Bootstrapping and profile boundaries
+
+The default CLI run has 4,495 cases. Add 11 authenticated transport cases with the isolated adapter described in [host coverage](host-coverage.md). A separate group of three cases has `core_only: true`. Use `--profile core --core-api` only with an entry point that rejects sections before execution. This selects 3,662 cases. A full Runner or CLI must accept valid puzzle sections, so it never receives those three cases. There are 4,509 distinct IDs across all selections.
+
+```sh
+python3 conformance/run.py --profile core --core-api --match '^coreapi[.]' -- ./core-adapter
+make compare-core SANTA=./core-adapter
+```
+
+For the second command the adapter must implement both library modes. In source mode the harness sets `SANTA_CONFORMANCE_LIBRARY` to the absolute path of [standard.santa](../stdlib/standard.santa). Install just the 14 public services and 11 operator values, then evaluate this file in order under the [bootstrap rules](../stdlib/README.md). Fail if the file cannot be loaded. In optimized mode the harness clears that variable and the adapter uses its native library. Run the target in implementation CI. It requires both runs to match the same expectations, including effects, error order and demand. It writes `core-source.json` and `core-optimized.json`. If only one mode exists, use `--library-mode source` or `--library-mode optimized` with the harness directly. The adapter is responsible for actually selecting the requested library.
+
+The repository's engine-independent check recognizes the entire library and every fixture without an expected Syntax error against the EBNF. It uses a scanner for the distributed programs and checks for a complete parse. Disambiguation, static rejection rules and execution still need an engine.
 
 ## Focused checks
 
@@ -48,7 +61,7 @@ One JSON object per line in `cases/GROUP.jsonl`. IDs have the form `GROUP.name`.
 * `mode` selects file, inline, stdin or version. `format` selects text, json or jsonl. `flags` provides additional options. `files` supplies text or binary sibling fixtures. See [additional host fields](host-coverage.md#additional-fixture-fields) for exact argument vectors, traces and local servers. No real AoC input or token is used.
 * `unicode.0001` through `unicode.1187` are synthesized from the unmodified [Unicode 15.1 GraphemeBreakTest](https://www.unicode.org/Public/15.1.0/ucd/auxiliary/GraphemeBreakTest.txt) under the [Unicode license](unicode/LICENSE.txt). Each checks the full segmentation via empty-separator split. The puzzle fixtures exercise the public examples for Advent of Code 2022 [Day 1](https://adventofcode.com/2022/day/1) and [Day 10](https://adventofcode.com/2022/day/10).
 
-The `rc.` cases exercise the additional choices confirmed for RC1, including the comparator call sequence, open ranges beyond machine limits and rejection of lookaround. Select them with `--match '^rc\.'`. Reports identify edition 2.0 and revision `rc1-revised.4`. This suite is `rc1-revised.4-host.1`.
+The `rc.` cases exercise the additional choices confirmed for RC1, including the comparator call sequence, open ranges beyond machine limits and rejection of lookaround. Select them with `--match '^rc\.'`. Both edition 2.0 and its suite use revision `rc1-revised.5`. Select the 105 implementation review cases with `--match '^audit[.]'`. The [review record](../spec/decisions.md#implementation-review) maps decisions P1–P9 to clauses and example IDs.
 
 The [decision record](../spec/decisions.md) is the index for `--decision 1` through `--decision 43`. The 317 historical probes retain their IDs. Script probes now observe the result directly. CLI cases exercise console output separately. The [specification](../docs/lang.txt) governs any disagreement.
 

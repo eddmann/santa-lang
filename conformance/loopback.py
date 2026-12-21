@@ -11,6 +11,8 @@ AOC_PATH = "/2020/day/3/input"
 DATA = "☃\r\nx\n".encode()
 RESPONSES = {
     "ok": (200, DATA),
+    "redirectOK": (302, b""),
+    "redirectLimit": (302, b""),
     "created": (201, b"data"),
     "empty": (204, b""),
     "invalid": (200, b"\xc0\xaf"),
@@ -28,6 +30,8 @@ MOCK = {
     "missing",
     "failure",
     "redirect",
+    "sameOrigin",
+    "corruptCache",
     "cached",
     "ordinary",
 }
@@ -88,7 +92,13 @@ class Probe:
                     return
                 self.send_response(status)
                 if status == 302:
-                    self.send_header("Location", probe.destination + "/target")
+                    if probe.key == "redirectLimit":
+                        location = "/redirectLimit/" + str(len(probe.requests))
+                    elif probe.key == "redirect":
+                        location = probe.destination + "/target"
+                    else:
+                        location = "/target"
+                    self.send_header("Location", location)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -96,6 +106,7 @@ class Probe:
         return Handler
 
     def request(self, req, redirected):
+        redirected = redirected or req.path == "/target"
         protected = self.mock and self.key != "ordinary" and not redirected
         if protected:
             if f"session={self.token}" not in req.headers.get("Cookie", "").split("; "):
@@ -106,8 +117,12 @@ class Probe:
             self.failures.append("credential on unprotected request")
         if self.token in req.path:
             self.failures.append("credential in URL")
-        if redirected:
+        if redirected and self.mock:
+            self.failures.append("followed authenticated redirect")
             return 403, b"denied"
+        if redirected:
+            self.requests.append(req.path)
+            return 200, b"data"
         self.requests.append(req.path)
         if self.log:
             try:
@@ -121,8 +136,10 @@ class Probe:
                 OSError,
             ) as exc:
                 self.failures.append(f"progress before HTTP response: {exc}")
-        if self.key == "redirect":
+        if self.key in {"redirect", "sameOrigin"}:
             return 302, b""
+        if self.key == "redirectLimit" and len(self.requests) > 6:
+            return 200, b"too many redirects"
         return RESPONSES.get(self.key, (200, DATA))
 
     def prepare(self, stack, env):
@@ -136,6 +153,8 @@ class Probe:
         origin = stack.enter_context(serve(self.handler()))
         if self.mock:
             env["SANTA_CONFORMANCE_AOC_ORIGIN"] = origin
+            if self.key == "corruptCache":
+                self.cache.write_bytes(b"\xff")
             if self.key == "cached":
                 self.cache.write_bytes(b"cached")
             if self.key == "writeFailure":
@@ -148,6 +167,22 @@ class Probe:
         )
         if self.failures:
             raise ValueError(self.failures[0])
+        if self.key == "corruptCache":
+            require(
+                not self.requests and self.cache.read_bytes() == b"\xff",
+                "corrupt cache must yield nil without fetching",
+            )
+            return
+        if self.key == "redirectOK":
+            require(self.requests == ["/redirectOK", "/target"], "relative redirect")
+            return
+        if self.key == "redirectLimit":
+            require(
+                self.requests
+                == ["/redirectLimit"] + [f"/redirectLimit/{n}" for n in range(1, 6)],
+                "redirect limit",
+            )
+            return
         if self.key == "cached":
             require(
                 not self.requests and self.cache.read_bytes() == b"cached",

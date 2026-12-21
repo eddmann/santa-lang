@@ -46,7 +46,7 @@ class Protocol(unittest.TestCase):
             "type": "error",
             "code": "ZeroDivision",
             "message": "division by zero",
-            "stack": [],
+            "stack": [{"line": 1, "column": 3, "function": "<top-level>"}],
             "location": {"line": 1, "column": 3},
         }
         self.check("num.div0", diagnostic, 2)

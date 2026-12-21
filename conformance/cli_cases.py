@@ -65,6 +65,12 @@ def invocation():
     ]:
         yield cli("options.empty_" + mode, "", {"value": "nil"}, mode=mode, argv=argv)
     for key, argv in {
+        "helpVersion": ["--help", "-v"],
+        "helpTest": ["-t", "--help"],
+        "helpOutput": ["--help", "-o", "json"],
+        "afterFile": ["{file}", "-t"],
+        "noPath": ["--"],
+        "missingStructured": ["-o", "jsonl", "{missing}"],
         "emptyEval": ["-e"],
         "emptyEvalLong": ["--eval"],
         "emptyOutput": ["-o"],
@@ -89,7 +95,22 @@ def invocation():
         "testAndMissing": ["--test", "{missing}"],
     }.items():
         yield cli("usage." + key, "1/0", {"usage": True}, argv=argv)
+    yield cli(
+        "invocation.path",
+        "42",
+        {"value": "42"},
+        argv=["-o", "json", "--", "{dashfile}"],
+        isolated=True,
+    )
+    yield cli(
+        "invocation.dash",
+        "-1",
+        {"value": "-1"},
+        argv=["-o", "json", "-e", "{source}"],
+        mode="inline",
+    )
     for key, src, expect, argv in [
+        ("string", '"puzzle"', {"value": '"puzzle"'}, ["{file}"]),
         (
             "default",
             'puts("alpha"); puts("beta"); 74519',
@@ -151,6 +172,12 @@ def files():
                 isolated=True,
             )
     for key, uri, filename, expected in [
+        ("query", "2022/1?x=1", "aoc2022_day1.input", "nil"),
+        ("fragment", "2022/1#x", "aoc2022_day1.input", "nil"),
+        ("slash", "2022/1/", "aoc2022_day1.input", "nil"),
+        ("signed", "2022/+1", "aoc2022_day1.input", "nil"),
+        ("dayDigit", "2022/١", "aoc2022_day1.input", "nil"),
+        ("padded", "2022/0001", "aoc2022_day1.input", '"hit"'),
         ("first", "2015/1", "aoc2015_day1.input", '"hit"'),
         ("last", "2024/25", "aoc2024_day25.input", '"hit"'),
         ("old", "2014/1", "aoc2014_day1.input", "nil"),
@@ -260,6 +287,45 @@ test: { input: 5; part_two: 5 }""",
             flags=["-t"],
         )
         yield case(
+            "skippedFailure",
+            "part_one: 1\n@slow test: { part_one: 0 }\ntest: { part_one: 9 }\ntest: { part_one: 1/0 }",
+            {"error": "ZeroDivision"},
+            flags=["-t"],
+            location=[4, 20],
+            **(
+                {
+                    "trace": {
+                        "tests": [
+                            {"slow": True},
+                            {"slow": False, "part_one": ["9", "1", False]},
+                            {"slow": False, "part_one": None},
+                        ],
+                        "finished": 2,
+                        "active": True,
+                    }
+                }
+                if fmt == "jsonl"
+                else {}
+            ),
+        )
+        yield case(
+            "partFailure",
+            "part_one: 42\npart_two: 1/0",
+            {"error": "ZeroDivision"},
+            location=[2, 12],
+            **(
+                {
+                    "trace": {
+                        "parts": {"part_one": "42", "part_two": None},
+                        "finished": 1,
+                        "active": True,
+                    }
+                }
+                if fmt == "jsonl"
+                else {}
+            ),
+        )
+        yield case(
             "afterFailure",
             "part_one: input; test: { input: 1; part_one: 9 }; test: { input: 2; part_one: 1/0 }; test: { part_one: missing }",
             {"error": "ZeroDivision"},
@@ -313,6 +379,7 @@ test: { input: 5; part_two: 5 }""",
             {"error": "ZeroDivision"},
             location=[1, 13],
             frames=["<lambda>", "<top-level>"],
+            sites=[[1, 13], [1, 5]],
         )
         yield case(
             "syntaxFirst", "part_one: 1; part_one: 2; let x = ;", {"error": "Syntax"}
@@ -329,23 +396,51 @@ test: { input: 5; part_two: 5 }""",
         yield case(
             "firstRuntime", "1/0; missing", {"error": "ZeroDivision"}, location=[1, 2]
         )
+        yield case(
+            "frames",
+            "let inner = |x| 1 / x\nlet outer = |v| 1 + inner(v)\n1 + outer(0)",
+            {"error": "ZeroDivision"},
+            location=[1, 19],
+            frames=["inner", "outer", "<top-level>"],
+            sites=[[1, 19], [2, 21], [3, 5]],
+        )
         yield case("librarySite", "\n  by(0,[])", {"error": "Domain"}, location=[2, 3])
         for key, src, code, location in [
-            ("static", "let x = ;", "Syntax", None),
-            ("section", "part_one: 1; part_one: 2", "Section", None),
-            ("control", "break 8", "Control", None),
-            ("call", "1()", "Type", None),
+            ("static", "let x = ;", "Syntax", [1, 9]),
+            ("eof", "let x =", "Syntax", [1, 8]),
+            (
+                "deferred",
+                "let xs = transform(|x| [], 1..)\nfirst(xs)",
+                "Pattern",
+                [1, 10],
+            ),
+            (
+                "callback",
+                "let xs = map(|x| 1/0,1..)\nfirst(xs)",
+                "ZeroDivision",
+                [1, 19],
+            ),
+            ("pipeline", "[] |> by(0)", "Domain", [1, 4]),
+            ("partialSite", "let f=by(0)\nf([])", "Domain", [2, 1]),
+            ("backtick", "0 " + chr(96) + "by" + chr(96) + " []", "Domain", [1, 3]),
+            ("index", '[0]["a"]', "Type", [1, 4]),
+            ("section", "part_one: 1; part_one: 2", "Section", [1, 14]),
+            ("control", "break 8", "Control", [1, 1]),
+            ("call", "1()", "Type", [1, 1]),
             ("unknown", "missing", "Name", [1, 1]),
             ("immutable", "let x = 1\nx = 2", "Immutable", [2, 1]),
             ("operator", "// test\r\n\t42 / 0", "ZeroDivision", [2, 5]),
             ("scalar", '"🐧"; 1 / 0', "ZeroDivision", [1, 8]),
             ("nested", "let f = |x| 10 / x\n1 + f(0)", "ZeroDivision", [1, 16]),
-            ("numeric", "bit_shift_left(1,1024) + 1.0", "Numeric", None),
-            ("library", "count(|x| 1/0,1..)", "Unbounded", None),
+            ("numeric", "bit_shift_left(1,1024) + 1.0", "Numeric", [1, 24]),
+            ("library", "count(|x| 1/0,1..)", "Unbounded", [1, 1]),
             ("literal", "9" * 320 + ".0", "Numeric", None),
         ]:
             opts = {"location": location} if location else {}
+            if key == "nested":
+                opts.update(frames=["f", "<top-level>"], sites=[[1, 16], [2, 5]])
             if key == "literal":
+                opts["location"] = [1, 1]
                 opts["static"] = True
             yield case(key, src, {"error": code}, **opts)
 
@@ -364,6 +459,7 @@ def cases():
                 mode=mode,
                 format=fmt,
                 invalid_utf8=True,
+                location=[1, 4],
             )
             yield cli(
                 f"files.{mode}_{fmt}_bom",
@@ -378,6 +474,8 @@ def transport():
     for key, value in [
         ("ok", '"☃\\r\\nx\\n"'),
         ("empty", '""'),
+        ("redirectOK", '"data"'),
+        ("redirectLimit", "nil"),
         ("created", '"data"'),
         ("invalid", "nil"),
         ("missing", "nil"),
@@ -415,6 +513,8 @@ def transport():
         ("missing", "nil"),
         ("failure", "nil"),
         ("redirect", "nil"),
+        ("sameOrigin", "nil"),
+        ("corruptCache", "nil"),
         ("cached", '"cached"'),
         ("ordinary", '"☃\\r\\nx\\n"'),
     ]:

@@ -24,5 +24,11 @@ check-spec:
 conformance: check-spec
 	$(PYTHON) conformance/run.py --profile $(PROFILE) $(OPTIONS) -- $(SANTA)
 
+# Use a section-free test adapter implementing the bootstrap contract in conformance/README.md.
+.PHONY: compare-core
+compare-core: check-spec
+	$(PYTHON) conformance/run.py --profile core --core-api --library-mode source --report core-source.json -- $(SANTA)
+	$(PYTHON) conformance/run.py --profile core --core-api --library-mode optimized --report core-optimized.json -- $(SANTA)
+
 spec: check-spec
 	$(PYTHON) spec/export.py

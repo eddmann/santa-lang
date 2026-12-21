@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections import Counter
 
 PARTS = {"part_one", "part_two"}
 
@@ -36,20 +37,45 @@ def equal(actual, want, label):
     )
 
 
-def position(x):
-    require(integer(x["line"], 1) and integer(x["column"], 1), "invalid location")
+def position(x, lines):
+    """Line endings and columns count source scalars, including tabs."""
+    line, col = x["line"], x["column"]
+    require(integer(line, 1) and integer(col, 1), "invalid location")
+    require(
+        line <= len(lines) and col <= len(lines[line - 1]) + 1,
+        "location outside source",
+    )
+    return [line, col]
 
 
-def diagnostic(obj, code):
-    equal(obj["code"], code, "error")
+def diagnostic(obj, case):
+    lines = re.split(r"\r\n?|\n", case["source"].removeprefix("\ufeff"))
+    equal(obj["code"], case["expect"]["error"], "error")
     require(isinstance(obj["message"], str) and obj["message"], "missing diagnostic")
-    position(obj["location"])
-    require(type(obj["stack"]) is list, "invalid stack")
-    for frame in obj["stack"]:
-        position(frame)
+    point = position(obj["location"], lines)
+    if "location" in case:
+        equal(point, case["location"], "error location")
+    stack = obj["stack"]
+    require(type(stack) is list, "invalid stack")
+    if static_error(case):
+        equal(stack, [], "static error stack")
+        return
+    require(stack and stack[-1]["function"] == "<top-level>", "missing program frame")
+    sites = [position(frame, lines) for frame in stack]
+    equal(sites[0], point, "innermost frame")
+    names = [fr["function"] for fr in stack]
+    for name in names[:-1]:
         require(
-            isinstance(frame["function"], str) and frame["function"], "missing function"
+            name == "<lambda>"
+            or (
+                isinstance(name, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_?]*", name)
+            ),
+            "invalid function name",
         )
+    if "frames" in case:
+        equal(names, case["frames"], "stack order")
+    if "sites" in case:
+        equal(sites, case["sites"], "call sites")
 
 
 def static_error(case):
@@ -96,6 +122,21 @@ class Stream:
         equal(obj["status"], "pending", "initial status")
         equal(obj["console"], [], "initial console")
         require("error" not in obj, "initial error")
+        reserved = PARTS | {
+            "status",
+            "console",
+            "tests",
+            "summary",
+            "type",
+            "success",
+            "value",
+            "duration_ms",
+            "error",
+        }
+        self.metadata = {
+            "/" + k.replace("~", "~0").replace("/", "~1"): k
+            for k in obj.keys() - reserved
+        }
         self.units = []
         tests = self.want.get("tests", [])
         self.counts = {"total": len(tests), "passed": 0, "failed": 0, "skipped": 0}
@@ -201,6 +242,10 @@ class Stream:
         require(before in ("pending", "running"), "patch after terminal status")
         require(type(ops) is list and ops, "invalid patch")
         current = self.units[self.finished] if self.finished < len(self.units) else None
+        targets = [op["path"] for op in ops if op["path"] != "/console/-"]
+        require(len(set(targets)) == len(targets), "duplicate patch target")
+        if before == "pending":
+            require(targets == ["/status"], "expected root start alone")
         changed = set()
         for op in self.replacements(ops, current):
             path, v = op["path"], op["value"]
@@ -224,10 +269,14 @@ class Stream:
             elif path in ("/success", "/value", "/duration_ms"):
                 require(path[1:] in obj, "missing root field")
                 obj[path[1:]] = v
+            elif path in self.metadata:
+                obj[self.metadata[path]] = v
             elif path == "/summary" and self.kind == "test":
                 obj["summary"] = v
             elif path in ("/summary/passed", "/summary/failed", "/summary/skipped"):
-                obj["summary"][path.rsplit("/", 1)[1]] = v
+                key = path.rsplit("/", 1)[1]
+                require(key in obj["summary"], "missing summary field")
+                obj["summary"][key] = v
             else:
                 require(current is not None, "unexpected child patch")
                 prefix, row, _ = current
@@ -304,26 +353,79 @@ def compare_text(want, code, out, err):
     out = plain(out)
     if "error" in want:
         equal(code, 2, "text error exit")
-        require((out + err).strip(), "missing diagnostic")
+        require(err.strip(), "missing stderr diagnostic")
         return
     tests = want.get("tests", [])
     failed = any(not t[p][2] for t in tests for p in PARTS & t.keys())
     equal(code, 3 if failed else 0, "text exit")
     if "help" in want:
-        require((out + err).strip(), "empty usage")
+        usage = out + err
+        for flag in ("eval", "output", "test", "slow", "help", "version"):
+            require(
+                re.search(
+                    r"(?<![\w-])(?:-" + flag[0] + "|--" + flag + r")(?![\w-])", usage
+                ),
+                f"missing {flag} in help",
+            )
         return
     require(out.strip(), "empty text output")
+    if "version" in want:
+        require(len(out.split()) >= 2, "missing implementation or version")
+        return
     offset = 0
     for msg in want.get("console", []):
-        pos = out.find(msg + "\n", offset)
-        require(pos >= 0, "missing or out-of-order text event")
-        offset = pos + len(msg) + 1
+        found = re.search(r"(?m)^" + re.escape(msg) + "\n", out[offset:])
+        require(found, "missing or out-of-order text event")
+        offset += found.end()
+    remaining = out[offset:].split("\n")
     if "value" in want:
-        require(want["value"] in out[offset:], "missing script result")
-    for val in want.get("parts", {}).values():
-        require(val in out, "missing part result")
+        require(
+            want["value"] in (line.strip() for line in remaining),
+            "missing script result",
+        )
     if "parts" in want:
-        require(any(c.isalpha() for c in out), "missing part labels")
+        # Validate full numeric tokens and order without prescribing a locale.
+        for part in ("part_one", "part_two"):
+            if part not in want["parts"]:
+                continue
+            token = re.escape(want["parts"][part])
+            for index, line in enumerate(remaining):
+                if re.search(r"(?<![\w.+-])" + token + r"(?![\w.])", line) and any(
+                    c.isalpha() for c in line
+                ):
+                    remaining = remaining[index + 1 :]
+                    break
+            else:
+                raise ValueError(f"missing labelled {part} result")
+    if "tests" in want:
+        # Labels are localizable. Meaning of labels remains a review item.
+        counts = Counter()
+        for i, t in enumerate(tests, 1):
+            parts = PARTS & t.keys()
+            counts[
+                "skipped"
+                if not parts
+                else "passed"
+                if all(t[p][2] for p in parts)
+                else "failed"
+            ] += 1
+            for index, line in enumerate(remaining):
+                if (
+                    re.search(r"(?<!\d)" + str(i) + r"(?!\d)", line)
+                    and line.replace(str(i), "").strip()
+                ):
+                    remaining = remaining[index + 1 :]
+                    break
+            else:
+                raise ValueError("missing test record")
+        summary_text = "\n".join(remaining)
+        numbers = Counter(
+            int(x) for x in re.findall(r"(?<![\d.])\d+(?![\d.])", summary_text)
+        )
+        required = Counter(
+            [len(tests), counts["passed"], counts["failed"], counts["skipped"]]
+        )
+        require(required <= numbers, "missing test summary")
 
 
 def test_result(obj, tests):
@@ -358,7 +460,7 @@ def compare(c, exit_code, out, err=""):
     want = c["expect"]
     if "usage" in want:
         equal(exit_code, 1, "usage exit")
-        require(err.strip(), "missing usage diagnostic")
+        require(not out and err.strip(), "usage requires stderr only")
         return
     if c.get("format") == "text":
         compare_text(want, exit_code, out, err)
@@ -390,21 +492,7 @@ def compare(c, exit_code, out, err=""):
             ).intersection(obj),
             "run result fields in diagnostic",
         )
-        diagnostic(obj, want["error"])
-        if static_error(c):
-            equal(obj["stack"], [], "static error stack")
-        if "frames" in c:
-            equal(
-                [frame["function"] for frame in obj["stack"]],
-                c["frames"],
-                "stack order",
-            )
-        if "location" in c:
-            equal(
-                [obj["location"]["line"], obj["location"]["column"]],
-                c["location"],
-                "error location",
-            )
+        diagnostic(obj, c)
         return
     require("error" not in obj, "error on successful output")
     equal(obj["status"], "complete", "status")

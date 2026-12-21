@@ -1,6 +1,12 @@
 # Implementing santa-lang 2.0
 
-The [standalone specification](../docs/lang.txt) is the source of truth for release candidate 1 (`rc1-revised.4`). It is Markdown in a UTF-8 text file. It includes the grammar, semantics, standard library, runner, CLI and error model. The [1.0 specification](https://github.com/eddmann/santa-lang/blob/ab1fe9a29120fc726a64ed8473fd828008052a01/spec/1.0/lang.txt) is archived for migration. The older tutorials and existing executables describe released behaviour.
+The [standalone specification](../docs/lang.txt) is the source of truth for release candidate 1 (`rc1-revised.5`). It is Markdown in a UTF-8 text file. It includes the grammar, semantics, standard library, runner, CLI and error model. The [1.0 specification](https://github.com/eddmann/santa-lang/blob/ab1fe9a29120fc726a64ed8473fd828008052a01/spec/1.0/lang.txt) is archived for migration. The older tutorials and existing executables describe released behaviour.
+
+## Changes since revised.4
+
+Read the [nine decisions](decisions.md#implementation-review) for the migration rules and executable examples. Update the parser and resolver, callable shapes, collection rules, aggregation and snapshot semantics together. Rebuild the standard environment from the new library and catalog. In particular, a later error in a producer can no longer mask an earlier failed comparison in min or max.
+
+For host implementations, §§10–12 specify the order of tests, invocation syntax, file and credential handling, text output, JSONL transitions and source locations. The [coverage map](../conformance/host-coverage.md) separates automated checks from presentation and host review.
 
 ## Suggested implementation order
 

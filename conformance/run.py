@@ -16,6 +16,7 @@ from pathlib import Path
 
 import catalog
 import cli_cases
+import grammar as syntax
 import loopback
 import runner_cases
 import sequences
@@ -112,6 +113,8 @@ def check_case(c):
             "trace",
             "events",
             "frames",
+            "sites",
+            "core_only",
             "location",
             "static",
             "http",
@@ -138,6 +141,7 @@ def check_case(c):
             c.get("profile") == "cli"
             and "flags" not in c
             and type(c["argv"]) is list
+            and ("{dashfile}" not in c["argv"] or c.get("isolated"))
             and all(isinstance(a, str) for a in c["argv"]),
             "invalid argv",
         )
@@ -216,6 +220,23 @@ def check_case(c):
             "error" in c["expect"]
             and all(isinstance(s, str) and s for s in c["frames"]),
             "invalid stack",
+        )
+    if "sites" in c:
+        require(
+            len(c["sites"]) == len(c["frames"])
+            and c["sites"][0] == c["location"]
+            and all(
+                len(site) == 2 and all(type(n) is int and n >= 1 for n in site)
+                for site in c["sites"]
+            ),
+            "invalid stack sites",
+        )
+    if "core_only" in c:
+        require(
+            c["core_only"] is True
+            and c.get("profile", "core") == "core"
+            and c["expect"] == {"error": "Section"},
+            "invalid Core entry point case",
         )
     if "location" in c:
         require(
@@ -377,6 +398,18 @@ def validate():
         and set(refs) <= by_id.keys(),
         "incomplete RC1 decision record or missing case",
     )
+    audit_entries = re.findall(
+        r"^- \*\*P([1-9]) (.+)$",
+        (repo / "spec/decisions.md").read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    require(
+        [p for p, _ in audit_entries] == list("123456789"),
+        "missing or repeated audit decision",
+    )
+    for p, entry in audit_entries:
+        examples = re.findall(r"`(audit\.\w+)`", entry)
+        require(examples and set(examples) <= by_id.keys(), f"P{p} missing audit cases")
     entries = decision_ids()
     ids = [k for group in entries.values() for k in group]
     require(
@@ -391,11 +424,25 @@ def validate():
     return rows
 
 
+def check_grammar(rows):
+    grammar = syntax.Grammar(
+        (ROOT.parent / "spec/grammar.ebnf").read_text(encoding="utf-8")
+    )
+    grammar.check(
+        (ROOT.parent / "stdlib/standard.santa").read_text(encoding="utf-8"),
+        "stdlib/standard.santa",
+    )
+    for c in rows:
+        if c["expect"].get("error") != "Syntax":
+            grammar.check(c["source"], c["id"])
+
+
 def invocation(c, command, path, source):
     mode = c.get("mode", "file")
     if "argv" in c:
         tokens = {
             "{file}": str(path),
+            "{dashfile}": path.name,
             "{source}": source,
             "{missing}": str(path.parent / "absent.santa"),
             "{directory}": str(path.parent),
@@ -429,8 +476,18 @@ def execute(c, opts):
                 # Keep command paths usable when testing relative stdin/inline reads.
                 command = [local_path(a) for a in command]
             path = root / "case.santa"
+            if "{dashfile}" in c.get("argv", []):
+                require(
+                    cwd is not None, "dash path needs an isolated working directory"
+                )
+                path = cwd / "-case.santa"
             mode = c.get("mode", "file")
             env = os.environ.copy()
+            env.pop("SANTA_CONFORMANCE_LIBRARY", None)
+            if getattr(opts, "library_mode", None) == "source":
+                env["SANTA_CONFORMANCE_LIBRARY"] = str(
+                    ROOT.parent / "stdlib/standard.santa"
+                )
             env.pop("SANTA_CLI_SESSION_TOKEN", None)
             env.pop("SANTA_CONFORMANCE_AOC_ORIGIN", None)
             if c.get("empty_token"):
@@ -478,7 +535,7 @@ def execute(c, opts):
                         out = probe.log.read_bytes()
                     probe.verify(out, err)
                 compare(
-                    c,
+                    dict(c, source=source),
                     proc.returncode,
                     out.decode(),
                     err.decode(errors="replace"),
@@ -513,6 +570,24 @@ def main():
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--report", type=Path)
     parser.add_argument(
+        "--core-api",
+        action="store_true",
+        help="also exercise section rejection on a Core-only adapter",
+    )
+    parser.add_argument("--implementation-revision")
+    parser.add_argument("--limits", help="implementation resource limits")
+    parser.add_argument(
+        "--library-mode",
+        choices=("source", "optimized", "unspecified"),
+        default="unspecified",
+    )
+    parser.add_argument(
+        "--reviewed",
+        action="append",
+        default=[],
+        help="record a manual check completed outside the harness",
+    )
+    parser.add_argument(
         "--mock-aoc",
         action="store_true",
         help="include HTTPS cases only with an isolated test transport (see host-coverage.md)",
@@ -532,16 +607,34 @@ def main():
     )
     opts = parser.parse_args()
     rows = validate()
+    if opts.check:
+        check_grammar(rows)
+    if opts.core_api and opts.profile != "core":
+        parser.error("--core-api requires --profile core and a section-free adapter")
+    if opts.mock_aoc and opts.profile != "cli":
+        parser.error("--mock-aoc requires --profile cli")
+    core_extra = sum(c.get("core_only", False) for c in rows)
+    unavailable = [
+        c["id"]
+        for c in rows
+        if (opts.profile == "core" and not opts.core_api and c.get("core_only"))
+        or (opts.profile == "cli" and not opts.mock_aoc and "mock_aoc" in c)
+    ]
+    if not opts.core_api:
+        rows = [c for c in rows if not c.get("core_only")]
     extra = sum("mock_aoc" in c for c in rows)
     if not opts.mock_aoc:
         rows = [c for c in rows if "mock_aoc" not in c]
     if opts.check:
         print(
+            f"{core_extra} section-free API cases validated (use --profile core --core-api)"
+        )
+        print(
             f"{extra} additional transport fixtures validated ({'included' if opts.mock_aoc else 'opt-in'})"
         )
         print(dict(Counter(c.get("profile", "core") for c in rows)))
         print(
-            f"{len(rows)} fixtures, 79 functions (65 Santa + 14 services), 11 operators, 43 decisions, 76 disputed cases"
+            f"{len(rows)} fixtures, 79 functions (65 Santa + 14 services), 11 operators, 43 original decisions, 76 disputed cases, 9 audit decisions"
         )
         return 0
     if opts.command[:1] == ["--"]:
@@ -576,13 +669,37 @@ def main():
     print(
         f"{opts.profile}  {len(results) - len(failed)}/{len(results)} passed, {len(failed)} failed"
     )
+    manual = [
+        c["id"] for c in selected if c.get("format") == "text" and c["id"] not in failed
+    ]
+    if manual:
+        print(f"{len(manual)} text outputs also require presentation review")
     if opts.report:
         opts.report.write_text(
             json.dumps(
                 {
                     "edition": "2.0",
-                    "revision": "rc1-revised.4",
-                    "suite": "rc1-revised.4-host.1",
+                    "revision": "rc1-revised.5",
+                    "implementation_revision": opts.implementation_revision,
+                    "limits": opts.limits,
+                    "library_mode": opts.library_mode,
+                    "core_api": opts.core_api,
+                    "additional_review": manual,
+                    "reviewed": opts.reviewed,
+                    "inconclusive": [
+                        key for key, val in results.items() if val == "timeout"
+                    ],
+                    "unavailable": unavailable,
+                    "omitted": {
+                        "core_api": core_extra
+                        if opts.profile == "core" and not opts.core_api
+                        else 0,
+                        "transport": extra
+                        if opts.profile == "cli" and not opts.mock_aoc
+                        else 0,
+                    },
+                    "filtered": bool(opts.group or opts.decision or opts.match != "."),
+                    "suite": "rc1-revised.5",
                     "group": opts.group,
                     "mock_aoc": opts.mock_aoc,
                     "command": opts.command,

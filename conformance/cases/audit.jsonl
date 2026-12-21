@@ -1,0 +1,105 @@
+{"id": "audit.capZeroHole", "source": "let step = |i| [i,i+1]; let f=unfold(_,step,0); list(f(7))", "expect": {"value": "[]"}}
+{"id": "audit.slotReplay", "source": "let f=|a,b,..xs| [a,b,xs]; f(_,2,_)(_,4)(1,5)", "expect": {"value": "[1, 2, [4, 5]]"}}
+{"id": "audit.callOrder", "source": "0(1/0)", "expect": {"error": "ZeroDivision"}}
+{"id": "audit.readonly", "source": "let x=0; x=1/0", "expect": {"error": "Immutable"}}
+{"id": "audit.unchangedInput", "source": "let f=|x| x; let g=f(); [g==f,g(2)]", "expect": {"value": "[false, 2]"}}
+{"id": "audit.callee", "source": "let f=_(2); f(|n| n+3)", "expect": {"value": "5"}}
+{"id": "audit.returnLift", "source": "let f=|| { return _ + 1 }; f()(9)", "expect": {"value": "10"}}
+{"id": "audit.backtickTail", "source": "let f=|n,v| if n==0 { v } else { (n-1) `f` v }; f(100000,4)", "expect": {"value": "4"}}
+{"id": "audit.partialTail", "source": "let f=|n,v| if n==0 { v } else { f(n-1)(v) }; f(100000,7)", "expect": {"value": "7"}}
+{"id": "audit.memoNil", "source": "let mut calls=0; let f=memoize(|v| { calls=calls+1; nil }); f(1); f(1); f(1.0); calls", "expect": {"value": "2"}}
+{"id": "audit.memoBreak", "source": "let mut calls=0; let f=memoize(|x| { calls=calls+1; break x }); breakable(|| f(1)); breakable(|| f(1)); calls", "expect": {"value": "2"}}
+{"id": "audit.memoHash", "source": "let f=memoize(id); f(seq([]))", "expect": {"error": "Hash"}}
+{"id": "audit.memoPartial", "source": "let f=memoize((|g,x| g(x))(id)); f(3)", "expect": {"value": "3"}}
+{"id": "audit.memoEffect", "source": "let f=memoize(list); [f({1,2}),f({2,1})]", "expect": {"value": "[[1, 2], [1, 2]]"}}
+{"id": "audit.keyGuard", "source": "update(#{}, |v| 1/0, #{})", "expect": {"error": "Hash"}}
+{"id": "audit.typeBeforeBound", "source": "vec_add(1..,true)", "expect": {"error": "Type"}}
+{"id": "audit.unionType", "source": "union(unfold(1,|x|1/0,1), false)", "expect": {"error": "Type"}}
+{"id": "audit.unionBreak", "source": "union([unfold(0,|x| { break 42 },1)])", "expect": {"value": "42"}}
+{"id": "audit.intersectBreak", "source": "breakable(|| intersection([unfold(0,|x| { break 42 },1)]))", "expect": {"value": "42"}}
+{"id": "audit.nilEnd", "source": "let mut n=0; let s=unfold(0,|i| { n=n+1; if i==0 { [nil,1] } },5); let [x,y,..r]=s; [x,y,bound(r),n]", "expect": {"value": "[nil, nil, 0, 2]"}}
+{"id": "audit.aliasPaths", "source": "let mut n=0; let s=map(|i| { n=n+1 },1..); match [s,s] { [[a,.._],[b,.._]] { [a,b,n] } }", "expect": {"value": "[1, 2, 2]"}}
+{"id": "audit.guardPull", "source": "let mut n=0; let s=map(|i| { n=n+1 },1..); match s { [a,..t] if first(t)==0 { 0 } [a,b,.._] { [a,b,n] } }", "expect": {"value": "[1, 3, 3]"}}
+{"id": "audit.listFailure", "source": "match [unfold(0,|i| 1/0)] { [[x],y] { 1 } _ { 2 } }", "expect": {"value": "2"}}
+{"id": "audit.streamFailure", "source": "match seq([unfold(0,|i| 1/0)]) { [[x],y] { 1 } _ { 2 } }", "expect": {"error": "ZeroDivision"}}
+{"id": "audit.subnormal", "source": "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005 > 0.0", "expect": {"value": "true"}}
+{"id": "audit.tieEven", "source": "9007199254740993.0 == 9007199254740992.0", "expect": {"value": "true"}}
+{"id": "audit.decimalOverflow", "source": "99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999.0", "expect": {"error": "Numeric"}, "static": true, "location": [1, 1]}
+{"id": "audit.wrongMod", "source": "1.0 % 0", "expect": {"error": "Type"}}
+{"id": "audit.unitJoin", "source": "size(\"e\" + \"́\")", "expect": {"value": "1"}}
+{"id": "audit.classOrder", "source": "regex_match_all(\"[z-a]\",\"a\")", "expect": {"error": "Regex"}}
+{"id": "audit.dollar", "source": "regex_match_all(\"a$\",\"a\\n\")", "expect": {"value": "[]"}}
+{"id": "audit.absentCapture", "source": "regex_match(\"((a)?b)+\",\"abb\")", "expect": {"value": "[\"b\", nil]"}}
+{"id": "audit.emptyRepeat", "source": "regex_match_all(\"(?:){2,}\",\"a\")", "expect": {"value": "[\"\", \"\"]"}}
+{"id": "audit.unsupportedEscape", "source": "regex_match_all(\"\\\\q\", \"q\")", "expect": {"error": "Regex"}}
+{"id": "audit.tagInSkipped", "source": "part_one: 1; @slow test: { let Num(x)=1; part_one: 1 }", "expect": {"error": "Syntax"}, "profile": "runner", "flags": ["-t"]}
+{"id": "audit.helperIsolation", "source": "let x=1; part_one: x; test: { let x=7; part_one: x }", "expect": {"tests": [{"slow": false, "part_one": ["7", "1", false]}]}, "profile": "runner", "flags": ["-t"]}
+{"id": "audit.partCache", "source": "let f=memoize(|i| { puts(i); i }); input: f(0); part_one: f(1); part_two: f(1)", "expect": {"parts": {"part_one": "1", "part_two": "1"}, "console": ["0", "1", "1"]}, "profile": "cli"}
+{"id": "audit.braces", "source": "let x = {1\n-2}; [type(x),x]", "expect": {"value": "[\"Integer\", -2]"}}
+{"id": "audit.pipelineInput", "source": "let f = _ |> abs; f(-3)", "expect": {"value": "3"}}
+{"id": "audit.holeCap", "source": "unfold(_,id,0,1)", "expect": {"error": "Arity"}}
+{"id": "audit.memoCap", "source": "memoize(unfold)(_,id,0,1)", "expect": {"error": "Arity"}}
+{"id": "audit.keyOrder", "source": "#{#{}:1/0}", "expect": {"error": "Hash"}}
+{"id": "audit.firstKey", "source": "let a={1,2}; let b={2,1}; keys(#{a:1,b:2})", "expect": {"value": "[{1, 2}]"}}
+{"id": "audit.maxOrder", "source": "max(map(|i| if i==2 { 1/0 } else { [1,\"a\"][i] },0..3))", "expect": {"error": "Type"}}
+{"id": "audit.sumOrder", "source": "sum([0.0,bit_shift_left(1,1024),false])", "expect": {"error": "Type"}}
+{"id": "audit.rangeSingleton", "source": "let r=skip(1,3..=2); [r,r==2..=2,r==uncons(3..=2)[1]]", "expect": {"value": "[2..=2, true, true]"}}
+{"id": "audit.snapshot_closure", "source": "part_one: input; test: { input: || 1; part_one: input }", "expect": {"tests": [{"slow": false, "part_one": ["<Function>", "<Function>", true]}]}, "profile": "runner", "flags": ["-t"]}
+{"id": "audit.snapshot_stream", "source": "part_one: input; test: { input: seq([1]); part_one: input }", "expect": {"tests": [{"slow": false, "part_one": ["<LazySequence>", "<LazySequence>", true]}]}, "profile": "runner", "flags": ["-t"]}
+{"id": "audit.roleOrder", "source": "part_one: 1/0; test: { part_one: missing }", "expect": {"error": "Name"}, "profile": "runner", "flags": ["-t"]}
+{"id": "audit.fixtureFrame", "source": "part_one: 2; test: { input: let local=2; part_one: local }", "expect": {"error": "Name"}, "profile": "runner", "flags": ["-t"]}
+{"id": "audit.dynamicForward", "source": "let f=|| { let h=|| g(); let g=|| 2; h() }; let g=|| 3; f()", "expect": {"value": "2"}}
+{"id": "audit.bracesComma", "source": "let x={1,\n-2}; x", "expect": {"value": "{1, -2}"}}
+{"id": "audit.bracesInfix", "source": "let x={1 +\n2}; x", "expect": {"value": "{3}"}}
+{"id": "audit.bracesNested", "source": "let x={ (1\n-2) }; x", "expect": {"value": "{-1}"}}
+{"id": "audit.pipelineStages", "source": "let solve = _ |> filter(_ > 0) |> map(_ * 2) |> sum; solve([-1,2,3])", "expect": {"value": "10"}}
+{"id": "audit.pipelineBody", "source": "let f=|x| { let g=_ |> abs |> (_ + x); g(-3) }; f(4)", "expect": {"value": "7"}}
+{"id": "audit.pipelineSection", "source": "part_one: _ |> abs", "expect": {"parts": {"part_one": "<Function>"}}, "profile": "runner"}
+{"id": "audit.indexLift", "source": "let f=_[0]; f([42])", "expect": {"value": "42"}}
+{"id": "audit.keyLift", "source": "[1,2][_]", "expect": {"error": "Type"}}
+{"id": "audit.groupHole", "source": "let f=(+)((_),2); f(4)", "expect": {"value": "6"}}
+{"id": "audit.spreadHole", "source": "id(.._)", "expect": {"error": "Syntax"}}
+{"id": "audit.capComposition", "source": "(unfold >> bound)(_,id,0,1)", "expect": {"error": "Arity"}}
+{"id": "audit.partialCap", "source": "let f=unfold(0); let step=|n| [n,n+1]; [bound(f(step)),bound(f(step,3)),bound(f(step,_)(4))]", "expect": {"value": "[nil, 3, 4]"}}
+{"id": "audit.partialWrapped", "source": "let f=unfold(0,_,_) >> bound; f(id,_)(0,1)", "expect": {"error": "Arity"}}
+{"id": "audit.capMemoPartial", "source": "memoize(unfold(0))(_,1,2)", "expect": {"error": "Arity"}}
+{"id": "audit.holesRest", "source": "let f=|x,..tail| [x,tail]; f(1,_,3,_)(_,5)(2,6)", "expect": {"value": "[1, [2, 3, 5, 6]]"}}
+{"id": "audit.keyCall", "source": "assoc(#{},1/0,#{})", "expect": {"error": "ZeroDivision"}}
+{"id": "audit.firstSet", "source": "let a={1,2}; let b={2,1}; [list(set([a,b])),get(b,{a}),list({a}+{b})]", "expect": {"value": "[[{1, 2}], {2, 1}, [{1, 2}]]"}}
+{"id": "audit.firstMerge", "source": "let a={1,2}; let b={2,1}; [list(#{a:1}+#{b:2}),list(assoc(b,3,#{a:1})),list(dict([[a,1],[b,4]]))]", "expect": {"value": "[[[{1, 2}, 2]], [[{1, 2}, 3]], [[{1, 2}, 4]]]"}}
+{"id": "audit.minStream", "source": "min(map(|i| if i==3 { 1/0 } else { [1,2,false][i] },0..4))", "expect": {"error": "Type"}}
+{"id": "audit.minUnknown", "source": "min(unfold(0,|i| 1/0))", "expect": {"error": "Unbounded"}}
+{"id": "audit.minBreak", "source": "breakable(|| [min(unfold(0,|i| { break 42 },1))])", "expect": {"value": "42"}}
+{"id": "audit.minVariadic", "source": "min(1,\"a\",1/0)", "expect": {"error": "ZeroDivision"}}
+{"id": "audit.minTie", "source": "min(#{\"b\":1.0,\"a\":1})", "expect": {"value": "1.0"}}
+{"id": "audit.minSingleton", "source": "min([false])", "expect": {"value": "false"}}
+{"id": "audit.maxStream", "source": "max(map(|i| if i==3 { 1/0 } else { [1,2,false][i] },0..4))", "expect": {"error": "Type"}}
+{"id": "audit.maxUnknown", "source": "max(unfold(0,|i| 1/0))", "expect": {"error": "Unbounded"}}
+{"id": "audit.maxBreak", "source": "breakable(|| [max(unfold(0,|i| { break 42 },1))])", "expect": {"value": "42"}}
+{"id": "audit.maxVariadic", "source": "max(1,\"a\",1/0)", "expect": {"error": "ZeroDivision"}}
+{"id": "audit.maxTie", "source": "max(#{\"b\":1.0,\"a\":1})", "expect": {"value": "1.0"}}
+{"id": "audit.maxSingleton", "source": "max([false])", "expect": {"value": "false"}}
+{"id": "audit.sumStops", "source": "sum(map(|i| if i==1 { 1/0 } else { false },0..2))", "expect": {"error": "Type"}}
+{"id": "audit.rangeTails", "source": "let [a,..r]=3..=2; [r==2..=2,rest(3..=2)==r,skip(2,3..=2)==2..2,bound(r)]", "expect": {"value": "[true, true, true, 1]"}}
+{"id": "audit.rangeEnd", "source": "let [a,b,..r]=3..=2; [r,rest(2..=2),uncons(2..=2)[1],skip(9,3..=1)]", "expect": {"value": "[2..2, 2..2, 2..2, 1..1]"}}
+{"id": "audit.forwardVisible", "source": "let g=|| 1; let f=|| { let h=|| g(); let g=|| 2; h() }; let g=|| 3; f()", "expect": {"value": "1"}}
+{"id": "audit.forwardEarly", "source": "let f=|| { let h=|| g(); h(); let g=|| 2 }; let g=|| 3; f()", "expect": {"error": "Name"}}
+{"id": "audit.forwardBlocked", "source": "let f=|| { let h=|| g(); let g=1; let g=|| 2; h() }; let g=|| 3; f()", "expect": {"error": "Name"}}
+{"id": "audit.forwardMixed", "source": "let f=|| { let h=|| g(); let g=|| 2; h() }; let g=|| 3; [f(),g()]", "expect": {"value": "[2, 3]"}}
+{"id": "audit.forwardBoth", "source": "let f=|| { let a=g(); let h=|| g(); let g=|| 2; [a,h()] }; let g=|| 3; f()", "expect": {"value": "[3, 2]"}}
+{"id": "audit.compositionTail", "source": "let f=|n| if n==0 { 5 } else { (id >> f)(n-1) }; f(100000)", "expect": {"value": "5"}}
+{"id": "audit.tailCapture", "source": "let go=|n,prev| if n==0 { prev() } else { go(n-1,|| n) }; go(100000,|| 0)", "expect": {"value": "1"}}
+{"id": "audit.negativeTie", "source": "[-9007199254740993.0,int(-0.5)]", "expect": {"value": "[-9007199254740992.0, -1]"}}
+{"id": "audit.underflow", "source": "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001", "expect": {"value": "0.0"}}
+{"id": "audit.smallDisplay", "source": "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005", "expect": {"value": "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005"}}
+{"id": "audit.classHyphen", "source": "regex_match_all(\"[a-b-c]\",\"abc\")", "expect": {"error": "Regex"}}
+{"id": "audit.literalHyphen", "source": "regex_match_all(\"[a-b\\\\-c]\",\"abc-\")", "expect": {"value": "[\"a\", \"b\", \"c\", \"-\"]"}}
+{"id": "audit.caseContext", "source": "lower(\"ΟΣ ΟΣΑ\")", "expect": {"value": "\"ος οσα\""}}
+{"id": "audit.snapshot_partial", "source": "part_one: input; test: { input: (+)(1); part_one: input }", "profile": "runner", "flags": ["-t"], "expect": {"tests": [{"slow": false, "part_one": ["<Function>", "<Function>", true]}]}}
+{"id": "audit.snapshot_composition", "source": "part_one: input; test: { input: id >> id; part_one: input }", "profile": "runner", "flags": ["-t"], "expect": {"tests": [{"slow": false, "part_one": ["<Function>", "<Function>", true]}]}}
+{"id": "audit.snapshot_memo", "source": "part_one: input; test: { input: memoize(id); part_one: input }", "profile": "runner", "flags": ["-t"], "expect": {"tests": [{"slow": false, "part_one": ["<Function>", "<Function>", true]}]}}
+{"id": "audit.snapshot_container", "source": "part_one: input; test: { input: [id,seq([])]; part_one: input }", "profile": "runner", "flags": ["-t"], "expect": {"tests": [{"slow": false, "part_one": ["[<Function>, <LazySequence>]", "[<Function>, <LazySequence>]", true]}]}}
+{"id": "audit.snapshot_newClosure", "source": "let factory=|| { || 1 }; part_one: factory(); test: { part_one: factory() }", "profile": "runner", "flags": ["-t"], "expect": {"tests": [{"slow": false, "part_one": ["<Function>", "<Function>", false]}]}}
+{"id": "audit.snapshot_newStream", "source": "let factory=|| { seq([1]) }; part_one: factory(); test: { part_one: factory() }", "profile": "runner", "flags": ["-t"], "expect": {"tests": [{"slow": false, "part_one": ["<LazySequence>", "<LazySequence>", false]}]}}
+{"id": "audit.composedCapture", "source": "let original=first; let take=nil; let get=nil; let first=id; [original([42]),original==first,(id >> id)==(id >> id)]", "expect": {"value": "[42, false, false]"}}
+{"id": "audit.forwardConditional", "source": "let choose=|yes| { yes && (let g=|| 1); let f=|| g(); let g=|| 2; f() }; [choose(true),choose(false)]", "expect": {"value": "[1, 2]"}}
