@@ -41,6 +41,10 @@ The [bootstrap guide](../stdlib/README.md) describes how to load the 67 [Santa d
 
 Core includes the entire library. A language or runtime test group can guide development, but a group alone cannot certify Core. The design principles are informative. The source of truth for every behaviour remains the numbered specification.
 
+## Performance
+
+Use the [performance regression suite](../performance/README.md) to measure scaling and compare release builds. Its results are informative and do not change the conformance profiles.
+
 ## Distribution
 
 With Python 3.10+ run `make check-spec` without installing packages. For optional publishing, install `markdown-it-py` and `playwright` and install Chromium with `python -m playwright install chromium` or supply an installed executable through `CHROMIUM`. Then run `make spec`. The generated directory `spec/dist/` contains standalone text, Markdown, HTML, PDF and a portable ZIP with the suite. The HTML and PDF include a linked function index, examples derived from fixtures and the complete Santa source listing.

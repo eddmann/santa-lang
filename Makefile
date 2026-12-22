@@ -17,7 +17,7 @@ build/runner:
 PYTHON ?= python3
 PROFILE ?= cli
 .PHONY: check-spec conformance spec
-check-spec:
+check-spec: check-performance
 	$(PYTHON) conformance/run.py --check
 	$(PYTHON) -m unittest discover -s conformance
 
@@ -32,3 +32,10 @@ compare-core: check-spec
 
 spec: check-spec
 	$(PYTHON) spec/export.py
+
+.PHONY: check-performance performance
+check-performance:
+	$(PYTHON) -m unittest discover -s performance
+
+performance: check-performance
+	$(PYTHON) performance/run.py $(OPTIONS) -- $(SANTA)

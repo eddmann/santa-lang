@@ -132,7 +132,7 @@ def export():
         )
         browser.close()
     paths = [ROOT / "Makefile", ROOT / "docs/lang.txt"]
-    for name in ["conformance", "spec", "stdlib"]:
+    for name in ["conformance", "spec", "stdlib", "performance"]:
         paths += [
             p
             for p in (ROOT / name).rglob("*")
@@ -152,6 +152,7 @@ Start with the [implementer guide](spec/README.md). The [standalone specificatio
 - [Grammar](spec/grammar.ebnf) and [decisions](spec/decisions.md)
 - [Reference standard library](stdlib/README.md) and [source](stdlib/standard.santa)
 - [Conformance instructions](conformance/README.md)
+- [Performance regression suite](performance/README.md)
 
 From this directory, run `python3 conformance/run.py --check` and `python3 -m unittest discover -s conformance` with Python 3.10 or later. To generate the Core fixtures without an engine, run `python3 conformance/run.py --profile core --dump > core.jsonl`. To test an implementation, run `python3 conformance/run.py --profile core -- /path/to/adapter`.
 
