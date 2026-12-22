@@ -29,7 +29,7 @@ class Release(unittest.TestCase):
 
     def test_signatures(self):
         entries = catalog.check((ROOT / "docs/lang.txt").read_text(encoding="utf-8"))
-        self.assertEqual(entries["unfold"]["arity"], {"min": 2, "max": 3})
+        self.assertEqual(entries["unfold"]["arity"], {"min": 2, "max": 2})
         self.assertEqual(entries["min"]["arity"], {"min": 1, "max": None})
         self.assertEqual(entries["get"]["arity"], {"min": 2, "max": 2})
         self.assertEqual(
@@ -65,7 +65,7 @@ print(json.dumps(dict(type='script',status='complete',value='3',duration_ms=0,co
         for flags, expected in [([], 0), (["--core-api"], 3)]:
             output = subprocess.check_output(args + flags)
             rows = [json.loads(line) for line in output.splitlines()]
-            self.assertEqual(len(rows), 3659 + expected)
+            self.assertEqual(len(rows), 3710 + expected)
             self.assertEqual(sum(c.get("core_only", False) for c in rows), expected)
 
     def test_report(self):

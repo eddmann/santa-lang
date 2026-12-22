@@ -6,7 +6,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = {
-    "bound",
     "uncons",
     "unfold",
     "breakable",
@@ -49,13 +48,8 @@ def build(text):
                 entry["rest"] = field
             else:
                 entry["parameters"].append(field)
-        if name == "unfold":
-            entry["rest"]["maximum"] = 1
         minimum = len(entry["parameters"])
-        maximum = minimum
-        if "rest" in entry:
-            extra = entry["rest"].get("maximum")
-            maximum = minimum + extra if extra is not None else None
+        maximum = None if "rest" in entry else minimum
         entry["arity"] = {"min": minimum, "max": maximum}
         if name in ("breakable", "reduce", "fold", "each", "scan", "union"):
             entry["break_handler"] = {

@@ -1,4 +1,4 @@
-{"id": "audit.capZeroHole", "source": "let step = |i| [i,i+1]; let f=unfold(_,step,0); list(f(7))", "expect": {"value": "[]"}}
+{"id": "audit.capZeroHole", "source": "let f=unfold(_,|i| [i,i+1]); list(limit(0,f(7)))", "expect": {"value": "[]"}}
 {"id": "audit.slotReplay", "source": "let f=|a,b,..xs| [a,b,xs]; f(_,2,_)(_,4)(1,5)", "expect": {"value": "[1, 2, [4, 5]]"}}
 {"id": "audit.callOrder", "source": "0(1/0)", "expect": {"error": "ZeroDivision"}}
 {"id": "audit.readonly", "source": "let x=0; x=1/0", "expect": {"error": "Immutable"}}
@@ -14,10 +14,10 @@
 {"id": "audit.memoEffect", "source": "let f=memoize(list); [f({1,2}),f({2,1})]", "expect": {"value": "[[1, 2], [1, 2]]"}}
 {"id": "audit.keyGuard", "source": "update(#{}, |v| 1/0, #{})", "expect": {"error": "Hash"}}
 {"id": "audit.typeBeforeBound", "source": "vec_add(1..,true)", "expect": {"error": "Type"}}
-{"id": "audit.unionType", "source": "union(unfold(1,|x|1/0,1), false)", "expect": {"error": "Type"}}
-{"id": "audit.unionBreak", "source": "union([unfold(0,|x| { break 42 },1)])", "expect": {"value": "42"}}
-{"id": "audit.intersectBreak", "source": "breakable(|| intersection([unfold(0,|x| { break 42 },1)]))", "expect": {"value": "42"}}
-{"id": "audit.nilEnd", "source": "let mut n=0; let s=unfold(0,|i| { n=n+1; if i==0 { [nil,1] } },5); let [x,y,..r]=s; [x,y,bound(r),n]", "expect": {"value": "[nil, nil, 0, 2]"}}
+{"id": "audit.unionType", "source": "union(unfold(1,|x|1/0), false)", "expect": {"error": "Type"}}
+{"id": "audit.unionBreak", "source": "union([unfold(0,|x| { break 42 })])", "expect": {"value": "42"}}
+{"id": "audit.intersectBreak", "source": "breakable(|| intersection([unfold(0,|x| { break 42 })]))", "expect": {"value": "42"}}
+{"id": "audit.nilEnd", "source": "let mut n=0; let s=unfold(0,|i| { n=n+1; if i==0 { [nil,1] } }); let [x,y,..r]=s; [x,y,size(r),n]", "expect": {"value": "[nil, nil, 0, 2]"}}
 {"id": "audit.aliasPaths", "source": "let mut n=0; let s=map(|i| { n=n+1 },1..); match [s,s] { [[a,.._],[b,.._]] { [a,b,n] } }", "expect": {"value": "[1, 2, 2]"}}
 {"id": "audit.guardPull", "source": "let mut n=0; let s=map(|i| { n=n+1 },1..); match s { [a,..t] if first(t)==0 { 0 } [a,b,.._] { [a,b,n] } }", "expect": {"value": "[1, 3, 3]"}}
 {"id": "audit.listFailure", "source": "match [unfold(0,|i| 1/0)] { [[x],y] { 1 } _ { 2 } }", "expect": {"value": "2"}}
@@ -59,28 +59,28 @@
 {"id": "audit.keyLift", "source": "[1,2][_]", "expect": {"error": "Type"}}
 {"id": "audit.groupHole", "source": "let f=(+)((_),2); f(4)", "expect": {"value": "6"}}
 {"id": "audit.spreadHole", "source": "id(.._)", "expect": {"error": "Syntax"}}
-{"id": "audit.capComposition", "source": "(unfold >> bound)(_,id,0,1)", "expect": {"error": "Arity"}}
-{"id": "audit.partialCap", "source": "let f=unfold(0); let step=|n| [n,n+1]; [bound(f(step)),bound(f(step,3)),bound(f(step,_)(4))]", "expect": {"value": "[nil, 3, 4]"}}
-{"id": "audit.partialWrapped", "source": "let f=unfold(0,_,_) >> bound; f(id,_)(0,1)", "expect": {"error": "Arity"}}
+{"id": "audit.capComposition", "source": "(unfold >> list)(_,id,0)", "expect": {"error": "Arity"}}
+{"id": "audit.partialCap", "source": "let f=unfold(0); let step=|i| [i,i+1]; [take(2,f(step)),take(3,f(_)(step))]", "expect": {"value": "[[0, 1], [0, 1, 2]]"}}
+{"id": "audit.partialWrapped", "source": "let f=unfold(0,_) >> list; f(_,0)", "expect": {"error": "Arity"}}
 {"id": "audit.capMemoPartial", "source": "memoize(unfold(0))(_,1,2)", "expect": {"error": "Arity"}}
 {"id": "audit.holesRest", "source": "let f=|x,..tail| [x,tail]; f(1,_,3,_)(_,5)(2,6)", "expect": {"value": "[1, [2, 3, 5, 6]]"}}
 {"id": "audit.keyCall", "source": "assoc(#{},1/0,#{})", "expect": {"error": "ZeroDivision"}}
 {"id": "audit.firstSet", "source": "let a={1,2}; let b={2,1}; [list(set([a,b])),get(b,{a}),list({a}+{b})]", "expect": {"value": "[[{1, 2}], {2, 1}, [{1, 2}]]"}}
 {"id": "audit.firstMerge", "source": "let a={1,2}; let b={2,1}; [list(#{a:1}+#{b:2}),list(assoc(b,3,#{a:1})),list(dict([[a,1],[b,4]]))]", "expect": {"value": "[[[{1, 2}, 2]], [[{1, 2}, 3]], [[{1, 2}, 4]]]"}}
 {"id": "audit.minStream", "source": "min(map(|i| if i==3 { 1/0 } else { [1,2,false][i] },0..4))", "expect": {"error": "Type"}}
-{"id": "audit.minUnknown", "source": "min(unfold(0,|i| 1/0))", "expect": {"error": "Unbounded"}}
-{"id": "audit.minBreak", "source": "breakable(|| [min(unfold(0,|i| { break 42 },1))])", "expect": {"value": "42"}}
+{"id": "audit.minUnknown", "source": "min(unfold(0,|i| 1/0))", "expect": {"error": "ZeroDivision"}}
+{"id": "audit.minBreak", "source": "breakable(|| [min(unfold(0,|i| { break 42 }))])", "expect": {"value": "42"}}
 {"id": "audit.minVariadic", "source": "min(1,\"a\",1/0)", "expect": {"error": "ZeroDivision"}}
 {"id": "audit.minTie", "source": "min(#{\"b\":1.0,\"a\":1})", "expect": {"value": "1.0"}}
 {"id": "audit.minSingleton", "source": "min([false])", "expect": {"value": "false"}}
 {"id": "audit.maxStream", "source": "max(map(|i| if i==3 { 1/0 } else { [1,2,false][i] },0..4))", "expect": {"error": "Type"}}
-{"id": "audit.maxUnknown", "source": "max(unfold(0,|i| 1/0))", "expect": {"error": "Unbounded"}}
-{"id": "audit.maxBreak", "source": "breakable(|| [max(unfold(0,|i| { break 42 },1))])", "expect": {"value": "42"}}
+{"id": "audit.maxUnknown", "source": "max(unfold(0,|i| 1/0))", "expect": {"error": "ZeroDivision"}}
+{"id": "audit.maxBreak", "source": "breakable(|| [max(unfold(0,|i| { break 42 }))])", "expect": {"value": "42"}}
 {"id": "audit.maxVariadic", "source": "max(1,\"a\",1/0)", "expect": {"error": "ZeroDivision"}}
 {"id": "audit.maxTie", "source": "max(#{\"b\":1.0,\"a\":1})", "expect": {"value": "1.0"}}
 {"id": "audit.maxSingleton", "source": "max([false])", "expect": {"value": "false"}}
 {"id": "audit.sumStops", "source": "sum(map(|i| if i==1 { 1/0 } else { false },0..2))", "expect": {"error": "Type"}}
-{"id": "audit.rangeTails", "source": "let [a,..r]=3..=2; [r==2..=2,rest(3..=2)==r,skip(2,3..=2)==2..2,bound(r)]", "expect": {"value": "[true, true, true, 1]"}}
+{"id": "audit.rangeTails", "source": "let [a,..r]=3..=2; [r==2..=2,rest(3..=2)==r,skip(2,3..=2)==2..2,size(r)]", "expect": {"value": "[true, true, true, 1]"}}
 {"id": "audit.rangeEnd", "source": "let [a,b,..r]=3..=2; [r,rest(2..=2),uncons(2..=2)[1],skip(9,3..=1)]", "expect": {"value": "[2..2, 2..2, 2..2, 1..1]"}}
 {"id": "audit.forwardVisible", "source": "let g=|| 1; let f=|| { let h=|| g(); let g=|| 2; h() }; let g=|| 3; f()", "expect": {"value": "1"}}
 {"id": "audit.forwardEarly", "source": "let f=|| { let h=|| g(); h(); let g=|| 2 }; let g=|| 3; f()", "expect": {"error": "Name"}}

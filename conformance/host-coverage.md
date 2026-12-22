@@ -1,15 +1,15 @@
 # Runner and CLI coverage
 
-These fixtures target [santa-lang 2.0 RC1](../docs/lang.txt), revision `rc1-revised.5` for both the specification and suite. All counts below include historical cases. Use the [harness instructions](README.md) for prerequisites and report format.
+These fixtures target [santa-lang 2.0 RC1](../docs/lang.txt), revision `rc1-revised.6` for both the specification and suite. All counts below include historical cases. Use the [harness instructions](README.md) for prerequisites and report format.
 
 | Profile | Added by this layer | Cumulative |
 | --- | ---: | ---: |
-| Core | 3,659 | 3,659 |
-| Runner | 445 | 4,104 |
-| CLI | 391 | 4,495 |
-| CLI with an instrumented HTTPS transport | 11 | 4,506 |
+| Core | 3,710 | 3,710 |
+| Runner | 445 | 4,155 |
+| CLI | 391 | 4,546 |
+| CLI with an instrumented HTTPS transport | 11 | 4,557 |
 
-A separate section-free adapter adds three `coreapi.` checks to Core only. The combined inventory is 4,509 cases.
+A separate section-free adapter adds three `coreapi.` checks to Core only. The combined inventory is 4,560 cases.
 
 For a focused run or to inspect the generated Santa programs, use the group selector. For a conformance claim run the complete relevant profile and record any limitations.
 

@@ -20,7 +20,7 @@ def positions():
         accepts = n >= left + right if rest else n == left
         data = ["nil", "false", "0", '""', "1", "2"][:n]
         sources = {
-            "stream": (f"unfold({display(data)}, uncons, {n + 4})", data),
+            "stream": (f"unfold({display(data)}, uncons)", data),
             "up": (f"0..{n}", list(map(str, range(n)))),
             "down": (f"{n}..0", list(map(str, range(n, 0, -1)))),
         }
@@ -47,26 +47,24 @@ def positions():
             }
 
 
-def ceilings():
-    """Compare the propagated bound and actual size after filtering."""
+def lengths():
+    """Compare lazy size and materialized size to a finite Python oracle."""
     for n, step, cutoff in product(range(8), range(1, 5), range(4)):
         length = max(0, n - cutoff)
         prefix = f"let xs = seq(0..{n}) |> filter(_ >= {cutoff}); "
-        for name, expr, measure in (
-            ("select", "xs", lambda k: k),
-            ("map", "map(id,xs)", lambda k: k),
-            ("by", f"by({step},xs)", lambda k: len(range(0, k, step))),
-            ("chunk", f"chunk({step},xs)", lambda k: len(range(0, k, step))),
-            ("skip", f"skip({step},xs)", lambda k: max(0, k - step)),
-            ("scan", "scan(0,+,xs)", lambda k: k + 1),
-            ("zip", f"zip(0..,xs,0..{step})", lambda k: min(k, step)),
+        for name, expr, actual in (
+            ("select", "xs", length),
+            ("map", "map(id,xs)", length),
+            ("by", f"by({step},xs)", len(range(0, length, step))),
+            ("chunk", f"chunk({step},xs)", len(range(0, length, step))),
+            ("skip", f"skip({step},xs)", max(0, length - step)),
+            ("scan", "scan(0,+,xs)", length + 1),
+            ("zip", f"zip(0..,xs,0..{step})", min(length, step)),
         ):
             if step != 1 and name in {"select", "map", "scan"}:
                 continue
-            cap, actual = measure(n), measure(length)
             yield {
-                "id": f"ceilings.{name}_{n}_{step}_{cutoff}",
-                "source": prefix
-                + f"let ys = {expr}; [bound(ys), size(ys), size(list(ys))]",
-                "expect": {"value": f"[{cap}, {actual}, {actual}]"},
+                "id": f"lengths.{name}_{n}_{step}_{cutoff}",
+                "source": prefix + f"let ys = {expr}; [size(ys), size(list(ys))]",
+                "expect": {"value": f"[{actual}, {actual}]"},
             }

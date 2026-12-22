@@ -1,12 +1,12 @@
-{"id": "bounds.0", "source": "list(1..)", "expect": {"error": "Unbounded"}}
-{"id": "bounds.1", "source": "size(1..)", "expect": {"error": "Unbounded"}}
-{"id": "bounds.2", "source": "count(id,repeat(1))", "expect": {"error": "Unbounded"}}
-{"id": "bounds.3", "source": "join(\"\",1..)", "expect": {"error": "Unbounded"}}
-{"id": "bounds.4", "source": "sum(1..)", "expect": {"error": "Unbounded"}}
-{"id": "bounds.5", "source": "last(1..)", "expect": {"error": "Unbounded"}}
-{"id": "bounds.6", "source": "get(-1,1..)", "expect": {"error": "Unbounded"}}
+{"id": "bounds.0", "source": "list(limit(3,1..))", "expect": {"value": "[1, 2, 3]"}}
+{"id": "bounds.1", "source": "size(limit(3,1..))", "expect": {"value": "3"}}
+{"id": "bounds.2", "source": "count(id,limit(2,repeat(1)))", "expect": {"value": "2"}}
+{"id": "bounds.3", "source": "join(\"\",limit(2,1..))", "expect": {"value": "\"12\""}}
+{"id": "bounds.4", "source": "sum(limit(3,1..))", "expect": {"value": "6"}}
+{"id": "bounds.5", "source": "last(limit(3,1..))", "expect": {"value": "3"}}
+{"id": "bounds.6", "source": "get(-1,limit(3,1..))", "expect": {"value": "3"}}
 {"id": "bounds.7", "source": "scan(0,+,1..)", "expect": {"value": "<LazySequence>"}}
-{"id": "bounds.8", "source": "reverse(1..)", "expect": {"error": "Unbounded"}}
-{"id": "bounds.9", "source": "[..1..]", "expect": {"error": "Unbounded"}}
-{"id": "bounds.10", "source": "list(filter_map(id,1..))", "expect": {"error": "Unbounded"}}
-{"id": "bounds.11", "source": "max(1..)", "expect": {"error": "Unbounded"}}
+{"id": "bounds.8", "source": "reverse(limit(3,1..))", "expect": {"value": "[3, 2, 1]"}}
+{"id": "bounds.9", "source": "[..limit(2,1..)]", "expect": {"value": "[1, 2]"}}
+{"id": "bounds.10", "source": "list(filter_map(id,limit(2,1..)))", "expect": {"value": "[1, 2]"}}
+{"id": "bounds.11", "source": "max(limit(3,1..))", "expect": {"value": "3"}}

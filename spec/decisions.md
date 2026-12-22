@@ -29,7 +29,7 @@ The 43 original decision numbers remain stable. See the [seven RC1 areas](#relea
 - [x] 12 · Present nil versus missing key (§9.2) — `dict.default`
   - Use `includes?(d, k)` for presence. `update` passes nil for both cases. Use `??` when both should receive the same default.
 - [x] 13 · Spread in set literals (§4.2) — `col.setspread`
-  - Accept spread of finite iterables in sets and deduplicate by normal set equality.
+  - Expand iterables in sets until End and deduplicate by normal set equality.
 - [x] 14 · Empty input to any? and all? (§9.4) — `agg.any`, `agg.all`
   - On empty input, `any?` returns false and `all?` returns true.
 
@@ -82,13 +82,13 @@ The 43 original decision numbers remain stable. See the [seven RC1 areas](#relea
 - [x] 31 · Preserving ranges through skip and rest (§9.6) — `range.skip`, `range.rest`
   - Preserve BoundedRange for skip and rest on bounded syntax ranges, including empty results.
 - [x] 32 · Result type and laziness of filter_map (§9.3) — `lazy.filtermap`
-  - Return a LazySequence for filter_map on ranges and lazy inputs. Preserve any known finite upper bound.
+  - Return a LazySequence for filter_map on ranges and lazy inputs. Preserve demand order.
 - [x] 33 · Independent traversal of a lazy value (§8) — `lazy.twice`
   - Every traversal starts at the beginning with an independent cursor.
 - [x] 34 · Choosing zero items in combinations (§9.7) — `lazy.zero`
   - Choosing zero items produces exactly one empty choice, so collecting the result yields `[[]]`.
 - [x] 35 · Finite lazy input to count, scan and join (§8.1, 9.4, 9.9) — `lazy.count`, `lazy.scan`, `lazy.join`
-  - Accept known finite lazy inputs for count, scan and join. Return Integer, seed-inclusive LazySequence and String respectively. Scan is also productive on open sources.
+  - Accept lazy inputs for count, scan and join. Return Integer, seed-inclusive LazySequence and String respectively. Scan is also productive on open sources.
 
 ## Text and regular expressions
 
@@ -146,15 +146,24 @@ Evaluating `x % 0` raises a runtime error. This applies equally to a literal zer
 
 ## Revised RC1 design record
 
-Revision `rc1-revised.4` consolidates the language and sequence reviews. The preceding version is preserved at `3fa5ff65ace44d1f4df1d0e83cb47e52e385bab1`. The 43 audit decisions above retain the original 76 probe IDs. A probe exercises the current contract and can have a revised program or expected observation.
+Revision `rc1-revised.4` consolidated the language and sequence reviews. The preceding version is preserved at `3fa5ff65ace44d1f4df1d0e83cb47e52e385bab1`. The 43 audit decisions above retain the original 76 probe IDs. A probe exercises the current contract and can have a revised program or expected observation.
 
 - **Numbers.** Arbitrary-precision Integer, signed bit operations, finite Decimal and exact mixed comparisons. Test `numbers.` and `num.`.
 - **Expression syntax.** Lazy right-associative `??`, composition tighter than piping, dictionary patterns and ordinary let-bound mutual recursion. Closures capture visible locations. Early access to a later function raises Name.
-- **Patterns.** Exact tag tests refine existing patterns. Brackets accept Lists, ranges and lazy sequences. Binding tolerates missing slots. Match tests length and shares observed positions. A suffix after Rest requires a ceiling. Test `tags.`, `sequence.` and `positions.`.
+- **Patterns.** Exact tag tests refine existing patterns. Brackets accept Lists, ranges and lazy sequences. Binding tolerates missing slots. Match tests length and shares observed positions. A suffix after Rest reads through End. Test `tags.`, `sequence.` and `positions.`.
 - **Collections.** Preserve concrete shapes and order. `seq` requests a lazy view. Dictionary enumeration yields pairs while map preserves keys. Use `zip(0.., xs)` for explicit positions. Callbacks follow ordinary application, including partial results.
-- **Demand.** Bounds are ceilings or nil. Finite operations reject unknown sources before pulling. Take is eager. Scan and chunk are lazy on ranges and streams. Unfold accepts an optional cap and emits nil through a pair. See `ceilings.`, `streams.` and `traversal.`.
+- **Demand.** Take is eager and limit is lazy. Scan and chunk are lazy on ranges and streams. Unfold emits nil through a pair. Whole traversals read to End. See `lengths.`, `demand.`, `streams.` and `traversal.`.
 - **Composition.** Replace `fold_s` with fold and explicit projection when appropriate. Apply the projection only when the result has the expected shape, including a possible Break payload. Replace `update_d` with update and a nil fallback or explicit key presence. Both former names are available to programs.
-- **Library.** The 79 names comprise 65 ordinary Santa definitions and 14 public services. User code can use the same traversal, construction, validation and Break facilities. The eleven binary operators remain callable. The profiles are Core, Runner and CLI.
+- **Library.** The 80 names comprise 67 ordinary Santa definitions and 13 public services. User code can use the same traversal, construction, validation and Break facilities. The eleven binary operators remain callable. The profiles are Core, Runner and CLI.
+
+## Sequence model
+
+Revision `rc1-revised.6` supersedes the traversal and arity rules in [revised.5](https://github.com/eddmann/santa-lang/tree/b942f22e15cb5a20b46a6d406bae3b1d4bc95a8c). The design record above describes the current contract.
+
+* **Two operations (§§7–8).** Construct a producer with `unfold(seed, step)` and request one element with `uncons(xs)`. Keep the callable capacity rules in P3. The fixed maximum for unfold is now two, including holes. No bounds propagate through transformations.
+* **Demand (§§8–9).** A terminating producer may be consumed by any applicable operation. A consuming operation may diverge. This allows a finite result from nested flat_map to flow directly into dict, combinations or min. No preflight calls or callback replay are necessary. See `demand.grid`, `demand.nested` and `demand.suffix`.
+* **Effects (§9.6–7).** Zip stops at the first End, preserving earlier pulls in that row. Skip and by can consume the discarded tail while finding End. Test `streams.ziporder`, `runtime.dropped` and `traversal.stride`.
+* **Library (§9).** Remove `bound` and `Unbounded`. Express lazy truncation with `limit` and tag validation with `iterable?`. Neither needs a new service. See `demand.limit_entries`, `demand.no_overpull` and `demand.tags`.
 
 ## Implementation review
 

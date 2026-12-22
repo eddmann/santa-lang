@@ -9,7 +9,17 @@ let lazy? = |xs| match xs {
   LazySequence(_) { true }
   _ { false }
 }
-let seq = |xs| unfold(xs, uncons, bound(xs))
+let iterable? = |xs| match xs {
+  List(_) { true }
+  String(_) { true }
+  Set(_) { true }
+  Dictionary(_) { true }
+  _ { lazy?(xs) }
+}
+let seq = |xs| {
+  require(iterable?(xs), "Type")
+  unfold(xs, uncons)
+}
 let push = |x, xs| match [xs, x] {
   [List(items), v] { items + [v] }
   [Set(items), v] { items + {v} }
@@ -26,7 +36,6 @@ let into = |target, xs| {
     Dictionary(_) { nil }
     _ { require(false, "Type") }
   }
-  require(bound(xs) != nil, "Unbounded")
   let loop = |out, rest| {
     if let [x, tail] = uncons(rest) {
       loop(push(x, out), tail)
@@ -40,7 +49,7 @@ let dict = into(#{})
 let assoc = |k, x, xs| match [xs, k] {
   [Dictionary(d), key] { d + #{key: x} }
   [List(items), Integer(index)] {
-    let n = bound(items)
+    let n = size(items)
     let i = if index < 0 { n + index } else { index }
     require(i >= 0, "Domain")
     if i >= n { items + ([nil] * (i - n)) + [x] }
@@ -51,7 +60,7 @@ let assoc = |k, x, xs| match [xs, k] {
 let update = |k, f, xs| {
   match f { Function(_) { nil } _ { require(false, "Type") } }
   match [xs, k] {
-    [List(items), Integer(i)] { require(i >= -bound(items), "Domain") }
+    [List(items), Integer(i)] { require(i >= -size(items), "Domain") }
     [Dictionary(_), _] { nil }
     _ { require(false, "Type") }
   }
@@ -74,7 +83,7 @@ let transform = |f, xs| {
     }
     nil
   }
-  let stream = unfold(xs, next, bound(xs))
+  let stream = unfold(xs, next)
   if lazy?(xs) { return stream }
   if keyed { return dict(stream) }
   if let Set(_) = xs { return set(stream) }
@@ -98,13 +107,12 @@ let keys = |d| {
 }
 let values = |xs| {
   if let Dictionary(_) = xs { return map(get(1), list(xs)) }
-  bound(xs)
+  require(iterable?(xs), "Type")
   xs
 }
 
 let flat_map = |f, xs| {
   match f { Function(_) { nil } _ { require(false, "Type") } }
-  let lazy = lazy?(xs)
   let next = |[outer, inner]| {
     if let [x, tail] = uncons(inner) { return [x, [outer, tail]] }
     if let [v, rest] = uncons(outer) {
@@ -114,19 +122,8 @@ let flat_map = |f, xs| {
     }
     nil
   }
-  if lazy {
-    let cap = if bound(xs) == 0 { 0 }
-    return unfold([xs, []], next, cap)
-  }
-  let loop = |remaining, out| {
-    if let [x, tail] = uncons(remaining) {
-      let group = f(x)
-      match group { List(_) { nil } _ { require(lazy?(group), "Type") } }
-      return loop(tail, into(out, group))
-    }
-    out
-  }
-  loop(values(xs), [])
+  let stream = unfold([values(xs), []], next)
+  if lazy?(xs) { stream } else { list(stream) }
 }
 
 // 3. Reductions. A break from a producer or a callback reaches the same boundary.
@@ -157,8 +154,6 @@ let scan = |seed, f, xs| {
   if !lazy?(xs) {
     return fold([seed], |history, x| push(f(history[-1], x), history), xs)
   }
-  let n = bound(xs)
-  let cap = if n != nil { n+1 }
   let next = |[start, acc, rest]| {
     if start { return [acc, [false, acc, rest]] }
     if let [x, tail] = uncons(rest) {
@@ -167,7 +162,7 @@ let scan = |seed, f, xs| {
     }
     nil
   }
-  unfold([true, seed, xs], next, cap)
+  unfold([true, seed, xs], next)
 }
 let find_map = |f, xs| {
   match f { Function(_) { nil } _ { require(false, "Type") } }
@@ -196,7 +191,6 @@ let all? = |f, xs| {
 }
 let count = |f, xs| {
   match f { Function(_) { nil } _ { require(false, "Type") } }
-  require(bound(xs) != nil, "Unbounded")
   let loop = |n, rest| {
     if let [x, tail] = uncons(rest) {
       let add = if f(x) { 1 } else { 0 }
@@ -206,19 +200,25 @@ let count = |f, xs| {
   }
   loop(0, values(xs))
 }
+// Count actual values. Range endpoints are directly indexable.
 let size = |xs| match xs {
-  LazySequence(s) { count(|_| true, s) }
-  UnboundedRange(_) { require(false, "Unbounded") }
-  _ { bound(xs) }
+  BoundedRange(r) { if r[0] == nil { 0 } else { abs(r[-1]-r[0]) + 1 } }
+  _ {
+    let loop = |n, rest| {
+      if let [_, tail] = uncons(rest) { return loop(n+1, tail) }
+      n
+    }
+    loop(0, xs)
+  }
 }
 let includes? = |xs, x| match [xs, x] {
-  [Dictionary(d), k] { bound(d + #{k: nil}) == bound(d) }
-  [Set(s), v] { bound(s + {v}) == bound(s) }
+  [Dictionary(d), k] { d + #{k: d[k]} == d }
+  [Set(s), v] { s + {v} == s }
   [String(s), String(t)] { t == "" || size(split(t, s)) > 1 }
   [String(_), _] { require(false, "Type") }
   [UnboundedRange(r), Integer(i)] { i >= r[0] }
   [UnboundedRange(_), _] { false }
-  [BoundedRange(r), Integer(i)] if bound(r) > 0 {
+  [BoundedRange(r), Integer(i)] if r[0] != nil {
     let a = r[0]
     let b = r[-1]
     if a <= b { a <= i && i <= b } else { b <= i && i <= a }
@@ -231,7 +231,6 @@ let excludes? = |xs, x| !includes?(xs, x)
 // 4. Numeric reductions. Buffer only when necessary in an optimizing engine.
 let sum = |xs| {
   if let String(_) = xs { require(false, "Type") }
-  require(bound(xs) != nil, "Unbounded")
   let mut decimal = false
   let check = |x| match x {
     Decimal(v) { decimal = true; v }
@@ -246,7 +245,6 @@ let sum = |xs| {
 let min = |x, ..more| {
   let xs = if more { [x, ..more] } else { x }
   if let String(_) = xs { require(false, "Type") }
-  require(bound(xs) != nil, "Unbounded")
   let value = match xs { Dictionary(_) { get(1) } _ { id } }
   let loop = |best, remaining| {
     if let [item, tail] = uncons(remaining) {
@@ -261,7 +259,6 @@ let min = |x, ..more| {
 let max = |x, ..more| {
   let xs = if more { [x, ..more] } else { x }
   if let String(_) = xs { require(false, "Type") }
-  require(bound(xs) != nil, "Unbounded")
   let value = match xs { Dictionary(_) { get(1) } _ { id } }
   let loop = |best, remaining| {
     if let [item, tail] = uncons(remaining) {
@@ -274,19 +271,28 @@ let max = |x, ..more| {
   if let [item, tail] = uncons(xs) { loop(value(item), tail) }
 }
 
-// 5. Take materializes a prefix. Skip and stride preserve lazy demand.
+// 5. Limit is lazy. Take materializes a prefix and preserves String shape.
+let limit = |n, xs| {
+  match n { Integer(_) { nil } _ { require(false, "Type") } }
+  require(iterable?(xs), "Type")
+  require(n >= 0, "Domain")
+  unfold([n, xs], |[left, rest]| {
+    if left == 0 { return nil }
+    if let [x, tail] = uncons(rest) { [x, [left-1, tail]] }
+  })
+}
 let take = |n, xs| {
   match n { Integer(_) { nil } _ { require(false, "Type") } }
   if let Dictionary(_) = xs { require(false, "Type") }
-  bound(xs)
+  require(iterable?(xs), "Type")
   require(n >= 0, "Domain")
   if let String(_) = xs { return xs[0..n] }
-  list(unfold(xs, uncons, n))
+  list(limit(n, xs))
 }
 let skip = |n, xs| {
   match n { Integer(_) { nil } _ { require(false, "Type") } }
   if let Dictionary(_) = xs { require(false, "Type") }
-  bound(xs)
+  require(iterable?(xs), "Type")
   require(n >= 0, "Domain")
   match xs {
     String(s) { return s[n..] }
@@ -301,15 +307,13 @@ let skip = |n, xs| {
     Set(items) { return drop(n, items) }
     BoundedRange(r) { return drop(n, r) }
   }
-  let b = bound(xs)
-  let cap = if b != nil { max(0, b-n) }
   let next = |[left, rest]| {
     if let [x, tail] = uncons(rest) {
       if left > 0 { return next([left-1, tail]) }
       return [x, [0, tail]]
     }
   }
-  unfold([n, xs], next, cap)
+  unfold([n, xs], next)
 }
 let first = take(1) >> get(0)
 let second = take(2) >> get(1)
@@ -329,16 +333,15 @@ let join = |sep, xs| {
 let by = |n, xs| {
   match n { Integer(_) { nil } _ { require(false, "Type") } }
   if let Dictionary(_) = xs { require(false, "Type") }
-  let b = bound(xs)
+  require(iterable?(xs), "Type")
   require(n > 0, "Domain")
-  let cap = if b != nil { (b+n-1)/n }
   let next = |[gap, remaining]| {
     if let [x, tail] = uncons(remaining) {
       if gap > 0 { return next([gap-1, tail]) }
       return [x, [n-1, tail]]
     }
   }
-  let stream = unfold([0, xs], next, cap)
+  let stream = unfold([0, xs], next)
   if lazy?(xs) { return stream }
   if let String(_) = xs { return into("", stream) }
   list(stream)
@@ -348,11 +351,11 @@ let by = |n, xs| {
 let chunk = |n, xs| {
   match n { Integer(_) { nil } _ { require(false, "Type") } }
   if let Dictionary(_) = xs { require(false, "Type") }
-  let b = bound(xs)
+  require(iterable?(xs), "Type")
   if let Set(_) = xs { require(false, "Type") }
   require(n > 0, "Domain")
   if !lazy?(xs) {
-    let length = b
+    let length = size(xs)
     let loop = |i, out| {
       if i == length { return out }
       if length-i <= n { return out + [xs[i..]] }
@@ -360,7 +363,6 @@ let chunk = |n, xs| {
     }
     return loop(0, [])
   }
-  let cap = if b != nil { (b+n-1)/n }
   let next = |[rest, done]| {
     if done { return nil }
     let fill = |left, remaining, out| {
@@ -373,15 +375,17 @@ let chunk = |n, xs| {
     }
     fill(n, rest, [])
   }
-  unfold([xs, false], next, cap)
+  unfold([xs, false], next)
 }
 let sort = |f, xs| {
   match f { Function(_) { nil } _ { require(false, "Type") } }
   if let Dictionary(_) = xs { require(false, "Type") }
   let mergeRuns = |f, a, b| {
+    let na = size(a)
+    let nb = size(b)
     let step = |i, j, out| {
-      if i == bound(a) { return out + b[j..] }
-      if j == bound(b) { return out + a[i..] }
+      if i == na { return out + b[j..] }
+      if j == nb { return out + a[i..] }
       let right = match f(b[j], a[i]) {
         Boolean(v) { v }
         Integer(n) { n < 0 }
@@ -393,9 +397,9 @@ let sort = |f, xs| {
   }
   let pass = |runs| {
     if !runs { return [] }
-    if bound(runs) == 1 { return runs[0] }
+    if size(runs) == 1 { return runs[0] }
     let combine = |pair| {
-      if bound(pair) == 1 { pair[0] } else { mergeRuns(f, pair[0], pair[1]) }
+      if size(pair) == 1 { pair[0] } else { mergeRuns(f, pair[0], pair[1]) }
     }
     pass(map(combine, chunk(2, runs)))
   }
@@ -404,14 +408,14 @@ let sort = |f, xs| {
 let reverse = |xs| {
   if let Dictionary(_) = xs { require(false, "Type") }
   let items = list(xs)
-  let result = 0..bound(items) |> map(|i| items[-1-i]) |> list
+  let result = 0..size(items) |> map(|i| items[-1-i]) |> list
   if let String(_) = xs { join("", result) } else { result }
 }
 let rotate = |n, xs| {
   match n { Integer(_) { nil } _ { require(false, "Type") } }
   if let Dictionary(_) = xs { require(false, "Type") }
   let items = list(xs)
-  let length = bound(items)
+  let length = size(items)
   if length == 0 { return [] }
   let i = length - (n % length)
   items[i..] + items[0..i]
@@ -422,7 +426,7 @@ let union = |x, ..more| {
   }
   each(|group| {
     if let Dictionary(_) = group { require(false, "Type") }
-    bound(group)
+    require(iterable?(group), "Type")
   }, groups)
   fold({}, into, groups)
 }
@@ -432,28 +436,32 @@ let intersection = |x, ..more| {
   }
   each(|group| {
     if let Dictionary(_) = group { require(false, "Type") }
-    bound(group)
+    require(iterable?(group), "Type")
   }, groups)
   if !groups { return {} }
   reduce(|a, b| filter(|v| includes?(b, v), a), map(set, groups))
 }
 
-// 7. Generators. Check the shortest known cap before starting another row.
+// 7. Generators. Stop at the first End, reading columns left to right.
 let zip = |xs, ..more| {
   let sources = [xs, ..more]
-  each(|source| if let Dictionary(_) = source { require(false, "Type") }, sources)
-  let cap = filter_map(bound, sources) |> min
+  each(|source| {
+    if let Dictionary(_) = source { require(false, "Type") }
+    require(iterable?(source), "Type")
+  }, sources)
   let next = |tails| {
-    let row = |i, items, after| {
-      if i == size(tails) { return [items, after] }
-      if let [x, tail] = uncons(tails[i]) {
-        return row(i+1, push(x, items), push(tail, after))
+    let row = |columns, items, after| {
+      if let [column, rest] = uncons(columns) {
+        if let [x, tail] = uncons(column) {
+          return row(rest, push(x, items), push(tail, after))
+        }
+        return nil
       }
-      nil
+      [items, after]
     }
-    row(0, [], [])
+    row(tails, [], [])
   }
-  let stream = unfold(sources, next, cap)
+  let stream = unfold(sources, next)
   if any?(lazy?, sources) { stream } else { list(stream) }
 }
 let iterate = |f, seed| {
@@ -467,31 +475,27 @@ let repeat = iterate(id)
 let cycle = |xs| {
   if let Dictionary(_) = xs { require(false, "Type") }
   let items = list(xs)
-  let n = size(items)
-  let cap = if n == 0 { 0 }
-  unfold(0, |i| [items[i], (i+1) % n], cap)
+  unfold(items, |rest| uncons(if rest { rest } else { items }))
 }
 let combinations = |n, xs| {
   match n { Integer(_) { nil } _ { require(false, "Type") } }
   if let Dictionary(_) = xs { require(false, "Type") }
-  bound(xs)
+  require(iterable?(xs), "Type")
   require(n >= 0, "Domain")
   let items = list(xs)
   let m = size(items)
-  let k = min(n, m-n)
-  let cap = if n > m { 0 } else {
-    fold(1, |value, i| value * (m-i) / (i+1), 0..k)
-  }
   let advance = |indices, j| {
-    if j < 0 { return [] }
+    if j < 0 { return nil }
     if indices[j] == m-n+j { return advance(indices, j-1) }
     let start = indices[j]+1
     indices[0..j] + list(start..start+(n-j))
   }
   unfold(nil, |lastIndices| {
+    if n > m { return nil }
     let indices = if lastIndices == nil { list(0..n) } else { advance(lastIndices, n-1) }
-    return [map(|i| items[i], indices), indices]
-  }, cap)
+    if indices == nil { return nil }
+    [map(|i| items[i], indices), indices]
+  })
 }
 let abs = |x| {
   match x {
@@ -504,8 +508,9 @@ let abs = |x| {
 let range = |a, b, step| {
   match [a, b, step] { [Integer(_), Integer(_), Integer(_)] { nil } _ { require(false, "Type") } }
   require(step != 0 && (b-a)*step >= 0, "Domain")
-  let length = abs(b-a) / abs(step) + 1
-  unfold(a, |x| [x, x+step], length)
+  unfold(a, |x| {
+    if (step > 0 && x <= b) || (step < 0 && x >= b) { [x, x+step] }
+  })
 }
 
 // 8. Numbers and bits
@@ -522,7 +527,7 @@ let vec_add = |a, b| {
   require(vector(a) && vector(b), "Type")
   let xs = if lazy?(a) { list(a) } else { a }
   let ys = if lazy?(b) { list(b) } else { b }
-  require(bound(xs) == bound(ys), "Domain")
+  require(size(xs) == size(ys), "Domain")
   let numeric = |v| match v { Integer(_) { true } Decimal(_) { true } _ { false } }
   map(|[x, y]| { require(numeric(x) && numeric(y), "Type"); x+y }, zip(xs, ys))
 }

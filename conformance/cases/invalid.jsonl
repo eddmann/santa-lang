@@ -72,8 +72,9 @@
 {"id": "invalid.require", "source": "require(false, \"Domain\")", "expect": {"error": "Domain"}}
 {"id": "invalid.breakable", "source": "breakable(42)", "expect": {"error": "Type"}}
 {"id": "invalid.uncons", "source": "uncons(nil)", "expect": {"error": "Type"}}
-{"id": "invalid.bound", "source": "bound(true)", "expect": {"error": "Type"}}
+{"id": "invalid.iterable?", "source": "iterable?(1,2)", "expect": {"error": "Arity"}}
 {"id": "invalid.seq", "source": "seq(42)", "expect": {"error": "Type"}}
 {"id": "invalid.lazy?", "source": "lazy?(1,2)", "expect": {"error": "Arity"}}
 {"id": "invalid.into", "source": "into(42, [])", "expect": {"error": "Type"}}
 {"id": "invalid.transform", "source": "transform(id, [1])", "expect": {"error": "Pattern"}}
+{"id": "invalid.limit", "source": "limit(-1, [])", "expect": {"error": "Domain"}}

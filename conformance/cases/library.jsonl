@@ -70,10 +70,11 @@
 {"id": "library.by", "source": "list(by(2,10..1))", "expect": {"value": "[10, 8, 6, 4, 2]"}}
 {"id": "library.unfold", "source": "take(6,unfold([0,1], |[a,b]| [a,[b,a+b]]))", "expect": {"value": "[0, 1, 1, 2, 3, 5]"}}
 {"id": "library.uncons", "source": "uncons([nil, 1])", "expect": {"value": "[nil, [1]]"}}
-{"id": "library.bound", "source": "bound(filter(_ > 2, 1..=5))", "expect": {"value": "5"}}
+{"id": "library.iterable?", "source": "iterable?(#{})", "expect": {"value": "true"}}
 {"id": "library.breakable", "source": "breakable(|| { break 99 })", "expect": {"value": "99"}}
 {"id": "library.require", "source": "require(true, \"Domain\")", "expect": {"value": "nil"}}
 {"id": "library.into", "source": "into([0], 1..=3)", "expect": {"value": "[0, 1, 2, 3]"}}
 {"id": "library.lazy?", "source": "lazy?(map(id, 3..))", "expect": {"value": "true"}}
 {"id": "library.transform", "source": "transform(|x| if x > 1 { [nil] }, [1,2])", "expect": {"value": "[nil]"}}
 {"id": "library.seq", "source": "seq([3,4,5]) |> map(_ * 2) |> take(2)", "expect": {"value": "[6, 8]"}}
+{"id": "library.limit", "source": "list(limit(3, 1..))", "expect": {"value": "[1, 2, 3]"}}

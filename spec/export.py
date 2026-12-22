@@ -99,7 +99,7 @@ def render(markdown):
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        "<title>santa-lang 2.0 · Release candidate 1 · rc1-revised.5</title>"
+        "<title>santa-lang 2.0 · Release candidate 1 · rc1-revised.6</title>"
         f"<style>{CSS}</style><body>{body}</body></html>"
     )
 
@@ -128,7 +128,7 @@ def export():
             print_background=True,
             display_header_footer=True,
             header_template="<span></span>",
-            footer_template='<div style="font:9px sans-serif;margin:auto;color:#31544c">santa-lang 2.0 &nbsp;·&nbsp; Release candidate 1 · rc1-revised.5 &nbsp; / &nbsp; <span class="pageNumber"></span></div>',
+            footer_template='<div style="font:9px sans-serif;margin:auto;color:#31544c">santa-lang 2.0 &nbsp;·&nbsp; Release candidate 1 · rc1-revised.6 &nbsp; / &nbsp; <span class="pageNumber"></span></div>',
         )
         browser.close()
     paths = [ROOT / "Makefile", ROOT / "docs/lang.txt"]
@@ -145,7 +145,7 @@ def export():
     with ZipFile(OUT / "santa-lang-2.0-rc1.zip", "w", ZIP_DEFLATED) as archive:
         archive.writestr(
             "README.md",
-            """# santa-lang 2.0 · RC1 · rc1-revised.5
+            """# santa-lang 2.0 · RC1 · rc1-revised.6
 
 Start with the [implementer guide](spec/README.md). The [standalone specification](docs/lang.txt) is authoritative. The HTML and PDF editions add an index, executable examples and the full Santa library listing.
 

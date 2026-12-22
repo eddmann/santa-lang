@@ -433,7 +433,7 @@ test: { input: 5; part_two: 5 }""",
             ("scalar", '"🐧"; 1 / 0', "ZeroDivision", [1, 8]),
             ("nested", "let f = |x| 10 / x\n1 + f(0)", "ZeroDivision", [1, 16]),
             ("numeric", "bit_shift_left(1,1024) + 1.0", "Numeric", [1, 24]),
-            ("library", "count(|x| 1/0,1..)", "Unbounded", [1, 1]),
+            ("library", "count(|x| 1/0,1..)", "ZeroDivision", [1, 12]),
             ("literal", "9" * 320 + ".0", "Numeric", None),
         ]:
             opts = {"location": location} if location else {}

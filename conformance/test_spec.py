@@ -19,9 +19,10 @@ class Specification(unittest.TestCase):
             {k for k, v in table.items() if v["implementation"] == "service"},
             catalog.SERVICES,
         )
-        self.assertEqual(len(table) - len(catalog.SERVICES), 65)
-        self.assertEqual(len(catalog.SERVICES), 14)
-        self.assertEqual(table["unfold"]["rest"]["maximum"], 1)
+        self.assertEqual(len(table) - len(catalog.SERVICES), 67)
+        self.assertEqual(len(catalog.SERVICES), 13)
+        self.assertNotIn("rest", table["unfold"])
+        self.assertEqual(table["limit"]["parameters"][1]["accept"], ["Iterable"])
         self.assertEqual(table["zip"]["rest"]["accept"], ["Sequence"])
         self.assertEqual(table["unfold"]["parameters"][1]["accept"], ["Function"])
         self.assertEqual(table["by"]["parameters"][0]["accept"], ["Integer"])
@@ -31,24 +32,25 @@ class Specification(unittest.TestCase):
     def test_sequence_matrix(self):
         counts = Counter(c["id"].split(".")[0] for c in self.rows)
         self.assertEqual(counts["positions"], 840)
-        self.assertEqual(counts["ceilings"], 608)
+        self.assertEqual(counts["lengths"], 608)
         examples = {
             c["id"]: c["expect"]["value"]
             for c in self.rows
-            if c["id"].startswith(("positions.", "ceilings."))
+            if c["id"].startswith(("positions.", "lengths."))
         }
         self.assertEqual(
             examples["positions.stream_bind_2_1_2"], "[nil, [], nil, false]"
         )
         self.assertEqual(examples["positions.stream_match_2_1_2"], "false")
-        self.assertEqual(examples["ceilings.chunk_7_3_2"], "[3, 2, 2]")
+        self.assertEqual(examples["lengths.chunk_7_3_2"], "[2, 2]")
 
     def test_standard_environment(self):
         names = set(catalog.build(self.text))
         self.assertTrue(
             {
                 "seq",
-                "bound",
+                "limit",
+                "iterable?",
                 "uncons",
                 "into",
                 "transform",
@@ -58,7 +60,7 @@ class Specification(unittest.TestCase):
             }
             <= names
         )
-        self.assertTrue({"fold_s", "update_d"}.isdisjoint(names))
+        self.assertTrue({"fold_s", "update_d", "bound"}.isdisjoint(names))
         section = self.text.split("### 8.3 ")[1].split("## 9.")[0]
         for name in catalog.SERVICES:
             self.assertIn(f"`{name}`", section)
@@ -83,4 +85,4 @@ class Specification(unittest.TestCase):
 
     def test_catalog_derives_signatures(self):
         with self.assertRaisesRegex(ValueError, "stale library"):
-            catalog.check(self.text.replace("unfold(seed, f,", "unfold(f, seed,"))
+            catalog.check(self.text.replace("unfold(seed, f)", "unfold(f, seed)"))

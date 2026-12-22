@@ -41,7 +41,6 @@ ERRORS = {
     "Domain",
     "Empty",
     "Hash",
-    "Unbounded",
     "Regex",
     "Control",
     "Resource",
@@ -321,7 +320,8 @@ def group(case):
         "range",
         "streams",
         "sequence",
-        "ceilings",
+        "lengths",
+        "demand",
         "traversal",
         "order",
         "unicode",
@@ -337,7 +337,7 @@ def validate():
     rows = [
         *cases(),
         *sequences.positions(),
-        *sequences.ceilings(),
+        *sequences.lengths(),
         *unicode_cases(),
         *runner_cases.cases(),
         *cli_cases.cases(),
@@ -366,7 +366,7 @@ def validate():
         "unresolved or duplicate grammar production",
     )
     names = re.findall(r"^#### `([a-z0-9_?]+)\(", spec, re.MULTILINE)
-    require(len(names) == len(set(names)) == 79, "library inventory changed")
+    require(len(names) == len(set(names)) == 80, "library inventory changed")
     require(set(names) == set(catalog.check(spec)), "library headings disagree")
     for prefix in ("invalid.", "library."):
         require(
@@ -634,7 +634,7 @@ def main():
         )
         print(dict(Counter(c.get("profile", "core") for c in rows)))
         print(
-            f"{len(rows)} fixtures, 79 functions (65 Santa + 14 services), 11 operators, 43 original decisions, 76 disputed cases, 9 audit decisions"
+            f"{len(rows)} fixtures, 80 functions (67 Santa + 13 services), 11 operators, 43 original decisions, 76 disputed cases, 9 audit decisions"
         )
         return 0
     if opts.command[:1] == ["--"]:
@@ -679,7 +679,7 @@ def main():
             json.dumps(
                 {
                     "edition": "2.0",
-                    "revision": "rc1-revised.5",
+                    "revision": "rc1-revised.6",
                     "implementation_revision": opts.implementation_revision,
                     "limits": opts.limits,
                     "library_mode": opts.library_mode,
@@ -699,7 +699,7 @@ def main():
                         else 0,
                     },
                     "filtered": bool(opts.group or opts.decision or opts.match != "."),
-                    "suite": "rc1-revised.5",
+                    "suite": "rc1-revised.6",
                     "group": opts.group,
                     "mock_aoc": opts.mock_aoc,
                     "command": opts.command,

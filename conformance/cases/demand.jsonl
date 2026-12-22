@@ -1,0 +1,49 @@
+{"id": "demand.collect", "source": "let xs = flat_map(|x| [x,x], 1..=3); list(xs)", "expect": {"value": "[1, 1, 2, 2, 3, 3]"}}
+{"id": "demand.suffix", "source": "let xs = flat_map(|x| [x,x], 1..=3); let [a,..mid,z]=xs; [a,mid,z]", "expect": {"value": "[1, [1, 2, 2, 3], 3]"}}
+{"id": "demand.negative", "source": "let xs = flat_map(|x| [x,x], 1..=3); xs[-3]", "expect": {"value": "2"}}
+{"id": "demand.spread", "source": "let xs = flat_map(|x| [x,x], 1..=3); [0,..xs]", "expect": {"value": "[0, 1, 1, 2, 2, 3, 3]"}}
+{"id": "demand.scan", "source": "let xs = flat_map(|x| [x,x], 1..=3); scan(0,+,xs) |> list", "expect": {"value": "[0, 1, 2, 4, 6, 9, 12]"}}
+{"id": "demand.chunk", "source": "let xs = flat_map(|x| [x,x], 1..=3); chunk(4,xs) |> list", "expect": {"value": "[[1, 1, 2, 2], [3, 3]]"}}
+{"id": "demand.skip_by", "source": "let xs = flat_map(|x| [x,x], 1..=3); xs |> skip(1) |> by(2) |> list", "expect": {"value": "[1, 2, 3]"}}
+{"id": "demand.nested", "source": "let xs = flat_map(|x| [x,x], 1..=3); xs |> flat_map(|n| 0..n) |> sum", "expect": {"value": "8"}}
+{"id": "demand.map_filter", "source": "let xs = flat_map(|x| [x,x], 1..=3); xs |> seq |> map(_ * 2) |> filter(_ > 2) |> sum", "expect": {"value": "20"}}
+{"id": "demand.tail", "source": "let xs = flat_map(|x| [x,x], 1..=3); let [a,..rest]=xs; list(rest)", "expect": {"value": "[1, 2, 2, 3, 3]"}}
+{"id": "demand.per_traversal", "source": "let xs = flat_map(|x| [x,x], 1..=3); let mut n=0; let ys = xs |> map(|v| {n=n+1; v}); [n,first(ys),n,sum(ys),n]", "expect": {"value": "[0, 1, 1, 12, 7]"}}
+{"id": "demand.take", "source": "let xs = flat_map(|x| repeat(x),3..4); take(3,xs)", "expect": {"value": "[3, 3, 3]"}}
+{"id": "demand.zip_left", "source": "let xs = flat_map(|x| repeat(x),3..4); list(zip(xs,flat_map(|x| [x],0..2)))", "expect": {"value": "[[3, 0], [3, 1]]"}}
+{"id": "demand.zip_right", "source": "let xs = flat_map(|x| repeat(x),3..4); list(zip(flat_map(|x| [x],0..2),xs))", "expect": {"value": "[[0, 3], [1, 3]]"}}
+{"id": "demand.zip_limit", "source": "let mut n=0; let xs=map(|x| {n=n+1; x},1..); [take(2,zip(xs,[5,6])),n]", "expect": {"value": "[[[1, 5], [2, 6]], 2]"}}
+{"id": "demand.effect_order", "source": "let mut seen=[]; let ys = 1..=3 |> flat_map(|n| {seen=seen+[n]; [n,n]}); [seen,take(3,ys),seen]", "expect": {"value": "[[], [1, 1, 2], [1, 2]]"}}
+{"id": "demand.nil_elements", "source": "list(flat_map(|x| [nil,x], 0..2))", "expect": {"value": "[nil, 0, nil, 1]"}}
+{"id": "demand.failure2", "source": "list(flat_map(|x| 1/0, 1..))", "expect": {"error": "ZeroDivision"}}
+{"id": "demand.failure3", "source": "list(flat_map(|x| unfold(x,|_| 1/0), 1..2))", "expect": {"error": "ZeroDivision"}}
+{"id": "demand.eager", "source": "flat_map(|x| [x], [1,2])", "expect": {"value": "[1, 2]"}}
+{"id": "demand.dictionary", "source": "flat_map(|x| [x], #{\"a\":1,\"b\":2})", "expect": {"value": "[1, 2]"}}
+{"id": "demand.limit_positive", "source": "list(limit(3, 10..))", "expect": {"value": "[10, 11, 12]"}}
+{"id": "demand.limit_early", "source": "size(limit(20,seq([nil,2])))", "expect": {"value": "2"}}
+{"id": "demand.limit_lazy", "source": "let mut n=0; let s=limit(5,map(|x|{n=n+1;x},1..)); [n,first(s),n,list(s),n]", "expect": {"value": "[0, 1, 1, [1, 2, 3, 4, 5], 6]"}}
+{"id": "demand.limit_example", "source": "1.. |> limit(100) |> map(_ * 2) |> filter(_ > 50) |> sum", "expect": {"value": "9450"}}
+{"id": "demand.rest_end", "source": "let mut n=0; let s=unfold(1,|x|{n=n+1; if x==1 { [x,2] }}); match s { [a,b] {0} [..t] { [list(t),n] } }", "expect": {"value": "[[1], 2]"}}
+{"id": "demand.size_lazy", "source": "let mut n=0; let xs=map(|v| {n=n+1;v},1..4); [size(xs),n]", "expect": {"value": "[3, 3]"}}
+{"id": "demand.unicode", "source": "[size(\"é\"),size(\"👩‍🚀\"),size(\"a\\r\\nb\")]", "expect": {"value": "[1, 1, 3]"}}
+{"id": "demand.unfold_arity", "source": "unfold(0,id,2)", "expect": {"error": "Arity"}}
+{"id": "demand.bound_removed", "source": "bound([])", "expect": {"error": "Name"}}
+{"id": "demand.prefix_open", "source": "let [a,b,..xs]=1..; [a,b,take(2,xs)]", "expect": {"value": "[1, 2, [3, 4]]"}}
+{"id": "demand.grid", "source": "let rows = zip(0..,lines(\"12\\n34\")); let cells = rows |> flat_map |[y, row]| {zip(0.., row) |> map(|[x, val]| [[y, x], val])}; size(dict(cells))", "expect": {"value": "4"}}
+{"id": "demand.limit_entries", "source": "list(limit(1,#{\"a\":nil,\"b\":2}))", "expect": {"value": "[[\"a\", nil]]"}}
+{"id": "demand.limit_units", "source": "list(limit(1,\"👩‍🚀a\"))", "expect": {"value": "[\"👩‍🚀\"]"}}
+{"id": "demand.limit_set", "source": "list(limit(2,{2,1,2}))", "expect": {"value": "[2, 1]"}}
+{"id": "demand.limit_tail", "source": "let [x,..t]=limit(2,1..); [x,list(t),list(t)]", "expect": {"value": "[1, [2], [2]]"}}
+{"id": "demand.tags", "source": "map(iterable?,[nil,false,1,2.0,id,\"\",[],{},#{},0..0,1..,seq([])])", "expect": {"value": "[false, false, false, false, false, true, true, true, true, true, true, true]"}}
+{"id": "demand.shadow", "source": "let uncons=nil; let unfold=nil; let size=|_| 7; [list(limit(2,repeat(1))),size([])]", "expect": {"value": "[[1, 1], 7]"}}
+{"id": "demand.no_overpull", "source": "list(limit(2,unfold(0,|i| if i<2 { [i,i+1] } else { 1/0 })))", "expect": {"value": "[0, 1]"}}
+{"id": "demand.suffix_early", "source": "match unfold(0,|i| if i==0 { [1,1] } else { 1/0 }) { [2,.._,z] { z } _ { 42 } }", "expect": {"value": "42"}}
+{"id": "demand.limit_inner", "source": "let mut n=0; let xs=unfold(0,|i| {n=n+1; [i,i+1]}); [list(limit(2,filter(_ > 1,xs))),n]", "expect": {"value": "[[2, 3], 4]"}}
+{"id": "demand.lazy_flat", "source": "seq([3]) |> flat_map(repeat) |> take(3)", "expect": {"value": "[3, 3, 3]"}}
+{"id": "demand.removed_code", "source": "require(true,\"Unbounded\")", "expect": {"error": "Domain"}}
+{"id": "demand.limit_input", "source": "limit(0,nil)", "expect": {"error": "Type"}}
+{"id": "demand.limit_n", "source": "limit(1.0,[])", "expect": {"error": "Type"}}
+{"id": "demand.hole", "source": "unfold(_, id, _)", "expect": {"error": "Arity"}}
+{"id": "demand.open_spread", "source": "[..map(|x| 1/0,1..)]", "expect": {"error": "ZeroDivision"}}
+{"id": "demand.negative_error", "source": "get(-1,map(|x| 1/0,1..))", "expect": {"error": "ZeroDivision"}}
+{"id": "demand.bad_inner", "source": "list(flat_map(|_| [1], map(|_| 1/0,1..)))", "expect": {"error": "ZeroDivision"}}
