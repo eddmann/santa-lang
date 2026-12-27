@@ -1,0 +1,2 @@
+let [total, count] = 1..=50000 |> fold([0, 0], |[total, count], x| [total + x, count + 1])
+total + count

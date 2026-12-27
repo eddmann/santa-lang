@@ -1,0 +1,4 @@
+let data = list(0..16384) + list(0..16384)
+let mut total = 0
+0..2000000 |> each |i| { total = total + data[i % 32768] }
+total

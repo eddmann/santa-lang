@@ -1,0 +1,319 @@
+//! Runner snapshots isolate locations and memo tables, not identities. Both
+//! structured output formats use the same state transitions and result data.
+use super::*;
+use schema::Unit;
+use std::{
+    io::{self, Write},
+    path::PathBuf,
+    time::Instant,
+};
+const PART: [&str; 2] = ["part_one", "part_two"];
+
+pub struct Output {
+    pub base: PathBuf,
+    pub mock: bool,
+    pub format: String,
+    pub start: Instant,
+    pub doc: Json,
+}
+fn line(obj: &Json) {
+    let mut out = io::stdout().lock();
+    writeln!(out, "{obj}").and_then(|_| out.flush()).unwrap();
+}
+fn replace(path: &str, value: Json) -> Json {
+    json!({"op":"replace","path":path,"value":value})
+}
+pub fn report(err: &Json, format: &str) -> i32 {
+    if format == "text" {
+        eprintln!(
+            "{} at {}:{} — {}",
+            err["code"].as_str().unwrap(),
+            err["location"]["line"],
+            err["location"]["column"],
+            err["message"].as_str().unwrap()
+        );
+        for frame in err["stack"].as_array().unwrap() {
+            eprintln!(
+                "  {} at {}:{}",
+                frame["function"].as_str().unwrap(),
+                frame["line"],
+                frame["column"]
+            );
+        }
+    } else {
+        line(err)
+    }
+    2
+}
+impl Output {
+    fn time(&self) -> u64 {
+        self.start.elapsed().as_millis() as u64
+    }
+    fn patch(&mut self, ops: Vec<Json>) {
+        for op in &ops {
+            let p = op["path"].as_str().unwrap();
+            match p {
+                "/console/-" => self.doc["console"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(op["value"].clone()),
+                "/error" => self.doc["error"] = op["value"].clone(),
+                _ => *self.doc.pointer_mut(p).unwrap() = op["value"].clone(),
+            }
+        }
+        if self.format == "jsonl" {
+            line(&Json::Array(ops))
+        }
+    }
+    pub fn console(&mut self, msg: String) {
+        if self.format == "text" {
+            println!("{msg}");
+            io::stdout().flush().unwrap()
+        }
+        self.patch(vec![json!({"op":"add","path":"/console/-","value":{"message":msg,"timestamp_ms":self.time()}})])
+    }
+    fn status(&mut self, path: &str) {
+        self.patch(vec![replace(path, json!("running"))])
+    }
+    fn begin(&mut self, data: &Data, tests: bool, slow: bool) {
+        let mut doc = json!({"status":"pending","console":[]});
+        if tests {
+            let mut records = vec![];
+            for (i, t) in data.tests.iter().enumerate() {
+                let mut rec = json!({"status":"pending","index":i+1,"slow":t.slow});
+                if slow || !t.slow {
+                    for (p, k) in PART.iter().enumerate() {
+                        if t.parts[p].is_some() {
+                            rec[*k] = Json::Null
+                        }
+                    }
+                }
+                records.push(rec)
+            }
+            doc["type"] = json!("test");
+            doc["success"] = Json::Null;
+            doc["summary"] = json!({"total":records.len(),"passed":0,"skipped":0,"failed":0});
+            doc["tests"] = Json::Array(records)
+        } else if data.root.parts == [None, None] {
+            doc["type"] = json!("script");
+            doc["value"] = Json::Null;
+            doc["duration_ms"] = Json::Null;
+        } else {
+            doc["type"] = json!("solution");
+            for (p, k) in PART.iter().enumerate() {
+                if data.root.parts[p].is_some() {
+                    doc[*k] = json!({"status":"pending","value":null,"duration_ms":null})
+                }
+            }
+        }
+        self.doc = doc;
+        if self.format == "jsonl" {
+            line(&self.doc)
+        }
+        self.status("/status")
+    }
+    fn finish(&mut self, r: R<Vec<Json>>) -> i32 {
+        match r {
+            Ok(mut ops) => {
+                ops.push(replace("/status", json!("complete")));
+                self.patch(ops);
+                if self.format == "json" {
+                    line(&self.doc)
+                }
+                if self.doc["success"] == false {
+                    3
+                } else {
+                    0
+                }
+            }
+            Err(Flow::Error(mut err)) => {
+                if self.format != "jsonl" {
+                    return report(&err, &self.format);
+                }
+                err.as_object_mut().unwrap().remove("type");
+                self.patch(vec![
+                    replace("/status", json!("error")),
+                    json!({"op":"add","path":"/error","value":err}),
+                ]);
+                2
+            }
+            _ => unreachable!(),
+        }
+    }
+}
+impl Context {
+    pub(super) fn import(&mut self, module: &Rc<Module>, id: usize) -> R<V> {
+        let slot = self.module_cells[id];
+        if let Some(value) = self.store.cells.get(&slot) {
+            return Ok(value.clone());
+        }
+        let standard = self.standard.clone();
+        let value = self.suite(module, module.data.modules[id], &standard)?.1;
+        self.gc.write(slot);
+        self.store.cells.insert(slot, value.clone());
+        Ok(value)
+    }
+    fn suite(&mut self, module: &Rc<Module>, id: usize, env: &Env) -> R<(Env, V)> {
+        let parent = self.gc.enter(self.next);
+        let mut f = Frame::new(self, module.clone(), env.clone(), Env::default(), 0);
+        let result = f.run(id);
+        f.ctx
+            .gc
+            .exit(parent, &mut f.ctx.store, &result, Some(&f.env));
+        match result {
+            Ok(v) => Ok((f.env, v)),
+            Err(Flow::Return(_, s)) => Err(Flow::Error(f.ctx.diagnostic("Control", s))),
+            Err(Flow::Break(_, err)) => Err(Flow::Error(err)),
+            Err(e) => Err(e),
+        }
+    }
+    fn run_solution(&mut self, module: &Rc<Module>, standard: &Env) -> R<Vec<Json>> {
+        let root = &module.data.root;
+        let start = self.output.time();
+        let (mut env, v) = self.suite(module, root.setup, standard)?;
+        if root.parts == [None, None] {
+            let value = v.show();
+            if self.output.format == "text" {
+                println!("{value}")
+            }
+            return Ok(vec![
+                replace("/value", json!(value)),
+                replace("/duration_ms", json!(self.output.time() - start)),
+            ]);
+        }
+        if let Some(i) = root.input {
+            let input = self.suite(module, i, &env)?.1;
+            self.bind(&mut env, "input".into(), input, false);
+        }
+        let snapshot = self.store.clone();
+        for (p, k) in PART.iter().enumerate() {
+            let Some(id) = root.parts[p] else { continue };
+            self.store = snapshot.clone();
+            self.output.status(&format!("/{k}/status"));
+            let start = self.output.time();
+            let value = self.suite(module, id, &env)?.1.show();
+            let duration = self.output.time() - start;
+            if self.output.format == "text" {
+                println!("Part {}: {value}", p + 1)
+            }
+            self.output.patch(vec![replace(
+                &format!("/{k}"),
+                json!({"status":"complete","value":value,"duration_ms":duration}),
+            )])
+        }
+        Ok(vec![])
+    }
+    fn assertions(
+        &mut self,
+        module: &Rc<Module>,
+        standard: &Env,
+        t: &Unit,
+        i: usize,
+    ) -> R<(bool, Vec<Json>)> {
+        let root = &module.data.root;
+        let (mut program, _) = self.suite(module, root.setup, standard)?;
+        let (mut local, _) = self.suite(module, t.setup, &program)?;
+        if let Some(id) = t.input {
+            let v = self.suite(module, id, &local)?.1;
+            self.bind(&mut local, "input".into(), v.clone(), false);
+            self.bind(&mut program, "input".into(), v, false)
+        }
+        let snapshot = self.store.clone();
+        let mut all = true;
+        let mut ops = vec![];
+        for (p, k) in PART.iter().enumerate() {
+            let Some(id) = t.parts[p] else { continue };
+            self.store = snapshot.clone();
+            let expected = self.suite(module, id, &local)?.1;
+            self.store = snapshot.clone();
+            let actual = self.suite(module, root.parts[p].unwrap(), &program)?.1;
+            let passed = expected == actual;
+            all &= passed;
+            ops.push(replace(
+                &format!("/tests/{i}/{k}"),
+                json!({"expected":expected.show(),"actual":actual.show(),"passed":passed}),
+            ))
+        }
+        Ok((all, ops))
+    }
+    fn run_tests(&mut self, module: &Rc<Module>, standard: &Env, slow: bool) -> R<Vec<Json>> {
+        let snapshot = self.store.clone();
+        let mut counts = [0; 3];
+        for (i, t) in module.data.tests.iter().enumerate() {
+            let path = format!("/tests/{i}/status");
+            let (outcome, mut ops) = if t.slow && !slow {
+                (2, vec![])
+            } else {
+                self.output.status(&path);
+                self.store = snapshot.clone();
+                let (ok, changes) = self.assertions(module, standard, t, i)?;
+                ((!ok) as usize, changes)
+            };
+            let key = ["passed", "failed", "skipped"][outcome];
+            counts[outcome] += 1;
+            ops.push(replace(
+                &path,
+                json!(if outcome == 2 { "skipped" } else { "complete" }),
+            ));
+            ops.push(replace(&format!("/summary/{key}"), json!(counts[outcome])));
+            self.output.patch(ops);
+            if self.output.format == "text" {
+                println!("Test {}: {}", i + 1, ["pass", "fail", "skip"][outcome])
+            }
+        }
+        if self.output.format == "text" {
+            println!(
+                "Total {}  Passed {}  Failed {}  Skipped {}",
+                module.data.tests.len(),
+                counts[0],
+                counts[1],
+                counts[2]
+            )
+        }
+        Ok(vec![replace("/success", json!(counts[1] == 0))])
+    }
+}
+pub fn run(
+    output: Output,
+    library: Rc<Module>,
+    module: Rc<Module>,
+    tests: bool,
+    slow: bool,
+    externals: bool,
+) -> i32 {
+    let mut ctx = Context {
+        standard: Env::default(),
+        module_cells: vec![],
+        regex: Default::default(),
+        store: Store::default(),
+        gc: reclaim::Collector::new(),
+        next: 0,
+        depth: 0,
+        stack: vec![],
+        caller_site: 0,
+        registers: vec![],
+        output,
+    };
+    let standard = match ctx.suite(&library, library.data.root.setup, &services(externals)) {
+        Ok((env, _)) => env,
+        Err(Flow::Error(e)) => return report(&e, &ctx.output.format),
+        Err(_) => unreachable!(),
+    };
+    if !module.data.modules.is_empty() {
+        ctx.standard = standard.clone();
+        let imports = Rc::make_mut(&mut ctx.standard);
+        imports.remove("puts");
+        imports.remove("read");
+        // Allocate before entering any Runner suite so writes of escaping
+        // handles are traced across nested calls and snapshots.
+        ctx.module_cells = module.data.modules.iter().map(|_| ctx.fresh()).collect();
+    }
+    ctx.output.begin(&module.data, tests, slow);
+    let r = if tests {
+        ctx.run_tests(&module, &standard, slow)
+    } else {
+        ctx.run_solution(&module, &standard)
+    };
+    ctx.gc.report(&ctx.store);
+    ctx.output.finish(r)
+}

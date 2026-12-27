@@ -1,0 +1,5 @@
+let mut items = #{}
+0..50000 |> each |x| {
+  items = items + #{x: x}
+}
+items |> values |> sum

@@ -1,0 +1,13 @@
+let rows = lines >> map(ints)
+let spreads = map(|samples| max(samples) - min(samples))
+let total = map(sum) >> sum
+
+input: "10 5 4\n20 17 14"
+part_one: total(rows(input))
+part_two: rows(input) |> spreads |> sum
+
+test: {
+    input: "1 2\n-2 4"
+    part_one: 5
+    part_two: 7
+}

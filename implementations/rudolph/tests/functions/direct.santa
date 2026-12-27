@@ -1,0 +1,3 @@
+let double=|x| x*2
+let compute=|x| double(x)+1
+list(1..=100000) |> map(compute) |> sum

@@ -1,0 +1,3 @@
+let stride=3
+let walk=|n,total| if n==0 {total} else {walk(n-1,total+stride)}
+walk(200000,0)

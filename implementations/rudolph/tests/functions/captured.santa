@@ -1,0 +1,3 @@
+let scale=|k| |x| x*k
+let twice=scale(2)
+1..=200000 |> map(twice) |> sum

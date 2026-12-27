@@ -1,0 +1,4 @@
+let fib = |n| if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+let scale = |n| fib(n) * 2
+
+scale(22)

@@ -1,0 +1,6 @@
+let points = [[3, 7], [8, 2]] * 50000
+let distance = |[x, y]| {
+  let delta = x - y
+  if delta < 0 { -delta } else { delta }
+}
+points |> map(distance) |> sum
