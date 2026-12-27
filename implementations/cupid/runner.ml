@@ -1,0 +1,152 @@
+open Syntax
+open Value
+
+type sections = {
+  ordinary:expr list;
+  input:expr option;
+  parts:(string * expr) list
+}
+type fixture = {slow:bool; local:sections}
+type program = {global:sections; tests:fixture list}
+
+let parts=["part_one";"part_two"]
+let section_error e msg=raise (Static("Section",e.start,msg))
+let rec no_sections e =
+  let check=no_sections in
+  let pair a b=check a;check b in
+  match e.node with
+  | Section _ -> section_error e "Section not allowed here"
+  | Lit _ | Name _ | Slot _ | Hole -> ()
+  | Lambda(_,b,_) | Unary(_,b) | Assign(_,b) | Let(_,_,b) | Break b | Return b -> check b
+  | Call(f,args) -> check f; List.iter (fun (_,e) -> check e) args
+  | Binary(a,_,b) | Infix(a,_,_,b) | Index(a,b) -> pair a b
+  | Range(a,b,_) -> check a; Option.iter check b
+  | List xs | Set xs -> List.iter (fun (_,e) -> check e) xs
+  | Dict items -> List.iter (fun (a,b) -> pair a b) items
+  | If(_,x,a,b) -> pair x a; Option.iter check b
+  | Match(x,arms) -> check x; List.iter (fun (_,g,b) -> Option.iter check g;check b) arms
+  | Block body -> List.iter check body
+
+let validate ~core program =
+  if core then List.iter no_sections program;
+  let solutions=List.filter_map (fun e -> match e.node with
+    | Section(_,n,_) when List.mem n parts -> Some n | _ -> None) program in
+  let tests=ref [] in
+  let rec register top items =
+    let ordinary=ref [] and found=ref [] in
+    List.iter (fun e -> match e.node with
+      | Section(attribute,"test",suite) when top ->
+          if attribute<>None && attribute<>Some "slow" then section_error e "Unknown test attribute";
+          let body=match suite.node with
+            | Block items when suite.loc=suite.start -> items
+            | _ -> section_error e "Test requires a block" in
+          let local=register false body in
+          if local.parts=[] then section_error e "Expected at least one part in test";
+          tests:={slow=attribute<>None;local}::!tests
+      | Section(None,("input"|"part_one"|"part_two" as n),suite) ->
+          if List.mem_assoc n !found then section_error e ("Duplicate section "^n);
+          if not top && n<>"input" && not (List.mem n solutions)
+          then section_error e ("Missing solution for "^n);
+          no_sections suite;
+          found:=(n,suite)::!found
+      | Section(_,n,_) -> section_error e ("Invalid section or attribute for "^n)
+      | _ -> no_sections e; ordinary:=e::!ordinary) items;
+    let get n=List.assoc_opt n !found in
+    { ordinary=List.rev !ordinary;input=get "input";
+      parts=List.filter_map (fun n -> Option.map (fun x -> n,x) (get n)) parts }
+  in
+  let global=register true program in {global;tests=List.rev !tests}
+
+let input ctx env src =
+  match src with None -> [] | Some e -> ["input",Eval.suite ctx env e]
+let execute ctx env sections = Eval.setup ctx env sections.ordinary
+let solutions ctx program env =
+  let bindings=input ctx env program.global.input in
+  let snapshot=Eval.extend env false bindings in
+  List.map (fun (n,expr) ->
+    n,(fun () -> isolated ctx.store (fun () -> Eval.suite ctx snapshot expr)))
+    program.global.parts
+
+type assertion = {expected:value;actual:value;passed:bool}
+let test ctx std program fixture =
+  let _,outer=execute ctx std program.global in
+  let _,inner=execute ctx outer fixture.local in
+  let bindings=input ctx inner fixture.local.input in
+  let solutions=Eval.extend outer false bindings in
+  let expectations=Eval.extend inner false bindings in
+  List.map (fun (n,want) ->
+    let solution=List.assoc n program.global.parts in
+    let expected=isolated ctx.store (fun () -> Eval.suite ctx expectations want) in
+    let actual=isolated ctx.store (fun () -> Eval.suite ctx solutions solution) in
+    n,{expected;actual;passed=equal expected actual}) fixture.local.parts
+
+(* Resolve the whole graph before setup. Each edge becomes a zero-argument
+   call with an unspellable name so that normal closure capture still works.
+   Bind the calls only in the standard environment, without CLI externals. *)
+let normalize path =
+  let path=if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path else path in
+  let step parts = function
+    | "" | "." -> parts
+    | ".." -> (match parts with [] -> [] | _::rest -> rest)
+    | name -> name::parts in
+  "/" ^ String.concat "/" (List.rev (List.fold_left step [] (String.split_on_char '/' path)))
+
+let read_module path = In_channel.with_open_bin path In_channel.input_all
+
+let link ~core ?entry ?(read_module=read_module) source =
+  let modules=Hashtbl.create 8 and ordered=ref [] in
+  (* Parsing may retry a brace as a block. Record each edge once, by
+     source position, and defer all link errors until the unit validates.
+     Lambda capture analysis needs the final, unspellable binding name. *)
+  let parse_unit parent check text =
+    let edges=Hashtbl.create 4 in
+    let module_key site path =
+      let file=match parent with
+        | None -> path
+        | Some parent -> normalize (Filename.concat (Filename.dirname parent) path) in
+      let key="$module:"^file in
+      Hashtbl.replace edges site (path,file,key);
+      key in
+    let unit=check (Parser.parse ~module_key text) in
+    unit,List.sort compare (List.of_seq (Hashtbl.to_seq edges)) in
+  let rec resolve (site,(path,file,key)) =
+    let reject why=raise (Static("Import",site,why^": "^path)) in
+    if Option.is_none entry then reject "No resolver";
+    if not ((String.starts_with ~prefix:"./" path || String.starts_with ~prefix:"../" path)
+            && String.ends_with ~suffix:".santa" path)
+       || String.contains path '\\' || String.contains path '\000'
+    then reject "Invalid relative path";
+    match Hashtbl.find_opt modules file with
+    | Some false -> reject "Circular import"
+    | Some true -> ()
+    | None ->
+        Hashtbl.add modules file false;
+        let text=try read_module file
+          with Sys_error _ -> reject "Cannot read module" in
+        let body,edges=parse_unit (Some file)
+          (fun body -> List.iter no_sections body; body) text in
+        List.iter resolve edges;
+        Hashtbl.replace modules file true;
+        ordered := (key,body)::!ordered in
+  let entry=Option.map normalize entry in
+  Option.iter (fun file -> Hashtbl.add modules file false) entry;
+  let program,edges=parse_unit entry (validate ~core) source in
+  List.iter resolve edges;
+  let instantiate ctx standard =
+    let bind env (key,body) =
+      let cache=Eval.cell false None in
+      let force ()=match read_cell cache with
+        | Some value -> value
+        | None ->
+            let value,_=Eval.setup ctx env body in
+            write_cell ctx.store cache value;
+            value in
+      Eval.extend env false [key,Services.function_value (Module force) (0,Some 0)] in
+    List.fold_left bind standard (List.rev !ordered) in
+  program,instantiate
+
+let core ?entry ?(optimized=true) ~standard source =
+  let program,modules=link ~core:true ?entry source in
+  let store={read=(fun _ -> None);emit=ignore;log=None} in
+  let ctx={store;current="<top-level>";callers=[];library=None} in
+  fst (execute ctx (modules ctx (Eval.bootstrap ~optimized ctx standard)) program.global)

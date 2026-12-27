@@ -1,0 +1,14 @@
+(test
+ (name test)
+ (modules test)
+ (libraries santa_lang zarith))
+
+(executable
+ (name bulk)
+ (modules bulk)
+ (libraries santa_lang yojson))
+
+(executable
+ (name memory)
+ (modules memory)
+ (libraries santa_lang zarith))
