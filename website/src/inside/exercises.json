@@ -1,0 +1,43 @@
+{
+  "cupid": {
+    "optimisation": {
+      "task": "Predict which accumulator Cupid returns when only the last number is a Decimal.",
+      "note": "A late Decimal selects the floating-point total for the entire stream. With only Integers the result stays exact. The browser shows the shared result. Cupid’s accumulator strategy is visible in the source above.",
+      "samples": [
+        ["integers.santa", "let total = sum([2, 4, 6])\n[total, type(total)]", "[12, \"Integer\"]"],
+        ["late-decimal.santa", "let total = sum([2, 4, 6.0])\n[total, type(total)]", "[12.0, \"Decimal\"]"]
+      ]
+    }
+  },
+  "dancer": {
+    "execution": {
+      "task": "Run double(3), then inspect Bytecode. Which operand changes when you replace 3 with 6?",
+      "note": "The outer call loads a different argument. The multiplication in the inner prototype still uses the same two source registers and returns twice its input.",
+      "samples": [
+        ["three.santa", "let double = |x| x * 2\ndouble(3)", "6"],
+        ["six.santa", "let double = |x| x * 2\ndouble(6)", "12"]
+      ]
+    }
+  },
+  "rudolph": {
+    "collections": {
+      "task": "Change the value at position 300, then try the last position of the previous page. What can the saved List still see?",
+      "note": "The old List keeps its contents. With 128 slots per page, position 300 is on page two and position 255 is on page one. Page copying is an implementation detail of Rudolph.",
+      "samples": [
+        ["page-two.santa", "let xs = list(0..1024)\nlet ys = assoc(300, 99, xs)\n[xs[300], ys[300]]", "[300, 99]"],
+        ["page-one.santa", "let xs = list(0..1024)\nlet ys = assoc(255, 99, xs)\n[xs[255], ys[255]]", "[255, 99]"]
+      ]
+    }
+  },
+  "donner": {},
+  "olive": {
+    "collections": {
+      "task": "Replace Ada’s count, then add a new name. Predict where each key will appear.",
+      "note": "Replacing an entry keeps its original position. A new key joins the end of the queue. Both operations preserve the old Dictionary.",
+      "samples": [
+        ["replace.santa", "let gifts = #{\"Ada\": 2, \"Lin\": 3}\nassoc(\"Ada\", 5, gifts) |> keys |> list", "[\"Ada\", \"Lin\"]"],
+        ["insert.santa", "let gifts = #{\"Ada\": 2, \"Lin\": 3}\nassoc(\"Jo\", 5, gifts) |> keys |> list", "[\"Ada\", \"Lin\", \"Jo\"]"]
+      ]
+    }
+  }
+}

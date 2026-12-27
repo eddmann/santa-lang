@@ -1,0 +1,56 @@
+{% set run %}<button class="run" title="Run (Ctrl or Command + Enter)">{{icon('play')}}Run</button>{% endset %}
+<div class="editor{% if examples[0].art is defined %} artwork{% endif %}" data-editor>
+<div class="bar"><span class="lights"><i></i><i></i><i></i></span>
+{% if examples|length == 1 %}<span class="choose">{{examples[0].name}}</span>
+{% else %}<label class="choose"><select aria-label="Choose example">{% for example in examples %}
+{% if example.group is defined and loop.changed(example.group) %}{% if not loop.first %}</optgroup>{% endif %}<optgroup label="{{example.group}}">{% endif %}<option value="{{loop.index0}}">{{ example.name }}</option>{% endfor %}{% if examples[0].group is defined %}</optgroup>{% endif %}</select>{{icon('down')}}</label>{% endif %}
+<button data-copy class="icon" title="Copy code" aria-label="Copy code">{{icon('copy')}}</button>
+</div>
+{% if page=="playground" %}
+<div class="filebar" id="project=imports">
+<div class="filetabs" role="group" aria-label="Project files" data-files></div>
+<button type="button" data-add-file aria-expanded="false" aria-controls="new-file">+ Add file</button>
+<button type="button" data-remove-file hidden>Remove</button>
+</div>
+<form id="new-file" hidden>
+<input required aria-label="New file path" placeholder="lib/math.santa" autocomplete="off" autocapitalize="off" spellcheck="false">
+<button type="submit">Create</button>
+<button type="button" data-cancel-file>Cancel</button>
+</form>
+{% endif %}
+<div class="code">
+<div class="numbers" aria-hidden="true"></div>
+<div class="source"><pre aria-hidden="true"></pre><textarea aria-label="Santa source code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off">{{examples[0].source}}</textarea></div>
+</div>
+{% if page=="playground" %}
+<div class="extras">
+{{run}}
+<button data-test>{{icon('check')}} Run tests</button>
+<button data-check title="Check with Tinsel (Ctrl or Command + Shift + Enter)">Check</button>
+<button data-format title="Format with Tinsel (Shift + Alt + F)">{{icon('format')}} Format</button>
+<button data-undo hidden>Undo format</button>
+<button data-bytecode>Bytecode</button><button data-reset>Reset</button><button data-share>{{icon('link')}} Copy link</button></div>
+<div data-bytecode-help hidden>Dancer register bytecode · <a href="{{root}}inside/dancer/execution/">Read the instructions</a></div>
+{% endif %}
+<div class="result">
+{% if page=="" %}
+<div class="adjust" data-controls>
+<button data-less aria-label="Decrease drawing size">−</button>
+<span aria-live="polite">{{examples[0].param}} {{examples[0].size}}</span>
+<button data-more aria-label="Increase drawing size">+</button>
+</div>
+{% endif %}
+<div class="readout"><span class="prompt" aria-label="Output">{% if page=="" %}// output{% else %}{{icon('terminal')}}{% endif %}</span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">{{examples[0].value}}</output></div>
+{% if page=="start" %}<button data-reset>Reset</button>{% endif %}
+{% if page!="playground" %}{{run}}{% endif %}</div>
+{% if page=="playground" %}
+<div data-analysis hidden>
+<div data-diagnostics></div>
+<details data-types><summary></summary><div></div></details>
+</div>
+{% endif %}
+{% if active=="inside" %}
+<div class="extras"><span>Dancer · WebAssembly</span><button data-bytecode>Bytecode</button><button data-reset>Reset</button></div>
+{% endif %}
+</div>
+<script type="application/json" id="samples">{{examples|tojson}}</script>

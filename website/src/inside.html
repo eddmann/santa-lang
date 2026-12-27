@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% from 'badge.html' import badge %}
+{% block main %}
+<div class="workshop"><div class="wrap">
+<div><div class="kicker">Interactive guide</div>
+<h1>Inside <em>Santa</em></h1>
+<p>How does a line of Santa become a running program? Follow the same code through six implementations, including one written in Santa.</p>
+<a class="button primary" href="#trace">Step through the code {{icon('down')}}</a></div>
+<img src="{{root}}workbench.svg" width="480" height="262" alt="A pixel art computer in a Santa hat displays 42 beside a mug of cocoa.">
+</div></div>
+<div class="wrap inside-home">
+<nav class="inside-links" aria-label="Engine resources">
+<a href="../implementations/">Compare engines {{icon('arrow')}}</a>
+<a href="../benchmarks/">Benchmarks {{icon('arrow')}}</a>
+<a href="#reference">Interpreter and proofs {{icon('down')}}</a>
+<a href="#topics">Browse all 12 topics {{icon('down')}}</a>
+</nav>
+<section class="paths">
+<h2>One program, six paths</h2>
+<p>Compare five engines across 12 topics or <a href="prancer/">build Prancer in 15 lessons</a>.</p>
+<div class="wiring">
+<div class="program">
+<div class="bar"><span class="lights"><i></i><i></i><i></i></span>double.santa<span></span></div>
+<pre data-program>{{program}}</pre>
+<div class="program-out"><span>{{icon('terminal')}} 42</span><a href="../playground/#{{playground}}">Run with Dancer {{icon('external')}}</a></div>
+</div>
+<svg class="branches" aria-hidden="true" width="100%" height="100%" viewBox="0 0 100 456" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2">
+<path d="M0 228H50M100 33H62Q50 33 50 45V411Q50 423 62 423H100M100 111H50M100 189H50M100 267H50M100 345H50" vector-effect="non-scaling-stroke"/>
+<circle cx="50" cy="228" r="5" fill="currentColor"/></svg>
+<div class="routes">{% for e in engines %}
+<a href="{{e.id}}/">{{ badge(e.id) }}<b>{{e.name}}</b><span>{{e.model}}</span><small>{{e.host}}</small>{{icon('arrow')}}</a>
+{% endfor %}</div>
+</div>
+</section>
+<section id="trace">
+<div class="kicker">Execution diagram</div>
+<h2>How do we get to 42?</h2>
+<p>Each step represents one pass over an item. Some engines save the doubled values before adding them. Each view shows the tree or instructions produced by that implementation. Live examples run locally on Dancer. Move the slider to follow the running total.</p>
+<div class="switch" role="group" aria-label="Choose engine">
+{% for e in engines %}<button data-engine="{{e.id}}" aria-pressed="{{'true' if loop.first else 'false'}}">{{badge(e.id)}}{{e.name}}</button>{% endfor %}
+</div>
+<div class="meter">
+<div class="tape" aria-hidden="true">
+<div><b>Input</b><b>Double</b><b>Sum</b></div>
+{% for n,product,total in trace %}<div data-column="{{n}}"><span>{{n}}</span><span>{{product}}</span><span>{{total}}</span></div>{% endfor %}
+</div>
+<div class="controls">
+<button data-back aria-label="Previous step">{{icon('arrow')}}</button>
+<input type="range" min="0" max="6" value="3" aria-label="Execution step">
+<button data-forward aria-label="Next step">{{icon('arrow')}}</button>
+<span data-step></span></div>
+<div class="state" aria-live="polite"><strong data-total></strong><span data-event></span></div>
+</div>
+<p class="trace-link"><a href="../playground/#{{trace_link}}">Run the Santa program that generates these values {{icon('arrow')}}</a></p>
+{% for e in engines %}
+{% set g=guides[e.id] %}
+<div data-inspector="{{e.id}}" {% if not loop.first %}hidden{% endif %}>
+<p>{{g.trace}} <a class="inside-link" href="{{e.id}}/{{'evaluation' if e.id=='prancer' else 'execution'}}/">Inside {{e.name}} →</a></p>
+<div class="inspect">
+<div><div class="kicker">{{e.name}} · {{g.mode}}</div>
+<h3>{{g.artifact}}</h3>
+<p>Captured from the implementation for this program. Select a step to find the corresponding lines.</p>
+<div class="focus">{% for label,needle,detail in g.focus %}
+<button data-needle="{{needle}}" aria-pressed="{{'true' if loop.first else 'false'}}">{{label}}</button>
+{% endfor %}</div>
+{% for label,needle,detail in g.focus %}<p data-detail {% if not loop.first %}hidden{% endif %}>{{detail}}</p>{% endfor %}
+</div>
+<pre class="artifact" tabindex="0" aria-label="{{e.name}} {{g.artifact}}">{% for line in g.lines %}<span>{{line}}</span>{{'\n' if not loop.last}}{% endfor %}</pre>
+</div>
+</div>
+{% endfor %}
+</section>
+<section id="reference">
+<div class="kicker">Reference projects</div>
+<h2>What should every engine do?</h2>
+<p>Take the same program apart in Santa, then see how Lean checks the rules behind the result.</p>
+<div class="reference-paths">
+<a href="santa-in-santa/"><code>interpret("6 * 7")</code><strong>Run Prancer {{icon('arrow')}}</strong>
+<span>Edit a program, see its tree and run it through an interpreter written in Santa.</span></a>
+<a href="lean/"><code>theorem itemsAreNotEnd</code><strong>Santa in Lean {{icon('arrow')}}</strong>
+<span>Compare two evaluators and see why a sequence can yield nil without ending.</span></a>
+</div>
+</section>
+<section id="topics">
+<h2>Explore by topic</h2>
+<p>Start with a question, then switch engines in any chapter to compare the answers.</p>
+<div class="topic-index">
+{% for item in labs %}
+<div><span>{{'%02d'|format(loop.index)}}</span><strong>{{item.name}}</strong>
+{% for e in engines if e.id != "prancer" %}<a href="{{e.id}}/{{item.route}}" aria-label="{{e.name}} · {{item.name}}">{{e.name}}</a>{% endfor %}</div>
+{% endfor %}
+</div>
+</section>
+</div>
+{% endblock %}

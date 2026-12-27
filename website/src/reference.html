@@ -1,0 +1,37 @@
+{% set lean = page == "inside/lean" %}
+{% if lean %}
+<p>Why does doubling six numbers and adding them take <strong>14 producer calls</strong>? Explore a recording from the executable Lean model. <strong>Compare with Dancer</strong> runs the VM in your browser.</p>
+{% else %}
+<p>What happens between reading a line and returning <strong>42</strong>? Edit the program, then ask Prancer, an interpreter written in Santa, to show you a stage. Dancer runs the interpreter locally in your browser.</p>
+{% endif %}
+<section class="reference-lab" aria-label="{{title}} example" data-reference="{{'lean' if lean else 'santa'}}">
+<script type="application/json" id="observations">{{observations|tojson}}</script>
+<div class="ref-top">
+<label>Example <select data-case>{% for item in observations %}<option value="{{loop.index0}}">{{item.name}}</option>{% endfor %}</select></label>
+{% if not lean %}<button data-restore>Reset</button>{% endif %}
+</div>
+{% if lean %}
+<pre class="ref-program"><code data-lean-code>{{observations[0].source}}</code></pre>
+<div class="ref-results">
+<div><span>Lean · recorded</span><strong data-value>{{observations[0].value}}</strong></div>
+<div><span>Producer calls</span><strong data-pulls>{{observations[0].pulls}}</strong></div>
+</div>
+{% else %}
+<textarea rows="5" aria-label="Santa program" spellcheck="false" autocapitalize="off" autocomplete="off" data-guest>{{observations[0].source}}</textarea>
+{% endif %}
+<div class="ref-buttons">
+{% if lean %}<button class="button primary" data-action="compare">{{icon('play')}} Compare with Dancer</button>
+{% else %}<button data-action="tokens">Tokens</button><button data-action="tree">Syntax tree</button>
+<button data-action="library">Use library source</button>
+<button class="button primary" data-action="run">{{icon('play')}} Run</button>
+{% endif %}
+</div>
+<output aria-live="polite" data-result>Ready to run</output>
+</section>
+<div class="ref-caption"><p data-note>{{observations[0].note}}</p><a href="{{root}}playground/#example=double.santa" data-open-guest>Open in playground {{icon('arrow')}}</a></div>
+{% if lean %}
+<h2 id="a-proof">An item can be nil</h2>
+<p>Choose <strong>An item can be nil</strong> above. Removing the first item gives a pair containing <code>nil</code> and the rest of the List. What if the tail is a million elements long? This theorem from <a href="{{root}}Laws.lean" download>the checked source</a> works for every tail.</p>
+<pre><code>{{proof}}</code></pre>
+<p><code>tail</code> names any remaining List. <code>pure</code> means the operation returns the pair without changing the store. Lean accepts <code>rfl</code> because unfolding the definitions makes the two sides identical.</p>
+{% endif %}

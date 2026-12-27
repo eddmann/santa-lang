@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% if page == "404" %}<script>
+const base = document.createElement("base");
+base.href = location.pathname.endsWith("/404.html") ? "./" : {{site_base|tojson}};
+document.head.append(base);
+</script>{% endif %}
+{% if page == "404" %}<meta name="robots" content="noindex">
+{% else %}<link rel="canonical" href="{{canonical}}">
+<meta property="og:url" content="{{canonical}}">
+{% endif %}<title>{{ title }} · santa-lang</title>
+<meta name="description" content="{{ description }}">
+<meta property="og:title" content="{{title}} · santa-lang">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="{{site_url}}/social.png">
+<meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{root}}favicon.svg">
+<link rel="stylesheet" href="{{root}}site.css">
+<script>try { if (localStorage.theme === 'dark') document.documentElement.dataset.theme='dark' } catch {}</script>
+<script src="{{root}}site.js" defer></script>
+{% if page in ("tinsel", "benchmarks") %}<script src="{{root}}guides.js" defer></script>{% endif %}
+{% if chapters is defined %}
+<link rel="stylesheet" href="{{root}}course.css">
+{% if lesson %}<script src="{{root}}course.js" defer></script>{% endif %}
+{% elif page.split("/")[0]=="inside" %}
+<link rel="stylesheet" href="{{root}}inside.css">
+<script src="{{root}}{{'reference' if observations is defined else 'inside'}}.js" defer></script>
+{% endif %}
+</head>
+<body data-root="{{root}}" data-page="{{page}}">
+<a class="skip" href="#main">Skip to content</a>
+{% macro brand() %}
+<a class="brand" href="{{root}}"><img src="{{root}}hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+{% endmacro %}
+<header><div class="wrap top">
+{{brand()}}
+<nav id="nav" aria-label="Main">
+{% for url,label in navigation %}<a href="{{root}}{{url}}/" {% if active==url %}aria-current="page"{% endif %}>{{label}}</a>{% endfor %}
+</nav>
+<div class="actions">
+<button class="icon" id="search" aria-label="Search documentation" title="Search (/)">{{ icon('search') }}</button>
+<button class="icon" id="theme" aria-label="Switch color theme">{{icon('moon')}}{{icon('sun')}}</button>
+<a class="icon github" href="{{repo}}" aria-label="GitHub repository">{{icon('github')}}</a>
+<button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu">{{icon('menu')}}</button>
+</div></div></header>
+<main id="main" tabindex="-1">{% block main %}{% endblock %}</main>
+<footer><div class="wrap"><div>{{brand()}}<p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
+<nav aria-label="Footer">
+{% for url,label in footer %}<a href="{{root}}{{url}}/">{{label}}</a>{% endfor %}<a href="{{ repo }}">GitHub {{icon('external')}}</a>
+</nav></div></footer>
+<dialog id="finder" aria-label="Search"><div class="query">{{icon('search')}}<input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close">{{icon('close')}}</button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
+</body>
+</html>

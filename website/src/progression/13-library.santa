@@ -1,0 +1,8 @@
+// Switch from the teaching grammar to the complete Santa interpreter.
+let #{interpret_source} = import "./prancer/interpreter.santa"
+let standard = import "./prancer/standard.santa"
+
+// The library is guest source. Prancer parses it before the program.
+let run = interpret_source(standard)
+
+#{run}

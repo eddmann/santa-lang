@@ -1,0 +1,52 @@
+{
+  "cupid": {
+    "model": "Tree-walking interpreter",
+    "host": "OCaml",
+    "needs": "OCaml 5, Dune 3.6+, Zarith, GMP, Yojson and Make. Install the OCaml packages with `opam install dune zarith yojson`.",
+    "intro": "Start here to follow the evaluator in a debugger. Cupid walks the parsed expression tree and stores captured names in lexical environments.",
+    "trace": "The evaluator resolves the pipeline and calls map with a function that has captured the multiplication operation. A range supplies elements on demand. The traversal feeds each doubled integer to sum. Cupid can take a faster path for numeric loops when it can prove that the observable results are the same.",
+    "trade": "There is no external compiler step when running a script. Walking nodes and resolving dynamic calls can become expensive in a tight loop. Look at `eval.ml` for evaluation and `fast.ml` for the specialised cases.",
+    "topic": "execution",
+    "tour": "Walk the expression tree"
+  },
+  "dancer": {
+    "model": "Register bytecode VM",
+    "host": "Rust",
+    "needs": "Rust 1.85.1+, Cargo, a C compiler, pkg-config, libcurl with TLS, OpenSSL and zlib development headers.",
+    "intro": "Dancer compiles each function to a stream of instructions. It is a useful default for writing puzzles, and the same VM powers the browser playground.",
+    "trace": "The compiler assigns temporary values to registers. It turns double into a callable value, sets up the range and emits calls for the pipeline. The VM reads the instructions, dispatches map and sum and returns the result in a register. Its dispatch loop also runs ordinary Santa library definitions.",
+    "trade": "Bytecode avoids repeatedly walking the syntax tree. Dispatch and dynamic values still cost CPU time. Packed storage reduces the footprint of many integer lists. The browser build disables host input and runs with bounded memory.",
+    "topic": "execution",
+    "tour": "Trace a function through four instructions"
+  },
+  "rudolph": {
+    "model": "Native compiler",
+    "host": "Rust + LLVM",
+    "needs": "x86-64 Linux, Rust 1.85+, Cargo, the LLVM 19 shared library, cc, ar and an ELF linker. Set `SANTA_LLVM` to the library path if needed. Install curl for network input.",
+    "intro": "Rudolph runs native code in memory or links an executable. Choose it when you want to inspect native code or run a compiled puzzle many times.",
+    "trace": "Rudolph specialises collection operations in Santa IR, then calls LLVM directly to generate native code. The linked runtime supplies dynamic arithmetic, collections and the shared library. You can inspect the IR alongside the final executable.",
+    "trade": "Compiling once spreads the cost of code generation over repeated runs. Dynamic operations still call into the runtime. Compare the time to run from source with the cost of reusing the same executable.",
+    "topic": "optimisation",
+    "tour": "See Rudolph fuse a pipeline into one loop"
+  },
+  "donner": {
+    "model": "JVM compiler",
+    "host": "Java 25",
+    "needs": "JDK 25, Make, curl and sha256sum. The first build fetches ICU4J from Maven Central.",
+    "intro": "Donner turns each Santa function into a JVM method. Use it to inspect generated instructions, run scripts with Java or share a program as an executable JAR.",
+    "trace": "The class contains two methods. The first creates the range and passes double to map. Each time sum requests an item, the second method multiplies the next input by two. The final result is 42.",
+    "trade": "The default CLI starts a JVM for each script. A packaged JAR saves compilation but still starts a JVM. Persistent mode keeps the runtime and recent classes in memory between requests. Each invocation gets an independent session.",
+    "topic": "execution",
+    "tour": "Inspect a JVM method"
+  },
+  "olive": {
+    "model": "BEAM compiler",
+    "host": "Erlang / OTP",
+    "needs": "Erlang/OTP 27+ with the compiler, EUnit, Crypto, Inets, SSL and public-key applications, a C compiler and Make.",
+    "intro": "Olive translates Santa into Erlang abstract forms and uses OTP to compile a module. Choose it to explore how a functional runtime hosts another language.",
+    "trace": "The compiler represents the callback as a BEAM function. Generated code calls runtime helpers for traversal, calls and arithmetic. The host executes the result in a monitored Erlang process. A fresh puzzle part receives its own snapshot of setup state.",
+    "trade": "BEAM supplies garbage collection and tail calls. VM startup matters for small scripts, and repeated appends on ordinary linked lists can be costly. Santa code has the same sequential semantics here as on the other engines.",
+    "topic": "memory",
+    "tour": "Follow a captured counter on the BEAM"
+  }
+}

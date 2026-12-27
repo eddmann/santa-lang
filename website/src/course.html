@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% from 'badge.html' import badge %}
+{% block main %}
+{% if not lesson %}
+<section class="course-hero">
+<div class="wrap">
+<div>
+<div class="kicker">Prancer · 15 interactive lessons</div>
+<h1>Building Santa<br>in <em>Santa.</em></h1>
+<p>Learn the language by writing an interpreter. Start with a calculator, change how real Santa code runs and finish with an interpreter that can read itself.</p>
+<a class="button primary" href="calculator/">Start building {{icon('arrow')}}</a>
+</div>
+<a class="tree-poster" href="precedence/" aria-label="Try changing the precedence of addition in chapter four">
+<span>{{badge('prancer')}} 2 + 3 * 4</span>
+<pre aria-hidden="true">       <b>+</b>
+      ┌┴──┐
+      2   <b>*</b>
+        ┌─┴─┐
+        3   4</pre>
+<span>Why 14 and not 20? {{icon('arrow')}}</span>
+</a>
+</div>
+</section>
+<div class="wrap syllabus">
+<p>Build a small interpreter one module at a time. In the last three chapters you’ll switch to the full source of <a href="../../implementations/prancer/">Prancer</a>. Edit the interpreter and the program it reads. Everything runs locally on Dancer. No installation needed.</p>
+{% for group in ['From text to a result', 'Names, calls and patterns', 'From a stream to a language'] %}
+<section><h2>{{group}}</h2>
+{% set start = loop.index0 * 5 %}
+{% for c in chapters[start:start+5] %}
+<a href="{{c.slug}}/"><span>{{'%02d'|format(c.index)}}</span><div><strong>{{c.title}}</strong><p>{{c.lead}}</p></div>{{icon('arrow')}}</a>
+{% endfor %}</section>
+{% endfor %}
+<p>Already have a program? <a href="../santa-in-santa/">Run it in Prancer</a> or <a href="../lean/">explore the Lean model</a>.</p>
+</div>
+{% else %}
+<div class="wrap lesson">
+<nav class="course-rail" aria-label="Course chapters">
+<a href="../">{{badge('prancer')}} Building Santa in Santa</a>
+<details open><summary>Lesson {{lesson.index}} of {{chapters|length}} {{icon('down')}}</summary>
+{% for c in chapters %}
+<a href="../{{c.slug}}/" {% if c.index==lesson.index %}aria-current="page"{% endif %}><span>{{'%02d'|format(c.index)}}</span>{{c.title}}</a>
+{% endfor %}</details>
+</nav>
+<article>
+<div class="kicker">Prancer · {{'%02d'|format(lesson.index)}} / {{chapters|length}}</div>
+<h1>{{lesson.title}}</h1>
+{{lesson.intro|safe}}
+<section class="model" aria-label="Small Santa example">
+<pre><code id="model-code">{{lesson.small}}</code></pre>
+<div><button id="model-run">{{icon('play')}} Run example</button>
+<a href="{{root}}playground/#{{lesson.link}}">Edit in playground {{icon('arrow')}}</a></div>
+<output id="model-result" aria-label="Example output" aria-live="polite" hidden></output>
+</section>
+{{lesson.note|safe}}
+<h2 id="build">Build your interpreter</h2>
+<p>{{lesson.step.explain}}</p>
+<section class="workbench project" data-module="{{lesson.step.file}}" data-answer="{{lesson.step.answer}}" aria-label="Chapter files">
+<div class="file-row"><select id="project-file" aria-label="Project file" disabled><option>Loading files…</option></select><button id="project-reset" disabled>Reset file</button></div>
+<textarea class="santa-edit" id="project-code" aria-label="Edit project file" spellcheck="false" autocapitalize="off" rows="8" disabled></textarea>
+<div class="actions-row"><button id="project-switch" disabled>Open main.santa</button><button id="project-run" disabled>{{icon('play')}} Run project</button></div>
+<div class="reading" id="project-result" role="status" aria-label="Project output">Loading…</div>
+</section>
+<p><strong>Try it in <code>main.santa</code>.</strong> {{lesson.step.change}}</p>
+<p class="fine">Edits to shared modules follow you through the lessons in this tab. <a download="prancer-{{lesson.slug}}.zip" href="project.zip">Download original project</a></p>
+
+<h2 id="try">Inside Prancer</h2>
+<p>Run the guest program, then edit the {{'library' if lesson.edit.mode=='source' else 'interpreter'}} below. Your changes live only on this page.</p>
+<div class="workbench experiment-run">
+<div class="file-row"><label for="guest">guest.santa</label><button id="reset">Reset both</button></div>
+<textarea class="santa-edit" id="guest" spellcheck="false" autocapitalize="off" rows="{{[2,lesson.guest.splitlines()|length]|max}}">{{lesson.guest}}</textarea>
+<div class="actions-row" role="group" aria-label="Explore execution">
+<button data-stage-run="tokens">Tokens</button><button data-stage-run="tree">Tree</button>
+<button data-stage-run="run">{{icon('play')}} {{'Run nested' if lesson.edit.mode=='self' else 'Run parts' if lesson.edit.mode=='runner' else 'Run'}}</button>
+</div>
+<div class="reading" role="status" aria-label="Interpreter output" aria-live="polite"><div id="result">Ready to run</div><div id="diagram"></div></div>
+</div>
+<div class="experiment"><h3>Your experiment</h3>{{lesson.exercise|safe}}</div>
+<section class="editor-file">
+<div class="file-row"><label for="excerpt">{{lesson.edit.file}} · L{{lesson.line}}</label>
+<button id="suggestion">Apply example edit</button></div>
+<textarea class="santa-edit" id="excerpt" rows="{{[14,lesson.edit.excerpt.splitlines()|length]|min}}" spellcheck="false" autocapitalize="off">{{lesson.edit.excerpt}}</textarea>
+</section>
+<div class="lab-links"><a href="{{root}}{{"" if lesson.edit.mode=="source" else "prancer/"}}{{lesson.edit.file}}" download>Download original</a>
+<a href="{{root}}specification/#s{{lesson.section}}">Specification §{{lesson.section}}</a>
+<button id="rerun">{{icon('play')}} Run above</button></div>
+<p class="fine">Press Ctrl or ⌘ + Enter in either editor to run. Dancer starts a fresh worker for each request. Edits change this experiment only.</p>
+<nav class="lesson-nav" aria-label="Continue learning">
+<a href="{% if previous %}../{{previous.slug}}/{% else %}../{% endif %}">← {{previous.title if previous else 'All lessons'}}</a>
+<a href="{% if following %}../{{following.slug}}/{% else %}../../santa-in-santa/{% endif %}">{{following.title if following else 'Try your own program'}} {{icon('arrow')}}</a>
+</nav>
+</article>
+</div>
+<script type="application/json" id="prancer-lab">{{lesson.edit|tojson}}</script>
+{% endif %}
+{% endblock %}

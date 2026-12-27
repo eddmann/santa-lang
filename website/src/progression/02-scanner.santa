@@ -1,0 +1,14 @@
+let calculator = import "./01-calculator.santa"
+let #{calculate} = calculator
+
+// Match long tokens before the single-character fallback.
+let scan = |source| {
+  regex_match_all("[0-9]+|[A-Za-z_]+|==|\\|>|>>|[^ \\t\\r\\n]", source)
+}
+
+let run = |source| {
+  let [a, symbol, b] = scan(source)
+  calculate(int(a), symbol, int(b))
+}
+
+calculator + #{scan, run}

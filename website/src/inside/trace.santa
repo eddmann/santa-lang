@@ -1,0 +1,6 @@
+let double = |x| x * 2
+let total = |n| 1..=n |> map(double) |> sum
+
+1..=6
+  |> map(|n| [n, double(n), total(n)])
+  |> list

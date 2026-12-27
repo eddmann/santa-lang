@@ -1,0 +1,29 @@
+{
+  "fingerprint": "757ae481f0c6286d51a173dfeb254d230ac93e258617347c46b884d21e64658e",
+  "results": [
+    {
+      "value": "42",
+      "pulls": 14
+    },
+    {
+      "value": "220",
+      "pulls": 22
+    },
+    {
+      "value": "[]",
+      "pulls": 1
+    },
+    {
+      "value": "[nil, [7]]",
+      "pulls": 0
+    },
+    {
+      "value": "false",
+      "pulls": 0
+    },
+    {
+      "value": "[1, 2, 2]",
+      "pulls": 0
+    }
+  ]
+}

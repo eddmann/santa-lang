@@ -1,0 +1,17 @@
+let parser = import "./04-parser.santa"
+let #{parse, operations} = parser
+
+// Keep lookup separate. The next chapter will give it a scope.
+let walk = |tree, lookup, table| {
+  let visit = |child| walk(child, lookup, table)
+  match tree {
+    ["value", x] { x }
+    ["name", name] { lookup(name) }
+    ["call", f, args] { visit(f)(..map(visit, args)) }
+    ["binary", symbol, a, b] { table[symbol](visit(a), visit(b)) }
+  }
+}
+
+let run = |source| walk(parse(source), |_| require(false, "Domain"), operations)
+
+parser + #{walk, run}

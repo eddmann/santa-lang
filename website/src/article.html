@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block main %}
+<div class="wrap docs">
+<aside><nav aria-label="Documentation">
+{% for name,links in sidebar %}
+<h3>{{name}}</h3>
+{% if name=="Inside Santa" %}<a href="{{root}}inside/">Interactive guide</a>{% endif %}
+{% for url,label in links %}<a href="{{root}}{{url}}/" {% if page==url or (puzzle and url=="advent-of-code") %}aria-current="page"{% endif %}>{{label}}</a>{% endfor %}
+{% endfor %}
+</nav></aside>
+<article{% if page in ('examples', 'tinsel', 'benchmarks', 'implementations') %} class="wide"{% endif %}>
+<div class="article-title">
+<div><div class="kicker">{% if puzzle %}Advent of Code · {{puzzle.year}} / Day {{puzzle.day}}{% else %}{{category}}{% endif %}</div>
+<h1>{{title}}</h1></div>
+</div>
+{% if toc and page not in ('benchmarks','implementations') %}
+<details class="jump-menu"><summary>On this page {{icon('down')}}</summary>
+<nav aria-label="Page sections">{% for href,label in toc %}<a href="#{{href}}">{{label}}</a>{% endfor %}</nav></details>
+{% endif %}
+{% if observations is defined %}{% include 'reference.html' %}{% endif %}
+{% if puzzle %}{% include 'puzzle.html' %}{% endif %}
+{% if page=='examples' %}{% include 'examples.html' %}{% endif %}
+{% if page=="specification" %}<nav class="example-jumps" aria-label="Specification"><a href="#s1">Core</a><a href="#s9">Library</a><a href="#s10">Runner</a><a href="#s11">CLI</a></nav><p><a href="../lang.txt" download="santa-lang-2.0.md">Download Markdown</a> · <a href="../grammar.ebnf">Grammar</a> · <a href="../standard.santa">Library source</a> · <a href="../inside/santa-in-santa/">Interpreter</a> · <a href="../inside/lean/">Lean model</a></p>{% endif %}
+{% if page=='start' %}<p>Press <strong>Run</strong> to double the numbers from 1 to 6 and add them up. You can edit the code here.</p>{% endif %}
+{% if page in ('playground', 'start') %}{% include 'editor.html' %}{% endif %}
+{% if page in ('writing', 'formatting') %}
+<p class="guide-links"><a href="../{{page}}.md" download>Download Markdown</a> · <a href="../tinsel/">Try Tinsel</a></p>
+{% if page=="writing" %}<p class="guide-links">For programs that read puzzle input, use <strong>Run tests</strong> in the playground or open a <a href="../advent-of-code/calories/">worked puzzle with sample input</a>.</p>{% endif %}
+{% endif %}
+{% if page=='benchmarks' %}{% include 'benchmarks.html' %}{% endif %}
+{% if page=='tinsel' %}{% include 'tinsel.html' %}{% endif %}
+
+{% if page=='library' %}
+<p class="counts"><strong>{{count}} functions.</strong> <a href="#fn-first">{{definitions}} written in Santa</a> and <a href="#fn-uncons">{{count - definitions}} services</a> supplied by each engine.</p>
+<p>Open a function to try its example. Follow the linked names in its source to see how the pieces fit together.</p>
+<div class="function-filters">
+<div class="query">{{icon('search')}}<input type="search" id="filter" placeholder="Filter {{count}} functions" aria-label="Filter functions"></div>
+<select id="function-kind" aria-label="Implementation">
+<option value="">All functions</option>
+<option value="Santa">Written in Santa</option>
+<option value="Service">Engine services</option>
+</select>
+</div>
+<div id="function-count" role="status"></div>
+{% for group,members in groups.items() %}
+<section class="library"><h2 id="group-{{loop.index}}">{{group}}</h2>
+{% for fn in members %}
+<details id="{{fn.slug}}" class="fn" data-kind="{{fn.kind}}">
+<summary><strong>{{fn.name}}</strong><small>{{fn.kind}}</small>{{icon('down')}}</summary>
+<div><code>{{fn.signature}}</code>{{fn.body|safe}}
+<h4>Example</h4>{{fn.example|safe}}
+{% if fn.source %}<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>{{fn.source}}</code></pre>{% endif %}
+<p><a href="../specification/#{{fn.slug}}">Read the specification →</a></p></div></details>
+{% endfor %}</section>
+{% endfor %}
+{% else %}
+{{body|safe}}
+{% if page == "advent-of-code" %}{% include 'puzzle-list.html' %}{% endif %}
+{% endif %}
+{% if page=='implementations' %}{% include 'list.html' %}{% endif %}
+{% if next %}<a class="next" href="{{root}}{{next[0]}}/">{{next[1]}} {{icon('arrow')}}</a>{% endif %}
+</article>
+{% if toc and page not in ('examples', 'tinsel', 'benchmarks', 'implementations') %}<aside class="outline"><nav aria-label="Contents"><h3>On this page</h3>{% for href,label in toc %}<a href="#{{href}}">{{label}}</a>{% endfor %}</nav></aside>{% endif %}
+</div>
+{% endblock %}

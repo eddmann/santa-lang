@@ -1,0 +1,73 @@
+<p>Start with one small program. Change its size or switch from time to memory. Then see how the five engines handle complete Advent of Code solutions.</p>
+<nav class="example-jumps" aria-label="Benchmark sections"><a href="#compare">Public programs</a><a href="#puzzles">Silver and Gold</a><a href="#correctness">Conformance</a></nav>
+
+<h2 id="compare">Run the same source</h2>
+<div class="study-controls metrics">
+<label>Program<select id="workload">
+<option value="range-map">Range and map</option>
+<option value="callback-map">Nested callback</option>
+<option value="lazy-prefix">Lazy prefix</option>
+<option value="dictionary">Dictionary updates</option>
+<option value="aoc-2020-15">Memory Game</option>
+</select></label>
+<label>Size<select id="size"><option>Small</option><option selected>Large</option></select></label>
+<label>Measure<select id="metric"><option value="cpu">CPU time</option><option value="wall">Elapsed time</option><option value="peak">Peak memory</option></select></label>
+</div>
+<div id="chart" aria-live="polite" aria-atomic="true">
+<p id="task"></p>
+<div class="chart-heading"><strong>Start a CLI and run source</strong><span>Median · <span data-unit>ms</span></span></div>
+{% for e in engines + [engines | selectattr("id", "equalto", "rudolph") | first] %}
+{% if loop.last %}<div class="chart-heading reuse"><strong>Reuse a compiled executable</strong></div>{% endif %}
+<div class="timing" data-series="{{e.id}}{{ '_native' if loop.last }}">
+<a href="../implementations/{{e.id}}/">{{e.name}}</a>
+<div class="track" aria-hidden="true"><div></div></div>
+<b></b>
+</div>
+{% endfor %}
+<p id="compilation"></p>
+</div>
+<details class="trials">
+<summary>Inspect the measured program</summary>
+<pre><code id="measured"></code></pre>
+<a class="try" id="try-measured">Try in playground →</a>
+</details>
+<details class="trials" id="readings">
+<summary>All three readings · <span data-unit>ms</span></summary>
+<table><thead><tr><th>Engine</th><th>Run 1</th><th>Run 2</th><th>Run 3</th></tr></thead><tbody></tbody></table>
+</details>
+<script type="application/json" id="timings">{{timings|tojson}}</script>
+<noscript><a href="../results/cli.csv">Read the measurements as CSV</a></noscript>
+
+{% set scores = study.scores %}
+<section id="puzzles">
+<h2>Silver and Gold</h2>
+<p>In the <a href="../results/README.md">saved puzzle study</a>, we timed {{scores.programs}} complete programs on personal puzzle inputs. Each trial started a fresh CLI and checked every declared answer. The timed set excludes two long-running programs and one legacy solution from the 159-file collection. Two solutions for Rope Bridge count separately.</p>
+<div class="scores">
+<div><span>Silver</span><strong>{{scores.silver.passed}} / {{scores.programs}}</strong><div>Under 12 CPU seconds on every engine</div></div>
+<div><span>Gold</span><strong>{{scores.gold.passed}} / {{scores.programs}}</strong><div>Under 5 CPU seconds on Rudolph</div></div>
+<div><span>Both</span><strong>{{study.both}} / {{scores.programs}}</strong><div>Met both targets in all three trials</div></div>
+</div>
+<p>Each target requires three passes. A single slow run misses that target. A program can earn Gold even if another engine takes too long for Silver.</p>
+<h3>How do the five engines compare?</h3>
+<p>Time and memory use the same {{scores.silver.passed}} Silver programs. For each program we took the middle of three readings. Typical values are the medians across those programs. The last column counts programs across the entire timed set.</p>
+<table class="engine-results">
+<thead><tr><th>Engine</th><th>Typical CPU</th><th>Typical elapsed</th><th>Total CPU</th><th>Typical peak</th><th>Under 12 s</th></tr></thead>
+<tbody>{% for e in engines %}{% set val = study.summary[e.id] %}
+<tr><th scope="row"><a href="../implementations/{{e.id}}/">{{e.name}}</a></th><td>{{'%.3f'|format(val.cpu)}} s</td><td>{{'%.3f'|format(val.wall)}} s</td><td>{{'%.1f'|format(val.total)}} s</td><td>{{'%.1f'|format(val.memory)}} MiB</td><td>{{val.under}} / {{scores.programs}}</td></tr>
+{% endfor %}</tbody></table>
+<p>{{study.verified}} programs produced verified answers on all five engines. Timeouts leave an answer unconfirmed. A longer correctness check cannot change a score.</p>
+<details id="puzzle-browser" class="trials">
+<summary>Explore all {{scores.programs}} programs</summary>
+<div class="study-controls metrics">
+<label>Results<select id="selection"><option value="all">Every program</option><option value="silver">Missed Silver</option><option value="gold">Missed Gold</option><option value="neither">Missed both</option><option value="slow">Missed 12 s on this engine</option><option value="open">Unconfirmed on this engine</option></select></label>
+<label>Engine<select id="puzzle-engine">{% for e in engines %}<option value="{{e.id}}">{{e.name}}</option>{% endfor %}</select></label>
+</div>
+<p id="puzzle-count" role="status"></p>
+<p>Medals apply to the whole program. Times and peak RSS are medians for the selected engine. If a run timed out, a dash replaces the median. Retry shows the final longer check in CPU seconds when one was needed.</p>
+<div class="puzzle-scroll" tabindex="0" role="region" aria-label="Puzzle timings">
+<table><thead><tr><th>Year / day</th><th>Medals</th><th>CPU</th><th>Elapsed</th><th>Peak RSS</th><th>Under 12 s</th><th>Retry</th></tr></thead><tbody></tbody></table>
+</div>
+</details>
+<script type="application/json" id="puzzle-data">{{study.cases|tojson}}</script>
+<p><a href="../results/puzzles.csv">Download all trials and follow-ups</a> · <a href="../advent-of-code/">Try the worked puzzles</a></p>
+</section>
