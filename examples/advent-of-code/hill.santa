@@ -1,0 +1,65 @@
+// Advent of Code 2022, Day 12
+let sample = "Sabqponm
+abcryxxl
+accszExk
+acctuvwj
+abdefghi"
+
+input: sample
+
+let elevation =
+  zip("abcdefghijklmnopqrstuvwxyz", 0..)
+    |> dict
+    |> assoc("S", 0)
+    |> assoc("E", 25)
+
+let terrain = |input| {
+  zip(0.., lines(input))
+    |> flat_map |[y, row]| { zip(0.., row) |> map(|[x, cell]| [[y, x], cell]) }
+    |> dict
+}
+
+let offsets = [[-1, 0], [1, 0], [0, -1], [0, 1]]
+
+// Walk backwards from E. Each frontier contains points at the same distance.
+let shortest = |goal?, grid| {
+  let start = keys(grid) |> find(|point| grid[point] == "E")
+  let reached? = |point| goal?(grid[point])
+
+  let neighbours = |point| {
+    let lowest = elevation[grid[point]] - 1
+    offsets
+      |> map(vec_add(point))
+      |> filter |next| { if let cell = grid[next] { elevation[cell] >= lowest } }
+  }
+
+  let search = |frontier, visited, steps| {
+    if !frontier { return nil }
+    if any?(reached?, frontier) { return steps }
+    let next =
+      frontier
+        |> flat_map(neighbours)
+        |> filter(excludes?(visited))
+        |> set
+
+    search(next, into(visited, next), steps + 1)
+  }
+
+  search({start}, {start}, 0)
+}
+
+part_one: terrain(input) |> shortest(_ == "S")
+
+part_two: terrain(input) |> shortest(|cell| elevation[cell] == 0)
+
+test: {
+  input: sample
+  part_one: 31
+  part_two: 29
+}
+
+test: {
+  input: "SabcdefghijklmnopqrstuvwxyzE"
+  part_one: 27
+  part_two: 26
+}

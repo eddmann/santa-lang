@@ -1,0 +1,6 @@
+let score = |entry| match entry {
+  [name, n] if n > 0 { [name, n * 2] }
+  _ { nil }
+}
+
+[["Ada", 7], ["Lin", 0], ["Jo", 3]] |> filter_map(score)

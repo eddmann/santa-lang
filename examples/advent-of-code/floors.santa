@@ -1,0 +1,20 @@
+// Advent of Code 2015, Day 1
+input: "()())"
+
+let moves = |ch| if ch == "(" { 1 } else { -1 }
+
+part_one: input |> map(moves) |> sum
+
+part_two: {
+  zip(1.., input)
+    |> fold(0) |floor, [i, ch]| {
+      let next = floor + moves(ch)
+      if next < 0 { break i } else { next }
+    }
+}
+
+test: {
+  input: "()())"
+  part_one: -1
+  part_two: 5
+}

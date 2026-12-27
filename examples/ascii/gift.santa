@@ -1,0 +1,6 @@
+let width = 5
+let ribbon = |c| "|" + c * width + "||" + c * width + "|"
+let bow = " " * (width - 1) + "()()"
+let edge = "+" + "-" * (width * 2 + 2) + "+"
+
+[bow, edge, ribbon(" "), ribbon("="), ribbon(" "), edge] |> join("\n")

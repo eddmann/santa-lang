@@ -1,0 +1,81 @@
+// A knitted pipe. Change one letter to stitch a pixel.
+let hat = [
+  ".........kkkkkkkk.......",
+  ".......kkrrrrrrrrkk.....",
+  "......krrrrrrrrrrrrk....",
+  ".....krrrrrrrrrrrrrrk...",
+  "....krrrrrrrrrrrddrrrk..",
+  "...krrrrrrrrrrrdkkdrrk..",
+  "...krrwrrwrrrrdk..kdrk..",
+  "..krrrwrrrwrrrdk..kkkkk.",
+  "..krrrwrrrrwrrdk.kwwwwsk",
+  "..krrrwrrrwrrrdk.kwwwwsk",
+  ".krrrrwrrwrrrrdk.ksssssk",
+  ".krrrrrrrrrrrrddk.kkkkk.",
+  ".krrrrrrrrrrrrddk.......",
+  ".kkkkkkkkkkkkkkkkk......",
+  "kwwwwwwwwwwwwwwwwwk.....",
+  "kwwwwwwwwwwwwwwwwwk.....",
+  "ksssssssssssssssssk.....",
+  ".kkkkkkkkkkkkkkkkk......",
+]
+
+let friend = [
+  ".......kkkkkkk........",
+  ".....kkrrrrrrrkk......",
+  "....krrrrrrrrrrrk.....",
+  "...krrrrrrrrdddrrk....",
+  "...krrrrrrrrrdkkrrk...",
+  "..krrrrrrrrrrdk.kkkk..",
+  ".kkkkkkkkkkkkkkkwwwsk.",
+  "kwwwwwwwwwwwwwwkwwwsk.",
+  "kssssssssssssssskkkk..",
+  ".kkkkkkkkkkkkkkk......",
+  ".kwppkkpppkkppwk......",
+  ".kwppkkpppkkppwk......",
+  ".kwpppprrrppppwk......",
+  "kwwwwwwrrrwwwwwwk.....",
+  "kwwwwwwwwwwwwwwwk.....",
+  ".kswwwwkkkwwwwsk......",
+  "..kswwwwwwwwwsk.......",
+  "...kksswwwsskk........",
+  ".....kkkkkkk..........",
+]
+
+let tiny = [
+  "....kkkkkk..",
+  "..kkrrrrrrk.",
+  ".krrrrrdkkrk",
+  ".krrrrdk.kwk",
+  "krrrrrdk..k.",
+  "krrrrrdk....",
+  "kkkkkkkkk...",
+  "kwwwwwwwk...",
+  ".kkkkkkk....",
+]
+
+let colours = #{
+  "k": "#162338",
+  "r": "#ef3832",
+  "d": "#b21e32",
+  "w": "#ffffff",
+  "s": "#b4d6ed",
+  "p": "#ffc097",
+}
+
+let svg = |grid| {
+  let pixel = |y, x| {
+    let ink = colours[grid[y][x]]
+    if ink { "<path fill='" + ink + "' d='M" + x + " " + y + "h1v1h-1z'/>" }
+  }
+  let row = |y| 0..size(grid[y]) |> filter_map(pixel(y)) |> join("")
+  let body = 0..size(grid) |> map(row) |> join("\n")
+  let box = [0, 0, size(grid[0]), size(grid)] |> join(" ")
+  "<svg xmlns='http://www.w3.org/2000/svg' shape-rendering='crispEdges' viewBox='" +
+    box +
+    "'>\n" +
+    body +
+    "\n</svg>"
+}
+
+svg(hat)

@@ -1,0 +1,37 @@
+{"id": "tags.unknown", "source": "match 1 { Number(n) { n } }", "expect": {"error": "Syntax"}}
+{"id": "tags.unknownBinding", "source": "let Wrong(x) = 2", "expect": {"error": "Syntax"}}
+{"id": "tags.invalid", "source": "let Integer() = 1", "expect": {"error": "Syntax"}}
+{"id": "tags.bare", "source": "let Integer = 1; match 2 { Integer(x) { Integer+x } }", "expect": {"value": "3"}}
+{"id": "tags.nested", "source": "match #{\"point\":[3,-4]} { #{point:[Integer(x), Integer(y)]} { abs(x)+abs(y) } }", "expect": {"value": "7"}}
+{"id": "tags.mismatch", "source": "let Integer(n) = 1.0", "expect": {"error": "Type"}}
+{"id": "tags.iflet", "source": "if let Decimal(n) = 1 { n } else { false }", "expect": {"value": "false"}}
+{"id": "tags.delayed", "source": "let f=|Integer(x), y| x+y; type(f(false))", "expect": {"value": "\"Function\""}}
+{"id": "tags.parameter", "source": "let f=|Integer(x), y| x+y; f(false)(1)", "expect": {"error": "Type"}}
+{"id": "tags.duplicate", "source": "let [Integer(x), Decimal(x)] = [1,2.0]", "expect": {"error": "Syntax"}}
+{"id": "tags.nil", "source": "match nil { Nil(v) { v == nil } }", "expect": {"value": "true"}}
+{"id": "tags.guard", "source": "match 0 { Integer(i) if i > 0 { 1 } Integer(_) { 2 } }", "expect": {"value": "2"}}
+{"id": "tags.all", "source": "match [nil,true,1,1.0,\"\",[],{},#{},1..2,1..,seq([]),id] { [Nil(_),Boolean(_),Integer(_),Decimal(_),String(_),List(_),Set(_),Dictionary(_),BoundedRange(_),UnboundedRange(_),LazySequence(_),Function(_)] { true } }", "expect": {"value": "true"}}
+{"id": "tags.nestedBinding", "source": "let [Integer(x)] = [false]", "expect": {"error": "Type"}}
+{"id": "tags.innerStructure", "source": "let List([#{x}]) = [42]", "expect": {"error": "Pattern"}}
+{"id": "tags.innerTag", "source": "let List([Integer(x)]) = [nil]", "expect": {"error": "Type"}}
+{"id": "tags.wrongContainer", "source": "let [Integer(x)] = \"a\"", "expect": {"error": "Pattern"}}
+{"id": "tags.wrongTag", "source": "let List([x]) = 1..", "expect": {"error": "Type"}}
+{"id": "tags.missingIndex", "source": "let [_, Integer(y)] = [1]", "expect": {"error": "Type"}}
+{"id": "tags.missingKey", "source": "let #{x: Integer(x)} = #{}", "expect": {"error": "Type"}}
+{"id": "tags.absentStructure", "source": "let #{x: [a]} = #{}", "expect": {"error": "Pattern"}}
+{"id": "tags.missingNil", "source": "let [x, Nil(y)] = [1]; [x, y]", "expect": {"value": "[1, nil]"}}
+{"id": "tags.nestedParam", "source": "let f = |#{point: [Integer(x)]}| x; f(#{\"point\": [false]})", "expect": {"error": "Type"}}
+{"id": "tags.nestedParamShape", "source": "let f = |Dictionary(#{point: [x]})| x; f(#{\"point\": false})", "expect": {"error": "Pattern"}}
+{"id": "tags.firstTag", "source": "let f = |Integer(x), [y]| x; f(false, false)", "expect": {"error": "Type"}}
+{"id": "tags.firstShape", "source": "let f = |[x], Integer(y)| x; f(false, false)", "expect": {"error": "Pattern"}}
+{"id": "tags.evaluateFirst", "source": "let f = |Integer(x), y| x; f(false)(1 / 0)", "expect": {"error": "ZeroDivision"}}
+{"id": "tags.arityFirst", "source": "let f = |Integer(x)| x; f(false, 0)", "expect": {"error": "Arity"}}
+{"id": "tags.ignoreSurplus", "source": "let [Integer(x)] = [3, false]; x", "expect": {"value": "3"}}
+{"id": "tags.nestedIf", "source": "if let [Integer(x)] = [false] { x } else { 7 }", "expect": {"value": "7"}}
+{"id": "tags.nestedArm", "source": "match [false] { [Integer(x)] { x } [Boolean(b)] { b } }", "expect": {"value": "false"}}
+{"id": "tags.producerType", "source": "if let [x] = unfold(0, |_| 1 + []) { x } else { 3 }", "expect": {"error": "Type"}, "location": [1, 30], "frames": ["<lambda>", "<top-level>"], "sites": [[1, 30], [1, 8]]}
+{"id": "tags.producerPattern", "source": "match unfold(0, |_| []) { [x] { x } _ { 3 } }", "expect": {"error": "Pattern"}}
+{"id": "tags.lazyOrder", "source": "let [Integer(x), y] = unfold(0, |s| if s == 0 { [false, 1] } else { 1 / 0 })", "expect": {"error": "Type"}}
+{"id": "tags.lazyTag", "source": "let LazySequence(xs) = unfold(0, |_| 1 / 0); lazy?(xs)", "expect": {"value": "true"}}
+{"id": "tags.lateCallback", "source": "let xs = map(|Integer(n)| n, seq([1, false])); first(xs)", "expect": {"value": "1"}}
+{"id": "tags.lateCallbackError", "source": "let xs = map(|Integer(n)| n, seq([1, false])); second(xs)", "expect": {"error": "Type"}}

@@ -1,0 +1,17 @@
+{"id": "range.exclusive", "source": "list(4..1)", "expect": {"value": "[4, 3, 2]"}}
+{"id": "range.inclusive", "source": "list(4..=1)", "expect": {"value": "[4, 3, 2, 1]"}}
+{"id": "range.empty", "source": "list(3..3)", "expect": {"value": "[]"}}
+{"id": "range.single", "source": "list(3..=3)", "expect": {"value": "[3]"}}
+{"id": "range.bounded", "source": "type(1..5)", "expect": {"value": "\"BoundedRange\""}}
+{"id": "range.open", "source": "type(1..)", "expect": {"value": "\"UnboundedRange\""}}
+{"id": "range.step", "source": "type(range(1,5,2))", "expect": {"value": "\"LazySequence\""}}
+{"id": "range.desc", "source": "list(range(10,1,-3))", "expect": {"value": "[10, 7, 4, 1]"}}
+{"id": "range.end", "source": "list(range(1,5,2))", "expect": {"value": "[1, 3, 5]"}}
+{"id": "range.zero", "source": "type(range(1,4,0))", "expect": {"error": "Domain"}}
+{"id": "range.wrong", "source": "type(range(1,4,-1))", "expect": {"error": "Domain"}}
+{"id": "range.eq", "source": "(1..4) == (1..4)", "expect": {"value": "true"}}
+{"id": "range.includes", "source": "includes?(4..1, 2)", "expect": {"value": "true"}}
+{"id": "range.last", "source": "last(1..5)", "expect": {"value": "4"}}
+{"id": "range.skip", "source": "type(skip(2, 1..5))", "expect": {"value": "\"BoundedRange\""}}
+{"id": "range.rest", "source": "type(rest(1..5))", "expect": {"value": "\"BoundedRange\""}}
+{"id": "range.reverse", "source": "list(reverse(1..5))", "expect": {"value": "[4, 3, 2, 1]"}}

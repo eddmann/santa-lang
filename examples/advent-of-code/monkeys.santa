@@ -1,0 +1,88 @@
+// Advent of Code 2022, Day 11
+let sample = "Monkey 0:
+  Starting items: 79, 98
+  Operation: new = old * 19
+  Test: divisible by 23
+    If true: throw to monkey 2
+    If false: throw to monkey 3
+
+Monkey 1:
+  Starting items: 54, 65, 75, 74
+  Operation: new = old + 6
+  Test: divisible by 19
+    If true: throw to monkey 2
+    If false: throw to monkey 0
+
+Monkey 2:
+  Starting items: 79, 60, 97
+  Operation: new = old * old
+  Test: divisible by 13
+    If true: throw to monkey 1
+    If false: throw to monkey 3
+
+Monkey 3:
+  Starting items: 74
+  Operation: new = old + 3
+  Test: divisible by 17
+    If true: throw to monkey 0
+    If false: throw to monkey 1"
+
+input: sample
+
+let operation = |line| match regex_match("old (.) (.+)", line) {
+  ["*", "old"] { |old| old * old }
+  ["*", factor] { _ * int(factor) }
+  ["+", amount] { _ + int(amount) }
+}
+
+let monkey = |description| {
+  let [_, starting, rule, condition, yes, no] = lines(description)
+  let items = ints(starting)
+  let inspect = operation(rule)
+  let [divisor] = ints(condition)
+  let [success] = ints(yes)
+  let [failure] = ints(no)
+  let target = |worry| if worry % divisor == 0 { success } else { failure }
+  #{items, inspect, divisor, target}
+}
+
+let parse = split("\n\n") >> map(monkey)
+
+// Items never interact. Follow one item's path, advancing the round
+// whenever it is thrown to a monkey whose turn has already passed.
+let business = |rounds, relief, monkeys| {
+  let mut activity = [0] * size(monkeys)
+  let inspections = monkeys |> map(get("inspect"))
+  let targets = monkeys |> map(get("target"))
+
+  let follow = |index, item, remaining| {
+    if remaining == 0 { return nil }
+    activity = assoc(index, activity[index] + 1, activity)
+    let worry = item |> inspections[index] |> relief
+    let next = targets[index](worry)
+    follow(next, worry, if next <= index { remaining - 1 } else { remaining })
+  }
+
+  0..size(monkeys)
+    |> each |index| { monkeys[index]["items"] |> each(follow(index, _, rounds)) }
+  activity
+    |> sort(>)
+    |> take(2)
+    |> reduce(*)
+}
+
+part_one: parse(input) |> business(20, _ / 3)
+
+part_two: {
+  let monkeys = parse(input)
+  // Every divisibility test survives reduction by this common multiple.
+  let modulus = monkeys |> map(get("divisor")) |> reduce(*)
+  business(10_000, _ % modulus, monkeys)
+}
+
+test: {
+  input: sample
+
+  part_one: 10605
+  part_two: 2713310158
+}

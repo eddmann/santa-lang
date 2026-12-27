@@ -1,0 +1,2 @@
+let product = fold(1, *)
+product([2, 3, 7])

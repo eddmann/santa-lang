@@ -1,0 +1,2 @@
+let paths = memoize(|n| if n < 2 { 1 } else { paths(n - 1) + paths(n - 2) })
+paths(8)

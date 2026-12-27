@@ -1,0 +1,17 @@
+let radius = 4
+let axis = -radius..=radius
+
+let pixel = |x, y| match [x, y] {
+  [0, 0] { "*" }
+  [0, _] { "|" }
+  [_, 0] { "-" }
+  _ if abs(x) == abs(y) { "+" }
+  _ { " " }
+}
+
+let row = |y|
+  axis
+    |> map(|x| pixel(x, y))
+    |> join(" ")
+
+axis |> map(row) |> join("\n")

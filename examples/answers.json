@@ -1,0 +1,49 @@
+{
+  "fundamentals/double.santa": "42",
+  "fundamentals/groups.santa": "[\"é·🇬🇧·!\", [[3, 1], [2]]]",
+  "fundamentals/partial.santa": "42",
+  "fundamentals/pipeline.santa": "42",
+  "fundamentals/unpack.santa": "[8, [8, 13]]",
+  "fundamentals/patterns.santa": "[[\"Ada\", 14], [\"Jo\", 6]]",
+  "fundamentals/squares.santa": "220",
+  "algorithms/fibonacci.santa": "[0, 1, 1, 2, 3, 5, 8, 13]",
+  "algorithms/recursion.santa": "21",
+  "algorithms/memo.santa": "34",
+  "fundamentals/collections.santa": "[2, 5]",
+  "advent-of-code/floors.santa": [
+    "-1",
+    "5"
+  ],
+  "advent-of-code/wrapping.santa": [
+    "58",
+    "34"
+  ],
+  "advent-of-code/sonar.santa": [
+    "7",
+    "5"
+  ],
+  "advent-of-code/calories.santa": [
+    "24000",
+    "45000"
+  ],
+  "advent-of-code/trees.santa": [
+    "21",
+    "8"
+  ],
+  "advent-of-code/monkeys.santa": [
+    "10605",
+    "2713310158"
+  ],
+  "advent-of-code/hill.santa": [
+    "31",
+    "29"
+  ],
+  "advent-of-code/packets.santa": [
+    "13",
+    "140"
+  ],
+  "advent-of-code/dish.santa": [
+    "136",
+    "64"
+  ]
+}

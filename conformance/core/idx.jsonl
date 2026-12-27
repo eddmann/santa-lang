@@ -1,0 +1,15 @@
+{"id": "idx.neg", "source": "[1,2,3][-1]", "expect": {"value": "3"}}
+{"id": "idx.negative", "source": "[1,2,3][-5]", "expect": {"value": "nil"}}
+{"id": "idx.out", "source": "[1,2,3][3]", "expect": {"value": "nil"}}
+{"id": "idx.get", "source": "get(-1, [1,2,3])", "expect": {"value": "3"}}
+{"id": "idx.normal", "source": "[1,2,3,4][1..=2]", "expect": {"value": "[2, 3]"}}
+{"id": "idx.down", "source": "[1,2,3,4][3..1]", "expect": {"value": "[]"}}
+{"id": "idx.clip", "source": "[1,2,3][1..6]", "expect": {"value": "[2, 3]"}}
+{"id": "idx.negstart", "source": "[1,2,3,4][-2..]", "expect": {"value": "[3, 4]"}}
+{"id": "idx.negend", "source": "[1,2,3,4][1..-1]", "expect": {"value": "[2, 3]"}}
+{"id": "idx.negneg", "source": "[1,2,3,4][-3..-1]", "expect": {"value": "[2, 3]"}}
+{"id": "idx.string", "source": "\"abcd\"[1..-1] == \"bc\"", "expect": {"value": "true"}}
+{"id": "idx.empty", "source": "size(\"abcd\"[7..])", "expect": {"value": "0"}}
+{"id": "idx.set", "source": "get(2, {2,4})", "expect": {"value": "2"}}
+{"id": "idx.subset", "source": "{2,4}[2]", "expect": {"value": "2"}}
+{"id": "idx.range", "source": "get(-1, 1..5)", "expect": {"value": "4"}}

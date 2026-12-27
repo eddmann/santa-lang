@@ -1,0 +1,4 @@
+{"id": "modules.parts", "source": "let next = import \"./lib.santa\"\ninput: next()\npart_one: [input,next(),next()]\npart_two: next()", "expect": {"parts": {"part_one": "[1, 2, 3]", "part_two": "2"}}, "files": {"lib.santa": "let mut n = 0; || { n = n + 1; n }"}, "profile": "runner"}
+{"id": "modules.test", "source": "let next = import \"./lib.santa\"\npart_one: next()\ntest: { part_one: 1 }\ntest: { part_one: 1 }", "expect": {"tests": [{"slow": false, "part_one": ["1", "1", true]}, {"slow": false, "part_one": ["1", "1", true]}]}, "files": {"lib.santa": "let mut n = 0; || { n = n + 1; n }"}, "profile": "runner", "flags": ["-t"]}
+{"id": "modules.separators", "source": "part_one: 42; @slow;; test: { part_one: 42 }", "expect": {"tests": [{"slow": true}]}, "profile": "runner", "flags": ["-t"]}
+{"id": "modules.controlString", "source": "part_one: \"a\u0001b\"", "expect": {"parts": {"part_one": "\"a\u0001b\""}}, "profile": "runner"}

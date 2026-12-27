@@ -1,0 +1,14 @@
+{"id": "patterns.shorthand", "source": "let #{x,y} = #{\"y\":10}; [x,y]", "expect": {"value": "[nil, 10]"}}
+{"id": "patterns.alias", "source": "let #{x: a, \"z z\": b} = #{\"x\":1,\"z z\":2}; [a,b]", "expect": {"value": "[1, 2]"}}
+{"id": "patterns.rest", "source": "let #{x,..r} = #{1:4,\"x\":3,\"a\":2}; list(r)", "expect": {"value": "[[1, 4], [\"a\", 2]]"}}
+{"id": "patterns.nested", "source": "let f = |#{point:[x,y]}| x+y; f(#{\"point\":[1,2]})", "expect": {"value": "3"}}
+{"id": "patterns.literal", "source": "match #{\"x\":nil,\"y\":9} { #{x:nil} { true } _ { false } }", "expect": {"value": "true"}}
+{"id": "patterns.absent", "source": "match #{} { #{x:nil} { 1 } _ { 2 } }", "expect": {"value": "2"}}
+{"id": "patterns.guard", "source": "match #{\"x\":2,\"y\":3} { #{x,..r} if x>0 { values(r) } }", "expect": {"value": "[3]"}}
+{"id": "patterns.failure", "source": "let #{x:[a]} = #{}; a", "expect": {"error": "Pattern"}}
+{"id": "patterns.iflet", "source": "if let #{x:[a]} = #{} { a } else { 4 }", "expect": {"value": "4"}}
+{"id": "patterns.wrong", "source": "let #{x} = [1]; x", "expect": {"error": "Pattern"}}
+{"id": "patterns.duplicate", "source": "let #{x:a,\"x\":b} = #{}", "expect": {"error": "Syntax"}}
+{"id": "patterns.name", "source": "let #{x:a,y:a} = #{}", "expect": {"error": "Syntax"}}
+{"id": "patterns.suffix", "source": "let #{..d,x} = #{}", "expect": {"error": "Syntax"}}
+{"id": "patterns.nestedname", "source": "let [x,#{x}] = [1,#{}]", "expect": {"error": "Syntax"}}

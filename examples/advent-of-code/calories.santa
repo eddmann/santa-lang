@@ -1,0 +1,39 @@
+// Advent of Code 2022, Day 1
+let sample = "1000
+2000
+3000
+
+4000
+
+5000
+6000
+
+7000
+8000
+9000
+
+10000"
+
+input: sample
+
+let calories = split("\n\n") >> map(ints >> sum)
+
+part_one: calories(input) |> max
+
+part_two:
+  calories(input)
+    |> sort(>)
+    |> take(3)
+    |> sum
+
+test: {
+  input: sample
+  part_one: 24000
+  part_two: 45000
+}
+
+test: {
+  input: "1\n\n4\n\n2\n\n3"
+  part_one: 4
+  part_two: 9
+}
