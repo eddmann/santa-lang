@@ -1,0 +1,202 @@
+let #{mark, content, fail, trace_call} = import "./diagnostics.santa"
+let #{operators} = import "./operators.santa"
+
+let #{uninitialized, memo_service, hole, adapt, compose, operator_values} =
+  import "./calls.santa"
+
+let #{matcher, decompose} = import "./patterns.santa"
+
+let #{frame, cell, bindings, lookup, read_name, candidate, reserve} =
+  import "./environment.santa"
+
+let #{dispatch, returning, returning_body} = import "./control.santa"
+let #{prepare} = import "./optimise.santa"
+
+// Set this to false to follow every guest expression through evaluate.
+let mut prepare_calls = true
+
+// Bind the guest name at definition time, including directly memoized lambdas.
+let closure = |name, node, env| {
+  let [_, params, body] = content(node)
+  let [visible, inherited, in_library] = env["capture"]()
+  let invoke = |args| {
+    let locals = bindings(["list", params], args, false)
+    evaluate(body, frame(visible + locals, inherited, in_library))
+  }
+  let simple = if prepare_calls && all?(|p| p[0] == "name", params) {
+    prepare(params, body, visible, inherited)
+  }
+  // A delayed standard-library closure can run long after bootstrap. Keep
+  // its lexical origin so only user callbacks add guest stack frames.
+  let call = simple ?? invoke
+  adapt(params, if in_library { call } else { trace_call(name, call) })
+}
+
+let declare = |node, env, reserved_slot| {
+  let [_, target, writable, init] = node
+  let kind = if target[0] == "name" { candidate(init) }
+  let standard = if kind == "memo" { env["resolve"]("memoize") }
+  let builtin_memo = if standard {
+    let [_, _, _, builtin] = standard
+    builtin
+  }
+  if kind == "lambda" || builtin_memo {
+    let slot = reserved_slot ?? cell(writable, uninitialized)
+    let [_, name] = target
+    env["install"](#{name: slot})
+    let value = if kind == "memo" {
+      let [_, _, [argument]] = content(init)
+      memo_service(closure(name, argument, env))
+    } else {
+      closure(name, init, env)
+    }
+    let [_, initialise, .._] = slot
+    initialise(value)
+  } else {
+    let value = evaluate(init, env)
+    env["install"](bindings(target, value, writable))
+    value
+  }
+}
+
+// 6. Tree walker. Keep the final expression in tail position.
+let run_body = |items, env| walk_body(items, env, false)
+
+let walk_body = |items, env, tail| {
+  let entries = reserve(items)
+  let loop = |i| {
+    let [node, later, slot] = entries[i]
+    env["advance"](later)
+    let last? = i == size(entries) - 1
+    let execute = || {
+      if node[0] == "let" {
+        declare(node, env, slot)
+      } else {
+        walk(node, env, tail && last?)
+      }
+    }
+    if last? {
+      execute()
+    } else {
+      execute()
+      loop(i + 1)
+    }
+  }
+  if entries { loop(0) }
+}
+
+let choose = |x, arms, env, probe, tail| {
+  if let [arm, remaining] = uncons(arms) {
+    let [target, guard, body] = arm
+    let names = probe(target, x)
+    let scope = if names != nil { env["child"](map(cell(false), names)) }
+    if scope != nil && evaluate(guard, scope) {
+      walk(body, scope, tail)
+    } else {
+      choose(x, remaining, env, probe, tail)
+    }
+  }
+}
+
+let evaluate = |tree, env| walk(tree, env, false)
+
+let walk = |tree, env, tail| {
+  let site = if tree[0] == "at" { tree[1] }
+  let node = content(tree)
+  let anchor = |x| {
+    mark(site)
+    x
+  }
+  let visit = |inner| evaluate(inner, env)
+  let collect = |seed, items| {
+    let add = |xs, item| match content(item) {
+      ["spread", inner] {
+        let values = visit(inner)
+        if item[0] == "at" { mark(item[1]) }
+        into(xs, values)
+      }
+      ["hole"] { push(hole, xs) }
+      _ { push(visit(item), xs) }
+    }
+    let loop = |i, xs| {
+      if i == size(items) { xs } else { loop(i + 1, add(xs, items[i])) }
+    }
+    loop(0, seed)
+  }
+
+  match node {
+    ["value", x] { x }
+    ["operator", op] { operator_values[op] }
+    ["import", key] { read_name(env, key)() }
+    ["name", name] { read_name(env, anchor(name)) }
+    ["body", items] { walk_body(items, env["child"](#{}), tail) }
+    ["let", .._] { declare(node, env, nil) }
+    // Only a function containing an explicit return needs a delimiter.
+    ["returnable", inner] { returning_body(|| walk(inner, env, true)) }
+    ["return", inner] { break [returning, anchor(walk(inner, env, true))] }
+    ["break", inner] { break anchor(visit(inner)) }
+    ["assign", name, rhs] {
+      let [_, write, writable, .._] = lookup(env, anchor(name))
+      if !writable { fail("Immutable", name) }
+      write(visit(rhs))
+    }
+    ["lambda", .._] { closure("<lambda>", node, env) }
+    ["call", callee, args] { dispatch(tail, visit(callee), anchor(collect([], args))) }
+    ["index", xs, key] { visit(xs)[anchor(visit(key))] }
+    ["list", items] { collect([], items) }
+    ["set", items] { collect({}, items) }
+    ["dictionary", entries] {
+      let loop = |i, d| {
+        if i == size(entries) {
+          d
+        } else {
+          let [key, value] = entries[i]
+          let k = visit(key)
+          includes?(d, k)
+          loop(i + 1, assoc(k, visit(value), d))
+        }
+      }
+      loop(0, #{})
+    }
+    ["if", target, condition, yes, no] {
+      let x = visit(condition)
+      let names = if target {
+        if x != nil { decompose(target, x, "optional") }
+      } else if x {
+        #{}
+      }
+      if names != nil {
+        walk(yes, env["child"](map(cell(false), names)), tail)
+      } else {
+        walk(no, env, tail)
+      }
+    }
+    ["match", subject, arms] {
+      choose(visit(subject), arms, env, matcher("match"), tail)
+    }
+    ["prefix", "!", inner] { !visit(inner) }
+    ["prefix", "-", inner] { -anchor(visit(inner)) }
+    ["prefix", "..", inner] { anchor(visit(inner)).. }
+    ["binary", op, left, right] {
+      let a = visit(left)
+      match op {
+        "&&" { a && visit(right) }
+        "||" { a || visit(right) }
+        "??" { a ?? walk(right, env, tail) }
+        "|>" { dispatch(tail, anchor(visit(right)), [a]) }
+        ">>" { compose(a, anchor(visit(right))) }
+        ".." { a..anchor(visit(right)) }
+        "..=" { a..=anchor(visit(right)) }
+        ["infix", name] {
+          dispatch(tail, read_name(env, anchor(name)), [a, anchor(visit(right))])
+        }
+        _ { operators[op](a, anchor(visit(right))) }
+      }
+    }
+    _ { fail("Internal", "unexpected tree " + node) }
+  }
+}
+
+let use_preparation = |enabled| { prepare_calls = enabled }
+
+#{run_body, evaluate, use_preparation}

@@ -1,0 +1,80 @@
+let #{changeable, uninitialized} = import "./calls.santa"
+let #{content, fail} = import "./diagnostics.santa"
+let #{bound_names} = import "./bindings.santa"
+let #{decompose} = import "./patterns.santa"
+
+// 5. Persistent environments map names to shared cells. Extending the map
+// shadows a name. Writing a cell is visible to every closure that holds it.
+let cell = |writable, initial| {
+  if writable {
+    [..changeable(initial), true]
+  } else {
+    let mut value = initial
+    [|| value, |x| { value = x }, false]
+  }
+}
+
+let bindings = |target, x, writable| {
+  decompose(target, x, "required") |> map(cell(writable))
+}
+
+// A frame grows along the executed path, including let-expressions.
+// Capturing a lambda freezes the visible mapping. Fallback reservations
+// remain separate so an inner lambda can find a nearer forward declaration.
+let frame = |initial, inherited, in_library| {
+  let mut visible = initial
+  let mut future = #{}
+  let install = |additions| { visible = visible + additions }
+  let advance = |later| { future = later }
+  let capture = || [visible, inherited + future, in_library]
+  let resolve = |name| visible[name] ?? inherited[name]
+  let child = |additions| frame(visible + additions, inherited, in_library)
+  #{install, advance, capture, resolve, child}
+}
+
+let lookup = |env, name| {
+  let location = env["resolve"](name) ?? fail("Name", name)
+  let [read_value, .._] = location
+  if read_value() == uninitialized { fail("Name", name + " is not initialized") }
+  location
+}
+
+let read_name = |env, name| {
+  let [read_value, .._] = lookup(env, name)
+  read_value()
+}
+
+let candidate = |init| match content(init) {
+  ["lambda", .._] { "lambda" }
+  ["call", target, [["lambda", .._]]] if content(target) == ["name", "memoize"] {
+    "memo"
+  }
+}
+
+// Reverse traversal gives every closure the first declaration to its
+// right. An ordinary declaration masks a more distant reservation.
+let reserve = |items| {
+  let step = |[later, out], node| match node {
+    ["let", ["name", name], writable, init] {
+      let slot = if candidate(init) { cell(writable, uninitialized) }
+      [assoc(name, slot, later), push([node, later, slot], out)]
+    }
+    ["let", target, .._] {
+      let names = bound_names(target, false, fail("Syntax"))
+      let blocked = fold(later, |d, name| assoc(name, nil, d), names)
+      [blocked, push([node, later, nil], out)]
+    }
+    _ { [later, push([node, later, nil], out)] }
+  }
+  items
+    |> reverse
+    |> fold([#{}, []], step)
+    |> last
+    |> reverse
+}
+
+let root = |initial, ..library| {
+  frame(map(|x| [..cell(false, x), true], initial), #{}, library[0] ?? false)
+}
+
+#{frame, root, cell, bindings, lookup, read_name, candidate, reserve}

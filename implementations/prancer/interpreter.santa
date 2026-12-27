@@ -1,0 +1,58 @@
+let #{fail_at, set_diagnostics, set_trace} = import "./diagnostics.santa"
+let #{tokenize} = import "./lexer.santa"
+let #{parse, parse_as} = import "./parser.santa"
+let #{link, use_files} = import "./modules.santa"
+let #{native, isolated} = import "./calls.santa"
+let #{boundary} = import "./control.santa"
+let #{frame, root, cell} = import "./environment.santa"
+let #{run_body, evaluate, use_preparation} = import "./evaluator.santa"
+let #{library, primitives} = import "./library.santa"
+
+// Prancer · public entry points. Every call creates a fresh guest store.
+let interpret_with = |initial, program| {
+  let [tree, start] = link(false, program)
+  let base = start(root(library))
+  base["install"](map(cell(false), initial))
+  boundary(|| evaluate(tree, base))
+}
+
+let bootstrap = |definitions, program| {
+  let [tree, start] = link(false, program)
+  let base = root(primitives, true)
+  let [_, items] = definitions
+  boundary(|| run_body(items, base))
+  let [definitions] = base["capture"]()
+  boundary(|| evaluate(tree, start(frame(definitions, #{}, false))))
+}
+
+let interpret_source = |standard, program| bootstrap(parse(standard), program)
+let interpret_core = interpret_with(#{})
+
+let runner_api = #{
+  link,
+  root,
+  library,
+  native,
+  run_body,
+  evaluate,
+  boundary,
+  isolated,
+  cell,
+  fail_at,
+}
+
+#{
+  interpret_core,
+  interpret_with,
+  interpret_source,
+  bootstrap,
+  runner_api,
+  parse,
+  parse_as,
+  tokenize,
+  use_files,
+  use_preparation,
+  set_diagnostics,
+  set_trace,
+  native,
+}

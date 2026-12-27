@@ -1,0 +1,96 @@
+let #{fail_at, set_source} = import "./diagnostics.santa"
+let #{parse_unit} = import "./parser.santa"
+let #{changeable} = import "./calls.santa"
+let #{cell} = import "./environment.santa"
+let #{boundary} = import "./control.santa"
+let #{evaluate} = import "./evaluator.santa"
+
+// A host supplies only the entry identity and a source reader. Guest code
+// never receives that reader. The linker visits even unreachable imports.
+let mut origin = nil
+let mut read_module = nil
+
+let use_files = |entry, fetch| {
+  origin = entry
+  read_module = fetch
+}
+
+let relative = |parent, path| {
+  if parent == nil ||
+    !regex_match_all("^\\.\\.?/", path) ||
+    !regex_match_all("\\.santa$", path) ||
+    includes?(path, "\\") {
+    return nil
+  }
+  let parts = split("/", parent)
+  let step = |stack, item| match item {
+    "" { stack }
+    "." { stack }
+    ".." {
+      if stack {
+        stack[0..-1]
+      } else if parent[0] == "/" {
+        []
+      } else {
+        break nil
+      }
+    }
+    _ { push(item, stack) }
+  }
+  let prefix = if parent[0] == "/" { "/" } else { "" }
+  let result = fold([], step, parts[0..-1] + split("/", path))
+  if result != nil { prefix + join("/", result) }
+}
+
+// Compile dependencies once in postorder, keeping their Bodies as data.
+// Every fresh program or test gets new cells for the resulting values.
+let link = |sections, program, ..checks| {
+  let mut loaded = #{}
+  let mut order = []
+  let compile = |parent, allow_sections, source| {
+    // Allocate the key during parsing, but finish checking this file
+    // before attempting any read, path rejection or cycle check.
+    let mut edges = []
+    let record = |path, token| {
+      let file = relative(parent, path)
+      edges = push([path, token, file], edges)
+      ["import", "$" + file]
+    }
+    set_source(parent)
+    let tree = parse_unit(allow_sections, record, source)
+    let checked = if allow_sections && checks { checks[0](tree) } else { tree }
+    let resolve = |[path, token, file]| {
+      let reject = |detail| fail_at("Import", detail, token[1], token[3])
+      if file == nil || file == origin || loaded[file] == false { reject(path) }
+      if loaded[file] == nil {
+        let text = read_module(file) ?? reject("Cannot read " + file)
+        loaded = assoc(file, false, loaded)
+        let body = compile(file, false, text)
+        set_source(parent)
+        loaded = assoc(file, true, loaded)
+        order = push(["$" + file, body], order)
+      }
+    }
+    each(resolve, edges)
+    checked
+  }
+  let tree = compile(origin, sections, program)
+  let start = |base| {
+    let install = |[key, body]| {
+      let scope = base["child"](#{})
+      let [cached, save] = changeable(nil)
+      let force = || {
+        if let [value] = cached() { return value }
+        let result = boundary(|| evaluate(body, scope))
+        save([result])
+        result
+      }
+      base["install"](#{key: cell(false, force)})
+    }
+    each(install, order)
+    base
+  }
+  [tree, start]
+}
+
+#{link, use_files}

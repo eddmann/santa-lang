@@ -1,0 +1,32 @@
+let #{fail} = import "./diagnostics.santa"
+
+// Santa breakable supplies the dynamic delimiter. Tag normal completions
+// and returns privately, rethrowing a guest break across ordinary calls.
+let normal = || nil
+let returning = || nil
+let tail_call = || nil
+
+// A tail call inside a return handler must leave the handler before
+// invoking its target. Arguments have already been evaluated in order.
+let dispatch = |tail, f, args| {
+  if tail { break [tail_call, f, args] }
+  f(..args)
+}
+
+let boundary = |run| {
+  match breakable(|| [normal, run()]) {
+    List([key, result]) if key == normal { result }
+    _ { fail("Control", "uncaught transfer") }
+  }
+}
+
+let returning_body = |run| {
+  match breakable(|| [normal, run()]) {
+    List([key, result]) if key == normal { result }
+    List([key, result]) if key == returning { result }
+    List([key, f, args]) if key == tail_call { f(..args) }
+    x { break x }
+  }
+}
+
+#{returning, dispatch, boundary, returning_body}

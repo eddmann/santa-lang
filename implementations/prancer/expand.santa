@@ -1,0 +1,37 @@
+// A return belongs to the nearest lambda after placeholder expansion.
+// Skip complete nested lambdas and separately compiled module bodies.
+let returns? = |node| match node {
+  ["return", _] { true }
+  ["lambda", .._] { false }
+  ["import", .._] { false }
+  List(children) { any?(returns?, children) }
+  _ { false }
+}
+
+let function_node = |params, inner| {
+  let body = if returns?(inner) { ["returnable", inner] } else { inner }
+  ["lambda", params, body]
+}
+
+// Nested regions have already been lifted. Integers cannot collide with
+// source identifiers. A bare hole in a call is handled at application time.
+let lift = |tree| {
+  let mut params = []
+  let visit = |node| match node {
+    ["at", site, inner] { ["at", site, visit(inner)] }
+    ["hole"] {
+      let binding = ["name", size(params)]
+      params = push(binding, params)
+      binding
+    }
+    ["binary", op, left, right] { ["binary", op, visit(left), visit(right)] }
+    ["prefix", op, inner] { ["prefix", op, visit(inner)] }
+    ["call", f, args] { ["call", visit(f), args] }
+    ["index", xs, key] { ["index", visit(xs), key] }
+    _ { node }
+  }
+  let result = visit(tree)
+  if params { function_node(params, result) } else { result }
+}
+
+#{function_node, lift}

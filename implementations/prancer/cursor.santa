@@ -1,0 +1,82 @@
+let #{fail_at} = import "./diagnostics.santa"
+
+// Token access and lookahead live here.
+let token_cursor = |tokens| {
+  let mut pos = 0
+  let current = || tokens[pos]
+  let previous = || tokens[pos - 1]
+  let ahead = || tokens[pos + 1][0]
+  let peek = || tokens[pos][0]
+  let newline? = || pos > 0 && tokens[pos - 1][2] != tokens[pos][1]
+  let error = |detail| {
+    let [word, line, _, column] = current()
+    fail_at("Syntax", detail + " near " + word, line, column)
+  }
+  let pop = || {
+    let word = peek()
+    if !word { error("unexpected end of input") }
+    pos = pos + 1
+    word
+  }
+  let accept = |word| {
+    if peek() == word {
+      pop()
+      true
+    } else {
+      false
+    }
+  }
+  let expect = |word| { if !accept(word) { error("expected " + word) } }
+
+  let series = |end, item| {
+    let loop = |xs| {
+      if accept(end) {
+        xs
+      } else {
+        let more = push(item(), xs)
+        if accept(",") {
+          loop(more)
+        } else {
+          expect(end)
+          more
+        }
+      }
+    }
+    loop([])
+  }
+
+  // In -(x, y) the minus is a function. In -(x) it is a prefix.
+  let minus_call? = || {
+    let scan = |i, depth| {
+      let word = tokens[i][0]
+      if word == "" || (depth == 0 && word == ")") {
+        false
+      } else if depth == 0 && word == "," {
+        true
+      } else if includes?({"(", "[", "{", "#{"}, word) {
+        scan(i + 1, depth + 1)
+      } else if includes?({")", "]", "}"}, word) {
+        scan(i + 1, depth - 1)
+      } else {
+        scan(i + 1, depth)
+      }
+    }
+    peek() == "(" && (tokens[pos + 1][0] == ")" || scan(pos + 1, 0))
+  }
+
+  #{
+    current,
+    previous,
+    ahead,
+    peek,
+    newline?,
+    pop,
+    error,
+    accept,
+    expect,
+    series,
+    minus_call?,
+  }
+}
+
+#{token_cursor}

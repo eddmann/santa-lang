@@ -1,0 +1,120 @@
+# Prancer · an interpreter in Santa
+
+Start with `interpret_with` in [interpreter.santa](interpreter.santa).
+It takes an environment and a String. The call to `link` resolves imports and builds trees.
+`evaluate` walks the entry tree in a fresh scope. Partial application supplies different
+starting environments for the Core adapter and the interactive launcher.
+
+```text
+source → tokenize → token_cursor → parse_unit → tagged Lists
+                                                  ↓
+caller ← boundary ← evaluate ← frame ← initial bindings
+```
+
+## Reading order
+
+For a first pass, try `./run --walk -e 'let x = 6; x * 7'`. The plain walker
+makes guest calls follow the lambda arm of `evaluate`. The default path
+also tries `prepare` on eligible bodies. See [the launcher guide](README.md)
+for choosing a host and running the fixtures.
+
+1. **Scanning.** Each token carries a word, start and end lines, and a
+   column. An empty final word marks the end. The lexer tracks Unicode
+   scalar positions separately from the grapheme clusters exposed by
+   ordinary String indexing. The cursor owns lookahead and a checkpoint
+   for distinguishing a Set from a block.
+2. **Parsing.** `pattern_reader` shares the cursor with `parse_unit`. The
+   latter groups a primary and its continuations according to `power`.
+   Try `./run --ast -e '2 + 3 * 4'`. The multiplication becomes the right
+   child of addition. `lift` turns expression placeholders into parameters,
+   leaving argument holes for the application machinery.
+3. **Values and calls.** Nodes are ordinary Lists. `evaluate` matches the
+   first element and binds its children. Simple arithmetic uses the
+   operators table. For short-circuit expressions, the interpreter visits
+   the right child only when required. `callable` merges incoming arguments
+   with stored slots. The closures `hole`, `shape_key` and `uninitialized`
+   have distinct identities even though all three return nil. This keeps a
+   real nil argument distinct from a hole.
+4. **Names.** A frame contains maps of names to cells. A cell has a reader,
+   a writer and a writable flag. A fourth field identifies a root service.
+   Closures share existing cells. Rebinding a name installs a new cell,
+   so an earlier closure keeps its view. `reserve` walks a body backwards
+   and records the nearest future declaration for each name. A captured
+   fallback allows mutual recursion while an early call still fails.
+5. **Matching.** `matcher` returns bindings on success and nil on an optional
+   mismatch. Required contexts distinguish Type from Pattern. A lazy cursor
+   remembers the prefix observed by earlier arms at the same structural
+   path. A fresh match starts fresh observations.
+6. **Control.** `boundary` and `returning_body` use function identities to
+   separate ordinary values, returns and dynamic breaks. Calls in the last
+   position of a body can use the host's tail-call support.
+
+## From imports to shared values
+
+[modules.santa](modules.santa) asks [parser.santa](parser.santa) to record
+each import. The linker waits for the file's own syntax, literal and
+section checks to finish before following any edge. It visits imports
+in source order, completing the entire dependency before the next import.
+Visiting a file twice on the current path is a cycle. A completed dependency is reused. Each import node holds a hidden
+key, and each key becomes a thunk in the fresh library environment. The
+thunk encloses its own module scope before the launcher adds guest I/O.
+It caches a one-element List, so even a module returning nil runs once.
+The same journal used by mutable bindings restores module results between
+Runner branches.
+
+[expand.santa](expand.santa) determines which function owns a return
+after filling in implicit lambdas. [evaluator.santa](evaluator.santa)
+passes tail position through final branches. When an explicit return
+contains a tail call, [control.santa](control.santa) carries the callee and
+arguments through the delimiter and invokes it once the handler is gone.
+
+## Guest diagnostics
+
+[diagnostics.santa](diagnostics.santa) associates operations with positions
+and filenames during traced parsing. Guest lambdas report their binding
+name when entered and balance that event when returning or propagating
+a break. The [adapter](adapter.py) records the most recent caller site on
+each entry, so a native arithmetic failure can still report guest frames.
+Closures remember whether their lexical frame belongs to the source
+library. When a lazy stream requests a callback, the callback adds a
+guest frame and the intervening library functions stay hidden.
+
+For text output, [main.santa](main.santa) tags the whole message from a
+guest `puts` before passing it to the host. The launcher reads these
+events from the host's JSON Lines stream, keeping guest text separate
+from diagnostic records and the final script value.
+
+The [text launcher](launch.py) and adapter distinguish failed reads from
+invalid UTF-8 using a byte check only on the failed local path.
+
+## The optional call optimisation
+
+`prepare` walks an eligible guest function body once, building Santa
+closures over the argument vector and captured cells. It reads each
+captured cell again on every invocation. If lowering encounters an
+unsupported expression, the whole body falls back to the ordinary
+evaluator. `--walk` bypasses this optimisation. It still uses the host
+library. The separate `--stdlib` mode changes which library the guest can
+see and runs all 71 definitions over 13 public services.
+
+## Branches and tests
+
+[runner.santa](runner.santa) registers sections before evaluation. It
+creates a fresh environment for each active test. Each expectation and
+part branches from the same starting state. During `isolated`, a write to
+a mutable cell or memo table records an undo closure. Playing that journal
+backwards restores aliases even after repeated writes. Console events are
+kept. Runner input defaults to a reader returning nil.
+
+## Who runs whom?
+
+In the browser, Dancer executes the interpreter in a disposable worker.
+The guest program reaches it as a quoted String. In the final lab a second
+copy of the interpreter is itself that String, with the user's program
+quoted one layer deeper. [bundle.py](bundle.py) packages the fixed modules for this
+String and the single-file adapter. Guest imports always use the Santa linker. The inner Core program has no I/O bindings.
+
+The host supplies arithmetic, data structures, stream machinery and the
+execution substrate throughout. Prancer supplies the language semantics
+above them. Lean consumes Prancer's parsed trees with a different evaluator.
+The [specification](../../language/specification.md) decides disagreements.

@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here=$(cd -- "$(dirname -- "$0")" && pwd)
+examples="$here/../../examples"
+host=${SANTA:-santa}
+
+expect() {
+  local expected=$1 actual
+  shift
+  actual=$("$here/run" "$@")
+  if [[ "$actual" != "$expected" ]]; then
+    printf 'Failed %s\nExpected %s\nReceived %s\n' "$*" "$expected" "$actual" >&2
+    exit 1
+  fi
+  printf 'ok  %s\n' "$*"
+}
+
+reject() {
+  local result
+  if result=$("$here/run" -e "$2" 2>&1) || [[ "$result" != *"$1"* ]]; then
+    printf 'Expected %s for %s\nReceived %s\n' "$1" "$2" "$result" >&2
+    exit 1
+  fi
+  printf 'ok  rejected %s\n' "$2"
+}
+
+project=$(mktemp -d)
+trap 'rm -rf "$project"' EXIT
+mkdir "$project/app"
+printf '%s\n' 'let double = _ * 2' '#{double}' > "$project/math.santa"
+printf '%s\n' 'let #{double} = import "../math.santa"' '1..=6 |> map(double) |> sum' > "$project/app/main.santa"
+expect '42' "$project/app/main.santa"
+expect '42' --stdlib "$project/app/main.santa"
+expect '42' --self "$project/app/main.santa"
+reject 'Import:' 'if false { import "./absent.santa" }'
+
+expect '[]' "$here/regression.santa"
+expect '["BOX-1 / 24g", "BOX-2 / 42g"]' "$here/parcels.santa"
+for file in "$examples"/{fundamentals,algorithms}/*.santa; do
+  answer=$("$host" "$file")
+  expect "$answer" "$file"
+done
+
+reject 'Syntax:' '1 +'
+reject 'Name: read' 'read("unused")'
+reject 'Immutable: x' 'let x = 0; x = 1'
+reject 'Arity' 'let f = |x| x; f(1, 2)'
+expect '[]' --walk "$here/regression.santa"
+expect '[]' --stdlib "$here/regression.santa"
+expect '220' --self "$examples/fundamentals/squares.santa"
+reject 'Syntax:' 'if false { let [x, x] = [1, 2] }'
+reject 'Syntax:' 'let f = |..xs, x| x'
+reject 'Syntax:' 'match 1 { Number(n) { n } }'
+reject 'Section:' 'part_one: 1'
+reject 'Control:' 'return 42'
+expect $'part_one [8, 8, 12, 2]\npart_two [1, 12, 2]' --runner "$here/sections.santa"
+expect $'test 1 pass\ntest 2 skip\n2 total, 1 passed, 0 failed, 1 skipped' -t "$here/sections.santa"
+expect $'test 1 pass\ntest 2 pass\n2 total, 2 passed, 0 failed, 0 skipped' -t -s "$here/sections.santa"
+status=0
+"$here/run" -t -e 'part_one: 42; test: { part_one: "42" }' >/dev/null || status=$?
+if [[ $status != 3 ]]; then echo 'Expected mismatch exit 3' >&2; exit 1; fi
+
+trace=$(cat <(python3 "$here/bundle.py") - <<'SANTA'
+let mut sites = []
+set_trace(|line, column| { sites = push([line, column], sites) })
+let result = interpret_core("let x = 6\nx * 7")
+[result, sites[-1]]
+SANTA
+)
+if [[ $("$host" -e "$trace") != '[42, [2, 3]]' ]]; then
+  echo 'Expected the guest multiplication at line 2 column 3' >&2
+  exit 1
+fi
+echo 'ok  opt-in guest source locations'
+
+python3 "$here/test_diagnostics.py"

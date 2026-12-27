@@ -1,0 +1,118 @@
+let #{fail_at} = import "./diagnostics.santa"
+
+// 1. Scan without dropping unmatched characters. Keep the line on which
+// each token begins and ends so a newline in a string isn't a separator.
+let token_pattern =
+  [
+    "[ \\t]+|//[^\\r\\n]*|\\r\\n|\\r|\\n",
+    "\"(?:[^\"\\\\]|\\\\(?:.|\\n))*\"",
+    "[A-Za-z][A-Za-z0-9_]*|[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?",
+    "\\.\\.=|\\.\\.|#\\{|\\?\\?|\\|>|>>|\\|\\||&&|==|!=|<=|>=",
+    ".",
+  ]
+    |> join("|")
+
+let name? = |s| !!regex_match_all("^[A-Za-z]", s)
+let digit? = |s| !!regex_match_all("^[0-9]", s)
+
+let reserved = {
+  "let",
+  "mut",
+  "import",
+  "if",
+  "else",
+  "match",
+  "return",
+  "break",
+  "true",
+  "false",
+  "nil",
+}
+
+let identifier? = |s| name?(s) && excludes?(reserved, s)
+
+let quoted? = |word| !!regex_match_all("^\"(?:.|\\n)*\"$", word)
+
+// Count Unicode scalars even though String indexing uses graphemes.
+let advance = |line, column, text| {
+  let breaks = size(regex_match_all("\\r\\n|\\r|\\n", text))
+  if breaks {
+    let last_line = regex_match("([^\\r\\n]*)$", text)[0]
+    [line + breaks, 1 + size(regex_match_all(".", last_line))]
+  } else {
+    [line, column + size(regex_match_all(".", text))]
+  }
+}
+
+let tokenize = |source| {
+  let mut line = 1
+  let mut column = 1
+  let mut tokens = []
+  let mut adjacent = false
+  let mut first_token = true
+  regex_match_all(token_pattern, source)
+    |> each |word| {
+      let start = line
+      let offset = column
+      let bom = first_token && word == "﻿"
+      first_token = false
+      if !bom {
+        let [next_line, next_column] = advance(line, column, word)
+        line = next_line
+        column = next_column
+      }
+      let previous = if adjacent { tokens[-1][0] } else { "" }
+      let trivia = bom || !!regex_match_all("^(?:[ \\t\\r\\n]|//)", word)
+      if !trivia {
+        let continued = name?(word) || digit?(word) || word == "_" || word == "?"
+        if continued && (digit?(previous) || previous == "_") {
+          let at = if previous == "_" { tokens[-1][3] } else { offset }
+          fail_at("Syntax", "invalid token", start, at)
+        }
+        if continued && name?(previous) {
+          if digit?(word) && includes?(word, ".") {
+            fail_at("Syntax", "invalid name", start, offset)
+          }
+          tokens = assoc(-1, [previous + word, start, line, tokens[-1][3]], tokens)
+        } else {
+          tokens = push([word, start, line, offset], tokens)
+        }
+      }
+      adjacent = !trivia
+    }
+  push(["", line, line, column], tokens)
+}
+
+let unquote = |[word, start, _, offset]| {
+  let escapes = #{
+    "\"": "\"",
+    "\\": "\\",
+    "n": "\n",
+    "t": "\t",
+    "r": "\r",
+    "b": "\b",
+    "f": "\f",
+  }
+  let mut line = start
+  let mut column = offset + 1
+  let decode = |chunk| {
+    let text = if chunk[0] == "\\" {
+      escapes[chunk[1]] ?? fail_at("Syntax", "invalid escape " + chunk, line, column)
+    } else {
+      chunk
+    }
+    let [next_line, next_column] = advance(line, column, chunk)
+    line = next_line
+    column = next_column
+    text
+  }
+  // Grapheme slicing can swallow a combining mark after the opening quote.
+  let text = regex_match("^\"((?:.|\\n)*)\"$", word)[0]
+  if !includes?(text, "\\") { return text }
+  text
+    |> regex_match_all("\\\\(?:.|\\n)|[^\\\\]+")
+    |> map(decode)
+    |> join("")
+}
+
+#{tokenize, identifier?, quoted?, digit?, unquote}

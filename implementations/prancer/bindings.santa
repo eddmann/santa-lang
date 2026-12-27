@@ -1,0 +1,146 @@
+let #{located} = import "./diagnostics.santa"
+let #{digit?, quoted?, identifier?, unquote} = import "./lexer.santa"
+let #{literal} = import "./literals.santa"
+
+let tags = {
+  "Nil",
+  "Boolean",
+  "Integer",
+  "Decimal",
+  "String",
+  "List",
+  "Set",
+  "Dictionary",
+  "BoundedRange",
+  "UnboundedRange",
+  "LazySequence",
+  "Function",
+}
+
+// One set per binding or arm. Dictionary keys use a separate set per
+// dictionary. Repeated wildcards bind nothing.
+let bound_names = |target, matching, error| {
+  let mut names = {}
+  let add = |name| {
+    if name != "_" {
+      if includes?(names, name) { error("duplicate binding " + name) }
+      names = push(name, names)
+    }
+  }
+  let visit = |node| match node {
+    ["at", _, inner] { visit(inner) }
+    ["name", name] { add(name) }
+    ["wild"] { nil }
+    ["tag", tag, child] {
+      if excludes?(tags, tag) { error("unknown tag " + tag) }
+      visit(child)
+    }
+    ["rest", _] { error("unexpected rest pattern") }
+    [kind, items] if includes?({"list", "params", "dictionary"}, kind) {
+      let mut rest_seen = false
+      let mut seen = {}
+      each(
+        |item| {
+          if rest_seen && kind != "list" { error("rest must be last") }
+          match item {
+            ["rest", name] {
+              if rest_seen { error("duplicate rest") }
+              rest_seen = true
+              add(name)
+            }
+            ["field", key, value] {
+              if includes?(seen, key) { error("duplicate key " + key) }
+              seen = push(key, seen)
+              visit(value)
+            }
+            _ { visit(item) }
+          }
+        },
+        items,
+      )
+    }
+    _ if !matching { error("literal in binding") }
+  }
+  visit(target)
+  names
+}
+
+let integer? = |x| match x {
+  Integer(_) { true }
+  _ { false }
+}
+
+// Read a pattern with the same cursor as the expression parser. Binding
+// validation runs once on the complete tree, including nested fields.
+let pattern_reader = |cursor, numeric| {
+  let #{current, peek, pop, error, accept, expect, series} = cursor
+  let signed = || {
+    let negative = accept("-")
+    if !digit?(peek()) { error("expected number") }
+    let n = numeric(pop())
+    if negative { -n } else { n }
+  }
+  let pattern = || {
+    let anchor = current()
+    let word = peek()
+    if word == "-" || digit?(word) {
+      let start = signed()
+      if peek() == ".." || peek() == "..=" {
+        let inclusive = pop() == "..="
+        let end = if inclusive || peek() == "-" || digit?(peek()) { signed() }
+        if !integer?(start) || (end != nil && !integer?(end)) {
+          error("expected integer bounds")
+        }
+        ["interval", start, end, inclusive]
+      } else {
+        ["value", start]
+      }
+    } else {
+      pop()
+      match word {
+        "_" { ["wild"] }
+        ".." {
+          let name = pop()
+          if name != "_" && !identifier?(name) { error("expected rest name") }
+          ["rest", name]
+        }
+        "[" { located(["list", series("]", pattern)], anchor) }
+        "#{" { located(["dictionary", series("}", field)], anchor) }
+        _ if identifier?(word) {
+          if accept("(") {
+            let inner = pattern()
+            expect(")")
+            located(["tag", word, inner], anchor)
+          } else {
+            ["name", word]
+          }
+        }
+        _ { literal(anchor, numeric) ?? error("expected pattern") }
+      }
+    }
+  }
+
+  let field = || {
+    if peek() == ".." {
+      pattern()
+    } else {
+      let anchor = current()
+      let word = pop()
+      let quoted = quoted?(word)
+      if !quoted && !identifier?(word) { error("expected field name") }
+      let key = if quoted { unquote(anchor) } else { word }
+      if quoted && peek() != ":" { error("expected field pattern") }
+      let target = if accept(":") { pattern() } else { ["name", key] }
+      ["field", key, target]
+    }
+  }
+
+  let checked = |matching| {
+    let node = pattern()
+    bound_names(node, matching, error)
+    node
+  }
+  #{pattern, checked}
+}
+
+#{integer?, pattern_reader, bound_names}

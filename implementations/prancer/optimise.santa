@@ -1,0 +1,91 @@
+let #{callable, operator_values, compose, uninitialized} = import "./calls.santa"
+let #{operators} = import "./operators.santa"
+let #{fail} = import "./diagnostics.santa"
+
+// Optional optimisation. Skip to the library on a first reading.
+// Prepare simple expression bodies once at lambda creation. Every prepared
+// node is a Santa function of the argument vector. Reads still consult the
+// captured cell on each access. Unsupported trees fall back as a whole,
+// preserving scope extension, transfer boundaries and evaluation order.
+let prepare = |params, body, visible, inherited| {
+  let positions =
+    zip(params, 0..)
+      |> map(|[p, i]| [p[1], i])
+      |> dict
+  let getter = |name| {
+    if let i = positions[name] {
+      |args| args[i]
+    } else {
+      let slot = visible[name] ?? inherited[name]
+      if slot == nil { break nil }
+      let [read_cell, .._] = slot
+      |_| {
+        let x = read_cell()
+        if x == uninitialized { fail("Name", name + " is not initialized") }
+        x
+      }
+    }
+  }
+
+  let lower = |node| match node {
+    ["name", name] { getter(name) }
+    ["value", x] { |_| x }
+    ["operator", op] { |_| operator_values[op] }
+    ["body", []] { |_| nil }
+    ["body", [only]] { lower(only) }
+    ["if", nil, test, yes, no] {
+      let condition = lower(test)
+      let a = lower(yes)
+      let b = lower(no)
+      |args| if condition(args) { a(args) } else { b(args) }
+    }
+    ["lambda", [], inner] {
+      let outer = lower(inner)
+      |args| callable(0, 0, |_| outer(args))
+    }
+    ["call", target, items] {
+      let f = lower(target)
+      match items {
+        [] { |args| f(args)() }
+        [x] {
+          let a = lower(x)
+          |args| f(args)(a(args))
+        }
+        [x, y] {
+          let a = lower(x)
+          let b = lower(y)
+          |args| f(args)(a(args), b(args))
+        }
+        _ { break nil }
+      }
+    }
+    ["binary", op, x, y] {
+      let a = lower(x)
+      let b = lower(y)
+      match op {
+        "??" { |args| a(args) ?? b(args) }
+        "&&" { |args| a(args) && b(args) }
+        "||" { |args| a(args) || b(args) }
+        "|>" { |args| a(args) |> b(args) }
+        ">>" { |args| compose(a(args), b(args)) }
+        ["infix", name] {
+          let f = getter(name)
+          |args| {
+            let left = a(args)
+            f(args)(left, b(args))
+          }
+        }
+        _ if operators[op] != nil {
+          let f = operators[op]
+          |args| f(a(args), b(args))
+        }
+        _ { break nil }
+      }
+    }
+    _ { break nil }
+  }
+
+  breakable(|| lower(body))
+}
+
+#{prepare}

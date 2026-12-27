@@ -1,0 +1,109 @@
+"""Host-byte and guest-frame checks that decoded virtual file fixtures cannot cover."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+HERE = Path(__file__).resolve().parent
+
+
+class Diagnostics(unittest.TestCase):
+    def setUp(self):
+        project = tempfile.TemporaryDirectory()
+        self.addCleanup(project.cleanup)
+        self.entry = Path(project.name) / "main.santa"
+        self.library = self.entry.with_name("math.santa")
+
+    def failed(self, *args):
+        result = subprocess.run(
+            [*args, self.entry], capture_output=True, text=True, timeout=60
+        )
+        self.assertEqual(result.returncode, 2, result)
+        return result
+
+    def adapter(self, *args):
+        result = self.failed(sys.executable, HERE / "adapter.py", "-o", "json", *args)
+        return json.loads(result.stdout)
+
+    def test_console_cannot_replace_diagnostic(self):
+        for mode in ([], ["--walk"], ["--runner"]):
+            for message in ('Prancer diagnostic [1,2,3,4]',
+                            'before\nPrancer diagnostic ["Type","wrong",3,4]',
+                            '["Import","Cannot read missing.santa",3,4]'):
+                with self.subTest(mode=mode, message=message):
+                    self.entry.write_text(f'puts({json.dumps(message)}); 1 / 0')
+                    result = self.failed(HERE / "run", *mode)
+                    self.assertEqual(result.stdout, message + "\n")
+                    self.assertIn("ZeroDivision", result.stderr)
+                    self.assertNotIn("Prancer diagnostic", result.stderr)
+
+    def test_bytes(self):
+        self.entry.write_text('false && import "./math.santa"')
+        for content, code, point in [
+            (None, "Import", (1, 10)),
+            (b"\xff", "Syntax", (1, 1)),
+            ("\ufeff\r\n🔔".encode() + b"\xe2\x82", "Syntax", (2, 2)),
+        ]:
+            with self.subTest(content=content):
+                if content is not None:
+                    self.library.write_bytes(content)
+                error = self.adapter()
+                self.assertEqual(error["code"], code)
+                self.assertEqual(error["stack"], [])
+                line, column = point
+                self.assertEqual(error["location"], {"line": line, "column": column})
+                output = self.failed(HERE / "run").stderr
+                self.assertIn(code + ":", output)
+                self.assertIn(f"at {line}:{column}", output)
+
+    def test_validation_before_linking(self):
+        self.entry.write_text('import "./missing.santa"; part_one: 1; part_one: 2')
+        self.assertEqual(self.adapter("--runner")["code"], "Section")
+        self.entry.write_text('false && import "./missing.santa"; 5 +')
+        self.assertEqual(self.adapter()["code"], "Syntax")
+
+    def test_primitive_callback_and_break_frames(self):
+        cases = [
+            ("let f = |v| int(v)\nf(#{})", "Type", 1, 13, 2),
+            ("let f = |v| 1 / v\nlet delayed = map(f, seq([0]))\nfirst(delayed)",
+             "ZeroDivision", 1, 15, 3),
+            ("let leave = || { break 42 }\nbreakable(leave)\nlet f = || 1 / 0\nf()",
+             "ZeroDivision", 3, 14, 4),
+        ]
+        for source, code, row, column, caller in cases:
+            with self.subTest(source=source):
+                self.entry.write_text(source)
+                doc = self.adapter()
+                self.assertEqual(doc["code"], code)
+                self.assertEqual(doc["stack"], [
+                    {"function": "f", "line": row, "column": column},
+                    {"function": "<top-level>", "line": caller, "column": 1},
+                ])
+
+    def test_escape_after_newline_and_unicode_scalar(self):
+        self.entry.write_text('let x = "ab\r\n🙂\\q"')
+        doc = self.adapter()
+        self.assertEqual(doc["code"], "Syntax")
+        self.assertEqual(doc["location"], {"line": 2, "column": 2})
+
+    def test_guest_frames(self):
+        self.library.write_text("let inner = |x| 1 / x\ninner")
+        self.entry.write_text(
+            'let f = import "./math.santa"\nlet outer = |v| 1 + f(v)\n1 + outer(0)'
+        )
+        error = self.adapter()
+        self.assertEqual(error["code"], "ZeroDivision")
+        self.assertIn(str(self.library), error["message"])
+        self.assertNotIn("at line", error["message"])
+        self.assertEqual(error["stack"], [
+            {"function": "inner", "line": 1, "column": 19},
+            {"function": "outer", "line": 2, "column": 21},
+            {"function": "<top-level>", "line": 3, "column": 5},
+        ])
+
+
+if __name__ == "__main__":
+    unittest.main()
