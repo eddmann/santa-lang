@@ -1,0 +1,460 @@
+//! Optional, non-executing analysis of Santa source.
+mod calls;
+mod collections;
+mod expressions;
+mod types;
+use serde_json::Value;
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    rc::Rc,
+    sync::LazyLock,
+};
+use tinsel_diagnostics::{Finding, Report};
+use tinsel_syntax::{Class, Kind::*, Node, Token, COMPOSE, PIPE};
+use types::*;
+
+static CATALOG: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../../../stdlib/catalog.json")).unwrap()
+});
+
+#[derive(Clone)]
+struct BindingInfo<'a> {
+    value: Ty<'a>,
+    mutable: bool,
+    future: bool,
+}
+type Env<'a> = HashMap<&'a str, BindingInfo<'a>>;
+
+/// A dependency's syntax uses indexes in the shared token array. Its offsets
+/// stay local to the original file. The site belongs to the entry source.
+pub struct Module {
+    pub root: Node,
+    pub path: String,
+    pub source: String,
+    pub site: usize,
+}
+
+#[derive(Default)]
+pub struct Modules {
+    pub files: Vec<Module>,
+    pub targets: HashMap<usize, usize>,
+}
+
+struct Analyzer<'a> {
+    modules: &'a Modules,
+    values: HashMap<usize, Ty<'a>>,
+    entry_end: usize,
+    tokens: &'a [Token<'a>],
+    diagnostics: BTreeMap<(usize, &'static str), String>,
+    hints: BTreeMap<usize, String>,
+    report_types: bool,
+    // A limit on specialization, independent of the cost of syntax/name checks.
+    budget: usize,
+    depth: usize,
+    preview: bool,
+    holes: HashMap<usize, Ty<'a>>,
+}
+
+/// Analyze a parsed program. Source, tokens and root must come from the same parse.
+pub fn analyze(src: &str, tokens: &[Token<'_>], root: &Node, report_types: bool) -> Report {
+    analyze_modules(src, tokens, root, report_types, &Modules::default())
+}
+
+pub fn analyze_modules(
+    src: &str,
+    tokens: &[Token<'_>],
+    root: &Node,
+    report_types: bool,
+    modules: &Modules,
+) -> Report {
+    let mut a = Analyzer {
+        modules,
+        values: HashMap::new(),
+        entry_end: root.end,
+        tokens,
+        diagnostics: BTreeMap::new(),
+        hints: BTreeMap::new(),
+        report_types,
+        budget: 2000,
+        depth: 0,
+        preview: false,
+        holes: HashMap::new(),
+    };
+    a.validate(root);
+    if a.diagnostics.is_empty() {
+        a.body(root, &mut Env::new());
+    }
+    let mut starts = vec![0];
+    for (i, b) in src.bytes().enumerate() {
+        if b == b'\n' || b == b'\r' && src.as_bytes().get(i + 1) != Some(&b'\n') {
+            starts.push(i + 1)
+        }
+    }
+    let finding = |mut at: usize, code, mut message: String| {
+        if at > root.end {
+            let i = modules.files.partition_point(|file| file.root.start <= at);
+            let file = &modules.files[i - 1];
+            let point = tinsel_diagnostics::Error::at(&file.source, tokens[at].offset, message);
+            message = format!("{}:{point}", file.path);
+            at = file.site;
+        }
+        let offset = tokens[at].offset;
+        let line = starts.partition_point(|&i| i <= offset);
+        Finding {
+            line,
+            column: src[starts[line - 1]..offset].chars().count() + 1,
+            code,
+            message,
+        }
+    };
+    Report {
+        diagnostics: a
+            .diagnostics
+            .into_iter()
+            .map(|((i, c), m)| finding(i, c, m))
+            .collect(),
+        types: a
+            .hints
+            .into_iter()
+            .map(|(i, m)| finding(i, "Inferred", m))
+            .collect(),
+    }
+}
+
+fn ungroup(mut n: &Node) -> &Node {
+    while n.kind == Group {
+        n = &n.kids[0]
+    }
+    n
+}
+fn last(n: &Node) -> &Node {
+    n.kids.last().unwrap()
+}
+impl<'a> Analyzer<'a> {
+    fn word(&self, n: &Node) -> &'a str {
+        self.tokens[n.start].text
+    }
+    fn issue(&mut self, i: usize, code: &'static str, msg: impl Into<String>) {
+        self.diagnostics
+            .entry((i, code))
+            .or_insert_with(|| msg.into());
+    }
+    fn hint(&mut self, i: usize, v: &Ty<'a>) {
+        if self.report_types && self.depth == 0 && i < self.entry_end {
+            let mut text = format!("{}  {}", self.tokens[i].text, v.describe());
+            // A preview is speculative. It must not spend the program's
+            // specialization budget, leak a diagnostic or traverse user data.
+            if let Some(f) = v.function().filter(|f| !f.variadic && f.remaining() <= 16) {
+                let saved = std::mem::take(&mut self.diagnostics);
+                let budget = self.budget;
+                self.budget = 24;
+                let preview = std::mem::replace(&mut self.preview, true);
+                let out = self.apply(v.clone(), vec![Some(unknown()); f.remaining()], i);
+                self.preview = preview;
+                if self.diagnostics.is_empty() && out.0 != ANY {
+                    text.push_str(" → ");
+                    text.push_str(&out.describe());
+                }
+                self.diagnostics = saved;
+                self.budget = budget;
+            }
+            self.hints.insert(i, text);
+        }
+    }
+    fn section(&self, n: &Node) -> &'a str {
+        self.word(&n.kids[n.kids.len() - 2])
+    }
+    fn validate(&mut self, root: &Node) {
+        let names: HashSet<_> = root
+            .kids
+            .iter()
+            .filter(|n| n.kind == Section)
+            .map(|n| self.section(n))
+            .collect();
+        self.sections(root, &names, false);
+    }
+    fn nested(&mut self, n: &Node) {
+        if n.kind == Section {
+            self.issue(
+                n.start,
+                "Section",
+                "section in an expression or nested block",
+            );
+            return;
+        }
+        for child in &n.kids {
+            self.nested(child)
+        }
+    }
+    fn sections(&mut self, n: &Node, names: &HashSet<&str>, test: bool) {
+        let mut seen = HashSet::new();
+        for node in &n.kids {
+            if node.kind != Section {
+                self.nested(node);
+                continue;
+            }
+            let name = self.section(node);
+            if node.kids.len() == 3
+                && (name != "test" || self.word(&node.kids[0].kids[0]) != "slow")
+            {
+                self.issue(node.start, "Section", "only @slow test is supported");
+            }
+            match name {
+                "input" | "part_one" | "part_two" => {
+                    if !seen.insert(name) {
+                        self.issue(node.start, "Section", format!("duplicate {name} section"))
+                    }
+                    if test && name != "input" && !names.contains(name) {
+                        self.issue(node.start, "Section", format!("no solution for {name}"))
+                    }
+                    self.nested(last(node))
+                }
+                "test" if !test && last(node).kind == Block => {
+                    self.sections(last(node), names, true)
+                }
+                _ => self.issue(node.start, "Section", format!("invalid {name} section")),
+            }
+        }
+        if test && !seen.contains("part_one") && !seen.contains("part_two") {
+            self.issue(n.start, "Section", "test needs at least one expectation")
+        }
+    }
+
+    fn uninitialized(&mut self, i: usize, b: &BindingInfo<'a>) -> bool {
+        if self.preview {
+            return false;
+        }
+        if let Some(Target::Forward(ready)) = b.value.function().map(|f| &f.target) {
+            if !ready.get() {
+                self.issue(
+                    i,
+                    "Name",
+                    format!("`{}` is used before its declaration", self.tokens[i].text),
+                );
+                return true;
+            }
+        }
+        false
+    }
+    fn lookup(&mut self, i: usize, env: &Env<'a>) -> Ty<'a> {
+        let name = self.tokens[i].text;
+        if let Some(b) = env.get(name).filter(|b| !b.future) {
+            if self.uninitialized(i, b) {
+                return unknown();
+            }
+            return b.value.clone();
+        }
+        let (min, variadic) = match name {
+            "read" if i < self.entry_end => (1, false),
+            "puts" if i < self.entry_end => (0, true),
+            _ => match CATALOG.get(name) {
+                Some(s) => (
+                    s["parameters"].as_array().unwrap().len(),
+                    s.get("rest").is_some(),
+                ),
+                None => {
+                    self.issue(i, "Name", format!("unknown name `{name}`"));
+                    return unknown();
+                }
+            },
+        };
+        callable(min, variadic, Target::Named(name))
+    }
+    fn capture(&self, env: &Env<'a>) -> Env<'a> {
+        let mut copy = env.clone();
+        for b in copy.values_mut() {
+            b.future = false
+        }
+        copy
+    }
+    fn signature(&self, n: &Node, env: &Env<'a>) -> Option<(usize, bool)> {
+        let n = ungroup(n);
+        if n.kind == Lambda {
+            let params = &n.kids[0].kids;
+            let rest = params.last().is_some_and(|x| x.kind == Prefix);
+            return Some((params.len() - usize::from(rest), rest));
+        }
+        let mut holes = vec![];
+        self.free(n, &mut holes);
+        if !holes.is_empty() {
+            return Some((holes.len(), false));
+        }
+        if matches!(n.kind, Call | Trailing)
+            && ungroup(&n.kids[0]).kind == Atom
+            && self.word(ungroup(&n.kids[0])) == "memoize"
+            && !env.contains_key("memoize")
+            && (n.kind == Trailing || n.kids[1].kids.len() == 1)
+        {
+            let arg = if n.kind == Trailing {
+                last(n)
+            } else {
+                ungroup(&n.kids[1].kids[0])
+            };
+            if arg.kind == Lambda {
+                return self.signature(arg, env);
+            }
+        }
+        None
+    }
+    fn body(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
+        // Reserve only direct function declarations. Ordinary reads cannot see
+        // these slots until initialized. Existing visible bindings win.
+        let mut declared = HashSet::new();
+        for x in &n.kids {
+            if x.kind != Binding || self.word(x) != "let" || x.kids[0].kind != Atom {
+                continue;
+            }
+            let key = self.word(&x.kids[0]);
+            if !declared.insert(key)
+                || env.contains_key(key)
+                || CATALOG.get(key).is_some()
+                || key == "_"
+                || x.start < self.entry_end && matches!(key, "read" | "puts")
+            {
+                continue;
+            }
+            // A local memoize is an ordinary call, even if it aliases a function.
+            if declared.contains("memoize")
+                && matches!(ungroup(last(x)).kind, Call | Trailing)
+                && self.word(ungroup(last(x))) == "memoize"
+            {
+                continue;
+            }
+            if let Some((min, rest)) = self.signature(last(x), env) {
+                env.insert(
+                    key,
+                    BindingInfo {
+                        value: callable(min, rest, Target::Forward(Rc::default())),
+                        mutable: self.tokens[x.start + 1].text == "mut",
+                        future: true,
+                    },
+                );
+            }
+        }
+        let mut result = ty(NIL);
+        for x in &n.kids {
+            if x.kind == Section {
+                continue;
+            }
+            result = self.region(x, env);
+            if x.kind == Transfer {
+                break;
+            }
+        }
+        // Suites see the final ordinary environment, each with an independent frame.
+        let mut parts = env.clone();
+        if let Some(input) = n
+            .kids
+            .iter()
+            .find(|x| x.kind == Section && self.section(x) == "input")
+        {
+            let v = self.region(last(input), &mut env.clone());
+            parts.insert(
+                "input",
+                BindingInfo {
+                    value: v,
+                    mutable: false,
+                    future: false,
+                },
+            );
+        }
+        for x in n.kids.iter().filter(|x| x.kind == Section) {
+            match self.section(x) {
+                "test" => {
+                    self.body(last(x), &mut env.clone());
+                }
+                "input" => {}
+                _ => {
+                    self.region(last(x), &mut parts.clone());
+                }
+            }
+        }
+        result
+    }
+    fn bind(&mut self, p: &'a Node, v: Ty<'a>, env: &mut Env<'a>, mutable: bool, required: bool) {
+        let name = self.word(p);
+        let expected = match p.kind {
+            Tag => tag(name),
+            List => LIST | STREAM,
+            Dictionary => DICT,
+            _ => ANY,
+        };
+        if required && v.0 & expected == 0 {
+            let code = if p.kind == Tag { "Type" } else { "Pattern" };
+            self.issue(
+                p.start,
+                code,
+                format!(
+                    "pattern requires {}, found {}",
+                    display(expected),
+                    v.describe()
+                ),
+            );
+        }
+        match p.kind {
+            Atom if self.tokens[p.start].class == Class::Name => {
+                // A captured cell can change across an arbitrary callback.
+                let value = if mutable { unknown() } else { v };
+                self.hint(p.start, &value);
+                env.insert(
+                    name,
+                    BindingInfo {
+                        value,
+                        mutable,
+                        future: false,
+                    },
+                );
+            }
+            Tag => self.bind(&p.kids[0], v.narrow(expected), env, mutable, required),
+            List => {
+                let rest = p.kids.iter().position(|x| x.kind == Prefix);
+                for (i, child) in p.kids.iter().enumerate() {
+                    if child.kind == Prefix {
+                        self.bind(&child.kids[0], ty(LIST | STREAM), env, mutable, required);
+                        continue;
+                    }
+                    let item = if let Some(items) = v.items() {
+                        let index = if let Some(r) = rest.filter(|&r| i > r) {
+                            items
+                                .len()
+                                .checked_sub(p.kids.len() - i)
+                                .filter(|&j| j >= r)
+                        } else {
+                            Some(i)
+                        };
+                        index
+                            .and_then(|j| items.get(j))
+                            .cloned()
+                            .unwrap_or_else(|| {
+                                detail(NIL, Detail::Missing(self.word(child), items.len()))
+                            })
+                    } else if v.0 == OPEN {
+                        ty(INT)
+                    } else {
+                        ty(v.item().0 | NIL)
+                    };
+                    self.bind(child, item, env, mutable, required)
+                }
+            }
+            Dictionary => {
+                for x in &p.kids {
+                    let mut value = unknown();
+                    let key = self.word(x);
+                    if x.kind == Prefix {
+                        value = ty(DICT)
+                    } else if !key.contains('\\') {
+                        value = Self::field(&v, key.trim_matches('"'));
+                    }
+                    self.bind(
+                        if x.kind == Atom { x } else { last(x) },
+                        value,
+                        env,
+                        mutable,
+                        required,
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+}

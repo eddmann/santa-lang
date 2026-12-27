@@ -1,0 +1,22 @@
+{
+  "cupid": {
+    "name": "Cupid",
+    "binary": "santa"
+  },
+  "dancer": {
+    "name": "Dancer",
+    "binary": "target/release/santa"
+  },
+  "rudolph": {
+    "name": "Rudolph",
+    "binary": "target/release/santa"
+  },
+  "donner": {
+    "name": "Donner",
+    "binary": "santa"
+  },
+  "olive": {
+    "name": "Olive",
+    "binary": "santa"
+  }
+}

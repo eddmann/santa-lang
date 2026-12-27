@@ -1,0 +1,182 @@
+use std::{
+    fs,
+    io::Write,
+    path::Path,
+    process::{Command, Output, Stdio},
+};
+use tempfile::tempdir;
+
+fn run(dir: &Path, args: &[&str], input: &[u8], status: i32) -> Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_tinsel"))
+        .current_dir(dir)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    cmd.stdin.take().unwrap().write_all(input).unwrap();
+    let out = cmd.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(status), "{args:?} {out:?}");
+    if status != 2 {
+        assert!(out.stderr.is_empty())
+    } else {
+        assert!(!out.stderr.is_empty())
+    }
+    out
+}
+#[test]
+fn stdin_and_usage() {
+    let dir = tempdir().unwrap();
+    let d = dir.path();
+    assert_eq!(run(d, &[], b"1+1", 0).stdout, b"1 + 1\n");
+    assert_eq!(
+        run(d, &[], b"read(\"aoc://2020/1\");puts(2);1..", 0).stdout,
+        b"read(\"aoc://2020/1\")\nputs(2)\n1..\n"
+    );
+    assert!(run(d, &[], b"\xff", 2).stdout.is_empty());
+    assert!(run(d, &[], b"1; let x =", 2).stdout.is_empty());
+    assert_eq!(
+        run(d, &["--version"], b"", 0).stdout,
+        format!("tinsel {}\n", env!("CARGO_PKG_VERSION")).as_bytes()
+    );
+    assert!(String::from_utf8(run(d, &["--help"], b"", 0).stdout)
+        .unwrap()
+        .contains("--write"));
+    for args in [
+        &["--check"][..],
+        &["--help", "x"],
+        &["--write", "--check", "."],
+        &["--check", "--check", "."],
+        &["x", "y"],
+        &["--"],
+        &["--foo"],
+        &["."],
+        &["missing"],
+    ] {
+        assert!(run(d, args, b"", 2).stdout.is_empty())
+    }
+}
+#[test]
+fn print_check_and_write() {
+    let dir = tempdir().unwrap();
+    let d = dir.path();
+    let p = d.join("-file");
+    fs::write(&p, "let a=1").unwrap();
+    assert_eq!(run(d, &["--", "-file"], b"", 0).stdout, b"let a = 1\n");
+    assert_eq!(
+        run(d, &["--check", "--", "-file"], b"", 1).stdout,
+        b"-file\n"
+    );
+    assert_eq!(fs::read(&p).unwrap(), b"let a=1");
+    assert!(run(d, &["--write", "--", "-file"], b"", 0)
+        .stdout
+        .is_empty());
+    assert_eq!(fs::read(&p).unwrap(), b"let a = 1\n");
+    let modified = p.metadata().unwrap().modified().unwrap();
+    run(d, &["--write", "--", "-file"], b"", 0);
+    assert_eq!(p.metadata().unwrap().modified().unwrap(), modified);
+    assert!(run(d, &["--check", "--", "-file"], b"", 0)
+        .stdout
+        .is_empty());
+}
+#[test]
+fn unified_diff() {
+    let dir = tempdir().unwrap();
+    let d = dir.path();
+    fs::write(d.join("a"), "1+2").unwrap();
+    assert_eq!(
+        run(d, &["--diff", "a"], b"", 1).stdout,
+        b"--- a\n+++ a\n@@ -1 +1 @@\n-1+2\n\\ No newline at end of file\n+1 + 2\n"
+    );
+    fs::write(d.join("a"), "").unwrap();
+    assert_eq!(
+        run(d, &["--diff", "a"], b"", 1).stdout,
+        b"--- a\n+++ a\n@@ -0,0 +1 @@\n+\n"
+    );
+    let bytes = b"0+0\n1\n2\n3\n4\n5\n6\n7\n8+8\n";
+    fs::write(d.join("a"), bytes).unwrap();
+    assert_eq!(run(d,&["--diff","a"],b"",1).stdout,
+      b"--- a\n+++ a\n@@ -1,4 +1,4 @@\n-0+0\n+0 + 0\n 1\n 2\n 3\n@@ -6,4 +6,4 @@\n 5\n 6\n 7\n-8+8\n+8 + 8\n");
+    assert_eq!(fs::read(d.join("a")).unwrap(), bytes);
+    run(d, &["--write", "a"], b"", 0);
+    assert!(run(d, &["--diff", "a"], b"", 0).stdout.is_empty())
+}
+#[test]
+fn trees_and_per_file_failure() {
+    let dir = tempdir().unwrap();
+    let d = dir.path();
+    fs::create_dir(d.join(".hidden")).unwrap();
+    run(d, &["--check", "."], b"", 0);
+    for name in [
+        "z.santa",
+        "a.santa",
+        ".hidden/q.santa",
+        "skip.SANTA",
+        "skip.txt",
+    ] {
+        fs::write(d.join(name), "1+1").unwrap()
+    }
+    assert_eq!(
+        run(d, &["--check", "."], b"", 1).stdout,
+        b".hidden/q.santa\na.santa\nz.santa\n"
+    );
+    fs::write(d.join("bad.santa"), b"1\nlet =").unwrap();
+    fs::write(d.join("bytes.santa"), b"\xff").unwrap();
+    let check = run(d, &["--check", "."], b"", 2);
+    assert_eq!(check.stdout, b".hidden/q.santa\na.santa\nz.santa\n");
+    assert!(String::from_utf8(check.stderr)
+        .unwrap()
+        .contains("bad.santa: 2:5:"));
+    run(d, &["--write", "."], b"", 2);
+    assert_eq!(fs::read(d.join("bad.santa")).unwrap(), b"1\nlet =");
+    assert_eq!(fs::read(d.join("bytes.santa")).unwrap(), b"\xff");
+    assert_eq!(fs::read(d.join(".hidden/q.santa")).unwrap(), b"1 + 1\n");
+    assert_eq!(fs::read(d.join("z.santa")).unwrap(), b"1 + 1\n");
+    assert_eq!(fs::read(d.join("skip.SANTA")).unwrap(), b"1+1");
+    assert_eq!(fs::read(d.join("skip.txt")).unwrap(), b"1+1");
+    assert_eq!(fs::read_dir(d).unwrap().count(), 7);
+}
+#[cfg(unix)]
+#[test]
+fn permissions_symlinks_and_escaped_names() {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+    let dir = tempdir().unwrap();
+    let d = dir.path();
+    let file = d.join("line\nfeed.santa");
+    fs::write(&file, "1+2").unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o750)).unwrap();
+    symlink(&file, d.join("link.santa")).unwrap();
+    symlink(".", d.join("loop")).unwrap();
+    run(d, &["--write", "link.santa"], b"", 2);
+    assert_eq!(
+        run(d, &["--check", "."], b"", 1).stdout,
+        b"line\\nfeed.santa\n"
+    );
+    run(d, &["--write", "."], b"", 0);
+    assert!(d.join("link.santa").is_symlink());
+    assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o750);
+}
+
+#[test]
+fn commands_share_syntax_but_have_distinct_check_modes() {
+    let dir = tempdir().unwrap();
+    let d = dir.path();
+    fs::write(d.join("valid.santa"), "let x=1").unwrap();
+    assert_eq!(
+        run(d, &["fmt", "--check", "valid.santa"], b"", 1).stdout,
+        b"valid.santa\n"
+    );
+    assert!(run(d, &["check", "valid.santa"], b"", 0).stderr.is_empty());
+    assert_eq!(run(d, &["fmt"], b"let x=1", 0).stdout, b"let x = 1\n");
+    let report = run(d, &["check", "--types", "--json"], b"let x=1", 0);
+    let json: serde_json::Value = serde_json::from_slice(&report.stdout).unwrap();
+    assert_eq!(json["files"][0]["types"][0]["message"], "x  Integer");
+    let bad = run(d, &["check", "--json", "-e", "chunk(0, [])"], b"", 1);
+    let json: serde_json::Value = serde_json::from_slice(&bad.stdout).unwrap();
+    assert_eq!(json["files"][0]["diagnostics"][0]["code"], "Domain");
+    for name in ["fmt", "check"] {
+        fs::write(d.join(name), "1+2").unwrap();
+        assert_eq!(run(d, &["fmt", "--", name], b"", 0).stdout, b"1 + 2\n");
+    }
+}
