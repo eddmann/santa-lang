@@ -1,0 +1,35 @@
+name: Website
+on: workflow_call
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: |
+          pip install -r website/requirements.txt playwright
+          python -m playwright install --with-deps chromium
+          make build IMPL=dancer
+          make check-website
+          node tooling/tinsel/tests/parity.mjs examples dancer
+          python conformance/run.py --profile core --dump > core.jsonl
+          node implementations/dancer/tests/web.mjs website/dist/dancer.wasm core.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website
+          path: website/dist/
+          if-no-files-found: error
+          include-hidden-files: true

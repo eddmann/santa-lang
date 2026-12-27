@@ -1,0 +1,116 @@
+name: Implementations
+on:
+  workflow_call:
+    inputs:
+      engines:
+        description: Selected engines and checks as a JSON matrix
+        required: true
+        type: string
+      evidence:
+        description: Validate the combined reports when all engines run conformance
+        required: true
+        type: boolean
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.engines) }}
+    env:
+      IMPL: ${{ matrix.engine }}
+      CLANG: clang-19
+      JOBS: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v4
+        if: matrix.engine == 'donner'
+        with:
+          distribution: temurin
+          java-version: '25'
+      - if: matrix.engine == 'rudolph'
+        run: sudo apt-get update && sudo apt-get install -y clang-19 libllvm19
+      - if: matrix.engine == 'dancer'
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libssl-dev pkg-config zlib1g-dev
+      - uses: erlef/setup-beam@v1
+        if: matrix.engine == 'olive'
+        with:
+          otp-version: '27'
+      - uses: ocaml/setup-ocaml@v3
+        if: matrix.engine == 'cupid'
+        with:
+          ocaml-compiler: '5.3'
+      - if: matrix.engine == 'cupid'
+        run: |
+          opam install -y dune zarith yojson ocamlfind
+          opam var bin >> "$GITHUB_PATH"
+          echo "OPAM_SWITCH_PREFIX=$(opam var prefix)" >> "$GITHUB_ENV"
+      # The spec and Tinsel workflows own the shared tests. Keep each launcher's
+      # integration tests here, next to its language-specific build.
+      - name: Engine tests and examples
+        if: matrix.verify
+        run: python3 tooling/engines.py test "$IMPL"
+      - name: Check changed examples
+        if: matrix.examples && !matrix.verify
+        run: python3 tooling/engines.py examples "$IMPL"
+      - name: Build launcher for Tinsel
+        if: ${{ !matrix.examples }}
+        run: python3 tooling/engines.py build "$IMPL"
+      - name: Check fmt and check dispatch
+        if: matrix.dispatch
+        run: |
+          make tinsel
+          python3 tooling/tinsel/tests/engines.py "$IMPL"
+      - name: Native code and ownership regressions
+        if: matrix.verify && matrix.engine == 'rudolph'
+        working-directory: implementations/rudolph
+        run: |
+          sh tests/standalone.sh
+          python tests/checked.py
+          python tests/ownership.py
+      - name: All conformance profiles with loopback only
+        if: matrix.verify
+        run: |
+          sudo unshare --net bash -ec '
+            ip link set lo up
+            user=$1
+            shift
+            exec runuser -u "$user" -- "$@"
+          ' _ "$USER" env HOME="$HOME" PATH="$PATH" IMPL="$IMPL" CLANG="$CLANG" JOBS="$JOBS" \
+            OPAM_SWITCH_PREFIX="${OPAM_SWITCH_PREFIX:-}" CARGO_NET_OFFLINE=true JAVA_HOME="${JAVA_HOME:-}" \
+            bash -ec '
+              python3 tooling/engines.py conformance "$IMPL"
+              python3 tooling/engines.py compare-core "$IMPL"
+            '
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.verify
+        with:
+          name: conformance-${{ matrix.engine }}
+          path: |
+            build/conformance/
+            build/compare-core/
+
+  evidence:
+    runs-on: ubuntu-24.04
+    needs: test
+    if: inputs.evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: conformance-*
+          merge-multiple: true
+          path: build
+      - run: python3 benchmarks/site_results.py --checks build --output build/verified

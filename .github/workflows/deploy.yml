@@ -1,0 +1,84 @@
+name: Santa 2.0
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      spec: ${{ steps.select.outputs.spec }}
+      tinsel: ${{ steps.select.outputs.tinsel }}
+      prancer: ${{ steps.select.outputs.prancer }}
+      lean: ${{ steps.select.outputs.lean }}
+      website: ${{ steps.select.outputs.website }}
+      engines: ${{ steps.select.outputs.engines }}
+      evidence: ${{ steps.select.outputs.evidence }}
+      full: ${{ steps.select.outputs.full }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        run: python3 tooling/ci.py
+
+  spec:
+    needs: plan
+    if: needs.plan.outputs.spec == 'true'
+    uses: ./.github/workflows/spec.yml
+
+  tinsel:
+    needs: plan
+    if: needs.plan.outputs.tinsel == 'true'
+    uses: ./.github/workflows/tinsel.yml
+
+  engines:
+    needs: plan
+    if: needs.plan.outputs.engines != '[]'
+    uses: ./.github/workflows/implementations.yml
+    with:
+      engines: ${{ needs.plan.outputs.engines }}
+      evidence: ${{ needs.plan.outputs.evidence == 'true' }}
+
+  prancer:
+    needs: plan
+    if: needs.plan.outputs.prancer == 'true'
+    uses: ./.github/workflows/prancer.yml
+
+  lean:
+    needs: plan
+    if: needs.plan.outputs.lean == 'true'
+    uses: ./.github/workflows/lean.yml
+
+  website:
+    needs: plan
+    if: needs.plan.outputs.website == 'true'
+    uses: ./.github/workflows/website.yml
+
+  publish:
+    needs: [plan, spec, tinsel, engines, prancer, lean, website]
+    if: >-
+      success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.plan.outputs.full == 'true' && needs.plan.outputs.evidence == 'true'
+    runs-on: ubuntu-24.04
+    concurrency: publish-website
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: website
+          path: website/dist
+      - name: Refuse a stale deployment
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: website/dist

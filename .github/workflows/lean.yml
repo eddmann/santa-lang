@@ -1,0 +1,25 @@
+name: Lean
+on: workflow_call
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev libssl-dev pkg-config zlib1g-dev elan
+          elan default "$(cat reference/lean/lean-toolchain)"
+          python3 tooling/engines.py build dancer
+          make verify-lean
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lean
+          path: build/reference/
