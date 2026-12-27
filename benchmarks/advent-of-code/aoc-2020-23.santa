@@ -1,0 +1,19 @@
+let initial = [3,8,9,1,2,5,4,6,7]
+let total = max(9, n / 10)
+let mut links = list(1..(total+2))
+0..8 |> each |i| { links = assoc(initial[i], initial[i+1], links) }
+links = assoc(7, if total > 9 { 10 } else { 3 }, links)
+if total > 9 { links = assoc(total, 3, links) }
+let mut current = 3
+0..n |> each |_| {
+  let a = links[current]
+  let b = links[a]
+  let c = links[b]
+  let mut dest = if current == 1 { total } else { current-1 }
+  if dest == a || dest == b || dest == c { dest = if dest == 1 { total } else { dest-1 } }
+  if dest == a || dest == b || dest == c { dest = if dest == 1 { total } else { dest-1 } }
+  if dest == a || dest == b || dest == c { dest = if dest == 1 { total } else { dest-1 } }
+  links = links |> assoc(current, links[c]) |> assoc(c, links[dest]) |> assoc(dest, a)
+  current = links[current]
+}
+links[1] * links[links[1]]

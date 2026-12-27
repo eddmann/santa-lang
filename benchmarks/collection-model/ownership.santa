@@ -1,0 +1,54 @@
+// Supplemental checks for persistent values, captures and Runner isolation.
+let mut calls = 0
+let cached = memoize(|x| {
+  calls = calls + 1
+  [x, calls]
+})
+let make_reader = |n| {
+  let mut state = n
+  |delta| {
+    state = state + delta
+    state
+  }
+}
+let fixture = || [make_reader(10), cached, unfold(0, |i| if i < 1 { [nil, i + 1] })]
+input: fixture()
+
+part_one: {
+  let mut xs = [0, 1]
+  let before = xs
+  xs = assoc(1, xs, xs)
+
+  let mut ys = [1, 2]
+  let change = |old| {
+    ys = [99, 99]
+    old + 1
+  }
+  ys = update(0, change, ys)
+
+  let d = assoc({2, 1}, nil, #{})
+  let newer = assoc({1, 2}, 42, d)
+  let shared = [input[0]]
+  let changed = push(123, shared)
+  let a = shared[0](2)
+  let b = changed[0](3)
+  let m = input[1](7)
+  [before, xs, ys, includes?(d, {1, 2}), d[{2, 1}], list(first(keys(newer))),
+    newer[{2, 1}], a, b, m, input[1](7), calls, list(input[2])]
+}
+part_two: {
+  let mut probes = 0
+  let s = unfold(0, |i| {
+    probes = probes + 1
+    if i < 2 { [probes, i + 1] }
+  })
+  let p = uncons(s)
+  let q = uncons(s)
+  let r = uncons(p[1])
+  [calls, input[0](0), input[1](8), calls, p[0], q[0], r[0], probes, input[2]]
+}
+test: {
+  input: fixture()
+  part_one: [[0, 1], [0, [0, 1]], [2, 2], true, nil, [2, 1], 42, 12, 15, [7, 1], [7, 1], 1, [nil]]
+  part_two: [0, 10, [8, 1], 1, 1, 2, 3, 3, input[2]]
+}

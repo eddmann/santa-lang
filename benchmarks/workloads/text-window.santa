@@ -1,0 +1,2 @@
+let s = "abcd" * n
+0..n |> count(|i| s[4*i..4*i+4] == "abcd")

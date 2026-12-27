@@ -1,0 +1,1 @@
+1.. |> filter(|i| i % 2 == 0) |> flat_map(|i| [i, i]) |> limit(2*n) |> sum

@@ -1,0 +1,20 @@
+// Retain a snapshot while writing one slot per 1,024 values and the final slot.
+let original = [0] * n
+let mut edited = original
+let pages = 0..(n / 1024)
+
+pages
+  |> each |page| {
+    let i = page * 1024
+    edited = assoc(i, i + 1, edited)
+  }
+edited = assoc(n - 1, n, edited)
+
+pages
+  |> fold(
+    edited[n - 1] - original[n - 1],
+    |total, page| {
+      let i = page * 1024
+      total + edited[i] - original[i]
+    },
+  )

@@ -1,0 +1,16 @@
+let grow = |scores, a, b| {
+  if size(scores) >= n {
+    return scores[n-10..n] |> fold(0, |acc, digit| 10 * acc + digit)
+  }
+  let x = scores[a]
+  let y = scores[b]
+  let total = x + y
+  let next = if total >= 10 {
+    scores + [1, total - 10]
+  } else {
+    push(total, scores)
+  }
+  let m = size(next)
+  grow(next, (a+x+1) % m, (b+y+1) % m)
+}
+grow([3,7], 0, 1)

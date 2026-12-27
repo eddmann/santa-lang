@@ -1,0 +1,2 @@
+let entries = set(0..n)
+0..n |> fold(0, |a, _| a + size(entries))

@@ -1,0 +1,7 @@
+// Parse signed coordinates, destructure each record, then sum distances.
+let input = "x=-3 y=4\nx=8 y=-1\n" * n
+input
+  |> lines
+  |> map(ints)
+  |> map(|[x, y]| abs(x) + abs(y))
+  |> sum

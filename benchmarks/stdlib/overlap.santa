@@ -1,0 +1,3 @@
+let left = 0..n |> map(_ * 2) |> set
+let right = 0..n |> map(_ * 3) |> set
+intersection(left, right) |> sum
