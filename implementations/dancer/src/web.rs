@@ -1,0 +1,156 @@
+//! Host for a single playground Worker. No files, network, clock or WASI.
+//! Each instance owns one source buffer and one UTF-8 JSON result. The JS
+//! caller must refresh its memory view after calls that can grow the heap.
+use crate::{Config, Core, Event, Host, Program, STANDARD};
+use serde_json::json;
+use std::{cell::RefCell, fmt::Write};
+
+thread_local! {
+    static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static OUTPUT: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+#[no_mangle]
+pub extern "C" fn alloc(len: usize) -> *mut u8 {
+    INPUT.with_borrow_mut(|source| {
+        source.resize(len, 0);
+        source.as_mut_ptr()
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn result_len() -> usize {
+    OUTPUT.with_borrow(String::len)
+}
+
+struct Browser(String);
+
+impl Host for Browser {
+    fn puts(&mut self, message: String) {
+        writeln!(self.0, "{message}").unwrap()
+    }
+    fn event(&mut self, event: Event) {
+        match event {
+            Event::Script(v, _) => writeln!(self.0, "{v}").unwrap(),
+            Event::EndPart(i, v, _) => writeln!(self.0, "Part {}: {v}", i + 1).unwrap(),
+            Event::Skip(i) => writeln!(self.0, "Test {} skipped", i + 1).unwrap(),
+            Event::EndTest(i, results, passed) => {
+                let label = if passed { "passed" } else { "failed" };
+                writeln!(self.0, "Test {} {label}", i + 1).unwrap();
+                for (part, assertion) in results.iter().enumerate() {
+                    if let Some(a) = assertion {
+                        if !a.passed() {
+                            writeln!(
+                                self.0,
+                                "Part {} expected {}, got {}",
+                                part + 1,
+                                a.expected,
+                                a.actual
+                            )
+                            .unwrap();
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn execute(
+    ptr: *const u8,
+    len: usize,
+    run: impl FnOnce(&[u8], &mut Browser) -> crate::Result<bool>,
+) -> *const u8 {
+    let mut host = Browser(String::new());
+    let ok = INPUT.with_borrow(|source| {
+        if source.as_ptr() != ptr || len != source.len() {
+            host.0.push_str("Invalid source buffer");
+            return false;
+        }
+        run(source, &mut host).unwrap_or_else(|err| {
+            write!(host.0, "{err}").unwrap();
+            false
+        })
+    });
+    OUTPUT.with_borrow_mut(|output| {
+        *output =
+            json!({"ok":ok,"output":host.0.strip_suffix('\n').unwrap_or(&host.0)}).to_string();
+        output.as_ptr()
+    })
+}
+
+fn run(program: Program, host: &mut Browser, test: bool) -> crate::Result<bool> {
+    if test && program.tests().next().is_none() {
+        host.0.push_str("No tests declared");
+        return Ok(true);
+    }
+    program.run(
+        host,
+        Config {
+            test,
+            slow: false,
+            io: true,
+            optimized: true,
+        },
+        STANDARD,
+    )
+}
+
+#[no_mangle]
+pub extern "C" fn evaluate(ptr: *const u8, len: usize, test: bool) -> *const u8 {
+    execute(ptr, len, |source, host| {
+        run(Program::compile(source, false)?, host, test)
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn disassemble(ptr: *const u8, len: usize) -> *const u8 {
+    execute(ptr, len, |source, host| {
+        host.0 = Core::compile(source)?.disassemble();
+        Ok(true)
+    })
+}
+
+// Project files are scoped to this invocation. An import cannot escape
+// the virtual root, even if a malformed input supplies an outside key.
+fn project(ptr: *const u8, len: usize, test: Option<bool>) -> *const u8 {
+    use std::path::Path;
+    execute(ptr, len, |bytes, host| {
+        let invalid = || {
+            crate::Error::new("Import", crate::Pos::START)
+                .because("invalid virtual project or missing entry file")
+        };
+        let data: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| invalid())?;
+        let files = data["files"].as_object().ok_or_else(invalid)?;
+        let entry = Path::new(data["entry"].as_str().ok_or_else(invalid)?);
+        let lookup = |path: &Path| {
+            if path.is_absolute() || path.starts_with("..") {
+                return None;
+            }
+            Some(files.get(path.to_str()?)?.as_str()?.as_bytes())
+        };
+        let source = lookup(entry).ok_or_else(invalid)?;
+        let read = |path: &Path| lookup(path).map(<[u8]>::to_vec);
+        if let Some(test) = test {
+            run(
+                Program::compile_with_resolver(source, false, Some(entry), read)?,
+                host,
+                test,
+            )
+        } else {
+            host.0 = Core::compile_with_resolver(source, Some(entry), read)?.disassemble();
+            Ok(true)
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn evaluate_files(ptr: *const u8, len: usize, test: bool) -> *const u8 {
+    project(ptr, len, Some(test))
+}
+
+#[no_mangle]
+pub extern "C" fn disassemble_files(ptr: *const u8, len: usize) -> *const u8 {
+    project(ptr, len, None)
+}

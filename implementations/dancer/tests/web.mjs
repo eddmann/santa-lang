@@ -1,0 +1,67 @@
+// Run with Node.js 18+ after tools/web.sh. No JS dependencies.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+
+const wasm = await WebAssembly.compile(await readFile(process.argv[2]));
+assert.deepEqual(WebAssembly.Module.imports(wasm), []);
+const api = (await WebAssembly.instantiate(wasm)).exports;
+
+function run(source, mode = 'script') {
+  const project = typeof source === 'object';
+  const bytes = new TextEncoder().encode(project ? JSON.stringify(source) : source);
+  const address = api.alloc(bytes.length);
+  new Uint8Array(api.memory.buffer, address, bytes.length).set(bytes);
+  const out = mode === 'disassemble'
+    ? (project ? api.disassemble_files : api.disassemble)(address, bytes.length)
+    : (project ? api.evaluate_files : api.evaluate)(address, bytes.length, mode === 'test');
+  const reply = new Uint8Array(api.memory.buffer, out, api.result_len());
+  return JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(reply));
+}
+
+assert.deepEqual(run('1.. |> filter(_ % 3 == 0) |> take(4) |> sum'), {ok:true, output:'30'});
+assert.deepEqual(run('puts("雪"); 9223372036854775807 + 1'), {ok:true, output:'雪\n9223372036854775808'});
+assert.deepEqual(run('read("aoc://2020/1")'), {ok:true, output:'nil'});
+assert.deepEqual(run('read("/etc/passwd")'), {ok:true, output:'nil'});
+const puzzle = 'input: 3; part_one: input * 2; part_two: input + 1; test: {input: 2; part_one: 4}';
+assert.deepEqual(run(puzzle), {ok:true, output:'Part 1: 6\nPart 2: 4'});
+assert.deepEqual(run(puzzle, 'test'), {ok:true, output:'Test 1 passed'});
+assert.deepEqual(run(puzzle.replace('part_one: 4', 'part_one: 7'), 'test'),
+  {ok:false, output:'Test 1 failed\nPart 1 expected 7, got 4'});
+const failure = run('5 / 0');
+assert.equal(failure.ok, false);
+assert.match(failure.output, /^ZeroDivision at line 1/);
+assert.match(run('let twice = |n| n * 2; twice(21)', 'disassemble').output, /prototype 0/);
+assert.equal(run('let x = 1; x').output, '1');
+assert.equal(run('x').ok, false);
+const files = {
+  'main.santa': 'import "./dir/f.santa"(6)',
+  'dir/f.santa': 'let factor = import "../k.santa"; |x| factor * x',
+  'k.santa': '7',
+};
+const project = {entry:'main.santa', files};
+assert.deepEqual(run(project), {ok:true, output:'42'});
+assert.match(run(project, 'disassemble').output, /Import/);
+files['main.santa'] = 'part_one: import "./k.santa"; test: {part_one: 7}';
+assert.deepEqual(run(project, 'test'), {ok:true, output:'Test 1 passed'});
+files['main.santa'] = 'import "../k.santa"';
+files['../k.santa'] = '7';
+assert.match(run(project).output, /^Import /);
+assert.match(run('import "./k.santa"').output, /^Import /);
+console.log('Wasm script, Runner, tests, isolation, diagnostics and disassembly passed.');
+
+// Optional second argument: JSONL from conformance/run.py --profile core --dump.
+// Compare displayed values and error classes. Host-only checks stay in the CLI suite.
+if (process.argv[3]) {
+  const fixtures = (await readFile(process.argv[3], 'utf8')).trim().split('\n');
+  for (const line of fixtures) {
+    const {id, source, expect, files} = JSON.parse(line);
+    const result = run(files ? {entry:'case.santa', files:{...files, 'case.santa':source}} : source);
+    if (expect.error) {
+      assert.equal(result.ok, false, id);
+      assert.equal(result.output.split(' ')[0], expect.error, id);
+    } else {
+      assert.deepEqual(result, {ok:true, output:expect.value}, id);
+    }
+  }
+  console.log(`${fixtures.length} Core values and error classes checked against Wasm.`);
+}
