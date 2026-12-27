@@ -1,0 +1,21 @@
+Source= <<"let make=|n| { let mut x=n; let f=|| { x=x+1 }; f }; "
+          "let run=|count,keep| fold([],|a,i| { let f=make(i); if keep { [f,..a] } else { [] } },0..count); run">>,
+M=santa_compile:load(santa_probe_program,Source,core),
+{Setup,[],[]}=M:plan(),
+lists:foreach(fun({N,Keep}) ->
+    santa_rt:init(santa_standard,false),Run=Setup(),
+    {reductions,Before}=process_info(self(),reductions),
+    Out=santa_rt:call(Run,[N,Keep],{1,1}),
+    {reductions,After}=process_info(self(),reductions),
+    Raw=map_size(get(santa_cells)),
+    santa_store:collect(0,[santa_env:save(),Out]),
+    erlang:garbage_collect(),
+    {total_heap_size,Heap}=process_info(self(),total_heap_size),
+    {binary,Bins}=process_info(self(),binary),
+    Live=map_size(get(santa_cells)),
+    Values=[santa_rt:call(F,[],{1,1}) || F <- Out],
+    true=case Keep of true -> Values=:=lists:seq(N,1,-1);false -> Values=:=[] end,
+    santa_store:collect(0,[santa_env:save()]),
+    io:format("~p~n",[{N,Keep,After-Before,Raw,Live,map_size(get(santa_cells)),Heap,lists:sum([S || {_,S,_} <- Bins])}])
+end,[{N,K} || K <- [false,true],N <- [1,10,100,1000]]),
+halt().

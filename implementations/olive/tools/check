@@ -1,0 +1,43 @@
+#!/bin/sh
+# Use from implementations/olive after 'make bridge'. Only IPv4 loopback
+# addresses are accepted by the adapter's HTTP transport.
+set -eu
+if [ "$#" -lt 1 ]; then
+    echo 'Usage: tools/check PATH-TO-SANTA-LANG [run.py options...]' >&2
+    exit 1
+fi
+packet=$(CDPATH='' cd -- "$1" && pwd)
+shift
+here=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+revision=$(git -C "$here" rev-parse HEAD 2>/dev/null || echo "local source")
+dir=$(mktemp -d)
+export SANTA_OLIVE_SOCKET="$dir/listener"
+unset SANTA_CLI_SESSION_TOKEN SANTA_CONFORMANCE_LIBRARY SANTA_CONFORMANCE_AOC_ORIGIN SANTA_OLIVE_FAST
+erl +S 1:1 +A 1 +SDcpu 1 +SDio 1 -noshell -noinput -pa "$here/ebin" \
+    -s santa_bridge main -extra "$SANTA_OLIVE_SOCKET" "$packet/stdlib/standard.santa" &
+pid=$!
+cleanup() {
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    rm -rf "$dir"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
+while [ ! -S "$SANTA_OLIVE_SOCKET" ]; do
+    kill -0 "$pid" 2>/dev/null || exit 1
+    sleep 0.1
+done
+core=''
+for opt in "$@"; do
+    if [ "$opt" = '--core-api' ]; then core='--bridge-core'; fi
+done
+status=0
+python3 "$packet/conformance/run.py" --jobs 1 --timeout 60 \
+    --library-mode optimized --implementation-revision "$revision" \
+    --limits 'OTP 27+, single scheduler. Adapter timeout 120 s. Loopback transport only.' \
+    "$@" -- "$here/_build/bridge" $core || status=$?
+"$here/_build/bridge" --bridge-stop
+wait "$pid"
+trap - EXIT
+rm -rf "$dir"
+exit "$status"
