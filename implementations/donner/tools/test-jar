@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+printf '|n| n * 2\n' > "$dir/twice.santa"
+printf 'let twice = import "./twice.santa"\n1..=6 |> map(twice) |> sum\n' > "$dir/code.santa"
+./santa bytecode "$dir/code.santa" | grep -q body0
+./santa compile "$dir/code.santa" -o "$dir/code.jar"
+printf 'must survive' > "$dir/existing.jar"
+if ./santa compile "$dir/code.santa" -o "$dir/existing.jar" 2>"$dir/error"; then
+    echo "Compiler overwrote an existing file" >&2
+    exit 1
+fi
+grep -q 'Output file exists' "$dir/error"
+test "$(cat "$dir/existing.jar")" = "must survive"
+rm "$dir/code.santa" "$dir/twice.santa"
+test "$("${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar "$dir/code.jar")" = 42
+echo "Standalone JAR and disassembly passed"

@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -Xss4m -Xmx1200m -cp "$dir/build/donner.jar:$dir/build/test-classes" donner.Adapter --transport "$@"
