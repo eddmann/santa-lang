@@ -1,6 +1,15 @@
 #!/bin/sh
 set -eu
-dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+# Find the installation even when started through symbolic links.
+self=$0
+while [ -L "$self" ]; do
+    target=$(readlink "$self")
+    case $target in
+        /*) self=$target ;;
+        *) self=$(dirname -- "$self")/$target ;;
+    esac
+done
+dir=$(CDPATH='' cd -- "$(dirname -- "$self")" && pwd)
 case ${1-} in
     fmt|check)
         if [ -x "$dir/tinsel" ]; then exec "$dir/tinsel" "$@"; fi
