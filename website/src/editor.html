@@ -40,7 +40,7 @@
 <button data-more aria-label="Increase drawing size">+</button>
 </div>
 {% endif %}
-<div class="readout"><span class="prompt" aria-label="Output">{% if page=="" %}// output{% else %}{{icon('terminal')}}{% endif %}</span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">{{examples[0].value}}</output></div>
+<div class="readout"><span class="prompt" aria-hidden="true">{% if page=="" %}// output{% else %}{{icon('terminal')}}{% endif %}</span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">{{examples[0].value}}</output></div>
 {% if page=="start" %}<button data-reset>Reset</button>{% endif %}
 {% if page!="playground" %}{{run}}{% endif %}</div>
 {% if page=="playground" %}

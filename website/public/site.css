@@ -22,7 +22,7 @@
   --ink: #152337;
   --copy: #445369;
   --line: #dce4ec;
-  --accent: #da3036;
+  --accent: #cc282e;
   --red: #ec3f40;
   --sky: linear-gradient(#e1f1ff, #eef8ff 65%, #fff);
   --head: Space, sans-serif;
@@ -263,7 +263,7 @@ nav a:hover,
   box-shadow: 0 5px var(--ink);
 }
 .primary {
-  background: #e3343a;
+  background: #d93137;
   color: white;
 }
 [data-theme="dark"] .button {
@@ -408,6 +408,10 @@ code {
   scrollbar-color: #506986 #172437;
   overflow: auto;
 }
+.plain .source textarea {
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+}
 .source textarea::selection {
   background: #6787a45c;
 }
@@ -463,7 +467,7 @@ output.error {
 .run {
   flex-shrink: 0;
   white-space: nowrap;
-  background: #df3439;
+  background: #d93137;
   color: #fff;
   font: 700 15px var(--head);
   gap: 8px;
@@ -1471,7 +1475,7 @@ article a.permalink[href]:hover { color: var(--accent); }
 [data-analysis] summary { cursor: pointer; color: #a1f0cc; padding: 6px 0; }
 [data-analysis] button {
   display: grid;
-  grid-template-columns: 6ch 1fr;
+  grid-template-columns: fit-content(60%) 1fr;
   gap: 12px;
   width: 100%;
   text-align: left;
@@ -1481,7 +1485,7 @@ article a.permalink[href]:hover { color: var(--accent); }
 }
 [data-analysis] button:hover, [data-analysis] button:focus-visible { background: #263950; }
 [data-diagnostics] button { color: #ff96a5; }
-[data-analysis] button span { color: #93d9ff; text-decoration: underline; }
+[data-analysis] button span { min-width: 6ch; color: #93d9ff; text-decoration: underline; }
 [data-bytecode-help] { font: 500 .84rem var(--mono); padding: 16px 22px; color: #d9e7f5; border-top: 1px solid #36455c; }
 article [data-bytecode-help] a[href] { color: #93d9ff; }
 .editor.disassembly .readout { width: 100%; }

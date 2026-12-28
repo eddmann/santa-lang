@@ -12,6 +12,12 @@ $("#theme").onclick = () => {
 $("#menu").onclick = () => {
   $("#menu").setAttribute("aria-expanded", $("#nav").classList.toggle("open"));
 };
+// Moving focus is enough. A fragment would replace the program in a playground
+// link, and the error page's base URL would send it to the homepage.
+$(".skip").onclick = (e) => {
+  e.preventDefault();
+  $("#main").focus();
+};
 const finder = $("#finder"),
   search = $("input", finder);
 let pages;
@@ -91,7 +97,14 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// A pasted puzzle input needs no colour, and building a node per token would
+// make each keystroke wait.
+const colourLimit = 10000;
 function highlight(target, src) {
+  if (src.length > colourLimit) {
+    target.textContent = src;
+    return;
+  }
   const tokens =
     /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|\b(?:let|mut|match|if|else|return|break|import|true|false|nil)\b|\b\d+(?:\.\d+)?|\|>|>>|\.\.=|\.\.|\b\w+\??(?=\()|(?<=\|> )\w+\??)/g;
   const nodes = src.split(tokens).map((s, i) => {
@@ -117,19 +130,21 @@ function highlight(target, src) {
   target.replaceChildren(...nodes);
 }
 async function copy(button, text) {
-  const label = button.innerHTML;
   try {
     await navigator.clipboard.writeText(text);
-    button.textContent = "Copied!";
   } catch {
     window.prompt("Copy to clipboard", text);
     return;
   }
-  setTimeout(() => (button.innerHTML = label), 1200);
+  // A second click must not mistake "Copied!" for the button's own label.
+  button.label ??= button.innerHTML;
+  button.textContent = "Copied!";
+  clearTimeout(button.restore);
+  button.restore = setTimeout(() => (button.innerHTML = button.label), 1200);
 }
 // Cancel in-flight work on any edit, including a reset or navigation.
 function workerTask(seconds = 8) {
-  let current, timer;
+  let current, timer, finish;
   function cancel() {
     current?.terminate();
     current = null;
@@ -138,20 +153,29 @@ function workerTask(seconds = 8) {
   function start(action, source, done) {
     cancel();
     const worker = new Worker(root + "worker.js");
+    const printed = [];
     current = worker;
     function deliver(data) {
       if (current !== worker) return;
       cancel();
       done(data);
     }
-    worker.onmessage = ({ data }) => deliver(data);
+    // Keep what the program printed before it was cut short.
+    finish = (reason) => deliver({ ok: false, output: [...printed, reason].join("\n") });
+    worker.onmessage = ({ data }) => {
+      if (current !== worker) return;
+      if (data.ready) {
+        // The limit covers the program, not the download.
+        timer = setTimeout(() => finish(
+          "Stopped after " + seconds + " seconds. Try a smaller input."), seconds * 1000);
+      } else if ("print" in data) printed.push(data.print);
+      else if (data.stopped) finish(data.stopped);
+      else deliver(data);
+    };
     worker.onerror = () => deliver({ ok: false, output: "Unable to start the worker." });
-    timer = setTimeout(() => deliver({
-      ok: false, output: "Stopped after " + seconds + " seconds. Try a smaller input.",
-    }), seconds * 1000);
     worker.postMessage({ action, source });
   }
-  return { cancel, start, busy: () => Boolean(current) };
+  return { cancel, start, stop: () => finish("Stopped"), busy: () => Boolean(current) };
 }
 
 // The VM prints String values as literals. Only art examples request text display.
@@ -276,8 +300,20 @@ function validFile(path) {
     path.split("/").every((part) => part && part !== "." && part !== "..");
 }
 
-// Keep file state local to this editor. Only explicit Copy link serializes it.
-function projectEditor(panel, input, changed) {
+// The engine and Tinsel write a position as path:3:15 or as line 3, column 15
+// with the path of an imported file beside it. Errors in main.santa omit the path.
+function sourceLocation(text, files) {
+  const found = /(?:line (\d+), column |:(\d+):)(\d+)/.exec(text);
+  if (!found) return null;
+  const literal = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const file = Object.keys(files).find((name) => name !== entry &&
+    new RegExp("(?<![^\\s(])" + literal(name) + "(?![\\w./-])").test(text)) ?? entry;
+  return { file, line: Number(found[1] ?? found[2]), column: Number(found[3]) };
+}
+
+// File state is local to this editor. Selecting a file is not an edit, so
+// results stay on screen. Creating and removing files are.
+function projectEditor(panel, input, { shown, edited }) {
   const tabs = $("[data-files]", panel);
   const add = $("[data-add-file]", panel);
   const remove = $("[data-remove-file]", panel);
@@ -319,15 +355,17 @@ function projectEditor(panel, input, changed) {
     path.value = "";
     if (show) path.focus();
   }
-  function open(name) {
+  function show(name) {
     toggleForm(false);
-    if (active !== name) {
-      active = name;
-      input.value = files[name];
-      input.scrollTop = input.scrollLeft = 0;
-      render();
-      changed();
-    }
+    if (active === name) return;
+    active = name;
+    input.value = files[name];
+    input.scrollTop = input.scrollLeft = 0;
+    render();
+    shown();
+  }
+  function open(name) {
+    show(name);
     input.focus({preventScroll: true});
   }
   add.onclick = () => toggleForm(form.hidden);
@@ -347,11 +385,13 @@ function projectEditor(panel, input, changed) {
     }
     files[name] = "";
     open(name);
+    edited();
   };
   remove.onclick = () => {
     if (active === entry || !confirm("Remove " + active + " from this project?")) return;
     delete files[active];
     open(entry);
+    edited();
   };
   return {
     reset(sample) {
@@ -362,7 +402,8 @@ function projectEditor(panel, input, changed) {
     },
     save() { files[active] = input.value; },
     snapshot() { return { entry, files }; },
-    showEntry() { if (active !== entry) open(entry); },
+    active: () => active,
+    show,
   };
 }
 
@@ -374,38 +415,61 @@ function initEditor(panel) {
     lines = $(".numbers", panel);
   const output = $("output", panel),
     run = $(".run", panel),
-    original = run.innerHTML;
+    runLabel = run.innerHTML;
   const task = workerTask();
   const undo = $("[data-undo]", panel);
   const controls = $("[data-controls]", panel);
   const selected = () => samples[select?.value ?? 0];
   const bytecodeHelp = $("[data-bytecode-help]", panel);
   const analysis = $("[data-analysis]", panel);
-  const project = isPlayground ? projectEditor(panel, input, () => input.oninput()) : null;
-  function showReport({ diagnostics, types }) {
-    project.showEntry();
-    const count = diagnostics.length;
-    finish(count ? count + (count === 1 ? " diagnostic" : " diagnostics") : "No diagnostics.", !count);
-    // Tinsel counts Unicode scalars. Textarea selections use UTF-16 offsets.
+  const project = isPlayground
+    ? projectEditor(panel, input, { shown: paint, edited: () => input.oninput() }) : null;
+  function reveal({ file, line, column }) {
+    project.show(file);
+    // Positions count Unicode scalars. Textarea selections use UTF-16 offsets.
     const bom = input.value.startsWith("\uFEFF") ? 1 : 0;
     const rows = input.value.slice(bom).split("\n");
-    const starts = [bom];
-    for (const row of rows) starts.push(starts.at(-1) + row.length + 1);
+    const row = Array.from(rows[line - 1] ?? "");
+    const offset = bom + rows.slice(0, line - 1).join("\n").length + (line > 1) +
+      row.slice(0, column - 1).join("").length;
+    const token = input.value.slice(offset).match(/^[a-zA-Z_][a-zA-Z_0-9]*/);
+    input.focus();
+    input.setSelectionRange(offset, offset + (token?.[0] || row[column - 1] || "").length);
+    input.scrollTop = (line - 1) * parseFloat(getComputedStyle(input).lineHeight) - input.clientHeight / 2;
+  }
+  function locationButton(place, text) {
+    const button = document.createElement("button");
+    button.type = "button";
+    const position = document.createElement("span");
+    position.textContent = (place.file === entry ? "" : place.file + ":") + place.line + ":" + place.column;
+    button.append(position, text);
+    button.onclick = () => reveal(place);
+    return button;
+  }
+  function showFailure(text) {
+    finish(text, false);
+    // The error comes last, after anything the program printed.
+    const place = project && sourceLocation(text.slice(text.lastIndexOf("\n") + 1), project.snapshot().files);
+    if (!place) return;
+    $("[data-diagnostics]", analysis).replaceChildren(locationButton(place, "Show in the editor"));
+    $("[data-types]", analysis).hidden = true;
+    analysis.hidden = false;
+  }
+  function showReport({ diagnostics, types }) {
+    project.show(entry);
+    const { files } = project.snapshot();
+    const count = diagnostics.length;
+    finish(count ? count + (count === 1 ? " diagnostic" : " diagnostics") : "No diagnostics.", !count);
     function location({ line, column, code, message }) {
-      const button = document.createElement("button");
-      button.type = "button";
-      const position = document.createElement("span");
-      position.textContent = line + ":" + column;
-      button.append(position, code === "Inferred" ? message : code + " · " + message);
-      button.onclick = () => {
-        const row = Array.from(rows[line - 1]);
-        const offset = starts[line - 1] + row.slice(0, column - 1).join("").length;
-        const token = input.value.slice(offset).match(/^[a-zA-Z_][a-zA-Z_0-9]*/);
-        input.focus();
-        input.setSelectionRange(offset, offset + (token?.[0] || row[column - 1] || "").length);
-        input.scrollTop = (line - 1) * parseFloat(getComputedStyle(input).lineHeight) - input.clientHeight / 2;
-      };
-      return button;
+      // A problem inside an imported file is reported at the import, with its
+      // own position first in the message.
+      const [prefix] = message.match(/^\S.*?:\d+:\d+: /) ?? [];
+      const inner = prefix && sourceLocation(prefix, files);
+      if (inner && inner.file !== entry) {
+        return locationButton(inner, code + " · " + message.slice(prefix.length));
+      }
+      return locationButton({ file: entry, line, column },
+        code === "Inferred" ? message : code + " · " + message);
     }
     $("[data-diagnostics]", analysis).replaceChildren(...diagnostics.map(location));
     const details = $("[data-types]", analysis);
@@ -415,7 +479,7 @@ function initEditor(panel) {
     $("div", details).replaceChildren(...types.map(location));
     analysis.hidden = !count && !types.length;
   }
-  let previous;
+  let previous, original, address, numbered;
   function finish(text = "", ok = true) {
     task.cancel();
     if (analysis) analysis.hidden = true;
@@ -423,7 +487,7 @@ function initEditor(panel) {
     panel.classList.remove("disassembly");
     output.textContent = text.trimEnd() || "No output";
     output.classList.toggle("error", !ok);
-    run.innerHTML = original;
+    run.innerHTML = runLabel;
   }
   function forgetFormat() {
     previous = null;
@@ -431,10 +495,11 @@ function initEditor(panel) {
   }
   function evaluate(action = "run") {
     if (task.busy()) {
-      finish("Stopped");
+      task.stop();
       return;
     }
     const source = project && action !== "format" ? project.snapshot() : input.value;
+    const file = project?.active();
     if (action !== "format" && !(project ? source.files[entry] : source).trim()) {
       finish("Enter some Santa code first.", false);
       return;
@@ -451,9 +516,15 @@ function initEditor(panel) {
         if (selected().art === "tree") drawPine(output.textContent);
         return;
       }
-      if (action !== "format" || !data.ok) {
-        finish(data.output, data.ok);
-        if (action === "bytecode" && data.ok) {
+      if (!data.ok) {
+        // A formatting error belongs to the open file and gives its position.
+        if (action === "format") finish(data.output, false);
+        else showFailure(data.output);
+        return;
+      }
+      if (action !== "format") {
+        finish(data.output);
+        if (action === "bytecode") {
           panel.classList.add("disassembly");
           if (bytecodeHelp) bytecodeHelp.hidden = false;
         }
@@ -463,11 +534,13 @@ function initEditor(panel) {
         finish("Already formatted.");
         return;
       }
-      previous = { source, start: input.selectionStart, end: input.selectionEnd };
+      project.show(file);
+      previous = { file, source, start: input.selectionStart, end: input.selectionEnd };
       undo.hidden = false;
       input.value = data.output;
       input.setSelectionRange(previous.start, previous.start);
       paint();
+      saveDraft();
       finish("Formatted with Tinsel.");
     });
   }
@@ -498,12 +571,38 @@ function initEditor(panel) {
   function paint() {
     project?.save();
     if (controls) updateHero();
-    highlight(pre, input.value + "\n");
-    lines.textContent = input.value
-      .split("\n")
-      .map((_, i) => i + 1)
-      .join("\n");
+    // The coloured copy sits under transparent text. Show large files directly.
+    const plain = input.value.length > colourLimit;
+    panel.classList.toggle("plain", plain);
+    highlight(pre, plain ? "" : input.value + "\n");
+    const count = input.value.split("\n").length;
+    if (count !== numbered) {
+      numbered = count;
+      lines.textContent = Array.from({ length: count }, (_, i) => i + 1).join("\n");
+    }
     sync();
+  }
+  // Keep one draft per example or link until the tab closes. Reset removes it.
+  function draftKey() {
+    return "playground-v1/" + (address || selected().hash || "#example=" + selected().name);
+  }
+  function saveDraft() {
+    if (!project) return;
+    const files = JSON.stringify(project.snapshot().files);
+    try {
+      sessionStorage.removeItem(draftKey());
+      if (files !== original) sessionStorage.setItem(draftKey(), files);
+    } catch { /* Storage can be disabled or full. Edits then last until a reload. */ }
+  }
+  function restoreDraft() {
+    let files;
+    try { files = JSON.parse(sessionStorage.getItem(draftKey())); } catch { /* See saveDraft. */ }
+    if (!files) return false;
+    project.reset({ source: files[entry], files });
+    input.value = files[entry];
+    paint();
+    finish("Your edits from this tab are back. Reset restores the original.");
+    return true;
   }
   function reset() {
     forgetFormat();
@@ -523,11 +622,13 @@ function initEditor(panel) {
     finish(sample.value);
     if (sample.art === "tree") drawPine(sample.value);
     paint();
+    original = project && JSON.stringify(project.snapshot().files);
   }
   input.oninput = () => {
     forgetFormat();
     finish("Ready to run");
     paint();
+    saveDraft();
   };
   input.onscroll = sync;
   input.onkeydown = (e) => {
@@ -540,10 +641,12 @@ function initEditor(panel) {
     }
   };
   if (select) select.onchange = () => {
+    address = "";
     reset();
     if (isPlayground) {
       const hash = selected().hash || "#example=" + selected().name;
       history.replaceState(null, "", hash);
+      restoreDraft();
     }
   };
   run.onclick = () => evaluate();
@@ -553,16 +656,18 @@ function initEditor(panel) {
     $("[data-bytecode]").onclick = () => evaluate("bytecode");
   }
   const resetButton = $("[data-reset]", panel);
-  if (resetButton) resetButton.onclick = reset;
+  if (resetButton) resetButton.onclick = () => { reset(); saveDraft(); };
   if (isPlayground) {
     $("[data-test]").onclick = () => evaluate("test");
     $("[data-check]", panel).onclick = () => evaluate("check");
     $("[data-format]", panel).onclick = () => evaluate("format");
     undo.onclick = () => {
+      project.show(previous.file);
       input.value = previous.source;
       input.setSelectionRange(previous.start, previous.end);
       forgetFormat();
       paint();
+      saveDraft();
       finish("Formatting undone.");
     };
     $("[data-share]").onclick = (e) => {
@@ -577,6 +682,7 @@ function initEditor(panel) {
     const customIndex = samples.length;
     const readHash = () => {
       const params = new URLSearchParams(location.hash.slice(1));
+      address = "";
       let code = params.get("code"), files;
       const index = params.get("project") === "imports" ? importIndex :
         samples.findIndex((s) => !s.custom && s.name === params.get("example"));
@@ -606,21 +712,28 @@ function initEditor(panel) {
         select.options[customIndex].text = files ? "Shared project" : "Custom snippet";
         select.value = String(customIndex);
         reset();
+        restoreDraft();
         return;
       }
       select.value = String(index < 0 ? 0 : index);
+      if (params.has("size")) address = location.hash;
       reset();
+      if (restoreDraft()) return;
       const size = Number(params.get("size"));
       const sample = selected();
       // Never auto-run arbitrary source from a shared URL.
       if (index >= 0 && sample.art && Number.isInteger(size) &&
           size >= sample.min && size <= sample.max && size !== sample.size) {
         input.value = resized(sample, size);
-        input.oninput();
+        paint();
         evaluate();
       }
     };
-    window.addEventListener("hashchange", readHash);
+    window.addEventListener("hashchange", () => {
+      // Other fragments, such as a heading, do not name a program.
+      const params = new URLSearchParams(location.hash.slice(1));
+      if (!location.hash || ["code", "files", "example", "project"].some((key) => params.has(key))) readHash();
+    });
     readHash();
   }
 }
@@ -702,6 +815,6 @@ const codeObserver = new ResizeObserver(entries => {
       block.scrollWidth > block.scrollLeft + block.clientWidth + 1);
   }
 });
-document.querySelectorAll("article pre > code").forEach(code => {
+document.querySelectorAll("article pre > code, [data-solution] > code").forEach(code => {
   if (!code.closest(".editor")) codeObserver.observe(code.parentElement);
 });
