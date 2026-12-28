@@ -126,11 +126,19 @@ fn error(err: &Error) -> Json {
     json!({"code":err.code,"message":err.to_string(),
         "location":locate(&err.pos),"stack":frames.collect::<Vec<_>>()})
 }
-fn line(obj: &Json) {
+// Without a reader or space for its output a program has nothing left to do,
+// and it may otherwise never end.
+fn print(text: std::fmt::Arguments) {
     let mut out = io::stdout().lock();
-    writeln!(out, "{obj}")
-        .and_then(|_| out.flush())
-        .expect("cannot write stdout");
+    if let Err(e) = out.write_fmt(text).and_then(|_| out.flush()) {
+        if e.kind() != io::ErrorKind::BrokenPipe {
+            let _ = writeln!(io::stderr(), "Cannot write output. {e}");
+        }
+        std::process::exit(1);
+    }
+}
+fn line(text: impl std::fmt::Display) {
+    print(format_args!("{text}\n"))
 }
 fn diagnostic(e: &Error, format: Format) {
     if format == Format::Text {
@@ -142,7 +150,7 @@ fn diagnostic(e: &Error, format: Format) {
     } else {
         let mut obj = error(e);
         obj["type"] = json!("error");
-        line(&obj)
+        line(obj)
     }
 }
 fn template(program: &Program, opts: &Options) -> Json {
@@ -199,7 +207,7 @@ impl Reporter<'_> {
     }
     fn flush(&mut self) {
         if self.format == Format::Lines {
-            line(&Json::Array(std::mem::take(&mut self.patch)))
+            line(Json::Array(std::mem::take(&mut self.patch)))
         }
     }
     fn count(&mut self, key: &str) {
@@ -208,7 +216,7 @@ impl Reporter<'_> {
     }
     fn finish(&mut self, i: usize, status: &str, count: &str) {
         if self.format == Format::Text {
-            println!("Test {}  {count}", i + 1)
+            line(format_args!("Test {}  {count}", i + 1))
         }
         self.replace(&format!("/tests/{i}/status"), json!(status));
         self.count(count)
@@ -237,7 +245,7 @@ impl Host for Reporter<'_> {
                 self.flush()
             }
             Format::Json => self.root["console"].as_array_mut().unwrap().push(event),
-            Format::Text => println!("{message}"),
+            Format::Text => line(message),
         }
     }
     fn event(&mut self, event: Event) {
@@ -247,7 +255,7 @@ impl Host for Reporter<'_> {
                 let part = PARTS[i];
                 if self.format == Format::Text {
                     let name = if i == 0 { "one" } else { "two" };
-                    println!("Part {name}  {value}")
+                    line(format_args!("Part {name}  {value}"))
                 }
                 self.replace(&format!("/{part}/value"), json!(value.to_string()));
                 self.replace(&format!("/{part}/duration_ms"), json!(ms));
@@ -266,7 +274,7 @@ impl Host for Reporter<'_> {
             }
             Event::Script(value, ms) => {
                 if self.format == Format::Text {
-                    println!("{value}")
+                    line(value)
                 }
                 self.replace("/value", json!(value.to_string()));
                 self.replace("/duration_ms", json!(ms));
@@ -277,10 +285,10 @@ impl Host for Reporter<'_> {
                     self.replace("/success", json!(ok));
                     if self.format == Format::Text {
                         let t = &self.root["summary"];
-                        println!(
+                        line(format_args!(
                             "{} total, {} passed, {} failed, {} skipped",
                             t["total"], t["passed"], t["failed"], t["skipped"]
-                        )
+                        ))
                     }
                 }
                 self.replace("/status", json!("complete"));
@@ -315,15 +323,15 @@ fn invoke(entry: Entry, route: Route, start: Instant) -> u8 {
     };
     let format = opts.format;
     if opts.help {
-        println!("{HELP}");
+        line(HELP);
         return 0;
     }
     if opts.version {
         let version = env!("CARGO_PKG_VERSION");
         if format == Format::Text {
-            println!("Dancer {version}")
+            line(format_args!("Dancer {version}"))
         } else {
-            line(&json!({"reindeer":"Dancer","version":version}))
+            line(json!({"reindeer":"Dancer","version":version}))
         }
         return 0;
     }
@@ -343,7 +351,7 @@ fn invoke(entry: Entry, route: Route, start: Instant) -> u8 {
     if entry == Entry::Inspect {
         match Core::compile_with_resolver(&source, entry_path.as_deref(), |p| fs::read(p).ok()) {
             Ok(core) => {
-                print!("{}", core.disassemble());
+                print(format_args!("{}", core.disassemble()));
                 return 0;
             }
             Err(e) => {

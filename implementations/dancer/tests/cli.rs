@@ -126,3 +126,31 @@ fn a_module_has_one_identity_from_any_directory() {
     assert!(json["stack"][1].get("file").is_none());
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_closed_or_full_output_ends_the_run() {
+    use std::{io::Read, process::Stdio};
+    for format in ["text", "jsonl"] {
+        let mut run = Command::new(env!("CARGO_BIN_EXE_santa"))
+            .args(["-o", format, "-e", "each(puts, 1..)"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut start = [0; 2];
+        run.stdout.take().unwrap().read_exact(&mut start).unwrap();
+        let result = run.wait_with_output().unwrap();
+        assert_eq!(result.status.code(), Some(1));
+        assert!(result.stderr.is_empty());
+    }
+    if let Ok(full) = std::fs::File::create("/dev/full") {
+        let result = Command::new(env!("CARGO_BIN_EXE_santa"))
+            .args(["-o", "json", "-e", "1"])
+            .stdout(full)
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(1));
+        assert_eq!(String::from_utf8(result.stderr).unwrap().lines().count(), 1);
+    }
+}
