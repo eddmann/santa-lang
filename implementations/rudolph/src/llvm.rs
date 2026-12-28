@@ -166,7 +166,7 @@ pub fn object(ir: &str, optimize: bool) -> R<Vec<u8>> {
             let passes = if optimize {
                 c"default<O2>"
             } else {
-                c"function(instcombine,simplifycfg,early-cse,instcombine,simplifycfg)"
+                c"function(instcombine<no-verify-fixpoint>,simplifycfg,early-cse,instcombine<no-verify-fixpoint>,simplifycfg)"
             };
             let opts = Owned(
                 (a.LLVMCreatePassBuilderOptions)(),
