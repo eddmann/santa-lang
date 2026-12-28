@@ -1,4 +1,4 @@
-use crate::diff;
+use crate::{diff, warn};
 
 use std::ffi::OsString;
 use std::fs;
@@ -27,6 +27,23 @@ enum Mode {
     Diff,
     Write,
 }
+/// Tells a failed stdout, which ends the run, from a failure in one file.
+struct Output<W> {
+    to: W,
+    failed: bool,
+}
+impl<W: Write> Write for Output<W> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let result = self.to.write(bytes);
+        self.failed |= result
+            .as_ref()
+            .is_err_and(|e| e.kind() != io::ErrorKind::Interrupted);
+        result
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.to.flush()
+    }
+}
 fn usage<T>() -> io::Result<T> {
     Err(io::Error::new(
         io::ErrorKind::InvalidInput,
@@ -35,7 +52,10 @@ fn usage<T>() -> io::Result<T> {
 }
 
 pub fn run(args: Vec<OsString>) -> io::Result<u8> {
-    let mut out = io::stdout().lock();
+    let mut out = Output {
+        to: io::stdout().lock(),
+        failed: false,
+    };
     if args.len() == 1 {
         if args[0] == "--help" {
             writeln!(out, "{HELP}")?;
@@ -105,8 +125,9 @@ pub fn run(args: Vec<OsString>) -> io::Result<u8> {
         match process(mode, &file, &name, &mut out) {
             Ok(true) if mode == Mode::Check || mode == Mode::Diff => status = status.max(1),
             Ok(_) => {}
+            Err(err) if out.failed => return Err(err),
             Err(err) => {
-                eprintln!("{name}: {err}");
+                warn(format_args!("{name}: {err}"));
                 status = 2
             }
         }
@@ -135,7 +156,7 @@ fn collect(dir: &Path, files: &mut Vec<PathBuf>, status: &mut u8) {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(err) => {
-            eprintln!("{}: {err}", display(dir).unwrap());
+            warn(format_args!("{}: {err}", display(dir).unwrap()));
             *status = 2;
             return;
         }
@@ -144,7 +165,7 @@ fn collect(dir: &Path, files: &mut Vec<PathBuf>, status: &mut u8) {
         let entry = match entry {
             Ok(entry) => entry,
             Err(err) => {
-                eprintln!("{}: {err}", display(dir).unwrap());
+                warn(format_args!("{}: {err}", display(dir).unwrap()));
                 *status = 2;
                 continue;
             }
@@ -153,7 +174,7 @@ fn collect(dir: &Path, files: &mut Vec<PathBuf>, status: &mut u8) {
         let label = match display(&path) {
             Ok(x) => x,
             Err(err) => {
-                eprintln!("{err}");
+                warn(format_args!("{err}"));
                 *status = 2;
                 continue;
             }
@@ -164,7 +185,7 @@ fn collect(dir: &Path, files: &mut Vec<PathBuf>, status: &mut u8) {
                 files.push(path)
             }
             Err(err) => {
-                eprintln!("{label}: {err}");
+                warn(format_args!("{label}: {err}"));
                 *status = 2
             }
             _ => {}

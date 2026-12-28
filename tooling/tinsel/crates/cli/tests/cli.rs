@@ -180,3 +180,51 @@ fn commands_share_syntax_but_have_distinct_check_modes() {
         assert_eq!(run(d, &["fmt", "--", name], b"", 0).stdout, b"1 + 2\n");
     }
 }
+
+#[test]
+fn one_unreadable_file_does_not_hide_the_others() {
+    let dir = tempdir().unwrap();
+    let d = dir.path();
+    fs::write(d.join("a.santa"), b"1\n\"\xe9\"").unwrap();
+    fs::write(d.join("b.santa"), "nil + 1").unwrap();
+    let out = run(d, &["check", "--json", "."], b"", 1).stdout;
+    let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    assert_eq!(json["checked"], 2);
+    let first = &json["files"][0]["diagnostics"][0];
+    assert_eq!(first["code"], "Syntax");
+    assert_eq!((&first["line"], &first["column"]), (&2.into(), &2.into()));
+    assert_eq!(json["files"][1]["diagnostics"][0]["code"], "Type");
+    let out = run(d, &["check", "--json"], b"\xff", 1).stdout;
+    let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    assert_eq!(json["files"][0]["path"], "<stdin>");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_closed_output_ends_the_run_quietly() {
+    let dir = tempdir().unwrap();
+    let d = dir.path();
+    for i in 0..20 {
+        fs::write(d.join(format!("{i}.santa")), "let x=1").unwrap();
+    }
+    for args in [
+        &["--help"][..],
+        &["fmt", "--help"],
+        &["check", "--help"],
+        &["check", "--types", "."],
+        &["check", "--json", "."],
+        &["fmt", "--check", "."],
+        &["fmt", "--diff", "."],
+    ] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_tinsel"));
+        child.current_dir(d).args(args).stderr(Stdio::piped());
+        // A process that has exited no longer reads the pipe.
+        let mut reader = Command::new("true").stdin(Stdio::piped()).spawn().unwrap();
+        let closed = reader.stdin.take().unwrap();
+        reader.wait().unwrap();
+        let out = child.stdout(closed).output().unwrap();
+        let text = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(2), "{args:?} {text}");
+        assert_eq!(text.lines().count(), 1, "{args:?} {text}");
+    }
+}

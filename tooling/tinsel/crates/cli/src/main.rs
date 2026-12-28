@@ -3,7 +3,13 @@ mod check;
 mod diff;
 mod fmt;
 
-use std::{env, ffi::OsString, process::ExitCode};
+use std::{
+    env,
+    ffi::OsString,
+    fmt::Display,
+    io::{self, Write},
+    process::ExitCode,
+};
 
 const HELP: &str = "Tinsel — Santa developer tools
 
@@ -17,11 +23,17 @@ Usage:
 Both tools read stdin when no source is given. Use 'tinsel fmt --help'
 or 'tinsel check --help' for details. Legacy formatter commands still work.";
 
+/// Write a line to stderr. Unlike eprintln, do not panic if nobody reads it.
+fn warn(line: impl Display) {
+    let _ = writeln!(io::stderr(), "{line}");
+}
+
 fn run(mut args: Vec<OsString>) -> Result<u8, String> {
     match args.first().and_then(|s| s.to_str()) {
         Some("--help" | "-h") if args.len() == 1 => {
-            println!("{HELP}");
-            return Ok(0);
+            return writeln!(io::stdout(), "{HELP}")
+                .map(|()| 0)
+                .map_err(|e| format!("<stdout>: {e}"));
         }
         Some("check") => return check::run(args.split_off(1)),
         Some("fmt") => {
@@ -44,7 +56,7 @@ fn main() -> ExitCode {
     match result {
         Ok(status) => ExitCode::from(status),
         Err(msg) => {
-            eprintln!("tinsel: {msg}");
+            warn(format_args!("tinsel: {msg}"));
             ExitCode::from(2)
         }
     }

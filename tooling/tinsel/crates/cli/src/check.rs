@@ -1,11 +1,12 @@
+use crate::warn;
 use serde_json::json;
 use std::{
     collections::BTreeSet,
     fs,
-    io::{self, Read},
+    io::{self, Read, Write},
     path::Path,
 };
-use tinsel_check::{check, check_with, file_report};
+use tinsel_check::{check, check_bytes, file_report};
 
 const HELP: &str = "Usage: tinsel check [--types] [--json] [--] [FILE|DIRECTORY ...]
        tinsel check [--types] [--json] -e SOURCE
@@ -16,6 +17,7 @@ Directories include .santa files recursively. Symlinks are skipped in directorie
   --json, -o json     Emit one JSON report
   -e, --eval SOURCE   Check an inline program
   -h, --help          Print this help
+A file that cannot be read is reported on stderr and left out of the report.
 Exit status: 0 clean, 1 diagnostics, 2 usage or input error.";
 
 fn collect(p: &Path, files: &mut BTreeSet<String>) -> io::Result<()> {
@@ -39,9 +41,13 @@ fn collect(p: &Path, files: &mut BTreeSet<String>) -> io::Result<()> {
     Ok(())
 }
 pub fn run(args: Vec<std::ffi::OsString>) -> Result<u8, String> {
+    let mut out = io::stdout().lock();
+    // A closed or full output ends the run, whatever remains to be checked.
+    let stopped = |e: io::Error| format!("<stdout>: {e}");
     let mut paths = false;
     let mut files = BTreeSet::new();
     let mut inline = None;
+    let mut stdin = None;
     let (mut types, mut json, mut opts) = (false, false, true);
     let mut args = args
         .into_iter()
@@ -51,7 +57,7 @@ pub fn run(args: Vec<std::ffi::OsString>) -> Result<u8, String> {
     while let Some(s) = args.next() {
         match s.as_str() {
             "-h" | "--help" if opts => {
-                println!("{HELP}");
+                writeln!(out, "{HELP}").map_err(stopped)?;
                 return Ok(0);
             }
             "--" if opts => opts = false,
@@ -81,47 +87,59 @@ pub fn run(args: Vec<std::ffi::OsString>) -> Result<u8, String> {
         } else if paths {
             return Err("no .santa files found".into());
         } else {
-            let mut text = String::new();
+            stdin = Some(vec![]);
             io::stdin()
-                .read_to_string(&mut text)
-                .map_err(|e| e.to_string())?;
-            inline = Some(text);
+                .read_to_end(stdin.as_mut().unwrap())
+                .map_err(|e| format!("<stdin>: {e}"))?;
             files.insert("<stdin>".into());
         }
     }
     let mut results = vec![];
-    let count = files.len();
+    let mut count = 0;
     let mut total = 0;
+    let mut status = 0;
+    let none = |_: &Path| Err(io::ErrorKind::NotFound.into());
     for path in files {
-        let r = match inline.take() {
-            Some(s) => check(&s, types),
-            None => {
-                let source = fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
-                let origin = std::env::current_dir()
-                    .map_err(|e| e.to_string())?
-                    .join(&path);
-                check_with(&source, Some(&origin), &|p| fs::read_to_string(p), types)
+        let r = if let Some(source) = inline.take() {
+            check(&source, types)
+        } else if let Some(bytes) = stdin.take() {
+            check_bytes(&bytes, None, &none, types)
+        } else {
+            // One unreadable file must not hide what the others contain.
+            let loaded = fs::read(&path).and_then(|b| Ok((b, std::env::current_dir()?)));
+            match loaded {
+                Ok((bytes, folder)) => {
+                    let origin = folder.join(&path);
+                    check_bytes(&bytes, Some(&origin), &|p| fs::read_to_string(p), types)
+                }
+                Err(e) => {
+                    warn(format_args!("tinsel: {path}: {e}"));
+                    status = 2;
+                    continue;
+                }
             }
         };
+        count += 1;
         total += r.diagnostics.len();
         if json {
             results.push(file_report(&path, &r));
         } else {
             for f in r.types {
-                println!("{path}:{}:{}  {}", f.line, f.column, f.message)
+                writeln!(out, "{path}:{}:{}  {}", f.line, f.column, f.message).map_err(stopped)?
             }
             for f in r.diagnostics {
-                eprintln!("{path}:{}:{}  {}  {}", f.line, f.column, f.code, f.message)
+                warn(format_args!(
+                    "{path}:{}:{}  {}  {}",
+                    f.line, f.column, f.code, f.message
+                ))
             }
         }
     }
     if json {
-        println!(
-            "{}",
-            json!({"checked":count,"diagnostics":total,"files":results})
-        )
+        let report = json!({"checked":count,"diagnostics":total,"files":results});
+        writeln!(out, "{report}").map_err(stopped)?
     } else {
-        println!("Checked {count} file(s), {total} diagnostic(s)")
+        writeln!(out, "Checked {count} file(s), {total} diagnostic(s)").map_err(stopped)?
     }
-    Ok(u8::from(total != 0))
+    Ok(status.max(u8::from(total != 0)))
 }
