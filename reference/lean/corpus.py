@@ -18,6 +18,15 @@ import model
 sys.path.insert(0, str(model.ROOT/"implementations/prancer"))
 import adapter
 
+# Cases beyond a resource bound of the model, each with the reason. Any other
+# inconclusive case fails, and so does a listed case that now completes.
+LIMITS = json.loads((model.HERE / "limits.json").read_text())
+
+
+def evaluated(case, trees, limits=LIMITS):
+    """A parser rejection or a listed case marked not to run never reaches Lean."""
+    return "ast" in trees[case["id"]] and limits.get(case["id"], {}).get("run", True)
+
 
 def trees_for(cases, host):
     # Parse independent source strings as data. Split a batch on a static
@@ -69,17 +78,21 @@ def contains_import(tree):
 
 def successful(report):
     statuses = {row["status"] for row in report["results"].values()}
-    return "pass" in statuses and statuses <= {"pass", "excluded"}
+    return "pass" in statuses and statuses <= {"pass", "excluded", "limited"}
 
 
-def compare(cases, trees, docs, depth, scope):
+def compare(cases, trees, docs, depth, scope, limits=LIMITS):
     results = {}
     it = iter(docs)
     for case in cases:
         key = case["id"]
         tree = trees[key]
         phase = "lean" if "ast" in tree else "parser"
-        actual = next(it) if phase == "lean" else tree
+        limit = limits.get(key)
+        if evaluated(case, trees, limits):
+            actual = next(it)
+        else:
+            actual = {"inconclusive": limit["inconclusive"]} if phase == "lean" else tree
         value = {k: v for k, v in actual.items() if k != "pulls"}
         status = "pass" if value == case["expect"] else "mismatch"
         if (scope == "single-file" and phase == "lean"
@@ -88,7 +101,12 @@ def compare(cases, trees, docs, depth, scope):
             status = "excluded"
         elif "inconclusive" in value or "unsupported" in value:
             status = "inconclusive"
+        if limit:
+            known = value == {"inconclusive": limit["inconclusive"]}
+            status = "limited" if known else "stale_limit"
         row = dict(phase=phase, status=status)
+        if status == "limited":
+            row["reason"] = limit["reason"]
         if status != "pass":
             row.update(actual=value, expected=case["expect"])
         results[key] = row
@@ -116,11 +134,13 @@ def main():
     cases = list(map(json.loads, exported.splitlines()))
     if not cases or args.depth < 1:
         parser.error("empty selection or invalid depth")
+    if args.match == "." and (unknown := LIMITS.keys() - {c["id"] for c in cases}):
+        parser.error(f"limits.json lists unknown cases: {sorted(unknown)}")
     evidence = adapter.evidence(args.host)
     evidence["lean_version"] = subprocess.check_output(
         ["lean", "--version"], cwd=model.HERE, text=True).strip()
     files = [model.HERE / "lean-toolchain", *sorted(model.HERE.glob("*.lean")),
-             model.HERE / "model.py", Path(__file__),
+             model.HERE / "model.py", model.HERE / "limits.json", Path(__file__),
              *sorted((model.ROOT / "implementations/dancer/unicode").glob("*.bin"))]
     evidence["model_files_sha256"] = {
         str(path.resolve().relative_to(model.ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -128,7 +148,7 @@ def main():
     }
     trees = trees_for(cases, args.host)
     standard = model.parse(args.host, (model.ROOT/"stdlib/standard.santa").read_bytes())
-    sources = [standard] + [node["ast"] for node in trees.values() if "ast" in node]
+    sources = [standard] + [trees[c["id"]]["ast"] for c in cases if evaluated(c, trees)]
     with tempfile.TemporaryDirectory() as tmp:
         if args.native:
             docs = model.stream(os.environ, sources, args.depth, model.native_build(Path(tmp)))

@@ -187,8 +187,8 @@ def pull (go : Dispatch) (xs : V) : M V := do
   | .set (x :: tl) => return pair x (.set tl)
   | .dict ((k,v) :: tl) => return pair (.list [k,v]) (.dict tl)
   | .str s =>
-    let c :: cs := Unicode.units (← getStore).tables s | return .nil
-    return pair (.str c) (.str (String.join cs))
+    let (c,rest) := Unicode.first (← getStore).tables s
+    return pair (.str c) (.str rest)
   | .range i none _ => return pair (.int i) (.range (i+1) none false)
   | .range i (some j) inclusive =>
     if i == j then

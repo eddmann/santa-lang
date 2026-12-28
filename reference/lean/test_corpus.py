@@ -29,6 +29,22 @@ class Scope(unittest.TestCase):
         del report["results"]["control"]
         self.assertFalse(corpus.successful(report))
 
+    def test_only_listed_limits_are_allowed(self):
+        cases = [{"id": key, "expect": {"value": "42"}} for key in ("control", "deep", "large")]
+        trees = {key: {"ast": '["value",42]'} for key in ("control", "deep", "large")}
+        limits = {"deep": {"inconclusive": "depth", "run": True, "reason": "deep"},
+                  "large": {"inconclusive": "memory", "run": False, "reason": "large"}}
+        done, stuck = {"value": "42"}, {"inconclusive": "depth"}
+
+        def report(results, limits=limits):
+            return corpus.compare(cases, trees, results, 2048, "single-file", limits)
+
+        listed = report([done, stuck])
+        self.assertEqual(listed["counts"], {"lean_pass": 1, "lean_limited": 2})
+        self.assertTrue(corpus.successful(listed))
+        self.assertFalse(corpus.successful(report([done, done])))
+        self.assertFalse(corpus.successful(report([done, stuck, done], {})))
+
     def test_proof_check_rejects_unknown_axioms_and_missing_reports(self):
         with self.assertRaises(SystemExit):
             model.check_axioms("LazyFusion", "'Santa.lazyFusion' depends on axioms: [unchecked]")

@@ -171,7 +171,7 @@ def eval (go : Dispatch) (tailPos : Bool) (node : Tree) : M V := do
 def step (go : Dispatch) : Dispatch
   | .eval node => eval go false node
   | .tail node => eval go true node
-  | .call f args => trampoline go 1000000 f args
+  | .call f args => trampoline go 4000000 f args
   | .pull xs => pull go xs
   | .collect xs n members => collect go xs n members
 

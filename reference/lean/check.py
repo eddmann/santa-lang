@@ -28,6 +28,7 @@ def compare_models(env, host):
         ("let t=|a,b,c| [a,b,c]; t(_,nil,_)(false)(3)", "[false, nil, 3]"),
         ("[-7 / 2, 7 % -3, 0.1 + 0.2]", "[-4, -2, 0.30000000000000004]"),
         ('size("é🇬🇧")', "2"),
+        ('uncons("🇬🇧🇬🇧x")', '["🇬🇧", "🇬🇧x"]'),
         ('ints("3-4 +5")', "[3, -4, 5]"),
         ('map(int, ["-", "+", "+-1", "-0"])', "[nil, nil, nil, 0]"),
         ((HERE/"witnesses.santa").read_text(), "true"),

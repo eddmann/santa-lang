@@ -68,6 +68,19 @@ def units (t : Tables) (s : String) : List String := Id.run do
   if !cluster.isEmpty then out := cluster :: out
   return out.reverse
 
+/-- The first unit and the rest. Read only as far as the first boundary, so
+    pulling a long String item by item does not segment it again each time. -/
+def first (t : Tables) (s : String) : String × String := Id.run do
+  let mut pos := s.iter
+  let mut history := []
+  for _ in [0:s.utf8ByteSize] do
+    if !pos.hasNext then break
+    let prop := flags t pos.curr
+    if !history.isEmpty && boundary history prop then break
+    history := prop :: history
+    pos := pos.next
+  return (s.extract 0 pos.i,s.extract pos.i s.endPos)
+
 def mapping (t : Tables) (upper : Bool) (c : Char) : String := Id.run do
   let i := findRow t.casing 28 c.toNat
   if t.casing.size == 0 || word t.casing i 4 != c.toNat then return String.singleton c

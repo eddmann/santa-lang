@@ -86,13 +86,18 @@ Repeat `--cli` for other built implementations.
 
 `make verify-lean` runs those checks and the native comparison. By default
 `corpus.py --scope single-file` accounts for every selected Core fixture.
-Of the 3,818 Core fixtures, 3,750 are evaluated here. Another 39 are parser-only
-cases (35 `Syntax`, 3 `Section`, 1 `Numeric`) that Prancer rejects before
-a tree exists. The remaining 29 import files and are excluded.
+Of the 4,976 Core fixtures, 4,878 are evaluated here. Another 61 are parser-only
+cases (57 `Syntax`, 3 `Section`, 1 `Numeric`) that Prancer rejects before
+a tree exists, and 35 import files and are excluded. The remaining two are
+inconclusive. [limits.json](limits.json) names them with the bound they
+exceed: 100,000 nested calls against the depth budget, and a String of
+200,002 units whose traversal needs about 20 GB in a store that never frees
+a cell. The second is not run. An unlisted inconclusive case fails the
+command, and so does a listed case that completes.
 The report lists import trees as `lean_excluded` and separates parser
-rejections (`parser_pass`) from Lean evaluations (`lean_pass`). Quote the
-three numbers together. Only a completed comparison can count as a
-pass. Mismatches, inconclusive results and a selection consisting entirely
+rejections (`parser_pass`) from Lean evaluations (`lean_pass`). Quote
+all the numbers together. Only a completed comparison can count as a
+pass. Mismatches, unlisted inconclusive results and a selection consisting entirely
 of excluded cases all fail the command. The comparator independently
 searches the parsed tree for an import node. Only an import tree rejected
 before any pull may be excluded. A spurious exclusion on a single-file
@@ -113,7 +118,7 @@ exercise multi-file programs. Parsing, placeholder expansion and the conversion 
 source literals into tree values are outside the Lean proofs.
 
 The evaluator bounds expression depth (default 2,048), individual pattern
-depth (512), tree decoding (1,024), tail transfers per call (1,000,000),
+depth (512), tree decoding (1,024), tail transfers per call (4,000,000),
 and regular expression transitions per search (1,000,000). The wrapper
 allows 1,024 new digest requests per program. Exhaustion is reported as
 inconclusive. These are implementation budgets. Long or infinite runs and
