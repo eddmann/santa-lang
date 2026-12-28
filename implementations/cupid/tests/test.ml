@@ -51,6 +51,7 @@ let boundaries () =
 
 let section_errors () =
   let at src line column = static_at ~core:false src "Section" line column in
+  at "part_one: 1; test: { @slow part_one: 1 }" 1 22;
   at "part_one: 1; test: { foo: 2 }" 1 14;
   at "part_one: 1; test: { input: 1; input: 2 }" 1 14;
   at "part_one: 1; test: { test: { part_one: 1 } }" 1 14;

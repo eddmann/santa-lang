@@ -50,13 +50,14 @@ let validate ~core program =
           let local=register false body in
           if local.parts=[] then reject e "Expected at least one part in test";
           tests:={slow=attribute<>None;local}::!tests
-      | Section(None,("input"|"part_one"|"part_two" as n),suite) ->
+      | Section(attribute,("input"|"part_one"|"part_two" as n),suite) ->
+          if attribute<>None then reject e ("Invalid attribute for "^n);
           if List.mem_assoc n !found then reject e ("Duplicate section "^n);
           if not top && n<>"input" && not (List.mem n solutions)
           then reject e ("Missing solution for "^n);
           no_sections suite;
           found:=(n,suite)::!found
-      | Section(_,n,_) -> reject e ("Invalid section or attribute for "^n)
+      | Section(_,n,_) -> reject e ("Unknown section "^n)
       | _ -> no_sections e; ordinary:=e::!ordinary) items;
     let get n=List.assoc_opt n !found in
     { ordinary=List.rev !ordinary;input=get "input";
