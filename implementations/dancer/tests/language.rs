@@ -141,6 +141,15 @@ fn regex_order() {
     check(r#"regex_match("((a)?b)+", "abb")"#, r#"["b", nil]"#);
     check(r#"regex_match_all("a*","a𐍈")"#, r#"["a", "", ""]"#);
     error(r#"regex_match("[a-b-c]", "")"#, "Regex");
+    let nested = |n: usize| {
+        format!(
+            "regex_match(\"{}a{}\", \"a\") |> size",
+            "(".repeat(n),
+            ")".repeat(n)
+        )
+    };
+    check(&nested(512), "512");
+    error(&nested(513), "Resource");
 }
 #[test]
 fn test_snapshots() {

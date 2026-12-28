@@ -40,13 +40,14 @@ struct Parser {
     i: usize,
     groups: usize,
 }
-type Parsed<T> = std::result::Result<T, ()>;
+/// The code of the Santa error.
+type Parsed<T> = std::result::Result<T, &'static str>;
 impl Parser {
     fn peek(&self) -> Option<char> {
         self.s.get(self.i).copied()
     }
     fn next(&mut self) -> Parsed<char> {
-        let c = self.peek().ok_or(())?;
+        let c = self.peek().ok_or("Regex")?;
         self.i += 1;
         Ok(c)
     }
@@ -59,7 +60,7 @@ impl Parser {
         }
     }
     fn need(&mut self, c: char) -> Parsed<()> {
-        self.eat(c).then_some(()).ok_or(())
+        self.eat(c).then_some(()).ok_or("Regex")
     }
     fn escaped(&mut self) -> Parsed<Test> {
         let c = self.next()?;
@@ -72,7 +73,7 @@ impl Parser {
             's' | 'S' => Test::Class(512, c == 'S'),
             'w' | 'W' => Test::Class(256, c == 'W'),
             _ if "\\.^$|?*+()[]{}-/".contains(c) => Test::Char(c),
-            _ => return Err(()),
+            _ => return Err("Regex"),
         })
     }
     fn element(&mut self) -> Parsed<Test> {
@@ -88,16 +89,16 @@ impl Parser {
         while !self.eat(']') {
             if !terms.is_empty() && self.peek() == Some('-') && self.s.get(self.i + 1) != Some(&']')
             {
-                return Err(());
+                return Err("Regex");
             }
             let first = self.element()?;
             if self.peek() == Some('-') && self.s.get(self.i + 1) != Some(&']') {
                 self.i += 1;
                 let (Test::Char(a), Test::Char(b)) = (first, self.element()?) else {
-                    return Err(());
+                    return Err("Regex");
                 };
                 if b < a {
-                    return Err(());
+                    return Err("Regex");
                 }
                 terms.push(Test::Interval(a, b));
             } else {
@@ -105,7 +106,7 @@ impl Parser {
             }
         }
         if terms.is_empty() {
-            return Err(());
+            return Err("Regex");
         }
         Ok(Atom::One(terms, inv))
     }
@@ -129,7 +130,7 @@ impl Parser {
             '[' => self.class()?,
             '\\' if matches!(self.peek(), Some('b' | 'B')) => Atom::Assert(self.next()?),
             '\\' => Atom::One(vec![self.escaped()?], false),
-            '?' | '*' | '+' | '{' | '}' | ']' => return Err(()),
+            '?' | '*' | '+' | '{' | '}' | ']' => return Err("Regex"),
             _ => Atom::One(vec![Test::Char(c)], false),
         })
     }
@@ -143,14 +144,14 @@ impl Parser {
                 .saturating_add(c as usize - '0' as usize)
         }
         if self.i == start {
-            Err(())
+            Err("Regex")
         } else {
             Ok(n)
         }
     }
     fn pattern(&mut self, depth: usize) -> Parsed<Pattern> {
         if depth > 512 {
-            return Err(());
+            return Err("Resource");
         }
         let mut alts = vec![];
         loop {
@@ -184,7 +185,7 @@ impl Parser {
                         };
                         self.need('}')?;
                         if min > max {
-                            return Err(());
+                            return Err("Regex");
                         }
                         (min, max)
                     }
@@ -194,7 +195,7 @@ impl Parser {
                     }
                 };
                 if repeat && matches!(atom, Atom::Assert(_)) {
-                    return Err(());
+                    return Err("Regex");
                 }
                 let greedy = !repeat || !self.eat('?');
                 seq.push(Term {
@@ -338,7 +339,7 @@ pub fn search(pat: &str, s: &str, all: bool, p: Pos) -> Result<Value> {
         i: 0,
         groups: 0,
     };
-    let pattern = parser.pattern(0).map_err(|_| Error::new("Regex", p))?;
+    let pattern = parser.pattern(0).map_err(|code| Error::new(code, p))?;
     if parser.peek().is_some() {
         return Err(Error::new("Regex", p));
     }
