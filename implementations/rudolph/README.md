@@ -43,7 +43,9 @@ a file name. Use `--` before a dash-leading path. Run `santa --help` for
 the switch list. Text, batch JSON and streaming JSON Lines are selected by
 `-o text`, `-o json` and `-o jsonl`. Tests use `-t`, with `-s` to include slow
 tests. Exit statuses are 0 on success, 1 for invocation or compiler failures,
-2 for language errors, and 3 for completed tests with mismatches.
+2 for language errors, and 3 for completed tests with mismatches. A run stops
+with status 1 when its output cannot be written, silently if the reader closed
+the pipe. Paths can contain any bytes. Other arguments must be UTF-8.
 
 ### Format and check source
 
@@ -115,7 +117,8 @@ clang -O2 -fPIC measure.ll target/release/libsanta_runtime.a -lm -ldl -lpthread 
 A one-shot run needs neither a linker subprocess nor temporary files.
 LLVM emits a position-independent object into memory. ORC resolves the
 runtime symbols in the current process. The optional cache uses linked
-shared objects and needs temporary storage that permits executable mappings.
+shared objects, which need a linker and temporary storage that permits
+executable mappings. Without them the program runs as if there were no cache.
 
 ### Import a Santa file
 
@@ -147,7 +150,8 @@ Rudolph creates the final directory with mode 0700. It ignores a directory
 owned by a different user or accessible by group or others. Treat the cache
 as executable code. Only use storage you control. Generated IR contains
 program literals. Cache entries also contain the original source. The cache
-has no automatic eviction. You can discard entries between runs or unset
+has no automatic eviction. Each entry records the length and digest of its
+module, and Rudolph replaces one that does not match. You can discard entries between runs or unset
 the variable to disable it.
 
 The driver bypasses this single-source cache when the text contains

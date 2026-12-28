@@ -6,6 +6,7 @@ use std::{
     collections::hash_map::DefaultHasher,
     env, fs,
     hash::{Hash, Hasher},
+    io::Write,
     os::unix::fs::{DirBuilderExt, MetadataExt},
     path::{Path, PathBuf},
 };
@@ -44,7 +45,7 @@ impl Cache {
         // Retain the entire identity beside the module. Revalidate mode,
         // compiler, toolchain and source even if two hashes collide.
         let mut identity = format!(
-            "source-v1 {kind} {} {} {} {} {}\n",
+            "source-v2 {kind} {} {} {} {} {}\n",
             exe.dev(),
             exe.ino(),
             exe.mtime(),
@@ -66,15 +67,37 @@ impl Cache {
             identity,
         })
     }
+    /// The identity followed by the length and digest of the module. Loading a
+    /// truncated ELF raises SIGBUS, so damage must show before it is mapped.
+    fn seal(&self, module: &[u8]) -> Vec<u8> {
+        let mut digest = DefaultHasher::new();
+        module.hash(&mut digest);
+        let mut out = self.identity.clone();
+        out.extend(format!("\0{} {:016x}", module.len(), digest.finish()).bytes());
+        out
+    }
     pub fn get(&self) -> Option<PathBuf> {
-        (fs::read(self.entry.join("identity")).ok()? == self.identity)
-            .then(|| self.entry.join("module.so"))
+        let path = self.entry.join("module.so");
+        let seal = self.seal(&fs::read(&path).ok()?);
+        (fs::read(self.entry.join("identity")).ok()? == seal).then_some(path)
     }
     pub fn publish(&self, artifact: &Path) -> std::io::Result<()> {
+        // Another process may have published the same module meanwhile.
+        if self.get().is_some() {
+            return Ok(());
+        }
+        let module = fs::read(artifact)?;
         let temp = tempfile::tempdir_in(&self.root)?;
-        fs::copy(artifact, temp.path().join("module.so"))?;
-        fs::write(temp.path().join("identity"), &self.identity)?;
-        // Concurrent publishers race only on this atomic rename.
-        fs::rename(temp.path(), &self.entry)
+        let next = temp.path().join("next");
+        fs::create_dir(&next)?;
+        for (name, bytes) in [("module.so", &module), ("identity", &self.seal(&module))] {
+            let mut file = fs::File::create(next.join(name))?;
+            file.write_all(bytes)?;
+            file.sync_all()?;
+        }
+        // Concurrent publishers race only on these atomic renames. A damaged
+        // entry moves aside and disappears with the temporary directory.
+        let _ = fs::rename(&self.entry, temp.path().join("old"));
+        fs::rename(next, &self.entry)
     }
 }

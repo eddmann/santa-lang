@@ -37,7 +37,7 @@ weighted(6)  // 24
    same LLVM API to compile the shared library definitions. The optional
    [cache](src/cache.rs) checks a stored input identity before parsing.
    This covers the entire source, compilation mode, executable metadata and
-   LLVM override. A hit loads the shared object directly from the private
+   LLVM override, followed by the length and digest of the module. A hit loads the shared object directly from the private
    cache or from a temporary copy on a system with a non-executable cache
    mount. The default path does not write an object to disk.
 

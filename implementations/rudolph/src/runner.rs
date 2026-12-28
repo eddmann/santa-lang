@@ -16,32 +16,42 @@ pub struct Output {
     pub start: Instant,
     pub doc: Json,
 }
-fn line(obj: &Json) {
+/// Print one line. Once the output is full or its reader has gone, no later
+/// result can arrive either, so end the run from whatever frame is active.
+pub fn print(text: impl std::fmt::Display) {
     let mut out = io::stdout().lock();
-    writeln!(out, "{obj}").and_then(|_| out.flush()).unwrap();
+    if let Err(e) = writeln!(out, "{text}").and_then(|_| out.flush()) {
+        if e.kind() != io::ErrorKind::BrokenPipe {
+            complain(format_args!("santa: cannot write output: {e}"));
+        }
+        std::process::exit(1);
+    }
+}
+pub fn complain(text: impl std::fmt::Display) {
+    let _ = writeln!(io::stderr(), "{text}");
 }
 fn replace(path: &str, value: Json) -> Json {
     json!({"op":"replace","path":path,"value":value})
 }
 pub fn report(err: &Json, format: &str) -> i32 {
     if format == "text" {
-        eprintln!(
+        complain(format_args!(
             "{} at {}:{} — {}",
             err["code"].as_str().unwrap(),
             err["location"]["line"],
             err["location"]["column"],
             err["message"].as_str().unwrap()
-        );
+        ));
         for frame in err["stack"].as_array().unwrap() {
-            eprintln!(
+            complain(format_args!(
                 "  {} at {}:{}",
                 frame["function"].as_str().unwrap(),
                 frame["line"],
                 frame["column"]
-            );
+            ));
         }
     } else {
-        line(err)
+        print(err)
     }
     2
 }
@@ -53,6 +63,8 @@ impl Output {
         for op in &ops {
             let p = op["path"].as_str().unwrap();
             match p {
+                // Only batch JSON prints the document again at the end.
+                "/console/-" if self.format != "json" => (),
                 "/console/-" => self.doc["console"]
                     .as_array_mut()
                     .unwrap()
@@ -62,13 +74,12 @@ impl Output {
             }
         }
         if self.format == "jsonl" {
-            line(&Json::Array(ops))
+            print(Json::Array(ops))
         }
     }
     pub fn console(&mut self, msg: String) {
         if self.format == "text" {
-            println!("{msg}");
-            io::stdout().flush().unwrap()
+            return print(msg);
         }
         self.patch(vec![json!({"op":"add","path":"/console/-","value":{"message":msg,"timestamp_ms":self.time()}})])
     }
@@ -108,7 +119,7 @@ impl Output {
         }
         self.doc = doc;
         if self.format == "jsonl" {
-            line(&self.doc)
+            print(&self.doc)
         }
         self.status("/status")
     }
@@ -118,7 +129,7 @@ impl Output {
                 ops.push(replace("/status", json!("complete")));
                 self.patch(ops);
                 if self.format == "json" {
-                    line(&self.doc)
+                    print(&self.doc)
                 }
                 if self.doc["success"] == false {
                     3
@@ -174,7 +185,7 @@ impl Context {
         if root.parts == [None, None] {
             let value = v.show();
             if self.output.format == "text" {
-                println!("{value}")
+                print(&value)
             }
             return Ok(vec![
                 replace("/value", json!(value)),
@@ -194,7 +205,7 @@ impl Context {
             let value = self.suite(module, id, &env)?.1.show();
             let duration = self.output.time() - start;
             if self.output.format == "text" {
-                println!("Part {}: {value}", p + 1)
+                print(format_args!("Part {}: {value}", p + 1))
             }
             self.output.patch(vec![replace(
                 &format!("/{k}"),
@@ -258,17 +269,21 @@ impl Context {
             ops.push(replace(&format!("/summary/{key}"), json!(counts[outcome])));
             self.output.patch(ops);
             if self.output.format == "text" {
-                println!("Test {}: {}", i + 1, ["pass", "fail", "skip"][outcome])
+                print(format_args!(
+                    "Test {}: {}",
+                    i + 1,
+                    ["pass", "fail", "skip"][outcome]
+                ))
             }
         }
         if self.output.format == "text" {
-            println!(
+            print(format_args!(
                 "Total {}  Passed {}  Failed {}  Skipped {}",
                 module.data.tests.len(),
                 counts[0],
                 counts[1],
                 counts[2]
-            )
+            ))
         }
         Ok(vec![replace("/success", json!(counts[1] == 0))])
     }

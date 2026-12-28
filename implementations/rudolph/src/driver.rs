@@ -2,11 +2,14 @@
 //! linker only for persistent executables and cached shared objects.
 use super::*;
 use libloading::Library;
+use runner::print;
 use std::{
-    env, fs,
+    env,
+    ffi::OsString,
+    fs,
     io::{self, Read},
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
     time::Instant,
 };
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -45,20 +48,33 @@ struct Options {
     listing: Option<PathBuf>,
 }
 type D<T> = Result<T, String>;
+fn text(arg: OsString) -> D<String> {
+    arg.into_string()
+        .map_err(|_| "argument is not valid UTF-8".into())
+}
 fn usage<T>() -> D<T> {
     Err("invalid invocation (use --help)".into())
 }
 impl Options {
     fn parse(mode: Mode) -> D<Self> {
-        let mut a = env::args().skip(1);
+        let mut a = env::args_os().skip(1);
         let mut o = Self::default();
         let mut count = 0;
         while let Some(arg) = a.next() {
             count += 1;
+            // A path can hold any bytes, unlike the other arguments.
+            if !arg.as_encoded_bytes().starts_with(b"-") {
+                o.file = Some(arg.into());
+                if a.next().is_some() {
+                    return usage();
+                }
+                break;
+            }
+            let arg = text(arg)?;
             let mut next = || a.next().ok_or_else(|| format!("missing value for {arg}"));
             match &*arg {
                 "-o" | "--output" if o.format.is_empty() => {
-                    o.format = next()?;
+                    o.format = text(next()?)?;
                     if !matches!(&*o.format, "text" | "json" | "jsonl") {
                         return usage();
                     }
@@ -67,7 +83,7 @@ impl Options {
                 "-t" | "--test" if !o.test => o.test = true,
                 "-v" | "--version" if !o.version => o.version = true,
                 "-h" | "--help" if !o.help => o.help = true,
-                "-e" | "--eval" if o.eval.is_none() => o.eval = Some(next()?),
+                "-e" | "--eval" if o.eval.is_none() => o.eval = Some(text(next()?)?),
                 "--compile" if mode == Mode::Cli && o.compile.is_none() => {
                     o.compile = Some(next()?.into())
                 }
@@ -79,12 +95,6 @@ impl Options {
                 }
                 "--" => {
                     o.file = Some(next()?.into());
-                    if a.next().is_some() {
-                        return usage();
-                    }
-                }
-                _ if !arg.starts_with('-') => {
-                    o.file = Some(arg.into());
                     if a.next().is_some() {
                         return usage();
                     }
@@ -113,19 +123,19 @@ impl Options {
     fn info(&self, mode: Mode) -> bool {
         if self.help {
             if mode == Mode::Native {
-                println!("Compiled Santa program [-t|--test] [-s|--slow] [-o|--output text|json|jsonl] [-v|--version] [-h|--help]")
+                print("Compiled Santa program [-t|--test] [-s|--slow] [-o|--output text|json|jsonl] [-v|--version] [-h|--help]")
             } else {
-                println!("{HELP}");
+                print(HELP);
                 if mode == Mode::Cli {
-                    println!("\nsanta fmt [args...]     format Santa with Tinsel");
-                    println!("santa check [args...]   analyze Santa with Tinsel");
+                    print("\nsanta fmt [args...]     format Santa with Tinsel");
+                    print("santa check [args...]   analyze Santa with Tinsel");
                 }
             }
         } else if self.version {
             if self.format == "text" {
-                println!("Rudolph {VERSION}")
+                print(format_args!("Rudolph {VERSION}"))
             } else {
-                println!("{}", json!({"reindeer":"Rudolph","version":VERSION}))
+                print(json!({"reindeer":"Rudolph","version":VERSION}))
             }
         } else {
             return false;
@@ -165,10 +175,10 @@ fn standard(specialize_library: bool) -> Rc<Module> {
         )
     }
 }
-fn link_object(ir: &str, path: &Path, link: bool) -> D<()> {
+fn link_object(object: &[u8], path: &Path, link: bool) -> D<()> {
     let tmp = tempfile::tempdir().map_err(err)?;
     let input = tmp.path().join("main.o");
-    fs::write(&input, llvm::object(ir, link)?).map_err(err)?;
+    fs::write(&input, object).map_err(err)?;
     let mut cmd = Command::new(env::var_os("CC").unwrap_or("cc".into()));
     cmd.arg(&input);
     if link {
@@ -184,7 +194,10 @@ fn link_object(ir: &str, path: &Path, link: bool) -> D<()> {
         cmd.arg("-Wl,--gc-sections,-S");
         cmd.arg(runtime).args(["-lm", "-ldl", "-lpthread"]);
     } else {
-        cmd.args(["-nostdlib", "-shared"]);
+        // Caching is optional, so its failures are not the user's concern.
+        cmd.args(["-nostdlib", "-shared"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
     }
     let status = cmd
         .arg("-o")
@@ -245,7 +258,7 @@ fn emit_outputs(outputs: [(Option<PathBuf>, Artifact<'_>); 3]) -> D<()> {
         let temp = dir.path().join("output");
         match artifact {
             Artifact::Text(text) => fs::write(&temp, text).map_err(err)?,
-            Artifact::Executable(ir) => link_object(ir, &temp, true)?,
+            Artifact::Executable(ir) => link_object(&llvm::object(ir, true)?, &temp, true)?,
         }
         staged.push((dest, dir));
     }
@@ -265,22 +278,29 @@ enum Image {
     Cached(Library),
 }
 fn shared(ir: &str, library: bool, cache: Option<cache::Cache>) -> D<(Image, Rc<Module>)> {
-    let Some(cache) = cache else {
-        let jit = llvm::Jit::new(&llvm::object(ir, false)?)?;
-        let (data, code) = if library {
-            (c"santa_std_data", c"santa_std_code")
-        } else {
-            (c"santa_data", c"santa_code")
+    let object = llvm::object(ir, false)?;
+    if let Some(cache) = cache {
+        let linked = || {
+            let tmp = tempfile::tempdir().map_err(err)?;
+            let path = tmp.path().join("module.so");
+            link_object(&object, &path, false)?;
+            let image = load_shared(&path, library)?;
+            let _ = cache.publish(&path);
+            D::Ok(image)
         };
-        let module = unsafe { Module::load(jit.lookup(data)? as _, jit.lookup(code)? as _, false) };
-        return Ok((Image::Jit(jit), module));
+        // Without a linker or writable storage the program still runs.
+        if let Ok(image) = linked() {
+            return Ok(image);
+        }
+    }
+    let jit = llvm::Jit::new(&object)?;
+    let (data, code) = if library {
+        (c"santa_std_data", c"santa_std_code")
+    } else {
+        (c"santa_data", c"santa_code")
     };
-    let tmp = tempfile::tempdir().map_err(err)?;
-    let path = tmp.path().join("module.so");
-    link_object(ir, &path, false)?;
-    let image = load_shared(&path, library)?;
-    let _ = cache.publish(&path);
-    Ok(image)
+    let module = unsafe { Module::load(jit.lookup(data)? as _, jit.lookup(code)? as _, false) };
+    Ok((Image::Jit(jit), module))
 }
 fn load_shared(path: &Path, library: bool) -> D<(Image, Rc<Module>)> {
     let (data, code) = if library {
@@ -456,7 +476,7 @@ fn threaded(mode: Mode, native: Option<(usize, usize)>) -> i32 {
     match run.join().unwrap() {
         Ok(status) => status,
         Err(message) => {
-            eprintln!("santa: {message}");
+            runner::complain(format_args!("santa: {message}"));
             1
         }
     }
