@@ -36,8 +36,10 @@ test: all
 	@if $(MAKE) --no-print-directory verify-icu ICU=README.md >/dev/null 2>&1; then \
 		echo "Accepted an invalid local ICU4J dependency" >&2; exit 1; \
 	fi
-	$(JDK)java -ea -cp build/donner.jar:build/test-classes donner.Tests
+	$(JDK)java -Xss16m -ea -cp build/donner.jar:build/test-classes donner.Tests
+	$(JDK)java -Xss16m -ea -Ddonner.segment=200 -cp build/donner.jar:build/test-classes donner.SegmentTest
 	tools/test-jar
+	tools/test-launcher
 	sh tools/test-library
 
 # Optional local HotSpot archive. Rebuild it after a JDK or class path change.

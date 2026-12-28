@@ -7,7 +7,10 @@ import java.util.List;
 public class Fault extends RuntimeException {
     public record Frame(String function, int pos) {}
 
-    List<String> sources = List.of();
+    // Runaway recursion leaves far more frames than anyone can read.
+    private static final int EXHAUSTED_FRAMES = 4096;
+
+    List<Modules.Source> sources = List.of();
     private final String code;
     private int pos;
     private final List<Frame> frames = new ArrayList<>();
@@ -46,9 +49,15 @@ public class Fault extends RuntimeException {
         return this;
     }
 
+    /** Translate a failure of the JVM where evaluation can still see the call. */
+    static Fault of(Throwable error) {
+        return error instanceof Fault fault ? fault : new Fault("Resource");
+    }
+
     Fault frame(String name, int offset) {
         if (name != null) {
             at(offset);
+            if (code.equals("Resource") && frames.size() >= EXHAUSTED_FRAMES && !name.equals("<top-level>")) return this;
             frames.add(new Frame(name, frames.isEmpty() ? pos : offset));
         }
         return this;

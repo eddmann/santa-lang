@@ -15,7 +15,9 @@ case conversion and extended grapheme boundaries.
    `Modules` visits imports in source order, resolving paths against the
    importing file. A normalized path identifies a single body. An edge to a
    body still being parsed is a cycle. Each file has a distinct source offset
-   range for diagnostics, including its own EOF.
+   range for diagnostics, including its own EOF. The program also keeps the
+   path of each import relative to the entry, which its diagnostics report.
+   `Sections` checks the puzzle sections of the entry before any import opens.
 2. `Bytecode` emits one static JVM method for each module, the program, each deferred
    section and each function. JVM branches implement Boolean short circuiting,
    coalescing, conditional blocks, match arms and early returns. Simple
@@ -23,16 +25,18 @@ case conversion and extended grapheme boundaries.
    vector and keep simple immutable block bindings in JVM locals. The compiler
    saves the outer name mapping while emitting a block. Initializers see the
    previous value of a shadowed name. Closures, mutable bindings and pattern
-   environments take the general scope path. Common arithmetic operators link to small, statically selected
+   environments take the general scope path. `Layout` folds constant collections
+   and divides a body that would not fit in one method. Common arithmetic operators link to small, statically selected
    intrinsics. Dynamic overloads and higher-order calls use the runtime.
-3. `Program` links the class with `MethodHandles.Lookup.defineHiddenClass`.
+3. `Program` links each class with `MethodHandles.Lookup.defineHiddenClass`.
+   One class is enough unless a program has tens of thousands of functions.
    The generated methods take a `Context` and an argument array. A program
    owns the linked handles, a table of literals and binding descriptors, and
    the section index. Parsing and expression trees are unnecessary at run
    time. Unreferenced programs and their hidden classes can be collected.
 
-`Program.classBytes()` returns the generated class for JVM inspection.
-`Program.writeTo` stores both that class and its supporting data in a
+`Program.classFiles()` returns the generated classes for JVM inspection.
+`Program.writeTo` stores both those classes and their supporting data in a
 versioned binary image. `Program.readFrom` accepts trusted compiler output
 only. **Loading an image executes arbitrary JVM code** with the application's
 permissions. An image is specific to a compatible compiler runtime.
@@ -42,6 +46,25 @@ filesystem to add the original source and compiled image. That preserves
 compressed entries such as ICU data without recompressing every dependency.
 The completed JAR is moved to the requested path. Loading the binary image
 uses a buffered stream.
+
+## Large bodies
+
+A JVM method holds fewer than 65,536 bytes, which a pasted table or a long
+script can exceed. A list, set or dictionary of literals becomes one entry in
+the table of constants and costs a single load, whatever its size. For other
+code `Layout` estimates the bytes of every expression before emission. Beyond
+16,000 it halves runs of items, arguments, match arms or statements until each
+part fits, and moves large operands out of a long operator chain. HotSpot also
+declines to compile methods of more than 8,000 bytes, so smaller parts can run
+faster than one large method.
+
+Each part is a method of its own that receives the same `Context`, so bindings,
+forward declarations and the current source position need no copying. Its
+single argument carries the partial collection or the probe of a match. An
+explicit `return` leaves a part in a wrapper that its callers pass on until the
+function itself returns. A divided function keeps its variables in the general
+scope instead of JVM locals. `-Ddonner.segment=N` replaces the 16,000 to test
+the division on small programs.
 
 ## Calls, scopes and errors
 
@@ -65,7 +88,9 @@ dynamic break handlers in a loop. Tail calls return a dispatch request to
 that loop. A memo cache miss records pending writes on the heap. Break
 discards the writes made pending inside its handler. Non-tail calls use JVM
 frames. On failure the runtime reconstructs Santa frames from the active
-calls. Generated code tracks UTF-16 offsets, converted by the host to
+calls. The dispatch loop also translates a JVM stack overflow, heap exhaustion
+or unrepresentable integer into `Resource` at the call that met it, and keeps
+the innermost 4,096 frames. Generated code tracks UTF-16 offsets, converted by the host to
 one-based scalar locations. Library calls retain the responsible user site,
 including calls made later during a pull.
 
@@ -131,7 +156,9 @@ append operations in private chunks before joining the persistent tree.
 
 Using a List as a key validates its contents and caches a nonzero hash on
 each immutable subtree. Combining child hashes uses the same polynomial as
-hashing the flat sequence, independent of where the leaves split. A zero
+hashing the flat sequence, independent of where the leaves split. A Set adds
+the scrambled hashes of its members, since a plain sum would give every Set of
+the same size and total one bucket. It caches the result too. A zero
 hash is recomputed. Matching hashes still require structural equality.
 Calling Java hashCode alone never marks a value as a valid Santa key.
 
@@ -179,9 +206,11 @@ UTF-16 positions. Plain ASCII without a carriage return needs no table
 because each code unit is one grapheme. CRLF, combining sequences and emoji
 follow ICU. A size query counts boundaries without allocating substrings.
 
-A session keeps one index and one candidate for replacement. Only strings
-of 32 through 1,048,576 UTF-16 units are eligible, bounding the offset
-array at 1,048,577 integers. A fork starts with no text cache. Eviction
+A session keeps the four latest indexes and four candidates, so a loop can
+compare or merge several texts. Only strings
+of 32 through 1,048,576 UTF-16 units are eligible, bounding each offset
+array at 1,048,577 integers. Without an index, a read near either end of plain
+ASCII checks the characters up to it instead of starting ICU. A fork starts with no text cache. Eviction
 and reuse affect only execution cost. Signed and open slice bounds follow
 the same normalization and clipping rules as Lists.
 
@@ -191,6 +220,8 @@ Storage is subject to JVM heap and array limits. Strings and lists have
 signed 32-bit lengths, and sets and dictionaries support at most 2^30
 entries. Integers have the magnitude limit of Java's `BigInteger`.
 Non-tail nesting, parsing and recursive structural operations are subject to
-the JVM stack limit. Generated classes have the standard class-file limits,
-including fewer than 65,536 bytes of code per method. Unbounded traversals
-can require external cancellation.
+the JVM stack limit. Exhausting any of these is a `Resource` error. Near a full
+heap the collector can spend tens of seconds before it gives up. Large bodies
+are divided as described above, but names have at most 65,535 UTF-8 bytes. A
+violated class file limit is reported at the function that contains it.
+Unbounded traversals can require external cancellation.

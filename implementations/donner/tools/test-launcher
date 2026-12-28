@@ -1,0 +1,57 @@
+#!/bin/sh
+# Check what only the shipped command can show: how it is found, what it does
+# when output or memory runs out, and its exit status.
+set -eu
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+fail() { echo "$1" >&2; cat "$dir/out" "$dir/err" >&2; exit 1; }
+# run STATUS ARGS... keeps both streams for the caller to inspect.
+run() {
+    expected=$1
+    shift
+    status=0
+    "$@" >"$dir/out" 2>"$dir/err" || status=$?
+    [ "$status" = "$expected" ] || fail "Expected status $expected, got $status from $*"
+}
+brief() { [ "$(wc -l < "$dir/err")" -eq 1 ] || fail "Expected one line of diagnostics"; }
+
+mkdir "$dir/bin"
+ln -s "$PWD/santa" "$dir/first"
+ln -s ../first "$dir/bin/santa"
+run 0 "$dir/bin/santa" -e 42
+[ "$(cat "$dir/out")" = 42 ] || fail "Wrong result through a symbolic link"
+
+run 1 ./santa "$(printf 'bad\377.santa')"
+brief
+run 1 ./santa -e "$(printf '"\377"')"
+brief
+run 0 ./santa -e '"�"'
+printf 1 > "$dir/file.santa"
+run 1 ./santa "$dir/file.santa/"
+brief
+
+# A reader that leaves early must also end an unbounded program.
+for format in text jsonl; do
+    status=$( { { timeout 60 ./santa -o $format -e '1.. |> each(puts)' 2>"$dir/err" || echo $? >&3; } | head -n 2 >"$dir/out"; } 3>&1)
+    [ "$status" = 1 ] || fail "Closed output gave status $status"
+    brief
+done
+if [ -c /dev/full ]; then
+    for format in text json jsonl; do
+        status=0
+        ./santa -o $format -e 1 >/dev/full 2>"$dir/err" || status=$?
+        [ "$status" = 1 ] || fail "Full output gave status $status"
+        brief
+    done
+fi
+
+for source in '["x" * 100000000] * 50' 'fold([], |a, _| [a], 0..1000000)'; do
+    run 2 timeout 60 ./santa -o json -e "$source"
+    grep -q '"code":"Resource"' "$dir/out" || fail "Expected Resource"
+    [ ! -s "$dir/err" ] || fail "Unexpected diagnostics"
+done
+printf '%s\n' '["x" * 100000000] * 50' > "$dir/large.santa"
+printf '%s\n' 42 > "$dir/small.santa"
+run 0 sh -c 'printf "%s\n" "$1/large.santa" "$1/small.santa" | ./santa --persistent' sh "$dir"
+grep -q '"id":1,"exit":2' "$dir/out" && grep -q '"id":2,"exit":0' "$dir/out" || fail "The server did not survive"
+echo "Launcher, output failure and memory limit checks passed"

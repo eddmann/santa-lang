@@ -141,7 +141,7 @@ final class Context {
     }
 
     Object times(Object a, Object b, int at) {
-        if (a instanceof BigInteger x && b instanceof BigInteger y) return x.multiply(y);
+        if (a instanceof BigInteger x && b instanceof BigInteger y) return Values.multiply(x, y, at);
         return binary(a, b, "*", at);
     }
 
@@ -168,6 +168,15 @@ final class Context {
         mark(at);
         return Values.get(xs, key);
     }
+
+    /** Continue in a segment of the same body, with the partial result as its argument. */
+    Object segment(Object state, int id) { return program.execute(id, this, new Object[]{state}); }
+
+    // An explicit return leaves each enclosing segment before the function itself.
+    private record Return(Object value) {}
+    static Object leave(Object value) { return new Return(value); }
+    static boolean returned(Object value) { return value instanceof Return; }
+    static Object result(Object value) { return ((Return) value).value; }
 
     boolean runRange(Object source, int id) {
         if (!(source instanceof Values.Range r) || r.end() == null) return false;

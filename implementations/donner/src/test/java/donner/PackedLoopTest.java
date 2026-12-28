@@ -28,7 +28,7 @@ final class PackedLoopTest {
             xs = assoc(2048, "hello", xs)
             [previous[12], xs[12], xs[512], xs[2048], xs[-1], xs[511..514]]
             """;
-        var model = ClassFile.of().parse(Program.compile(script).classBytes());
+        var model = ClassFile.of().parse(Program.compile(script).classFiles().getFirst());
         boolean backEdge = model.methods().stream().anyMatch(method ->
             method.code().orElseThrow().elementStream().anyMatch(element ->
                 element instanceof Instruction x && x.opcode() == Opcode.IINC));

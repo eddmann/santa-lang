@@ -17,37 +17,43 @@ import java.util.List;
 /** Versioned class image with literals, binding descriptors and the section index.
  * As for ordinary JVM classes, load only trusted compiler output. */
 final class Image {
-    private static final int ORIGINAL = 0x444E5201, MAGIC = 0x444E5202;
+    private static final int MAGIC = 0x444E5203;
 
-    static void write(Program program, int methods, OutputStream stream) throws IOException {
+    static void write(Program program, List<Program.Unit> classes, OutputStream stream) throws IOException {
         var out = new DataOutputStream(stream);
         out.writeInt(MAGIC);
         out.writeBoolean(program.library);
-        bytes(out, program.classBytes());
-        out.writeInt(methods);
+        out.writeInt(classes.size());
+        for (var unit : classes) {
+            bytes(out, unit.bytes());
+            out.writeInt(unit.methods());
+        }
         out.writeInt(program.constants.length);
         for (Object value : program.constants) writeConstant(out, value);
         writeSections(out, program.sections());
         out.writeInt(program.sources.size());
-        for (String source : program.sources) bytes(out, source.getBytes(StandardCharsets.UTF_8));
+        for (var source : program.sources) {
+            bytes(out, source.file().getBytes(StandardCharsets.UTF_8));
+            bytes(out, source.text().getBytes(StandardCharsets.UTF_8));
+        }
         out.flush();
     }
 
     static Program read(InputStream stream) throws IOException {
         var in = new DataInputStream(stream);
-        int version = in.readInt();
-        if (version != MAGIC && version != ORIGINAL) throw new IOException("Incompatible Donner image");
+        if (in.readInt() != MAGIC) throw new IOException("Incompatible Donner image");
         boolean library = in.readBoolean();
-        byte[] code = bytes(in);
-        int methods = in.readInt();
+        var classes = new ArrayList<Program.Unit>();
+        for (int i = in.readInt(); i > 0; i--) classes.add(new Program.Unit(bytes(in), in.readInt()));
         Object[] constants = new Object[in.readInt()];
         for (int i = 0; i < constants.length; i++) constants[i] = readConstant(in);
         var sections = readSections(in);
-        var sources = new ArrayList<String>();
-        if (version != ORIGINAL) {
-            for (int i = in.readInt(); i > 0; i--) sources.add(new String(bytes(in), StandardCharsets.UTF_8));
+        var sources = new ArrayList<Modules.Source>();
+        for (int i = in.readInt(); i > 0; i--) {
+            String file = new String(bytes(in), StandardCharsets.UTF_8);
+            sources.add(new Modules.Source(file, new String(bytes(in), StandardCharsets.UTF_8)));
         }
-        return new Program(code, constants, methods, sections, library, List.copyOf(sources));
+        return new Program(classes, constants, sections, library, List.copyOf(sources));
     }
 
     private static void bytes(DataOutput out, byte[] data) throws IOException {
@@ -61,6 +67,17 @@ final class Image {
         return data;
     }
 
+    private static void items(DataOutput out, Iterable<Object> values, int size) throws IOException {
+        out.writeInt(size);
+        for (Object value : values) writeConstant(out, value);
+    }
+
+    private static List<Object> items(DataInput in) throws IOException {
+        var values = new ArrayList<Object>();
+        for (int i = in.readInt(); i > 0; i--) values.add(readConstant(in));
+        return values;
+    }
+
     private static void writeSections(DataOutput out, List<Section> sections) throws IOException {
         out.writeInt(sections.size());
         for (Section section : sections) {
@@ -69,7 +86,6 @@ final class Image {
             out.writeInt(section.pos());
             out.writeBoolean(section.block());
             out.writeInt(section.id());
-            out.writeBoolean(section.nested());
             writeSections(out, section.sections());
         }
     }
@@ -81,8 +97,7 @@ final class Image {
             int pos = in.readInt();
             boolean block = in.readBoolean();
             int id = in.readInt();
-            boolean nested = in.readBoolean();
-            sections.add(new Section(name, attr.isEmpty() ? null : attr, pos, block, readSections(in), id, nested));
+            sections.add(new Section(name, attr.isEmpty() ? null : attr, pos, block, readSections(in), id));
         }
         return List.copyOf(sections);
     }
@@ -135,6 +150,9 @@ final class Image {
                 writeConstant(out, p.end());
                 out.writeBoolean(p.inclusive());
             }
+            case Values.Vec v -> { out.writeByte(14); items(out, v, v.size()); }
+            case Values.Bag s -> { out.writeByte(15); items(out, s, s.size()); }
+            case Values.Dict d -> { out.writeByte(16); items(out, d, d.size()); }
             default -> {
                 if (value != Values.NIL) throw new IOException("Unsupported constant " + value.getClass());
                 out.writeByte(13);
@@ -177,6 +195,17 @@ final class Image {
             case 12 -> new RangePat(in.readInt(), (BigInteger) readConstant(in),
                     (BigInteger) readConstant(in), in.readBoolean());
             case 13 -> Values.NIL;
+            case 14 -> Values.Vec.from(items(in));
+            case 15 -> {
+                var set = new Values.Bag();
+                for (Object item : items(in)) set = set.add(item);
+                yield set;
+            }
+            case 16 -> {
+                var dict = new Values.Dict();
+                for (Object pair : items(in)) dict = dict.put(((Values.Vec) pair).get(0), ((Values.Vec) pair).get(1));
+                yield dict;
+            }
             default -> throw new IOException("Invalid constant in Donner image");
         };
     }

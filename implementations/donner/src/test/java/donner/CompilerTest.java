@@ -33,7 +33,7 @@ public final class CompilerTest {
             let step = |x| if x > 10 { 1 } else { x }
             step(20)
             """);
-        var model = ClassFile.of().parse(p.classBytes());
+        var model = ClassFile.of().parse(p.classFiles().getFirst());
         equal(2, model.methods().size());
         boolean branch = model.methods().get(1).code().orElseThrow().elementStream()
                 .anyMatch(item -> item instanceof Instruction i && i.opcode() == Opcode.IFEQ);
@@ -122,6 +122,32 @@ public final class CompilerTest {
         }
     }
 
+    // Collisions make Sets of Sets and memo tables keyed by Sets quadratic.
+    private static void hashes() {
+        var subsets = (Values.Bag) Tests.result("0..12 |> fold({{}}, |acc, i| acc + map(|t| t + {i}, acc))");
+        var distinct = new java.util.HashSet<Integer>();
+        for (Object key : subsets) distinct.add(key.hashCode());
+        if (distinct.size() < 4090) throw new AssertionError(distinct.size() + " hashes for 4096 Sets");
+        var forward = Tests.result("{1, [2, 3], {4}}");
+        var backward = Tests.result("let x = 4; {} + {{x}} + {[2] + [3]} + {1}");
+        equal(forward, backward);
+        equal(forward.hashCode(), backward.hashCode());
+    }
+
+    private static void constants() throws Exception {
+        check("[-1, -0.5, 0.0, [\"a\", nil], {1, 2}, #{[1]: {3}, \"b\": true}]",
+                "[-1, -0.5, -0.0, [\"a\", nil], {1, 2, 1}, #{[1]: {3}, \"b\": false, \"b\": true}]");
+        for (String source : List.of("1\n#{1:2, #{}: 3}", "1\n{1, 2, [#{}]}")) {
+            try {
+                roundTrip(source).start(Map.of()).run();
+                throw new AssertionError("Accepted an unhashable constant");
+            } catch (Fault error) {
+                equal("Hash", error.code());
+                equal(9, error.pos());
+            }
+        }
+    }
+
     private static void diagnostics() throws Exception {
         Program program = roundTrip("let f = |x| 1 / x; f(0)");
         try {
@@ -137,6 +163,8 @@ public final class CompilerTest {
     public static void main(String[] args) throws Exception {
         branches();
         snapshots();
+        hashes();
+        constants();
         diagnostics();
         imports();
         check("5000050000", "let f = |n,s| if n==0 {s} else { f(n-1,s+n) }; f(100000,0)");

@@ -8,7 +8,10 @@ import java.util.Map;
 
 final class Artifacts {
     static void inspect(Program program, PrintStream out) {
-        var model = ClassFile.of().parse(program.classBytes());
+        for (byte[] file : program.classFiles()) inspect(ClassFile.of().parse(file), out);
+    }
+
+    private static void inspect(ClassModel model, PrintStream out) {
         for (var method : model.methods()) {
             out.println(method.methodName().stringValue() + method.methodType().stringValue());
             method.code().ifPresent(code -> code.forEach(element -> {

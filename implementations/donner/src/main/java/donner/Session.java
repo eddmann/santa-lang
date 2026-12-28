@@ -89,13 +89,10 @@ public final class Session {
             Object result = program.execute(id, context, null);
             if (keepBindings) scope = context.scope;
             return result;
-        } catch (Fault error) {
-            error.sources = program.sources;
-            throw error.frame("<top-level>", context.pos);
-        } catch (StackOverflowError | OutOfMemoryError exhausted) {
-            var error = new Fault("Resource", context.pos);
-            error.sources = program.sources;
-            throw error.frame("<top-level>", context.pos);
+        } catch (Fault | StackOverflowError | OutOfMemoryError | ArithmeticException error) {
+            var fault = Fault.of(error);
+            fault.sources = program.sources;
+            throw fault.frame("<top-level>", context.pos);
         } finally {
             if (previous == null) CURRENT.remove();
             else CURRENT.set(previous);

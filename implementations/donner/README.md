@@ -52,6 +52,11 @@ launcher selects UTF-8 itself. For a packaged JAR that reads files with
 non-ASCII names, set a UTF-8 locale such as `LC_ALL=C.UTF-8`.
 
 Programs run on a thread with a 64 MiB stack, including in a packaged JAR.
+Runaway recursion and a full heap end in a `Resource` error with exit status 2.
+A `read` of a URL yields nil after 20 seconds, including redirects and the
+body. If standard output is closed or full, the program stops with one line on
+standard error and status 1. On Linux, arguments that are not valid UTF-8 are
+refused in the same way.
 The HotSpot launcher uses a 16 MiB initial heap, a 1200 MiB
 maximum heap, serial GC and first-tier compilation for short scripts. To use your JVM’s own compiler and
 memory policy, run `java -jar implementations/donner/build/donner.jar FILE`.

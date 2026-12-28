@@ -68,7 +68,7 @@ final class Parser {
                 char c = source.charAt(index++);
                 if (c == '"') return out.toString();
                 if (c == '\\') {
-                    if (index == source.length()) throw syntax(base + index);
+                    if (index == source.length()) throw syntax(base + index - 1);
                     c = switch (source.charAt(index++)) {
                         case '"' -> '"';
                         case '\\' -> '\\';
@@ -141,20 +141,31 @@ final class Parser {
     private int overflow = -1;
 
     private final List<Import> imports = new ArrayList<>();
-    private int firstSection = -1;
+    private final Declared program = new Declared(-1, null, "", true, true, new ArrayList<>());
+    private Declared owner = program;
+    private boolean direct = true; // The current Body belongs to owner itself.
 
     private Parser(String source, int base) {
         tokens = new Scanner(source, base).scan();
     }
 
-    record Unit(Body body, List<Import> imports, int firstSection) {}
+    /** A section as written. Only a direct item of its owner's Body can be legal. */
+    record Declared(int pos, String attribute, String name, boolean block, boolean direct,
+                    List<Declared> children) {}
+
+    record Unit(Body body, List<Import> imports, List<Declared> sections) {}
 
     static Unit parse(String source, int base) {
         Parser p = new Parser(source, base);
-        Body program = p.body("eof", new ArrayList<>());
+        Body program;
+        try {
+            program = p.body("eof", new ArrayList<>());
+        } catch (StackOverflowError deep) {
+            throw new Fault("Resource", p.here().pos);
+        }
         // Syntax and pattern validation take precedence over literal overflow.
         if (p.overflow >= 0) throw new Fault("Numeric", p.overflow);
-        return new Unit(program, p.imports, p.firstSection);
+        return new Unit(program, p.imports, p.program.children());
     }
 
     private Token here() { return tokens.get(cursor); }
@@ -174,6 +185,10 @@ final class Parser {
     }
 
     private record Context(boolean lines, boolean beforeBlock, boolean stopPipe) {
+        // A subject is still in the Body or delimiters around it, and an
+        // unbraced trailing lambda also ends before a pipeline there.
+        Context subject() { return new Context(lines, true, stopPipe); }
+
         boolean breaksAt(Token t) {
             return lines && t.newline && switch (t.kind) {
                 case "|>", ">>", "??" -> false;
@@ -183,7 +198,7 @@ final class Parser {
     }
     private static final Context BODY = new Context(true, false, false);
     private static final Context DELIMITED = new Context(false, false, false);
-    private static final Context CONDITION = new Context(false, true, false);
+    private static final Context GUARD = DELIMITED.subject(); // inside the match braces
 
     private Body body(String end, ArrayList<Expr> items) {
         while (true) {
@@ -202,7 +217,6 @@ final class Parser {
     private Expr item() {
         Token t = here();
         if (section()) {
-            if (firstSection < 0) firstSection = t.pos;
             String attr = null;
             if (take("@")) {
                 attr = expect("name").text;
@@ -210,14 +224,32 @@ final class Parser {
             }
             String name = expect("name").text;
             expect(":");
-            return new Ast.Section(t.pos, attr, name, suite(BODY));
+            var declared = new Declared(t.pos, attr, name, at("{"), direct, new ArrayList<>());
+            owner.children().add(declared);
+            var outer = owner;
+            boolean outerDirect = direct;
+            owner = declared;
+            direct = true;
+            Expr suite = at("{") ? new Block(advance().pos, body("}", new ArrayList<>())) : region(BODY);
+            owner = outer;
+            direct = outerDirect;
+            return new Ast.Section(t.pos, attr, name, suite);
         }
         if (take("return") || take("break")) return new Transfer(t.pos, t.kind, region(BODY));
         return region(BODY);
     }
 
     private Block block() {
-        return new Block(expect("{").pos, body("}", new ArrayList<>()));
+        return new Block(expect("{").pos, inner(new ArrayList<>()));
+    }
+
+    // Sections inside an expression's own block are parsed but never legal.
+    private Body inner(ArrayList<Expr> items) {
+        boolean outer = direct;
+        direct = false;
+        Body body = body("}", items);
+        direct = outer;
+        return body;
     }
 
     private Expr suite(Context ctx) {
@@ -242,7 +274,7 @@ final class Parser {
             if (first.spread()) throw syntax(here().pos);
             statements.add(first.value());
         }
-        return new Block(pos, body("}", statements));
+        return new Block(pos, inner(statements));
     }
 
     // A region takes a mark in the pending parameter list. Nested regions
@@ -432,8 +464,8 @@ final class Parser {
                 moreArgs(items, "]", false);
                 return new Elements(t.pos, false, items);
             case "#{": return dictionary();
-            case "if": return branch();
-            case "match": return match();
+            case "if": return branch(ctx.subject());
+            case "match": return match(ctx.subject());
             default: throw syntax(t.pos);
         }
     }
@@ -508,28 +540,28 @@ final class Parser {
         return new Lambda(t.pos, params, suite(inner));
     }
 
-    private If branch() {
+    private If branch(Context subject) {
         int pos = expect("if").pos;
         Pat pat = null;
         if (take("let")) {
             pat = pattern(false, new HashSet<>());
             expect("=");
         }
-        Expr condition = region(CONDITION);
+        Expr condition = region(subject);
         Block yes = block();
         Expr no = null;
-        if (take("else")) no = at("if") ? branch() : block();
+        if (take("else")) no = at("if") ? branch(subject) : block();
         return new If(pos, pat, condition, yes, no);
     }
 
-    private Match match() {
+    private Match match(Context ctx) {
         int pos = expect("match").pos;
-        Expr subject = region(CONDITION);
+        Expr subject = region(ctx);
         expect("{");
         var arms = new ArrayList<Arm>();
         while (!at("}")) {
             Pat pat = pattern(true, new HashSet<>());
-            Expr guard = take("if") ? region(CONDITION) : null;
+            Expr guard = take("if") ? region(GUARD) : null;
             arms.add(new Arm(pat, guard, block()));
             take(",");
         }

@@ -3,6 +3,7 @@ package donner;
 import static donner.Ast.*;
 import static java.lang.constant.ConstantDescs.CD_Object;
 
+import java.lang.classfile.ClassBuilder;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.Label;
@@ -33,21 +34,69 @@ final class Bytecode {
         }
     }
 
-    private final List<Object> constants = new ArrayList<>();
-    private final List<Consumer<CodeBuilder>> methods = new ArrayList<>();
-    private final List<Section> sections = new ArrayList<>();
+    private static final ClassDesc COMPILED = ClassDesc.of("donner.Compiled");
+    // A class has 65,535 constant pool entries. No method can use the other half.
+    private static final int POOL = 32_768;
 
-    private final Modules modules = new Modules();
+    private record Generated(int pos, Consumer<CodeBuilder> code) {}
+
+    private final List<Object> constants = new ArrayList<>();
+    private final List<Generated> methods = new ArrayList<>();
+    private final Layout layout = new Layout();
+    private int current;
+
+    private final Modules modules;
     private final Map<Body, Integer> moduleMethods = new IdentityHashMap<>();
 
+    Bytecode(boolean core) { modules = new Modules(core); }
+
     Program compile(String source, Path path, boolean library) {
-        suite(modules.parse(source, path), sections);
-        byte[] bytes = ClassFile.of().build(ClassDesc.of("donner.Compiled"), builder -> {
-            for (int i = 0; i < methods.size(); i++) {
-                builder.withMethodBody("body" + i, ENTRY, ClassFile.ACC_STATIC, methods.get(i));
+        List<Section> sections = new ArrayList<>();
+        try {
+            suite(modules.parse(source, path), 0, sections);
+            // Emitting a method can add the methods it refers to.
+            var classes = new ArrayList<Program.Unit>();
+            while (current < methods.size()) {
+                int first = current;
+                byte[] bytes = build(first);
+                classes.add(new Program.Unit(bytes, current - first));
             }
-        });
-        return new Program(bytes, constants.toArray(), methods.size(), List.copyOf(sections), library, List.copyOf(modules.sources));
+            return new Program(classes, constants.toArray(), List.copyOf(sections), library,
+                    List.copyOf(modules.sources));
+        } catch (StackOverflowError | OutOfMemoryError exhausted) {
+            throw limit(current < methods.size() ? methods.get(current).pos : 0);
+        }
+    }
+
+    private byte[] build(int first) {
+        try {
+            return ClassFile.of().build(COMPILED, builder -> {
+                do add(builder, current++);
+                while (current < methods.size() && builder.constantPool().size() < POOL);
+            });
+        } catch (IllegalArgumentException tooLarge) {
+            // The JDK reports a violated class file limit after the last method
+            // of the class. Build each one alone to find the source at fault.
+            for (int i = first; i < current; i++) {
+                int id = i;
+                try {
+                    ClassFile.of().build(COMPILED, builder -> add(builder, id));
+                } catch (IllegalArgumentException found) {
+                    throw limit(methods.get(i).pos);
+                }
+            }
+            throw limit(methods.get(first).pos);
+        }
+    }
+
+    private void add(ClassBuilder builder, int id) {
+        builder.withMethodBody("body" + id, ENTRY, ClassFile.ACC_STATIC, methods.get(id).code);
+    }
+
+    private Fault limit(int pos) {
+        var fault = new Fault("Resource", pos);
+        fault.sources = modules.sources;
+        return fault;
     }
 
     private int constant(Object value) {
@@ -56,26 +105,26 @@ final class Bytecode {
         return id;
     }
 
-    private int suite(Body items, List<Section> children) {
+    private int suite(Body items, int pos, List<Section> children) {
         int id = methods.size();
-        methods.add(b -> {
-            new MethodEmitter(b, false).body(items, false);
+        methods.add(new Generated(pos, b -> {
+            new MethodEmitter(b, false, false).body(items, false);
             b.areturn();
-        });
+        }));
         for (Expr e : items.items()) {
-            if (e instanceof Ast.Section s) register(s, children, false);
+            if (e instanceof Ast.Section s) register(s, children);
         }
         return id;
     }
 
-    private void register(Ast.Section s, List<Section> out, boolean nested) {
+    private void register(Ast.Section s, List<Section> out) {
         List<Section> children = new ArrayList<>();
         boolean block = s.suite() instanceof Block;
-        int id = suite(block ? ((Block) s.suite()).body() : new Body(List.of(s.suite())), children);
-        out.add(new Section(s.name(), s.attribute(), s.pos(), block, List.copyOf(children), id, nested));
+        int id = suite(block ? ((Block) s.suite()).body() : new Body(List.of(s.suite())), s.pos(), children);
+        out.add(new Section(s.name(), s.attribute(), s.pos(), block, List.copyOf(children), id));
     }
 
-    private static Lambda function(Let l) {
+    static Lambda function(Let l) {
         if (!(l.pattern() instanceof Var v) || v.name().equals("_")) return null;
         if (l.value() instanceof Lambda lam) return lam;
         if (l.value() instanceof Call call && call.callee() instanceof Name n && n.name().equals("memoize")
@@ -128,17 +177,18 @@ final class Bytecode {
     private final class MethodEmitter {
         private final CodeBuilder b;
         private final boolean userFunction;
+        private final boolean segment; // continues the method that called it
         private int item = -1;
-        private int depth;
         private Map<String, Integer> parameters;
         private String self;
         private Label entry;
         private int[] arguments;
         private Map<String, Integer> locals = Map.of();
 
-        MethodEmitter(CodeBuilder b, boolean userFunction) {
+        MethodEmitter(CodeBuilder b, boolean userFunction, boolean segment) {
             this.b = b;
             this.userFunction = userFunction;
+            this.segment = segment;
         }
 
         private void op(String intrinsic) {
@@ -167,19 +217,36 @@ final class Bytecode {
             op("constant");
         }
 
+        // Continue in a method that shares this Context. It replaces the object
+        // on top of the stack by its result. The caller must act on a return.
+        private void segment(int pos, boolean returns, Consumer<MethodEmitter> code) {
+            int id = methods.size(), at = item;
+            methods.add(new Generated(pos, builder -> {
+                var m = new MethodEmitter(builder, userFunction, true);
+                m.item = at;
+                code.accept(m);
+                builder.areturn();
+            }));
+            b.aload(0).swap().loadConstant(id);
+            op("segment");
+            if (!returns || !userFunction) return;
+            var resume = b.newLabel();
+            b.dup();
+            op("returned");
+            b.ifeq(resume);
+            if (!segment) op("result");
+            b.areturn().labelBinding(resume);
+        }
+
+        private void state() { b.aload(1).iconst_0().aaload(); }
+
         private void body(Body body, boolean tail) {
             int saved = item;
             var declarations = new ArrayList<Scope.Declaration>();
-            var items = body.items();
-            int last = -1;
+            var items = body.items().stream().filter(e -> !(e instanceof Ast.Section)).toList();
             int[] slots = new int[items.size()];
             for (int i = 0; i < items.size(); i++) {
                 Expr e = items.get(i);
-                if (e instanceof Ast.Section section) {
-                    if (depth > 0) register(section, sections, true);
-                    continue;
-                }
-                last = i;
                 if (parameters == null && e instanceof Let l) {
                     int index = i;
                     slots[i] = declarations.size();
@@ -193,16 +260,28 @@ final class Bytecode {
                 b.aload(0).loadConstant(plan);
                 op("reserve");
             }
-            if (last == -1) literal(Values.NIL);
-            for (int i = 0; i <= last; i++) {
-                item = i;
-                Expr e = items.get(i);
-                if (e instanceof Ast.Section) continue;
-                if (e instanceof Let l) declaration(l, slots[i]);
-                else expr(e, tail && i == last);
-                if (i < last) b.pop();
-            }
+            if (items.isEmpty()) literal(Values.NIL);
+            else statements(items, slots, layout.statements(items), 0, items.size(), tail);
             item = saved;
+        }
+
+        private void statements(List<Expr> items, int[] slots, Layout.Units units, int lo, int hi, boolean tail) {
+            if (units.fits(lo, hi)) {
+                for (int i = lo; i < hi; i++) {
+                    if (i > lo) b.pop();
+                    item = i;
+                    Expr e = items.get(i);
+                    if (e instanceof Let l) declaration(l, slots[i]);
+                    else expr(e, tail && i == items.size() - 1);
+                }
+                return;
+            }
+            halves(lo, hi, (from, to) -> {
+                if (from > lo) b.pop();
+                b.aconst_null();
+                segment(items.get(from).pos(), units.returns(from, to),
+                        m -> m.statements(items, slots, units, from, to, tail));
+            });
         }
 
         private void declaration(Let l, int slot) {
@@ -231,9 +310,10 @@ final class Bytecode {
             int id = methods.size();
             List<Pat> params = lam.params();
             boolean rest = !params.isEmpty() && params.getLast() instanceof Rest;
-            methods.add(code -> {
-                MethodEmitter m = new MethodEmitter(code, true);
-                if (params.stream().allMatch(Var.class::isInstance) && simple(lam.body())) {
+            methods.add(new Generated(lam.pos(), code -> {
+                MethodEmitter m = new MethodEmitter(code, true, false);
+                if (params.stream().allMatch(Var.class::isInstance) && simple(lam.body())
+                        && layout.of(lam.body()).whole()) {
                     m.parameters = new HashMap<>();
                 }
                 for (int i = 0; i < params.size(); i++) {
@@ -259,7 +339,7 @@ final class Bytecode {
                 }
                 m.expr(lam.body(), true);
                 code.areturn();
-            });
+            }));
             b.aload(0).loadConstant(id).loadConstant(params.size() - (rest ? 1 : 0))
                     .loadConstant(rest ? 1 : 0).loadConstant(item);
             if (name == null) b.aconst_null();
@@ -269,21 +349,28 @@ final class Bytecode {
         }
 
         private void expr(Expr e, boolean tail) {
+            var shape = layout.of(e);
+            if (shape.constant() != null) {
+                literal(shape.constant());
+            } else if (layout.outlined(e)) {
+                b.aconst_null();
+                segment(e.pos(), shape.returns(), m -> m.inline(e, tail));
+            } else inline(e, tail);
+        }
+
+        private void inline(Expr e, boolean tail) {
             switch (e) {
                 case Lit l -> literal(l.value());
                 case Import site -> {
                     Body target = modules.targets.get(site);
-                    int id = moduleMethods.computeIfAbsent(target, body -> suite(body, sections));
+                    int id = moduleMethods.computeIfAbsent(target, body -> suite(body, site.pos(), new ArrayList<>()));
                     b.aload(0).loadConstant(id).loadConstant(site.pos());
                     op("module");
                 }
                 case Hole ignored -> b.aconst_null();
                 case Operator o -> read(o.op(), o.pos());
                 case Name n -> read(n.name(), n.pos());
-                case Ast.Section s -> {
-                    register(s, sections, true);
-                    literal(Values.NIL);
-                }
+                case Ast.Section s -> throw new Fault("Section", s.pos());
                 case Transfer t -> {
                     boolean isBreak = t.kind().equals("break");
                     if (!isBreak && userFunction) {
@@ -293,6 +380,7 @@ final class Bytecode {
                         self = null;
                         expr(t.value(), true);
                         self = saved;
+                        if (segment) op("leave");
                         b.areturn();
                     } else {
                         b.aload(0);
@@ -312,9 +400,7 @@ final class Bytecode {
                     int token = parameters == null ? save() : -1;
                     var outer = locals;
                     if (parameters != null) locals = new HashMap<>(outer);
-                    depth++;
                     body(block.body(), tail);
-                    depth--;
                     locals = outer;
                     if (token >= 0) restore(token);
                 }
@@ -376,14 +462,7 @@ final class Bytecode {
                 case Ast.Dict d -> {
                     b.iconst_2();
                     op("empty");
-                    for (Entry entry : d.entries()) {
-                        b.aload(0);
-                        expr(entry.key(), false);
-                        b.loadConstant(entry.pos());
-                        op("hash");
-                        expr(entry.value(), false);
-                        op("putEntry");
-                    }
+                    entries(d.entries(), layout.units(d), 0, d.entries().size());
                 }
                 case Lambda l -> lambda(l, null, -1, false, -1);
                 case If branch -> branch(branch, tail);
@@ -393,12 +472,52 @@ final class Bytecode {
 
         private void array(List<Arg> args) {
             b.loadConstant(args.size()).anewarray(CD_Object);
-            int i = 0;
-            for (Arg arg : args) {
-                b.dup().loadConstant(i++);
-                expr(arg.value(), false);
-                b.aastore();
+            fill(args, layout.arguments(args), 0, args.size());
+        }
+
+        private void fill(List<Arg> args, Layout.Units units, int lo, int hi) {
+            if (units.fits(lo, hi)) {
+                for (int i = lo; i < hi; i++) {
+                    b.dup().loadConstant(i);
+                    expr(args.get(i).value(), false);
+                    b.aastore();
+                }
+                return;
             }
+            halves(lo, hi, (from, to) -> {
+                segment(args.get(from).pos(), units.returns(from, to), m -> {
+                    m.state();
+                    m.b.checkcast(CD_Object.arrayType());
+                    m.fill(args, units, from, to);
+                });
+                b.checkcast(CD_Object.arrayType());
+            });
+        }
+
+        @FunctionalInterface private interface Span { void emit(int from, int to); }
+
+        private static void halves(int lo, int hi, Span code) {
+            int mid = (lo + hi) >>> 1;
+            code.emit(lo, mid);
+            code.emit(mid, hi);
+        }
+
+        private void entries(List<Entry> entries, Layout.Units units, int lo, int hi) {
+            if (units.fits(lo, hi)) {
+                for (Entry entry : entries.subList(lo, hi)) {
+                    b.aload(0);
+                    expr(entry.key(), false);
+                    b.loadConstant(entry.pos());
+                    op("hash");
+                    expr(entry.value(), false);
+                    op("putEntry");
+                }
+                return;
+            }
+            halves(lo, hi, (from, to) -> segment(entries.get(from).pos(), units.returns(from, to), m -> {
+                m.state();
+                m.entries(entries, units, from, to);
+            }));
         }
 
         private void read(String name, int pos) {
@@ -424,12 +543,23 @@ final class Bytecode {
         private void elements(List<Arg> args, boolean set) {
             b.loadConstant(set ? 1 : 0);
             op("empty");
-            for (Arg a : args) {
-                b.aload(0).swap();
-                expr(a.value(), false);
-                b.loadConstant(a.spread() ? 1 : 0).loadConstant(a.pos());
-                op("append");
+            append(args, layout.arguments(args), 0, args.size());
+        }
+
+        private void append(List<Arg> args, Layout.Units units, int lo, int hi) {
+            if (units.fits(lo, hi)) {
+                for (Arg a : args.subList(lo, hi)) {
+                    b.aload(0).swap();
+                    expr(a.value(), false);
+                    b.loadConstant(a.spread() ? 1 : 0).loadConstant(a.pos());
+                    op("append");
+                }
+                return;
             }
+            halves(lo, hi, (from, to) -> segment(args.get(from).pos(), units.returns(from, to), m -> {
+                m.state();
+                m.append(args, units, from, to);
+            }));
         }
 
         private void binary(Binary e, boolean tail) {
@@ -439,13 +569,13 @@ final class Bytecode {
                     expr(e.left(), false);
                     b.astore(x);
                     var plan = e.right() instanceof Call c && c.callee() instanceof Name n && n.name().equals("each")
-                            ? RangeEmitter.plan(c) : null;
+                            && layout.of(c).whole() ? RangeEmitter.plan(c) : null;
                     Label done = null;
                     if (plan != null) {
                         var slow = b.newLabel();
                         done = b.newLabel();
                         b.aload(0).aload(x).loadConstant(methods.size());
-                        methods.add(plan::emit);
+                        methods.add(new Generated(e.pos(), plan::emit));
                         op("runRange");
                         b.ifeq(slow);
                         literal(Values.NIL);
@@ -524,23 +654,46 @@ final class Bytecode {
             op("probe");
             b.astore(probe);
             int token = save();
-            for (Arm arm : m.arms()) {
-                var next = b.newLabel();
-                b.aload(0).aload(probe).loadConstant(constant(arm.pattern())).iconst_1();
-                op("test");
-                b.ifeq(next);
-                if (arm.guard() != null) {
-                    expr(arm.guard(), false);
-                    op("truth");
-                    b.ifeq(next);
-                }
-                expr(arm.body(), tail);
-                b.goto_(done).labelBinding(next);
-                restore(token);
-            }
+            arms(m.arms(), layout.units(m), 0, m.arms().size(), probe, token, done, tail);
             literal(Values.NIL);
             b.labelBinding(done);
             restore(token);
+        }
+
+        // Leave the result of a matching arm on the stack and go to done.
+        private void arms(List<Arm> arms, Layout.Units units, int lo, int hi, int probe, int token,
+                          Label done, boolean tail) {
+            if (units.fits(lo, hi)) {
+                for (Arm arm : arms.subList(lo, hi)) {
+                    var next = b.newLabel();
+                    b.aload(0).aload(probe).loadConstant(constant(arm.pattern())).iconst_1();
+                    op("test");
+                    b.ifeq(next);
+                    if (arm.guard() != null) {
+                        expr(arm.guard(), false);
+                        op("truth");
+                        b.ifeq(next);
+                    }
+                    expr(arm.body(), tail);
+                    b.goto_(done).labelBinding(next);
+                    restore(token);
+                }
+                return;
+            }
+            halves(lo, hi, (from, to) -> {
+                b.aload(probe);
+                segment(arms.get(from).pattern().pos(), units.returns(from, to), m -> {
+                    int subject = m.local();
+                    m.state();
+                    m.b.astore(subject);
+                    int entry = m.save();
+                    var matched = m.b.newLabel();
+                    m.arms(arms, units, from, to, subject, entry, matched, tail);
+                    m.b.aconst_null().labelBinding(matched);
+                    m.restore(entry);
+                });
+                b.dup().ifnonnull(done).pop();
+            });
         }
     }
 

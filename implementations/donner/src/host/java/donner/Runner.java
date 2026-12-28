@@ -25,31 +25,16 @@ final class Runner {
         this.host = options.core ? Map.of() : Map.of(
             "read", Fn.of(1, 1, reader::read),
             "puts", Fn.of(0, Integer.MAX_VALUE, this::puts));
+        // The compiler has checked their names, attributes and placement.
         for (Section s : program.sections()) {
-            if (options.core || s.nested()) throw invalid(s);
-            if (s.name().equals("test")) {
-                if (!s.block() || s.attribute() != null && !s.attribute().equals("slow")) throw invalid(s);
-                tests.add(s);
-            } else declare(solutions, s);
-        }
-        for (Section test : tests) {
-            Map<String,Section> fields = fields(test);
-            if (PARTS.stream().noneMatch(fields::containsKey)) throw invalid(test);
-            for (Section item : test.sections())
-                if (PARTS.contains(item.name()) && !solutions.containsKey(item.name())) throw invalid(item);
+            if (s.name().equals("test")) tests.add(s);
+            else solutions.put(s.name(), s);
         }
     }
 
-    private static Fault invalid(Section s) { return new Fault("Section", s.pos()); }
-    private static void declare(Map<String,Section> target, Section s) {
-        if (s.nested() || s.attribute() != null ||
-            !PARTS.contains(s.name()) && !s.name().equals("input") ||
-            target.putIfAbsent(s.name(), s) != null) throw invalid(s);
-        if (!s.sections().isEmpty()) throw invalid(s.sections().getFirst());
-    }
     private static Map<String,Section> fields(Section test) {
         Map<String,Section> fields = new HashMap<>();
-        for (Section item : test.sections()) declare(fields, item);
+        for (Section item : test.sections()) fields.put(item.name(), item);
         return fields;
     }
 

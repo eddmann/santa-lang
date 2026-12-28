@@ -11,15 +11,17 @@ public class Tests {
     public static void main(String[] args) throws Exception {
         CompilerTest.main(args);
         PackedLoopTest.main(args);
+        SegmentTest.main(args);
         TextIndexTest.run();
+        HostTest.main(args);
         PersistentTest.main(args);
         var program = Program.compile("let mut x = 0; x = x + 1; x");
-        check(!ClassFile.of().parse(program.classBytes()).methods().isEmpty());
+        check(!ClassFile.of().parse(program.classFiles().getFirst()).methods().isEmpty());
         check(program.start(Map.of()).run().equals(program.start(Map.of()).run()));
         var bytes = new ByteArrayOutputStream();
         program.writeTo(bytes);
         var copy = Program.readFrom(new ByteArrayInputStream(bytes.toByteArray()));
-        check(Arrays.equals(program.classBytes(),copy.classBytes()));
+        check(Arrays.equals(program.classFiles().getFirst(),copy.classFiles().getFirst()));
         check(Values.display(copy.start(Map.of()).run()).equals("1"));
         check(Values.display(result("9223372036854775807 + 1")).equals("9223372036854775808"));
         check(result("let even = |n| if n == 0 { true } else { odd(n-1) }; " +

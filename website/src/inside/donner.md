@@ -1,10 +1,10 @@
 ## Give the JVM a Santa program
 
-Donner emits one class for the script. Each function and deferred section gets a static method. The JVM verifies the bytes when Donner links the class. A method handle lets the runtime call a body by its number, so the evaluator can drop the syntax tree.
+Donner emits one class for the script, or several for a huge one. Each function and deferred section gets a static method. The JVM verifies the bytes when Donner links the class. A method handle lets the runtime call a body by its number, so the evaluator can drop the syntax tree.
 
 Follow the example through the [class file](../#trace). The script lives in `body0` and the body of `double` lives in `body1`. Both take a context and an array of arguments. A fresh session can run the same compiled program again.
 
-@source src/main/java/donner/Program.java|var lookup = MethodHandles|6
+@source src/main/java/donner/Program.java|for (Unit unit : classes) {|6
 
 ## Finish parsing before reporting overflow
 
@@ -12,7 +12,7 @@ The scanner keeps offsets and line breaks. The parser uses them to tell when an 
 
 A literal can overflow while the rest of a script still contains a syntax error. Donner remembers the literal’s position and finishes parsing. A malformed pattern or invalid expression takes priority. Only a syntactically valid program reaches the deferred numeric check.
 
-@source src/main/java/donner/Parser.java|static Unit parse(String source, int base)|7
+@source src/main/java/donner/Parser.java|static Unit parse(String source, int base)|12
 
 ## Keep large integers exact
 
@@ -90,6 +90,6 @@ Now add `map(double)`. The consumer receives a lazy stream. Mapping may have eff
 
 The CLI usually parses source, emits a class, links it and runs the program in a fresh JVM. A [compiled JAR](../../../implementations/donner/) saves parsing and emission. A Java application can go further by keeping a linked Program and starting a fresh session for each run.
 
-These choices have different costs. Measure them separately. A long-running JVM can optimise frequently executed methods. A very large function can exceed the JVM limit on method size before it runs. The compiler reports that case as a Resource error.
+These choices have different costs. Measure them separately. A long-running JVM can optimise frequently executed methods. A very large function can exceed the JVM limit on method size, so Donner divides it into several methods that share one context.
 
-@source src/main/java/donner/Program.java|public static Program compile(String source, Path path)|14
+@source src/main/java/donner/Bytecode.java|private void segment(int pos, boolean returns|18

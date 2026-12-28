@@ -66,11 +66,38 @@ public final class Main {
         }
     }
 
-    private static Map<String,Object> position(String src, List<String> sources, int pos) {
-        for (String dependency : sources) {
+    /** Standard output cannot take more, so finish at once with a host failure. */
+    private static final class Closed extends RuntimeException {
+        Closed(IOException cause) { super(cause.getMessage(), cause, false, false); }
+    }
+
+    private static PrintStream output() {
+        // PrintStream records an IOException but keeps going. This one gets through.
+        return new PrintStream(new BufferedOutputStream(new FileOutputStream(FileDescriptor.out)) {
+            @Override public void flush() {
+                try {
+                    super.flush();
+                } catch (IOException error) {
+                    throw new Closed(error);
+                }
+            }
+            @Override public void write(byte[] data, int offset, int size) {
+                try {
+                    super.write(data, offset, size);
+                } catch (IOException error) {
+                    throw new Closed(error);
+                }
+            }
+        }, true, UTF_8);
+    }
+
+    private static Map<String,Object> position(String src, List<Modules.Source> sources, int pos) {
+        String file = null;
+        for (var dependency : sources) {
             if (pos <= src.length()) break;
             pos -= src.length() + 1;
-            src = dependency;
+            src = dependency.text();
+            file = dependency.file();
         }
         int line = 1, column = 1;
         for (int i = 0; i < pos && i < src.length();) {
@@ -82,23 +109,31 @@ public final class Main {
                 column = 1;
             } else column++;
         }
-        return object("line",line,"column",column);
+        var place = object("line",line,"column",column);
+        if (file != null) place.put("file",file);
+        return place;
+    }
+
+    private static String describe(Map<String,Object> place) {
+        String point = place.get("line") + ":" + place.get("column");
+        return place.containsKey("file") ? place.get("file") + ":" + point : point;
     }
 
     private static int diagnostic(Fault fault, String source, Runner runner,
                                   Options options, PrintStream out, PrintStream err) {
         var stack = new ArrayList<Map<String,Object>>();
+        var positions = new HashMap<Integer,Map<String,Object>>(); // Recursion repeats a few sites.
         for (var frame : fault.frames()) {
-            var entry = position(source,fault.sources,frame.pos());
+            var entry = new LinkedHashMap<>(positions.computeIfAbsent(frame.pos(),
+                pos -> position(source,fault.sources,pos)));
             entry.put("function",frame.function());
             stack.add(entry);
         }
         var location = position(source,fault.sources,fault.pos());
         var error = object("code",fault.code(),"message",fault.getMessage(),"location",location,"stack",stack);
         if (options.format.equals("text")) {
-            err.printf("%s at %s:%s · %s%n",fault.code(),location.get("line"),location.get("column"),fault.getMessage());
-            for (var frame : stack)
-                err.printf("  %s at %s:%s%n",frame.get("function"),frame.get("line"),frame.get("column"));
+            err.printf("%s at %s · %s%n",fault.code(),describe(location),fault.getMessage());
+            for (var frame : stack) err.printf("  %s at %s%n",frame.get("function"),describe(frame));
         } else if (runner == null || !runner.fail(error)) {
             error.put("type","error");
             out.println(Json.encode(error));
@@ -108,12 +143,38 @@ public final class Main {
 
     public static void main(String[] args) {
         // System.out follows the locale and replaces what it cannot encode.
-        var out = new PrintStream(System.out, true, UTF_8);
+        var out = output();
         var err = new PrintStream(System.err, true, UTF_8);
         // A packaged JAR has no launcher to pass -Xss, and the default stack is
         // too small for the nested calls that §12 of the specification requires.
-        new Thread(null, () -> System.exit(invoke(args, System.in, out, err,
-            Path.of("").toAbsolutePath(), false, Read::request)), "santa", 64L << 20).start();
+        new Thread(null, () -> System.exit(start(args, out, err)), "santa", 64L << 20).start();
+    }
+
+    private static int start(String[] args, PrintStream out, PrintStream err) {
+        try {
+            if (!decoded(args)) {
+                err.println("santa: Arguments must be valid UTF-8");
+                return 1;
+            }
+            return invoke(args, System.in, out, err, Path.of("").toAbsolutePath(), false, Read::request);
+        } catch (Closed closed) {
+            err.println("santa: Cannot write to standard output: " + closed.getMessage());
+            return 1;
+        } catch (RuntimeException | Error bug) {
+            // This thread would otherwise end with exit status 0.
+            bug.printStackTrace(err);
+            return 70;
+        }
+    }
+
+    // Java has already replaced malformed bytes. Look for the originals.
+    private static boolean decoded(String[] args) {
+        if (Arrays.stream(args).noneMatch(arg -> arg.indexOf(0xFFFD) >= 0)) return true;
+        try {
+            return !Modules.decode(Files.readAllBytes(Path.of("/proc/self/cmdline"))).invalid();
+        } catch (IOException unknown) {
+            return true;
+        }
     }
 
     static int invoke(String[] args, InputStream in, PrintStream out, PrintStream err, Path cwd,
@@ -143,6 +204,8 @@ public final class Main {
             }
             if (bundled && (options.eval != null || options.path != null))
                 throw new IOException("This JAR contains a compiled program");
+            // Path drops a final slash, which names a directory.
+            if (options.path != null && options.path.endsWith("/")) throw new IOException("Not a file: " + options.path);
             Path path = options.path == null ? null : cwd.resolve(options.path);
             Path base = path == null ? cwd : path.toAbsolutePath().getParent();
             Program program;
@@ -158,7 +221,7 @@ public final class Main {
                 var decoded = Modules.decode(bytes);
                 source = decoded.source();
                 if (decoded.invalid()) throw new Fault("Syntax",source.length());
-                program = worker == null ? Program.compile(source,path) : worker.compile(source,path);
+                program = worker == null ? Program.compile(source,path,core) : worker.compile(source,path);
             }
             runner = new Runner(program,options,new Read(base,transport),out,start);
             if (prepare) return 0;
@@ -171,8 +234,11 @@ public final class Main {
             return 1;
         } catch (Fault fault) {
             return diagnostic(fault,source,runner,options,out,err);
-        } catch (StackOverflowError ex) {
-            return diagnostic(new Fault("Resource",0),source,runner,options,out,err);
+        } catch (StackOverflowError | OutOfMemoryError ex) {
+            // Displaying or comparing a result happens outside any Santa call.
+            var fault = new Fault("Resource",0);
+            if (runner != null) fault.frame("<top-level>",0);
+            return diagnostic(fault,source,runner,options,out,err);
         }
     }
 }

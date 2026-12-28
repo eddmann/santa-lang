@@ -19,8 +19,15 @@ import java.util.Map;
 final class Modules {
     private final Map<Path, Body> files = new HashMap<>();
     final Map<Import, Body> targets = new HashMap<>();
-    final List<String> sources = new ArrayList<>();
+    /** An imported file, named relative to the directory of the entry. */
+    record Source(String file, String text) {}
+
+    final List<Source> sources = new ArrayList<>();
+    private final boolean core;
+    private Path directory;
     private int nextOffset;
+
+    Modules(boolean core) { this.core = core; }
 
     record Decoded(String source, boolean invalid) {}
 
@@ -33,7 +40,10 @@ final class Modules {
     }
 
     Body parse(String source, Path path) {
-        if (path != null) path = path.toAbsolutePath().normalize();
+        if (path != null) {
+            path = path.toAbsolutePath().normalize();
+            directory = path.getParent();
+        }
         try {
             return visit(source, path, true);
         } catch (Fault fault) {
@@ -47,12 +57,18 @@ final class Modules {
         int base = nextOffset;
         if (source.length() >= Integer.MAX_VALUE - base) throw new Fault("Resource", base);
         nextOffset += source.length() + 1;
-        if (!entry) sources.add(source);
+        if (!entry) record(source, path);
         Parser.Unit unit = Parser.parse(source, base);
-        if (!entry && unit.firstSection() >= 0) throw new Fault("Section", unit.firstSection());
+        if (entry && !core) Sections.validate(unit.sections());
+        else if (!unit.sections().isEmpty()) throw new Fault("Section", unit.sections().getFirst().pos());
         for (Import site : unit.imports()) targets.put(site, resolve(path, site));
         if (path != null) files.put(path, unit.body());
         return unit.body();
+    }
+
+    private void record(String text, Path path) {
+        String file = directory.relativize(path).toString();
+        sources.add(new Source(file.replace(path.getFileSystem().getSeparator(), "/"), text));
     }
 
     private Body resolve(Path importer, Import site) {
@@ -70,7 +86,7 @@ final class Modules {
             }
             Decoded file = decode(Files.readAllBytes(path));
             if (file.invalid()) {
-                sources.add(file.source());
+                record(file.source(), path);
                 throw new Fault("Syntax", nextOffset + file.source().length());
             }
             return visit(file.source(), path, false);

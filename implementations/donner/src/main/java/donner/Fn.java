@@ -129,13 +129,14 @@ public final class Fn {
                 args = t.args;
                 site = t.site;
             }
-        } catch (Fault error) {
+        } catch (Fault | StackOverflowError | OutOfMemoryError | ArithmeticException error) {
+            // BigInteger reports an unrepresentable magnitude as an arithmetic error.
             if (error instanceof Break b && catchesBreak) {
                 result = b.value;
                 pending = handler;
             } else {
                 int pos = current == null ? site : current.pos;
-                throw error.at(pos).frame(name, pos);
+                throw Fault.of(error).at(pos).frame(name, pos);
             }
         }
         for (; pending != null; pending = pending.next) {
@@ -191,8 +192,8 @@ public final class Fn {
             Object result;
             try {
                 result = cl.program.execute(cl.id, context, args);
-            } catch (Fault error) {
-                throw error.at(context.pos).frame(name, context.pos);
+            } catch (Fault | StackOverflowError | OutOfMemoryError | ArithmeticException error) {
+                throw Fault.of(error).at(context.pos).frame(name, context.pos);
             }
             return result instanceof Tail t ? dispatch(t.callee, t.args, t.site, name) : result;
         }
