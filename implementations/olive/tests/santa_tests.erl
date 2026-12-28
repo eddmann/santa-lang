@@ -171,6 +171,81 @@ imports_test() ->
         ?assertMatch(#{success:=true},santa_runner:run(M,#{output=>json,test=>true}))
     after file:del_dir_r(Root) end.
 
+%% An error in a module names its file and keeps the function that holds the
+%% import, followed by the callers.
+module_sites_test() ->
+    Files=#{"lib/calls.santa"=> <<"let g = |y|\n  y / 0\ng(3)\n">>,
+            "lib/top.santa"=> <<"1\n1/0\n">>,
+            "lib/return.santa"=> <<"1\nreturn 4\n">>,
+            "lib/fun.santa"=> <<"let k = |x| [x] |> map(|y| y + nil)\nk\n">>,
+            "lib/syntax.santa"=> <<"1 +\n">>,
+            "lib/bytes.santa"=> <<"\"a\n",255,"\"">>,
+            "lib/up.santa"=> <<"import \"../other/section.santa\"">>,
+            "other/section.santa"=> <<"part_one: 1">>},
+    with_files(Files,fun(Root) ->
+        Entry=filename:join(Root,"main.santa"),
+        Fail=fun(Source) ->
+            case santa_compile_error(Entry,Source) of
+                {static,Error} -> Error;
+                {module,M} ->
+                    put(santa_start,erlang:monotonic_time(millisecond)),
+                    santa_runner:run(M,#{output=>json})
+            end
+        end,
+        At=fun(#{line:=L,column:=C}=X) -> {maps:get(file,X,entry),L,C} end,
+        Frames=fun(#{location:=Loc,stack:=Stack}) ->
+            {At(Loc),[{F,At(S)} || #{function:=F}=S <- Stack]}
+        end,
+        Import=fun(File) -> Frames(Fail(<<"let f = |x| 1 + import \"./",File/binary,"\"\nf(1)">>)) end,
+        Calls= <<"lib/calls.santa">>,Top= <<"lib/top.santa">>,Return= <<"lib/return.santa">>,
+        ?assertEqual({{Calls,2,5},[{<<"g">>,{Calls,2,5}},{<<"f">>,{Calls,3,1}},
+                                   {<<"<top-level>">>,{entry,2,1}}]},Import(Calls)),
+        ?assertEqual({{Top,2,2},[{<<"f">>,{Top,2,2}},{<<"<top-level>">>,{entry,2,1}}]},Import(Top)),
+        ?assertMatch({{Return,2,1},[{<<"f">>,_},_]},Import(Return)),
+        Fun= <<"lib/fun.santa">>,
+        ?assertEqual({{Fun,1,30},[{<<"<lambda>">>,{Fun,1,30}},{<<"k">>,{Fun,1,17}},
+                                  {<<"<top-level>">>,{entry,1,26}}]},
+                     Frames(Fail(<<"import \"./lib/fun.santa\" |> |k| k(1)">>))),
+        [?assertEqual({{File,L,C},[]},Frames(Fail(<<"import \"./",Path/binary,"\"">>))) ||
+            {Path,File,L,C} <- [{<<"lib/syntax.santa">>,<<"lib/syntax.santa">>,2,1},
+                                {<<"lib/bytes.santa">>,<<"lib/bytes.santa">>,2,1},
+                                {<<"lib/up.santa">>,<<"other/section.santa">>,1,1}]],
+        ?assertEqual({{<<"../other/section.santa">>,1,1},[]},
+            Frames(element(2,santa_compile_error(filename:join(Root,"lib/main.santa"),
+                <<"import \"../other/section.santa\"">>))))
+    end).
+
+santa_compile_error(Entry,Source) ->
+    try {module,santa_compile:load(santa_test_program,{file,Entry,Source},runner)}
+    catch throw:{static,Code,P} -> {static,santa_rt:diagnostic(Code,P,[])} end.
+
+with_files(Files,Body) ->
+    Root=filename:join(os:getenv("TMPDIR","_build"),
+        "olive-files-"++binary_to_list(binary:encode_hex(crypto:strong_rand_bytes(12)))),
+    try
+        maps:foreach(fun(Name,Bytes) ->
+            Path=filename:join(Root,Name),
+            ok=filelib:ensure_dir(Path),ok=file:write_file(Path,Bytes)
+        end,Files),
+        Body(Root)
+    after file:del_dir_r(Root) end.
+
+%% Each of these needed more registers or arguments than one BEAM function has.
+long_source_test_() ->
+    {timeout,120,fun() ->
+        N=1100,
+        Each=fun(F,Sep) -> lists:join(Sep,[F(integer_to_binary(I)) || I <- lists:seq(0,N-1)]) end,
+        Run=fun(Parts) -> run_local(iolist_to_binary(Parts),false) end,
+        ?assertEqual(N,Run(["size([",Each(fun(I) -> ["upper(\"",I,"\")"] end,","),"])"])),
+        ?assertEqual(N,Run(["let f=|..xs| size(xs); f(",Each(fun(I) -> ["upper(\"",I,"\")"] end,","),")"])),
+        ?assertEqual(N+1,Run(["let f=|x,a| match x {",Each(fun(I) -> [I,"{ a+",I," }"] end," "),"};"
+                              "f(",integer_to_binary(N-1),",2)"])),
+        ?assertEqual(N,Run(["let f=|z| {",Each(fun(I) -> ["let a",I,"=z"] end,";"),
+                            "; (|| ",Each(fun(I) -> ["a",I] end,"+"),")() }; f(1)"])),
+        ?assertEqual(N,Run(["let f=|",Each(fun(I) -> ["a",I] end,","),"| ",
+                            Each(fun(I) -> ["a",I] end,"+"),"; f(..[1]*",integer_to_binary(N),")"]))
+    end}.
+
 runner_test() ->
     Src= <<"let mut n=0; let f=memoize(|x| { n=n+1 }); "
            "input: f(1); part_one: f(2); part_two: f(2)">>,

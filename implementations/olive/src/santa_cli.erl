@@ -197,7 +197,9 @@ text(#{type:=test,tests:=Tests,summary:=Counts}) ->
 text(#{type:=error,code:=Code,message:=Msg,location:=Loc,stack:=Stack}) ->
     write(err,[atom_to_binary(Code)," at ",location(Loc),"  ",Msg,$\n,
                [["  in ",maps:get(function,S)," at ",location(S),$\n]||S<-Stack]]).
-location(#{line:=L,column:=C}) -> [integer_to_binary(L),$:,integer_to_binary(C)].
+location(#{line:=L,column:=C}=Loc) ->
+    File=case Loc of #{file:=Name} -> [Name,$:]; _ -> [] end,
+    [File,integer_to_binary(L),$:,integer_to_binary(C)].
 
 help(Mode) ->
     Tools=case Mode of

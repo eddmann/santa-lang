@@ -1,7 +1,7 @@
 %% Recursive descent over the santa-lang 2.0 grammar. Delimiters change newline
 %% significance locally. Region boundaries perform placeholder expansion.
 -module(santa_parse).
--export([program/1, ungroup/1, names/1]).
+-export([program/1, program/2, ungroup/1, names/1]).
 
 -record(mode, {lines = true, required = false, trailing = false}).
 -define(INNER, #mode{lines=false}).
@@ -12,8 +12,14 @@
                  K=:=true orelse K=:=false orelse K=:=nil)).
 -define(BOOL(K), (K=:=true orelse K=:=false orelse K=:=nil)).
 
-program(Source) ->
-    Tokens=santa_scan:tokens(Source),
+%% Positions are opaque from here on. Those of a dependency carry its file.
+program(Source) -> parse(santa_scan:tokens(Source)).
+program(Source,File) ->
+    Tokens=try santa_scan:tokens(Source)
+           catch throw:{static,Code,{L,C}} -> throw({static,Code,{L,C,File}}) end,
+    parse([{K,{L,C,File},V} || {K,{L,C},V} <- Tokens]).
+
+parse(Tokens) ->
     put(santa_parsed,#{}),
     {Items,[]}=try body(Tokens,eof,[])
                after erase(santa_parsed),erase(santa_names) end,

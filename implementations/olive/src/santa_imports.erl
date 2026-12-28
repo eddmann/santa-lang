@@ -15,7 +15,8 @@ resolve(File,Source,Mode) ->
     case binary:match(Source,<<"import">>) of
         nomatch -> {Items,[]};
         _ ->
-            {Program,{_,Modules}}=visit(Items,File,{#{File=>visiting},#{}}),
+            Root=case File of none -> none; _ -> filename:dirname(File) end,
+            {Program,{_,Modules,_}}=visit(Items,File,{#{File=>visiting},#{},Root}),
             {Program,[Body || {_,Body} <- lists:sort(maps:to_list(Modules))]}
     end.
 
@@ -29,7 +30,7 @@ visit(Node,File,State) when is_tuple(Node) ->
     {list_to_tuple(Children),Next};
 visit(Value,_,State) -> {Value,State}.
 
-dependency(File,P,{Seen,Modules}=State) ->
+dependency(File,P,{Seen,Modules,Root}=State) ->
     case Seen of
         #{File:=visiting} -> bad(P);
         #{File:=Id} -> {Id,State};
@@ -38,11 +39,11 @@ dependency(File,P,{Seen,Modules}=State) ->
                 {ok,S} -> S;
                 _ -> bad(P)
             end,
-            Items=santa_parse:program(Source),
+            Items=santa_parse:program(Source,relative(filename:split(File),filename:split(Root))),
             santa_sections:check(Items,core),
-            {Body,{Visited,Deps}}=visit(Items,File,{Seen#{File=>visiting},Modules}),
+            {Body,{Visited,Deps,_}}=visit(Items,File,{Seen#{File=>visiting},Modules,Root}),
             Id=map_size(Seen),
-            {Id,{Visited#{File:=Id},Deps#{Id=>Body}}}
+            {Id,{Visited#{File:=Id},Deps#{Id=>Body},Root}}
     end.
 
 target(none,_,P) -> bad(P);
@@ -58,6 +59,10 @@ target(File,Path,P) ->
         true -> normalize(filename:join(filename:dirname(File),Path));
         false -> bad(P)
     end.
+
+%% Diagnostics name a dependency by its path from the entry's directory.
+relative([Name|File],[Name|Root]) -> relative(File,Root);
+relative(File,Root) -> filename:join([<<"..">> || _ <- Root]++File).
 
 %% Lexical normalization also handles a/../b when a does not exist.
 normalize(Path) ->

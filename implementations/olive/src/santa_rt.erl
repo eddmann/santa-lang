@@ -5,10 +5,12 @@
 -export([init/2,modules/1,import/2,service/2,lambda/5,operator/1,compose/3,coalesce/2,call/3,tail/3,
          pipe/4,infix/5,ret/2,break/2,fail/2,forcing/2,site/1,origin/1,diagnostic/3]).
 
--record(frame,{name = <<"<top-level>">>, parents = [], library = false, site = {1,1}, consumer = none}).
+%% top marks code outside any function, where return has no target.
+-record(frame,{name = <<"<top-level>">>, parents = [], library = false, top = false,
+               site = {1,1}, consumer = none}).
 
 init(Standard,Host) ->
-    put(santa_frame,#frame{}),
+    put(santa_frame,#frame{top=true}),
     %% Tail-loop shortcuts can apply even without a named library call.
     put(santa_fast,Standard=:=santa_standard andalso os:getenv("SANTA_OLIVE_FAST")=/="off"),
     Services=[{int,1},{type,1},{uncons,1},{unfold,2},{breakable,1},{require,2},
@@ -43,7 +45,9 @@ import(Id,P) ->
         _ ->
             Saved=santa_env:save(),Frame=get(santa_frame),
             santa_env:reset({Standard#{modules=>Modules},#{},#{}}),
-            put(santa_frame,#frame{}),
+            %% The top level of a module has no frame of its own. Its errors
+            %% and calls belong to the function that holds the import.
+            put(santa_frame,Frame#frame{top=true,consumer=none}),
             try
                 V=(element(Id,Thunks))(),
                 %% The initializer may have forced other modules.
@@ -199,7 +203,7 @@ builtin(_,_,P) -> fail('Type',P).
 
 ret(V,P) ->
     case get(santa_frame) of
-        #frame{name= <<"<top-level>">>,library=false} ->
+        #frame{top=true,library=false} ->
             case V of {dispatch,F,Args,Site} -> call(F,Args,Site); _ -> ok end,
             fail('Control',P);
         _ -> throw({return,V})
@@ -227,7 +231,8 @@ runtime_error(Code,P) ->
 diagnostic(Code,P,Stack) ->
     #{type=>error,code=>Code,location=>point(P),message=>message(Code),
       stack=>[(point(S))#{function=>Name} || {Name,S} <- Stack]}.
-point({L,C}) -> #{line=>L,column=>C}.
+point({L,C}) -> #{line=>L,column=>C};
+point({L,C,File}) -> #{line=>L,column=>C,file=>File}.
 message('Import') -> <<"Cannot resolve imported module">>;
 message('Syntax') -> <<"Invalid syntax">>;
 message('Section') -> <<"Invalid section declaration">>;
