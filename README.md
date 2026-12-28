@@ -166,8 +166,8 @@ This strict comparison fails while multi-file evaluation remains outside the mod
 | `make check-spec` | Validate grammar, catalog, fixtures and harnesses with Python alone |
 | `make test IMPL=dancer` | Check the suite, run native tests and verify the shared examples |
 | `make smoke IMPL=dancer` | Check all library successes, a syntax case, Runner, CLI, Core API and mock transport |
-| `make conformance IMPL=dancer` | Run all 5,770 automated cases and write reports to `build/conformance/` |
-| `make compare-core IMPL=all` | Check the source library and optimised execution against the same 4,894 Core cases per engine |
+| `make conformance IMPL=dancer` | Run all 5,772 automated cases and write reports to `build/conformance/` |
+| `make compare-core IMPL=all` | Check the source library and optimised execution against the same 4,896 Core cases per engine |
 | `make benchmark IMPL=dancer OPTIONS="--suite stdlib --rss"` | Measure micro, stdlib or aoc workloads under `build/benchmark/` |
 | `make spec` | Export the [implementer packet](language/README.md#distribution) |
 | `make website` / `make serve` | Build or serve the [website](website/) with Node 18+, Dancer and Tinsel in WebAssembly |
