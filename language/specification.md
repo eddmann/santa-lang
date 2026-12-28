@@ -844,7 +844,7 @@ The following are the complete standard forms. Switch order within the options i
 | Version | Version with optional output only |
 | Help | Help alone |
 
-Reject options after a path. For any invocation failure, including failure to open a source, leave stdout empty regardless of format. Invalid UTF-8 in a readable program is a language error.
+Reject options after a path. For any invocation failure, including failure to open a source, leave stdout empty regardless of format. Invalid UTF-8 in a readable program is a language error. A CLI MAY instead treat an argument that is not valid UTF-8 as an invocation failure.
 
 Exit 0 on success including skipped tests, 2 on any language error and 3 on completed tests with one or more mismatches. A later language error takes priority over a mismatch. Text mode reports script result, labelled part results or test outcomes and summary, plus output events in order and diagnostics on error. Styling and timing presentation are implementation-defined. Structured modes reserve stdout for UTF-8 JSON (RFC 8259) and use Display strings for language values including nil.
 
