@@ -36,6 +36,19 @@ class SiteMeasurements(unittest.TestCase):
             with self.assertRaises(ValueError):
                 studies.cli_measurements(ENGINES, self.folder)
 
+    def test_busy_host_and_harness_floor_are_disclosed(self):
+        timings = studies.cli_measurements(ENGINES)
+        self.assertEqual(studies.reversals(timings), dict(count=16, total=30))
+        for sizes in timings.values():
+            for series in sizes[max(sizes)]["series"].values():
+                series["cpu"]["median"] = 1e9
+        self.assertEqual(studies.reversals(timings)["count"], 0)
+        summary = studies.puzzle_study(ENGINES)["summary"]
+        self.assertEqual({k for k, v in summary.items() if v["floor"]}, {"cupid", "dancer"})
+        # Half the readings sit exactly on the floor. None fall below it.
+        readings = [int(r["rss_kib"]) for r in self.rows("puzzles.csv")]
+        self.assertEqual(min(readings), min(studies.HARNESS_KIB))
+
     def test_retries_do_not_earn_medals(self):
         # Keep this independent of which real workloads needed a retry.
         rows = [dict(case=case, engine=name, trial=t, status="ok", cpu=1, wall=1, rss_kib=128)

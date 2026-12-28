@@ -21,6 +21,11 @@ finally:
     sys.path.pop(0)
 
 
+# The saved puzzle trials started each engine straight from Python, whose own
+# resident size then became a floor for the reading. corpus.py no longer does.
+HARNESS_KIB = {16260, 16464}
+
+
 def number(value):
     n = float(value)
     if not math.isfinite(n) or n < 0:
@@ -60,6 +65,13 @@ def cli_measurements(registry, folder=RESULTS):
     if any(case["series"].keys() != expected for sizes in groups.values() for case in sizes.values()):
         raise ValueError("Missing engine, workload size or prebuilt result")
     return groups
+
+
+def reversals(groups):
+    """Count series where four times the work took less CPU, a sign of a busy host."""
+    pairs = [(sizes[min(sizes)]["series"][key]["cpu"]["median"], sizes[max(sizes)]["series"][key]["cpu"]["median"])
+             for sizes in groups.values() for key in sizes[min(sizes)]["series"]]
+    return dict(count=sum(large < small for small, large in pairs), total=len(pairs))
 
 
 def puzzle_study(registry, folder=RESULTS):
@@ -123,8 +135,10 @@ def puzzle_study(registry, folder=RESULTS):
                           wall=median(t["wall"] for t in medians),
                           total=sum(t["cpu"] for t in medians),
                           memory=median(t["rss_kib"] for t in medians) / 1024,
+                          floor=median(t["rss_kib"] for t in medians) in HARNESS_KIB,
                           peak=max(r["values"][m]["peak_rss_kib"] for r in cases) / 1024)
     return dict(scores=scores, cases=cases, summary=summary,
+                floors=[kib / 1024 for kib in sorted(HARNESS_KIB)],
                 both=sum(r["gold"] for r in silver),
                 verified=sum(r["verified"] for r in cases))
 

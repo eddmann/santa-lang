@@ -95,6 +95,7 @@ if ($("#timings")) benchmarkChart();
 
 function puzzleBrowser() {
   const cases = JSON.parse($("#puzzle-data").textContent);
+  const floors = JSON.parse($("#puzzle-data").dataset.floors);
   const picker = $("#puzzle-engine"), filter = $("#selection");
   const table = $(".puzzle-scroll tbody");
   const engine = new URLSearchParams(location.search).get("engine");
@@ -126,7 +127,9 @@ function puzzleBrowser() {
       tr.insertCell().textContent = [p.silver && "Silver", p.gold && "Gold"].filter(Boolean).join(" + ") || "—";
       tr.insertCell().textContent = median ? median.cpu.toFixed(3) + " s" : "—";
       tr.insertCell().textContent = median ? median.wall.toFixed(3) + " s" : "—";
-      tr.insertCell().textContent = median ? (median.rss_kib / 1024).toFixed(1) + " MiB" : "—";
+      const memory = median && median.rss_kib / 1024;
+      tr.insertCell().textContent = median
+        ? (floors.includes(memory) ? "≤ " : "") + memory.toFixed(1) + " MiB" : "—";
       const count = tr.insertCell();
       count.textContent = passes + " / 3";
       if (passes !== 3) count.className = "outside";

@@ -21,7 +21,15 @@ The measured Santa source tree is recorded in commit `eeb7fa1a10abe623f150177c2a
 toolchains were OCaml 5.3.0, Rust 1.85.1, LLVM 19, Java 25 and Erlang/OTP 27.
 The host ran Linux x86-64 with a shared quota of four CPUs. We measured one
 public command at a time with a 180-second deadline while other tests ran.
-Elapsed times include scheduling delays.
+
+**These times are noisy.** In 16 of the 30 engine and workload pairs, the median
+CPU time is lower for the input four times larger. In 23 of the 60 rows, the
+slowest trial used at least twice the CPU of the fastest, and up to 9.6 times.
+Elapsed times include scheduling delays as well. Each engine ran all its
+workloads before the next one started, so a busy spell counts against a single
+engine. Compare orders of magnitude, and measure again on an idle host before
+you rank engines. The memory columns come from the small C launcher and vary
+much less.
 
 After building all five engines, run from the repository root on Linux with
 Python 3.10+, a C compiler and the engine toolchains on your path.
@@ -46,7 +54,23 @@ the puzzle command separately from the test runner.
 Each CLI invocation ran from its source directory on one logical CPU. Four
 workers shared the host with other builds and checks. Elapsed times include
 scheduling delays and should only be compared within this experiment.
+The same load affected CPU times. Of the 780 engine and program pairs, 23
+finished under 12 CPU seconds in some trials and missed it in others, so a
+few Silver and Gold results could change in a quiet repeat.
 The benchmark used local inputs.
+
+[corpus.py](../corpus.py) runs one program at a time, so this snapshot comes from
+merged reports. The repository has no step that merges several reports or builds
+the retry tables, and the committed tools alone cannot repeat the study as it
+was run. For a comparable new one, make a single serial run over the whole corpus.
+
+**Peak RSS has a floor of 16,260 or 16,464 KiB.** The study started each engine
+directly from Python, and Linux counted Python's resident memory in the reading.
+Most Cupid and Dancer trials show exactly one of those two values, so read
+them as upper bounds. The website marks them with “≤”. `corpus.py` has since
+moved to the C launcher that the public programs use, so a new study will not
+have this floor. Do not mix readings from the two.
+
 [programs.txt](programs.txt) lists the 156 timed programs from the Santa 2.0
 Advent of Code branch. The website checks results against that list. The SHA-256
 digest of the 156 source checksums is `f67ad642b6fed6a4ec3dd81b63b6d01d4e59ca31322e18e0ae6a7d61a9e06e6a`.
@@ -60,7 +84,8 @@ then hash that list. Inputs and puzzle answers stay out of the results.
   against the expected answers for all declared parts.
 - An `over` row completed correctly after the budget. A `timeout` was
   interrupted and has no final answer. Limit enforcement can lag. Incomplete
-  groups have no median. The peak measurement is still meaningful.
+  groups have no median. Their peak still shows the memory reached before the
+  interruption, subject to the floor above.
 - The main run also imposed a 90-second wall limit. A process interrupted
   after consuming its CPU budget counts as a timeout even if the wall limit
   stopped it first. A completed run above the target still counts as over.

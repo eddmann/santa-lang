@@ -484,7 +484,7 @@ def main():
             extra.update(timings=timings, study=study, checks=checks,
                          description="Measure five Santa engines on public examples and explore whole-puzzle scores.")
             text = env.get_template("benchmarks.md").render(
-                repo=REPO, checks=checks,
+                repo=REPO, checks=checks, reversals=studies.reversals(timings),
                 readings=sum(len(sample["cpu"]["trials"]) for sizes in timings.values()
                              for case in sizes.values() for sample in case["series"].values()),
             )

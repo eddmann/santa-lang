@@ -39,7 +39,7 @@ The parser, execution model and memory management change. The language, all 84 l
 
 ## What about speed?
 
-The five independent engines each start a fresh CLI, double 8,000 integers and sum the results. The answer is `64008000`. Each figure is the median of three measurements.
+The five independent engines each start a fresh CLI, double 8,000 integers and sum the results. The answer is `64008000`. Each figure is the median of three measurements on a busy machine, so [small gaps may be noise](../benchmarks/#how-to-read-the-chart).
 
 | From source | CPU | Elapsed | Peak RSS |
 | --- | ---: | ---: | ---: |

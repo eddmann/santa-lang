@@ -497,6 +497,9 @@ def check_guides(page, url):
                     ordered = sorted(trials, key=lambda x: float(x.replace(",", "")))
                     assert series.nth(j).text_content() == ordered[1]
     expect(page.locator("#task")).to_contain_text("Memory Game")
+    peaks = page.locator(".engine-results tbody tr td:nth-of-type(4)")
+    assert peaks.all_text_contents()[:2] == ["≤ 16.1 MiB"] * 2
+    assert not any("≤" in peak for peak in peaks.all_text_contents()[2:])
     page.click("#puzzle-browser summary")
     puzzles = page.locator(".puzzle-scroll tbody tr")
     cases = puzzle_study(ENGINES)["cases"]
