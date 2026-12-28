@@ -160,10 +160,12 @@ final class Patterns {
         if (match && x instanceof Vec v &&
                 (rest ? v.size() < parts.size() - 1 : v.size() != prefix)) return false;
         for (int i = 0; i < prefix; i++) {
+            c.mark(p.pos()); // A subpattern moved the mark. This pull is ours.
             Probe item = probe.at(i);
             if (item == null && match) return false;
             if (!walk(parts.get(i), item == null ? new Probe(NIL) : item)) return false;
         }
+        c.mark(p.pos());
         if (!rest) return !match || probe.at(prefix) == null;
         String name = ((Rest) parts.get(prefix)).name();
         int suffix = parts.size() - prefix - 1;
