@@ -6,7 +6,7 @@ import sys
 from adapter import HERE, invalid_utf8, result
 
 
-def report(code, detail, line, column):
+def report(code, detail, line, column, file=None):
     print(f"{code}: {detail} at {line}:{column}", file=sys.stderr)
     return 2
 

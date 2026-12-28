@@ -76,13 +76,19 @@ def runner_result(doc):
     return record, 3 if record.get("success") is False else 0
 
 
-def failure(code, message, line, column, static):
-    pos = dict(line=line, column=column)
-    stack = [] if static else [dict(function="<top-level>", **pos)]
-    return dict(type="error", code=code, message=message, location=pos, stack=stack)
+def place(line, column, path="", entry=""):
+    """Outside the entry, name the file relative to the entry's directory."""
+    point = dict(line=line, column=column)
+    if path and path != entry:
+        point["file"] = os.path.relpath(path, os.path.dirname(entry) or ".")
+    return point
 
 
-def invalid_utf8(program, path=""):
+def failure(code, message, location, stack=()):
+    return dict(type="error", code=code, message=message, location=location, stack=list(stack))
+
+
+def invalid_utf8(program, path="", entry=""):
     """Count scalar columns before the first bad byte, ignoring the initial BOM."""
     try:
         program.decode("utf-8")
@@ -90,17 +96,17 @@ def invalid_utf8(program, path=""):
         text = program[:error.start].decode().removeprefix("\ufeff")
         lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
         message = f"{path}: Invalid UTF-8" if path else "Invalid UTF-8"
-        return failure("Syntax", message, len(lines), len(lines[-1])+1, True)
+        return failure("Syntax", message, place(len(lines), len(lines[-1])+1, path, entry))
 
 
-def module_error(code, message):
+def module_error(code, message, entry):
     # Santa read returns nil for both I/O errors and invalid UTF-8. Only
     # inspect the failed path, never a branch skipped by the guest linker.
     if code == "Import" and message.startswith("Cannot read "):
         path = Path(message.removeprefix("Cannot read "))
         try:
             if path.is_file():
-                return invalid_utf8(path.read_bytes(), path)
+                return invalid_utf8(path.read_bytes(), str(path), entry)
         except (OSError, ValueError):
             pass
 
@@ -112,10 +118,13 @@ def guest_error(host, messages, files=False):
     name, line, col, path = "<top-level>", 1, 1, ""
     code, message = host["code"], host["code"]
     static = False
+    entry = None
     for event in messages:
         match event:
             case ["file", file]:
+                # The linker announces the entry before any dependency.
                 path = file
+                entry = file if entry is None else entry
             case ["site", row, column, file]:
                 line, col, path = row, column, file
             case ["enter", title]:
@@ -126,13 +135,14 @@ def guest_error(host, messages, files=False):
             case [kind, detail, row, column]:
                 code, message, line, col = kind, detail, row, column
                 static = kind in {"Syntax", "Section", "Import", "Numeric"}
-    if files and (error := module_error(code, message)):
+    if files and (error := module_error(code, message, entry or "")):
         return error
-    doc = failure(code, f"{path}: {message}" if path else message, line, col, static)
-    if not static:
-        doc["stack"] = [dict(function=title, line=row, column=column)
-                        for title, row, column, _ in [(name, line, col, path), *reversed(callers)]]
-    return doc
+    where = place(line, col, path, entry)
+    if "file" in where:
+        message = f"{path}: {message}"
+    frames = [] if static else [(name, line, col, path), *reversed(callers)]
+    return failure(code, message, where, [dict(function=title, **place(row, column, file, entry))
+                                          for title, row, column, file in frames])
 
 
 def result(output, status, files=False, emit=None):

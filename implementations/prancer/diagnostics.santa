@@ -9,12 +9,13 @@ let fail_at = |kind, detail, line, column| {
 // before dispatch. Embeddings can request just positions or also call events.
 let mut trace_location = nil
 let mut trace_frames = nil
+let mut trace_files = nil
 let mut source = ""
 let mut current_site = [1, 1]
 
 let set_source = |file| {
   source = file ?? ""
-  if trace_frames != nil { trace_frames(["file", source]) }
+  if trace_files != nil { trace_files(["file", source]) }
 }
 
 let mark = |site| {
@@ -57,7 +58,13 @@ let fail = |kind, detail| fail_at(kind, detail, ..current_site)
 
 let set_diagnostics = |emit| { diagnostics = emit }
 let set_trace = |trace| { trace_location = trace }
-let set_frames = |emit| { trace_frames = emit }
+let set_files = |emit| { trace_files = emit }
+
+let set_frames = |emit| {
+  trace_frames = emit
+  set_files(emit)
+}
+
 let reset_site = || { current_site = [1, 1] }
 
 #{
@@ -68,6 +75,7 @@ let reset_site = || { current_site = [1, 1] }
   located,
   set_diagnostics,
   set_trace,
+  set_files,
   set_frames,
   reset_site,
   set_source,

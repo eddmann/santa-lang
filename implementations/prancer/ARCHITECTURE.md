@@ -78,6 +78,8 @@ and filenames during traced parsing. Guest lambdas report their binding
 name when entered and balance that event when returning or propagating
 a break. The [adapter](adapter.py) records the most recent caller site on
 each entry, so a native arithmetic failure can still report guest frames.
+The linker announces the entry first and then each file it compiles. A
+position in any other file carries that file's path from the entry's directory.
 Closures remember whether their lexical frame belongs to the source
 library. When a lazy stream requests a callback, the callback adds a
 guest frame and the intervening library functions stay hidden.

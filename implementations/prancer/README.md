@@ -165,8 +165,10 @@ Printing diagnostic-looking text never changes which error the launcher
 reports. Standard output retains messages printed before a failure.
 
 The JSON adapter records guest positions and call events by default.
-For example, `python3 adapter.py -o json program.santa` identifies the
-source file in its error message and lists the guest frames innermost first.
+For example, `python3 adapter.py -o json program.santa` lists the guest
+frames innermost first. A position in an imported file has a `file` field,
+relative to the directory of `program.santa`. The message names that file
+too, as does the text launcher for an error found before evaluation.
 A host primitive can fail terminally, so the interpreter sends the guest
 site before dispatch. Pass `--no-trace` to skip this work. The bulk fixture
 runner enables tracing for fixtures that assert an exact origin, frame

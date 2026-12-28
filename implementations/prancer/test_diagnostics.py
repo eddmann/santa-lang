@@ -43,9 +43,10 @@ class Diagnostics(unittest.TestCase):
     def test_bytes(self):
         self.entry.write_text('false && import "./math.santa"')
         for content, code, point in [
-            (None, "Import", (1, 10)),
-            (b"\xff", "Syntax", (1, 1)),
-            ("\ufeff\r\n🔔".encode() + b"\xe2\x82", "Syntax", (2, 2)),
+            (None, "Import", {"line": 1, "column": 10}),
+            (b"\xff", "Syntax", {"line": 1, "column": 1, "file": "math.santa"}),
+            ("\ufeff\r\n🔔".encode() + b"\xe2\x82", "Syntax",
+             {"line": 2, "column": 2, "file": "math.santa"}),
         ]:
             with self.subTest(content=content):
                 if content is not None:
@@ -53,11 +54,10 @@ class Diagnostics(unittest.TestCase):
                 error = self.adapter()
                 self.assertEqual(error["code"], code)
                 self.assertEqual(error["stack"], [])
-                line, column = point
-                self.assertEqual(error["location"], {"line": line, "column": column})
+                self.assertEqual(error["location"], point)
                 output = self.failed(HERE / "run").stderr
                 self.assertIn(code + ":", output)
-                self.assertIn(f"at {line}:{column}", output)
+                self.assertIn("at {line}:{column}".format(**point), output)
 
     def test_validation_before_linking(self):
         self.entry.write_text('import "./missing.santa"; part_one: 1; part_one: 2')
@@ -122,6 +122,26 @@ class Diagnostics(unittest.TestCase):
                 self.assertEqual(error["code"], "Section")
                 self.assertEqual(error["location"], {"line": 1, "column": column})
 
+    def test_imported_file(self):
+        self.entry.write_text('let load = || import "./math.santa"\n[load()]')
+        self.library.write_text("let zero = 0\n1 / zero")
+        error = self.adapter()
+        self.assertEqual(error["location"], {"line": 2, "column": 3, "file": "math.santa"})
+        self.assertEqual(error["stack"], [
+            {"function": "load", "line": 2, "column": 3, "file": "math.santa"},
+            {"function": "<top-level>", "line": 2, "column": 2},
+        ])
+        self.library.write_text("1 +\n)")
+        error = self.adapter()
+        self.assertEqual(error["location"], {"line": 2, "column": 1, "file": "math.santa"})
+        self.assertIn(str(self.library), self.failed(HERE / "run").stderr)
+        self.assertIn(str(self.library), self.failed(HERE / "run", "--self").stderr)
+        app = self.entry.with_name("app")
+        app.mkdir()
+        self.entry = app / "main.santa"
+        self.entry.write_text('import "../math.santa"')
+        self.assertEqual(self.adapter()["location"]["file"], "../math.santa")
+
     def test_guest_frames(self):
         self.library.write_text("let inner = |x| 1 / x\ninner")
         self.entry.write_text(
@@ -132,7 +152,7 @@ class Diagnostics(unittest.TestCase):
         self.assertIn(str(self.library), error["message"])
         self.assertNotIn("at line", error["message"])
         self.assertEqual(error["stack"], [
-            {"function": "inner", "line": 1, "column": 19},
+            {"function": "inner", "line": 1, "column": 19, "file": "math.santa"},
             {"function": "outer", "line": 2, "column": 21},
             {"function": "<top-level>", "line": 3, "column": 5},
         ])

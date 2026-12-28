@@ -10,12 +10,16 @@ let #{
   runner_api,
 } = import "./interpreter.santa"
 
+let #{set_files} = import "./diagnostics.santa"
 let #{run_sections, report_sections} = import "./runner.santa"
 
 let program = read("/dev/stdin")
 let mode = read("/dev/fd/3")
 let entry = read("/dev/fd/4")
-if entry { use_files(entry, read) }
+if entry {
+  use_files(entry, read)
+  set_files(puts)
+}
 
 // Each console event is one tagged record. Guest messages, including embedded
 // newlines, never become control records when the host reports an error.
@@ -36,8 +40,9 @@ match mode {
       "fetch_file": native(1, 1, read),
       "guest": program,
       "report_error": native(4, 4, report),
+      "report_file": native(1, 1, puts),
     }
-    let setup = "\nset_diagnostics(report_error)\nif origin_file { use_files(origin_file, fetch_file) }"
+    let setup = "\nset_diagnostics(report_error)\nif origin_file { use_files(origin_file, fetch_file); prancer_diagnostics[\"set_files\"](report_file) }"
     interpret_with(inputs, source + setup + "\ninterpret_core(guest)")
   }
   "--walk" {
