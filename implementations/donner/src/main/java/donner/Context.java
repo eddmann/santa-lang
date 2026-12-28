@@ -29,7 +29,7 @@ final class Context {
 
     Object module(int id, int at) {
         mark(at);
-        return Session.current().module(program, id);
+        return Session.current().module(this, id);
     }
 
     Object constant(int id) { return program.constants[id]; }

@@ -90,7 +90,7 @@ public final class Program {
         }
     }
 
-    Object initialize(int id) {
+    Object initialize(int id, Context importer) {
         var context = new Context(this, Standard.SCOPE, null, 0);
         try {
             return execute(id, context, null);
@@ -102,6 +102,8 @@ public final class Program {
                 for (var frame : fault.frames()) escaped.frame(frame.function(), frame.pos());
                 fault = escaped;
             }
+            // The module has no frame. Its position belongs to the importing function.
+            importer.pos = context.pos;
             throw fault.at(context.pos);
         }
     }

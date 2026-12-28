@@ -49,12 +49,12 @@ public final class Session {
         return tables.computeIfAbsent(fn, _ -> new HashMap<>());
     }
 
-    Object module(Program owner, int id) {
-        var key = new Module(owner, id);
+    Object module(Context importer, int id) {
+        var key = new Module(importer.program, id);
         Object value = modules.get(key);
         if (value != null) return value;
         // Initializers can demand other modules and mutate this same map.
-        value = owner.initialize(id);
+        value = importer.program.initialize(id, importer);
         modules.put(key, value);
         return value;
     }

@@ -71,10 +71,15 @@ final class HostTest {
                 fail(dir, "json", entry));
         equal("ZeroDivision at ../lib/a.santa:2:4\n  f at ../lib/a.santa:2:4\n  <top-level> at 2:1",
                 fail(dir, "text", entry));
-        // The module's own calls add frames, its top level does not.
+        // The module's own calls add frames. Its top level lends its position to the importer.
         Files.writeString(lib, "let g = |x| 1/x\ng(0)");
         equal("{\"ZeroDivision\",{1,14,\"../lib/a.santa\"},[{1,14,\"../lib/a.santa\",\"g\"},"
-                + "{1,17,\"f\"},{2,1,\"<top-level>\"}]}", fail(dir, "json", entry));
+                + "{2,1,\"../lib/a.santa\",\"f\"},{2,1,\"<top-level>\"}]}", fail(dir, "json", entry));
+        Files.writeString(lib, "import \"./deep/b.santa\"");
+        Files.writeString(deep, "let f = |x| x / 0\n[f(1)]");
+        Files.writeString(main, "let g = || import \"../lib/a.santa\"\nlet h = || { g(); 1 }\nh()");
+        equal("{\"ZeroDivision\",{1,15,\"../lib/deep/b.santa\"},[{1,15,\"../lib/deep/b.santa\",\"f\"},"
+                + "{2,2,\"../lib/deep/b.santa\",\"g\"},{2,14,\"h\"},{3,1,\"<top-level>\"}]}", fail(dir, "json", entry));
         for (var broken : new String[][] {{"let x =", "Syntax", "1,8"}, {"1; input: 2", "Section", "1,4"},
                 {"import \"./none.santa\"", "Import", "1,1"}}) {
             Files.writeString(lib, "import \"./deep/b.santa\"");
