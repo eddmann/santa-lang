@@ -13,6 +13,37 @@ let reject source code =
     when actual = code -> ()
   | _ -> failwith (Printf.sprintf "%S should fail with %s" source code)
 
+let static_at ?(core=true) src code line column =
+  match Runner.validate ~core (Parser.parse src) with
+  | exception Syntax.Static (actual,p,_)
+    when actual=code && (p.line,p.column)=(line,column) -> ()
+  | exception Syntax.Static (actual,p,_) ->
+      failwith (Printf.sprintf "%S should fail with %s at %d:%d, got %s at %d:%d"
+        src code line column actual p.line p.column)
+  | _ -> failwith (Printf.sprintf "%S should fail with %s" src code)
+
+let boundaries () =
+  check "1.. || true" "true";
+  check "1.. && 0" "false";
+  static_at "map |x| if x |> _ > 1 { x }" "Syntax" 1 14;
+  static_at "if 1\n(2) { 3 }" "Syntax" 2 1;
+  static_at "match 1 { a if a\n(2) { 3 } }" "Syntax" 2 1;
+  check "(if size\n([1]) { 3 })" "3";
+  static_at ~core:false "part_one\n: 42" "Syntax" 2 1;
+  static_at {|"a\|} "Syntax" 1 3;
+  (* Every failed brace is first read as a Set, then as a Block. *)
+  static_at (String.make 60 '{'^"1 1"^String.make 60 '}') "Syntax" 1 63;
+  static_at ("let f = "^String.make 60 '{'^"x") "Syntax" 1 70
+
+let section_errors () =
+  let at src line column = static_at ~core:false src "Section" line column in
+  at "part_one: 1; test: { foo: 2 }" 1 14;
+  at "part_one: 1; test: { input: 1; input: 2 }" 1 14;
+  at "test: { part_one: 1; part_one: 2 }" 1 9;
+  at "part_one: 1; test: { part_one: 1; foo: 2 }\nbad: 3" 1 35;
+  at "let f = || { part_one: 1 }\nbad: 1" 1 14;
+  at "part_one: 1\npart_one: 2\ntest: 3" 2 1
+
 let binding_errors () =
   (* The inner pattern selects both the error class and its position. *)
   let reject_at src code column =
@@ -559,6 +590,8 @@ let numeric_loops () =
   assert (read_cell c=Some(integer 2))
 
 let () =
+  boundaries ();
+  section_errors ();
   binding_errors ();
   numeric_loops ();
   specializations ();

@@ -168,7 +168,8 @@ let parse ?(module_key=unavailable) source =
               Infix(left,n,p,binary ctx 11)
           | ".."|"..=" ->
               let c=op="..=" in
-              let b=if c || (can_start ctx && not (List.mem (power (kind ())) [4;5]))
+              let infix=List.mem (power (kind ())) [2;3;4;5] in
+              let b=if c || (can_start ctx && not infix)
                 then Some(binary ctx 9) else None in
               Range(left,b,c)
           | _ ->
@@ -217,17 +218,19 @@ let parse ?(module_key=unavailable) source =
         incr i; let x=expr inside in expect ")"; {x with start=p}
     | "[" -> incr i; make p (List (items inside false "]"))
     | "{" ->
-        (* Reuse nested brace decisions when the outer parse falls back
-           from Set to Block. Avoid exponential reparsing of nested blocks. *)
+        (* Reuse nested brace decisions, including failures, when the outer
+           parse falls back from Set to Block. Reparsing would be exponential. *)
         (match Hashtbl.find_opt braces !i with
-         | Some (e,after) -> i:=after; e
+         | Some (Ok e,after) -> i:=after; e
+         | Some (Error failure,_) -> raise failure
          | None ->
              let old= !i in incr i;
-             let e=try make p (Set (items statement false "}"))
+             let e=try Ok (make p (Set (items statement false "}")))
                with Static(_,r,_) as bad_set ->
-                 i:=old; (try block () with Static(_,q,_) as bad_block ->
-                   if r>q then raise bad_set else raise bad_block) in
-             Hashtbl.add braces old (e,!i);e)
+                 i:=old; (try Ok (block ()) with Static(_,q,_) as bad_block ->
+                   Error (if r>q then bad_set else bad_block)) in
+             Hashtbl.add braces old (e,!i);
+             match e with Ok e -> e | Error failure -> raise failure)
     | "#{" ->
         incr i;
         let entries=comma "}" (fun () ->
@@ -251,7 +254,7 @@ let parse ?(module_key=unavailable) source =
         let rec arms acc =
           if accept "}" then List.rev acc else
           let pat=pattern true in
-          let guard=if accept "if" then Some(region {inside with before_block=true}) else None in
+          let guard=if accept "if" then Some(region {statement with before_block=true}) else None in
           let arm=block () in ignore (accept ","); arms ((pat,guard,arm)::acc)
         in make p (Match(subject,arms []))
     | _ -> fail "Expected an expression"
@@ -282,7 +285,7 @@ let parse ?(module_key=unavailable) source =
         let p=pos () in
         let x=if accept "return" then make p (Return(region statement))
           else if accept "break" then make p (Break(region statement))
-          else if kind ()="@" || kind ()="name" && (next ()).kind=":" then (
+          else if kind ()="@" || kind ()="name" && (next ()).kind=":" && not (next ()).newline then (
             let attr=if accept "@" then (let a=name () in sep ();Some a) else None in
             let n=name () in expect ":"; make p (Section(attr,n,suite statement)))
           else region statement in

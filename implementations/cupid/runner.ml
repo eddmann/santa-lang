@@ -11,11 +11,11 @@ type program = {global:sections; tests:fixture list}
 
 let parts=["part_one";"part_two"]
 let section_error e msg=raise (Static("Section",e.start,msg))
-let rec no_sections e =
-  let check=no_sections in
+let rec no_sections ?(reject=section_error) e =
+  let check=no_sections ~reject in
   let pair a b=check a;check b in
   match e.node with
-  | Section _ -> section_error e "Section not allowed here"
+  | Section _ -> reject e "Section not allowed here"
   | Lit _ | Name _ | Slot _ | Hole -> ()
   | Lambda(_,b,_) | Unary(_,b) | Assign(_,b) | Let(_,_,b) | Break b | Return b -> check b
   | Call(f,args) -> check f; List.iter (fun (_,e) -> check e) args
@@ -27,8 +27,15 @@ let rec no_sections e =
   | Match(x,arms) -> check x; List.iter (fun (_,g,b) -> Option.iter check g;check b) arms
   | Block body -> List.iter check body
 
+(* A test lacks an expectation only once all of its items are known, yet the
+   test itself starts earlier. Keep the first failure by position. *)
 let validate ~core program =
   if core then List.iter no_sections program;
+  let first=ref None in
+  let reject e msg=match !first with
+    | Some (old,_) when compare old.start e.start<=0 -> ()
+    | _ -> first:=Some (e,msg) in
+  let no_sections=no_sections ~reject in
   let solutions=List.filter_map (fun e -> match e.node with
     | Section(_,n,_) when List.mem n parts -> Some n | _ -> None) program in
   let tests=ref [] in
@@ -36,26 +43,28 @@ let validate ~core program =
     let ordinary=ref [] and found=ref [] in
     List.iter (fun e -> match e.node with
       | Section(attribute,"test",suite) when top ->
-          if attribute<>None && attribute<>Some "slow" then section_error e "Unknown test attribute";
+          if attribute<>None && attribute<>Some "slow" then reject e "Unknown test attribute";
           let body=match suite.node with
             | Block items when suite.loc=suite.start -> items
-            | _ -> section_error e "Test requires a block" in
+            | _ -> reject e "Test requires a block"; [] in
           let local=register false body in
-          if local.parts=[] then section_error e "Expected at least one part in test";
+          if local.parts=[] then reject e "Expected at least one part in test";
           tests:={slow=attribute<>None;local}::!tests
       | Section(None,("input"|"part_one"|"part_two" as n),suite) ->
-          if List.mem_assoc n !found then section_error e ("Duplicate section "^n);
+          if List.mem_assoc n !found then reject e ("Duplicate section "^n);
           if not top && n<>"input" && not (List.mem n solutions)
-          then section_error e ("Missing solution for "^n);
+          then reject e ("Missing solution for "^n);
           no_sections suite;
           found:=(n,suite)::!found
-      | Section(_,n,_) -> section_error e ("Invalid section or attribute for "^n)
+      | Section(_,n,_) -> reject e ("Invalid section or attribute for "^n)
       | _ -> no_sections e; ordinary:=e::!ordinary) items;
     let get n=List.assoc_opt n !found in
     { ordinary=List.rev !ordinary;input=get "input";
       parts=List.filter_map (fun n -> Option.map (fun x -> n,x) (get n)) parts }
   in
-  let global=register true program in {global;tests=List.rev !tests}
+  let global=register true program in
+  Option.iter (fun (e,msg) -> section_error e msg) !first;
+  {global;tests=List.rev !tests}
 
 let input ctx env src =
   match src with None -> [] | Some e -> ["input",Eval.suite ctx env e]
