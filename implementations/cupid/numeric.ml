@@ -37,7 +37,7 @@ type page = Unused | Shared of value V.t | Small of bytes | Wide of int array
 type buffer = {
   dict:bool; mutable size:int; mutable pages:page array;
   fill:int; filled:int; source:value V.t;
-  mutable keys:int array; mutable dirty:bool
+  mutable keys:int array; mutable dirty:bool; mutable budget:int
 }
 let page_bits = 10
 let page_size = 1 lsl page_bits
@@ -57,7 +57,23 @@ let[@inline always] read page i = match page with
   | Shared v -> if i<V.length v then encode (V.get v i) else absent
   | Unused -> assert false
 
+(* The index grows with the highest page touched, so that preparing a loop
+   does not depend on the size of an untouched List. *)
+let reserve b p =
+  let n=Array.length b.pages in
+  if p>=n then (
+    let pages=Array.make (max (p+1) (2*n)) Unused in
+    Array.blit b.pages 0 pages 0 n;
+    b.pages<-pages)
+
+(* A private page costs about as much as [step_cost] ordinary edits. A loop
+   that scatters its writes over more pages than its length can repay is
+   cheaper in the interpreter. *)
+let step_cost = 8
 let alloc b p =
+  require (b.budget>0);
+  b.budget<-b.budget-1;
+  reserve b p;
   (* Only the original extent is filled. Extension gaps are always nil. *)
   let count=min page_size (b.filled-p*page_size) in
   let page=
@@ -88,13 +104,13 @@ let write b p page j v =
 let borrow b p =
   let lo=p*page_size in
   let page=Shared (V.slice b.source lo (lo+page_size)) in
-  b.pages.(p)<-page; page
+  reserve b p; b.pages.(p)<-page; page
 
 let writable b p =
   let lo=p*page_size in
   if lo>=V.length b.source then alloc b p else (
-    let source=match b.pages.(p) with Shared v -> v
-      | _ -> V.slice b.source lo (lo+page_size) in
+    let source=match if p<Array.length b.pages then b.pages.(p) else Unused with
+      | Shared v -> v | _ -> V.slice b.source lo (lo+page_size) in
     ignore (alloc b p);
     let index=ref 0 in
     V.iter (fun x ->
@@ -116,11 +132,8 @@ let set b i v =
   let i=if i>=0 || b.dict then i else b.size+i in
   require (i>=0 && i<limit);
   let p=i lsr page_bits and j=i land (page_size-1) in
-  if p>=Array.length b.pages then (
-    let pages=Array.make (max (p+1) (2*Array.length b.pages)) Unused in
-    Array.blit b.pages 0 pages 0 (Array.length b.pages);
-    b.pages<-pages);
-  let page=match b.pages.(p) with Unused | Shared _ -> writable b p | page -> page in
+  let page=match if p<Array.length b.pages then b.pages.(p) else Unused with
+    | Unused | Shared _ -> writable b p | page -> page in
   if b.dict then (
     if read page j=absent then (
       if b.size=Array.length b.keys then (
@@ -132,7 +145,7 @@ let set b i v =
   write b p page j v;
   b.dirty<-true
 
-let copy x =
+let copy ?(budget=max_int) x =
   let dict=match x with Dictionary _ -> true | Seq _ -> false | _ -> skip () in
   let filled,fill=match x with
     | Seq v ->
@@ -141,8 +154,7 @@ let copy x =
     | _ -> 0,nil in
   let source=match x with Seq v when filled=0 -> v | _ -> V.empty in
   let size=filled+V.length source in
-  let pages=Array.make ((V.length source+page_size-1)/page_size) Unused in
-  let b={dict;size;fill;filled;source;pages;keys=Array.make 16 0;dirty=false} in
+  let b={dict;size;fill;filled;source;pages=[||];keys=Array.make 16 0;dirty=false;budget} in
   (match x with
    | Dictionary t -> Order.iter (fun _ (k,v) ->
        set b (number (encode k)) (encode v)) t.entries
@@ -188,10 +200,15 @@ let freeze b =
 type binding =
   | Scalar of bool * int ref
   | Collection of bool * buffer
+  | Table of table
   | Library of string
 
 let field env n = match Names.find_opt n env with Some x -> x | None -> skip ()
-let collection env n = match field env n with Collection (_,b) -> b | _ -> skip ()
+(* A Dictionary that costs more to copy than the loop can repay stays in its
+   own index. Such a binding is read-only. *)
+let find t i = match lookup t (KInt (Z.of_int i)) with Some x -> encode x | None -> nil
+let reader env n = match field env n with
+  | Collection(_,b) -> get b | Table t -> find t | _ -> skip ()
 let library env n expected =
   match field env n with Library actual when actual=expected -> () | _ -> skip ()
 
@@ -215,12 +232,12 @@ let rec expr ?second env param e =
          follows k links. No general callback or producer may be elided. *)
       library env iter "iterate";
       library env getter "get";
-      let b=collection env n and start=sub seed and count=sub k in
+      let read=reader env n and start=sub seed and count=sub k in
       (fun () ->
          let x=ref (start ()) in
          let steps=number (count ()) in
          require (steps>=0);
-         for _=1 to steps do x:=get b (number !x) done;
+         for _=1 to steps do x:=read (number !x) done;
          !x)
   | Binary(a,op,b) ->
       let f=sub a and g=sub b in
@@ -250,19 +267,23 @@ let rec expr ?second env param e =
       let test=sub c and a=sub t and b=match f with None -> (fun () -> nil) | Some x -> sub x in
       (fun () -> if truthy (test ()) then a () else b ())
   | Index({node=Name n;_},{node=Name k;_}) ->
-      let b=collection env n in
-      (match field env k with
-       | Scalar(_,i) -> (fun () -> get b (number !i))
+      (match field env n,field env k with
+       | Collection(_,b),Scalar(_,i) -> (fun () -> get b (number !i))
+       | Table t,Scalar(_,i) -> (fun () -> find t (number !i))
        | _ -> skip ())
   | Index({node=Name n;_},k) ->
-      let b=collection env n and index=sub k in
-      (fun () -> get b (number (index ())))
-  | Call({node=Name fn;_},[false,k;false,{node=Name n;_}]) ->
-      library env fn "get";
-      let b=collection env n and index=sub k in
-      (fun () -> get b (number (index ())))
+      let index=sub k in
+      (match field env n with
+       | Collection(_,b) -> (fun () -> get b (number (index ())))
+       | Table t -> (fun () -> find t (number (index ())))
+       | _ -> skip ())
+  | Call({node=Name fn;_},[false,k;false,({node=Name _;_} as xs)]) ->
+      library env fn "get"; sub {e with node=Index(xs,k)}
   | Call({node=Name fn;_},[false,{node=Name n;_}]) ->
-      library env fn "size"; let b=collection env n in fun () -> b.size
+      library env fn "size";
+      (match field env n with
+       | Collection(_,b) -> (fun () -> b.size) | Table t -> (fun () -> t.count)
+       | _ -> skip ())
   | _ -> skip ()
 
 (* A terminal traversal may call the same user expression many times.
@@ -353,18 +374,19 @@ let rec statement env param e =
       (fun () -> if truthy (test ()) then a () else b ())
   | _ -> let f=sub e in (fun () -> ignore (f ()))
 
-let captures ?(short=false) closure =
+(* [steps] is the length of the loop, or 0 if it is unknown. *)
+let captures ~steps closure =
   let writes=ref [] in
   require (Names.is_empty closure.forward);
   let env=Names.map (fun c ->
     match read_cell c with
     | Some (Fn {slots=[];target=User {bundled=true;title;_};_}) when not c.writable ->
         Library title
-    (* Short rows benefit from borrowing Lists. Copying an entire
-       Dictionary for every row could cost more than the callback. *)
-    | Some (Dictionary _) when short -> skip ()
+    (* A List is borrowed page by page, but a Dictionary is converted entry
+       by entry. A callback may run once per row of a much larger table. *)
+    | Some (Dictionary t) when t.count>steps -> Table t
     | Some ((Dictionary _ | Seq _) as x) ->
-        let b=copy x in
+        let b=copy ~budget:(8+steps/step_cost) x in
         if c.writable then writes:=(fun store ->
           if b.dirty then defer_cell store c (lazy (freeze b)))::!writes;
         Collection(c.writable,b)
@@ -381,7 +403,7 @@ let each store f xs = match f,xs with
          let first=narrow a and last=narrow b in
          let distance=abs (last-first) in
          require (distance>=64);
-         let env,writes=captures ~short:(distance<512) closure and i=ref first in
+         let env,writes=captures ~steps:distance closure and i=ref first in
          let env=match p.pat with
            | Wild -> env
            | Bind name -> Names.add name (Scalar(false,i)) env
@@ -414,7 +436,7 @@ let tail_loop closure args =
           | Some (Fn {target=User target;slots=[];_}) when target==closure && not c.writable -> ()
           | _ -> skip ());
          require (self<>xs);
-         let env,_=captures {closure with visible=Names.remove self closure.visible} in
+         let env,_=captures ~steps:0 {closure with visible=Names.remove self closure.visible} in
          let b=copy seed and unused=ref nil in
          let slots=List.map2 (fun p x -> match p.pat with
            | Bind n -> reserved n; n,ref (encode x)

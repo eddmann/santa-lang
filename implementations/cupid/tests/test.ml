@@ -621,7 +621,55 @@ let numeric_loops () =
     assert (read_cell c=Some(integer 4)));
   assert (read_cell c=Some(integer 2))
 
+(* Quadratic work costs sixteen times as much at four times the size. The
+   allowance hides noise, while each workload takes seconds if it regresses. *)
+let cpu f =
+  let start=Sys.time () in
+  ignore (Sys.opaque_identity (f ()));
+  Sys.time () -. start
+let growth name source n =
+  let cost n=cpu (fun () -> eval (source n)) in
+  let small=cost n in
+  let large=cost (4*n) in
+  if large>10. *. small +. 0.5 then
+    failwith (Printf.sprintf "%s took %.2fs, then %.2fs for four times the size" name small large)
+
+let loop_costs () =
+  let p=Printf.sprintf in
+  growth "tail loop reading a Dictionary" (fun n -> p {|
+    let next=0..%d |> map(|i| [i, (i * 7 + 3) %% %d]) |> dict
+    let run=|state, n| {
+      let [pos, acc]=state
+      if n == 0 { return acc }
+      run([next[pos], acc + pos], n - 1)
+    }
+    run([0, 0], %d)|} n n n) 5000;
+  growth "short loops over a Dictionary" (fun n -> p {|
+    let table=0..%d |> map(|i| [i, i]) |> dict
+    let mut total=0
+    0..%d |> each |row| { 0..=512 |> each |c| { total=total + table[c] } }|} n (n/250)) 25000;
+  (* An effect-free call that the compiler does not know forces the ordinary
+     evaluator. Copying a page per write costs several times as much. *)
+  let scattered prefix=cpu (fun () -> eval (p {|
+    let mut grid=list(0..400000)
+    0..400 |> each |c| { 0..400 |> each |r| { %sgrid=assoc(r * 1000 + c, c, grid) } }|} prefix)) in
+  let ordinary=scattered "id(0); " in
+  let compiled=scattered "" in
+  if compiled>2. *. ordinary +. 0.3 then
+    failwith (p "scattered writes took %.2fs, ordinary evaluation %.2fs" compiled ordinary);
+  (* A Dictionary larger than the loop is read through its own index. *)
+  check {src|
+    let table=0..600 |> map(|i| [i, if i == 500 { "x" } else { i }]) |> dict
+    let mut total=0
+    let mut last=nil
+    0..100 |> each |i| { total=total + table[i] + get(i, table) + (table[-1] ?? size(table)) }
+    let small=total
+    0..70 |> each |i| { last=table[i + 431] }
+    [small, last]
+  |src} {|[69900, "x"]|}
+
 let () =
+  loop_costs ();
   boundaries ();
   section_errors ();
   imports ();

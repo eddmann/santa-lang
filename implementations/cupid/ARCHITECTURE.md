@@ -93,8 +93,13 @@ Already consumed items and effects are never replayed.
 [numeric.ml](numeric.ml) compiles eligible finite range `each` callbacks
 and append-only self-tail calls into OCaml closures over scalar slots and
 private indexed pages. The range path starts at an endpoint distance of
-64 for scalar and List captures. A captured Dictionary still needs an
-entry-by-entry conversion, so it retains the threshold of 512. The tail path accepts an initial List of at most 32 elements, scalar
+64. A captured Dictionary needs an entry-by-entry conversion, so a loop
+shorter than the Dictionary reads it through its persistent index instead.
+Private pages are limited in proportion to the loop's length, because
+copying a page for a single scattered write costs more than an ordinary
+edit. A loop beyond that budget returns to the evaluator. The tail path
+is tried once on entry rather than at every self call. It never converts a
+Dictionary, and accepts an initial List of at most 32 elements, scalar
 arguments and scalar exits. Calls must resolve to the original bundled
 operations. A direct `iterate(|i| links[i], start) |> get(k)` can follow
 exactly `k` indexed links in the loop, provided both functions resolve to

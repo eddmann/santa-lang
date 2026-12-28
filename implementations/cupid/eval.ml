@@ -150,6 +150,8 @@ and step tail ctx p (f:callable) args =
             then ctx.callers else (ctx.current,caller ctx p)::ctx.callers in
           {ctx with current=closure.title;callers;library=None}) in
       let fast=if closure.bundled then Fast.run apply local p closure.title args
+        (* A loop declined at its entry would decline at every later step. *)
+        else if tail && ctx.current=closure.title then None
         else Numeric.tail_loop closure args in
       match fast with Some v -> Done v | None ->
       let rec bind env ps args=match ps,args with
