@@ -19,10 +19,11 @@ use Value::*;
 
 /// Active applications, library callbacks included. One user call can hold up
 /// to three (sort calls a merge, which calls the comparator), so this keeps
-/// the 1,024 nested user calls that §12 requires. Browsers give a page a small
-/// native stack that it cannot enlarge.
+/// the 1,024 nested user calls that §12 requires. A browser gives a worker
+/// about 1 MiB of native stack that nothing can enlarge. Chromium fits 500 of
+/// the smallest applications in it, and running out would end the instance.
 pub(crate) const MAX_CALLS: usize = if cfg!(target_family = "wasm") {
-    512
+    320
 } else {
     4096
 };

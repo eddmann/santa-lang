@@ -40,7 +40,7 @@ fn syntax(p: Pos) -> Error {
     Error::new("Syntax", p)
 }
 
-/// Operands may enclose each other this deep.
+/// Operands and patterns may enclose each other this deep.
 const MAX_NESTING: usize = 512;
 /// The longest chain of operators, suffixes, declarations or alternatives.
 /// Every later pass descends the syntax tree natively.
@@ -216,6 +216,15 @@ impl Parser {
         }
         self.binary(m, 1)
     }
+    fn nest<T>(&mut self, parse: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        if self.depth == MAX_NESTING {
+            return Err(Error::new("Resource", self.pos()));
+        }
+        self.depth += 1;
+        let result = parse(self);
+        self.depth -= 1;
+        result
+    }
     // Count a step that nests the syntax tree without nesting an operand.
     fn link<T>(&mut self, parse: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         if self.links == MAX_CHAIN {
@@ -309,13 +318,7 @@ impl Parser {
         false
     }
     fn prefix(&mut self, m: Mode) -> Result<E> {
-        if self.depth == MAX_NESTING {
-            return Err(Error::new("Resource", self.pos()));
-        }
-        self.depth += 1;
-        let result = self.operand(m);
-        self.depth -= 1;
-        result
+        self.nest(|s| s.operand(m))
     }
     fn operand(&mut self, m: Mode) -> Result<E> {
         let p = self.pos();
@@ -568,7 +571,7 @@ impl Parser {
         Ok((ps, rest))
     }
     fn pattern(&mut self, matching: bool, names: &mut HashSet<Name>) -> Result<Pattern> {
-        self.link(|s| s.subpattern(matching, names))
+        self.nest(|s| s.subpattern(matching, names))
     }
     fn subpattern(&mut self, matching: bool, names: &mut HashSet<Name>) -> Result<Pattern> {
         let p = self.pos();

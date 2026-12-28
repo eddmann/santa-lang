@@ -47,6 +47,26 @@ files['main.santa'] = 'import "../k.santa"';
 files['../k.santa'] = '7';
 assert.match(run(project).output, /^Import /);
 assert.match(run('import "./k.santa"').output, /^Import /);
+// Exhausting the host's stack would end the instance and lose the output.
+assert.deepEqual(run('let f = |n| if n == 0 { 0 } else { 1 + f(n - 1) }; f(300)'), {ok:true, output:'300'});
+for (const deep of [
+  'let f = |n| 1 + f(n + 1); f(0)',
+  'let f = memoize(|n| f(n + 1) + f(n + 2)); f(0)',
+  'let f = |n| fold(0, |a, x| a + f(n + 1), [1, 2]); f(0)',
+  'let f = |n| sort(|a, b| f(n + 1), [1, 2]); f(0)',
+  'let f = |[a, #{b, "c": [d, ..e]}]| 1 + f([a, #{b: 1, "c": [1, 2, 3]}]); f([1, #{"b": 2, "c": [1]}])',
+  'let f = |n| { let [[a, ..b], ..c] = map(|i| map(|j| f(n + 1), 1..), 1..); a }; f(0)',
+  'fold(1.., |s, _| map(id, s), 0..5000) |> first',
+  '1' + ' + 1'.repeat(5000),
+  '['.repeat(5000),
+]) assert.match(run(deep).output, /^Resource /, deep.slice(0, 80));
+for (const [deep, output] of [
+  ['size("" + fold([], |t, _| [t], 0..100000))', '200002'],
+  ['let f = || fold([], |t, x| [x, t], 0..100000); f() == f()', 'true'],
+  ['size({fold([], |t, x| [x, t], 0..100000)})', '1'],
+  ['1' + ' + 1'.repeat(900), '901'],
+  ['['.repeat(500) + ']'.repeat(500) + ' |> size', '1'],
+]) assert.deepEqual(run(deep), {ok:true, output}, deep.slice(0, 80));
 console.log('Wasm script, Runner, tests, isolation, diagnostics and disassembly passed.');
 
 // Optional second argument: JSONL from conformance/run.py --profile core --dump.
