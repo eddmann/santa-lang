@@ -254,6 +254,43 @@ def recursion():
     )
 
 
+    # Runaway recursion ends with a diagnostic while memory remains.
+    yield cli(
+        "recursion.runaway",
+        "let f = |n| 1 + f(n + 1); f(0)",
+        {"error": "Resource"},
+    )
+    yield cli(
+        "recursion.deepValue",
+        "let deep = || fold(nil, |t, x| [x, t], 0..10000); deep() == deep()",
+        {"value": "true"},
+    )
+
+
+def large_programs():
+    """Puzzle data pasted into a program is ordinary source, however long."""
+    yield cli(
+        "large.list",
+        f"size([{', '.join(map(str, range(10000)))}])",
+        {"value": "10000"},
+    )
+    yield cli(
+        "large.groups",
+        "size([" + ", ".join(f'[list("a{i}"), upper("b")]' for i in range(1500)) + "])",
+        {"value": "1500"},
+    )
+    yield cli(
+        "large.arms",
+        "match 1999 { " + " ".join(f"{i} {{ {i} + 1 }}" for i in range(2000)) + " }",
+        {"value": "2000"},
+    )
+    yield cli(
+        "large.bindings",
+        "\n".join(f"let v{i} = {i}" for i in range(3000)) + "\nv2999 + v0",
+        {"value": "2999"},
+    )
+
+
 def fibonacci(n):
     a, b = 0, 1
     for _ in range(n):
@@ -521,6 +558,7 @@ def cases():
     yield from invocation()
     yield from files()
     yield from recursion()
+    yield from large_programs()
     yield from reports()
     yield from transport()
     for mode in ("file", "stdin"):

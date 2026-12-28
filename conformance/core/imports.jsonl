@@ -5,7 +5,7 @@
 {"id": "imports.nil", "source": "[import \"./lib.santa\", import \"./lib.santa\"]", "expect": {"value": "[nil, nil]"}, "files": {"lib.santa": "nil"}}
 {"id": "imports.private", "source": "let other = import \"./lib.santa\"; hidden", "expect": {"error": "Name"}, "files": {"lib.santa": "let hidden = 42; #{}"}}
 {"id": "imports.caller", "source": "let hidden = 42; import \"./lib.santa\"", "expect": {"error": "Name"}, "files": {"lib.santa": "hidden"}}
-{"id": "imports.forward", "source": "let read_it = || import \"./lib.santa\"; let secret = || 42; read_it()", "expect": {"error": "Name"}, "files": {"lib.santa": "secret()"}, "allow_tail_elision": true, "location": [1, 1], "frames": ["read_it", "<top-level>"], "sites": [[1, 1], [1, 60]]}
+{"id": "imports.forward", "source": "let read_it = || import \"./lib.santa\"; let secret = || 42; read_it()", "expect": {"error": "Name"}, "files": {"lib.santa": "secret()"}, "allow_tail_elision": true, "location": [1, 1, "lib.santa"], "frames": ["read_it", "<top-level>"], "sites": [[1, 1, "lib.santa"], [1, 60]]}
 {"id": "imports.shadow", "source": "let sum = |_| 0; import \"./lib.santa\"", "expect": {"value": "42"}, "files": {"lib.santa": "sum([12,30])"}}
 {"id": "imports.lazy", "source": "if false { import \"./lib.santa\" } else { 42 }", "expect": {"value": "42"}, "files": {"lib.santa": "1/0"}}
 {"id": "imports.badModule", "source": "false && import \"./lib.santa\"", "expect": {"error": "Syntax"}, "files": {"lib.santa": "let = 4"}}
@@ -31,3 +31,8 @@
 {"id": "imports.dependencyBeforeMissing", "source": "import \"./lib.santa\"", "expect": {"error": "Syntax"}, "files": {"lib.santa": "let f = import \"./absent.santa\"; let = 1"}}
 {"id": "imports.sectionBeforeCycle", "source": "import \"./lib.santa\"", "expect": {"error": "Section"}, "files": {"lib.santa": "import \"./case.santa\"; part_one: 1"}}
 {"id": "imports.depthFirst", "source": "import \"./lib.santa\"; import \"./absent.santa\"", "expect": {"error": "Syntax"}, "files": {"lib.santa": "import \"./inner.santa\"", "inner.santa": "1 +"}}
+{"id": "imports.initializerFrames", "source": "let load = || import \"./lib.santa\"\n1 + load()", "expect": {"error": "ZeroDivision"}, "files": {"lib.santa": "let b = 1 / 0\nb"}, "location": [1, 11, "lib.santa"], "frames": ["load", "<top-level>"], "sites": [[1, 11, "lib.santa"], [2, 5]]}
+{"id": "imports.calleeFrames", "source": "let #{half} = import \"./sub/half.santa\"\n1 + half(0)", "expect": {"error": "ZeroDivision"}, "files": {"sub/half.santa": "let half = |x| 1 / x\n#{half}"}, "location": [1, 18, "sub/half.santa"], "frames": ["half", "<top-level>"], "sites": [[1, 18, "sub/half.santa"], [2, 5]]}
+{"id": "imports.staticFile", "source": "import \"./sub/bad.santa\"", "expect": {"error": "Syntax"}, "files": {"sub/bad.santa": "let x = 1\nx +"}, "location": [2, 4, "sub/bad.santa"]}
+{"id": "imports.nestedMissing", "source": "import \"./sub/a.santa\"", "expect": {"error": "Import"}, "files": {"sub/a.santa": "import \"./none.santa\""}, "location": [1, 1, "sub/a.santa"]}
+{"id": "imports.nestedFrames", "source": "let g = || import \"./lib/fail.santa\"\nlet h = || { g(); 1 }\nh()", "expect": {"error": "ZeroDivision"}, "files": {"lib/fail.santa": "let f = |x| x / 0\n[f(1)]"}, "location": [1, 15, "lib/fail.santa"], "frames": ["f", "g", "h", "<top-level>"], "sites": [[1, 15, "lib/fail.santa"], [2, 2, "lib/fail.santa"], [2, 14], [3, 1]]}

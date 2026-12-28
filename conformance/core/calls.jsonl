@@ -36,3 +36,7 @@
 {"id": "calls.shape", "source": "let f = |v,k| [k,v]; map(f >> first, #{nil:7})[nil](4)", "expect": {"value": "4"}}
 {"id": "calls.arity", "source": "map(|v,k| k,{3})", "expect": {"error": "Hash"}}
 {"id": "calls.chain", "source": "[1,2] |> map(_ + 1) >> sum", "expect": {"value": "5"}}
+{"id": "calls.guardForward", "source": "let mut h = nil\nmatch 1 { y if (h = || g()) { nil } }\nlet g = || 5\nh()", "expect": {"value": "5"}}
+{"id": "calls.guardForwardCallback", "source": "let mut k = nil\nmatch [1] { [a] if any?(|v| { k = || g(v + a); true }, [1]) { nil } }\nlet g = |x| x * 10\nk()", "expect": {"value": "20"}}
+{"id": "calls.memoizeAlias", "source": "let m = memoize; let memoize = m; let f = memoize(|n| if n == 0 { 0 } else { f(n - 1) }); f(3)", "expect": {"error": "Name"}, "location": [1, 78]}
+{"id": "calls.composeOrder", "source": "5 >> (1 / 0)", "expect": {"error": "ZeroDivision"}, "location": [1, 9]}

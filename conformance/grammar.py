@@ -73,7 +73,8 @@ def scan(source):
     previous = None
     incomplete = False
     nesting = []
-    match_depths = []
+    # Unopened blocks of if and match, by nesting depth.
+    blocks = []
     while pos < len(text):
         m = TOKEN.match(text, pos)
         if not m:
@@ -87,7 +88,7 @@ def scan(source):
             if (
                 (not nesting or nesting[-1] == "body")
                 and not incomplete
-                and previous not in (None, "{", ",", "=", ":", "|>", ">>", "??")
+                and previous not in (None, "{", ",", "=", ":", "|>", ">>", "??", "else")
             ):
                 sep = True
             continue
@@ -97,21 +98,18 @@ def scan(source):
             previous = None
             sep = False
             continue
-        if sep and value not in ("}", "else", "|>", ">>", "??"):
+        opens = value == "{" and blocks and blocks[-1][0] == len(nesting)
+        if sep and not opens and value not in ("}", "else", "|>", ">>", "??"):
             if previous is not None or m.start() == 0:
                 yield "Sep", m.start()
         if (kind in ("Integer", "Decimal") or value == "_") and re.match(
             r"(?!\?\?)[A-Za-z_0-9?]", text[pos : pos + 2]
         ):
             raise ValueError(f"invalid token continuation at scalar {pos + 1}")
-        if value == "match":
-            match_depths.append(len(nesting))
+        if value in ("if", "match"):
+            blocks.append((len(nesting), "arms" if value == "match" else "body"))
         if value == "{":
-            if match_depths and match_depths[-1] == len(nesting):
-                nesting.append("arms")
-                match_depths.pop()
-            else:
-                nesting.append("body")
+            nesting.append(blocks.pop()[1] if opens else "body")
         elif value in ("[", "(", "#{"):
             nesting.append("list")
         elif value in ("]", ")", "}") and nesting:

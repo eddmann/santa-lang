@@ -23,3 +23,5 @@
 {"id": "num.str", "source": "42 + \" items\"", "expect": {"error": "Type"}}
 {"id": "num.cat", "source": "\"count=\" + 42", "expect": {"value": "\"count=42\""}}
 {"id": "num.cmp", "source": "[1] < [2]", "expect": {"error": "Type"}}
+{"id": "num.signOnly", "source": "map(int, [\"-\", \"+\", \"+-1\", \"-0\"])", "expect": {"value": "[nil, nil, nil, 0]"}}
+{"id": "num.rangeTypeFirst", "source": "bit_shift_left(1, 2000)..2.5", "expect": {"error": "Type"}}

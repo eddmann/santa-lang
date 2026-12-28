@@ -18,3 +18,4 @@
 {"id": "text.replace", "source": "replace(\".\", \"x\", \"a.b\")", "expect": {"value": "\"axb\""}}
 {"id": "text.join", "source": "join(\",\", [1, 2, 3])", "expect": {"value": "\"1,2,3\""}}
 {"id": "text.lower", "source": "lower(\"Å\")", "expect": {"value": "\"å\""}}
+{"id": "text.regexHyphenRange", "source": "regex_match_all(\"[+--A]\", \"ab+-,1\")", "expect": {"value": "[\"+\", \"-\", \",\"]"}}
