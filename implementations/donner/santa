@@ -21,4 +21,4 @@ esac
 if [ "$(locale charmap 2>/dev/null)" != UTF-8 ]; then
     export LC_ALL=C.UTF-8
 fi
-exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -Xms16m -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xss4m -Xmx1200m -jar "$dir/build/donner.jar" "$@"
+exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -Xms16m -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xmx1200m -jar "$dir/build/donner.jar" "$@"

@@ -44,7 +44,7 @@ test: all
 
 # Optional local HotSpot archive. Rebuild it after a JDK or class path change.
 cds: build/donner.jar
-	$(JDK)java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xms16m -Xmx1200m -Xss4m \
+	$(JDK)java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xms16m -Xmx1200m \
 	    -XX:ArchiveClassesAtExit=build/donner.jsa -jar build/donner.jar -e '1..=6 |> map(_ * 2) |> sum'
 	$(JDK)java -Xshare:on -XX:SharedArchiveFile=build/donner.jsa -jar build/donner.jar -e '6 * 7'
 

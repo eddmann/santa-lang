@@ -22,14 +22,12 @@ def fixtures():
             case = json.loads(line)
             # Runtime errors and Runner-specific validation are outside Tinsel.
             # A bad dependency still has a syntactically valid importer.
-            broken = {
-                "imports.badModule": "lib.santa",
-                "imports.dependencyBeforeMissing": "lib.santa",
-                "imports.depthFirst": "inner.santa",
-            }.get(case["id"])
+            # The third element of a location names the imported file at fault.
+            broken = next(iter(case.get("location", [])[2:]), None)
+            broken = broken if case["expect"].get("error") == "Syntax" else None
             if broken:
                 for name, body in case["files"].items():
-                    yield f"{case['id']}-{name}", body.encode(), name == broken
+                    yield f"{case['id']}-{Path(name).stem}", body.encode(), name == broken
                 yield case["id"], case["source"].encode(), False
                 continue
             invalid = (

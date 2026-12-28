@@ -70,7 +70,7 @@ dynamic class-data archive. From `implementations/donner`, run
 ```sh
 make cds
 java -XX:SharedArchiveFile=build/donner.jsa -XX:TieredStopAtLevel=1 \
-  -XX:+UseSerialGC -Xms16m -Xmx1200m -Xss4m -jar build/donner.jar -e '6 * 7'
+  -XX:+UseSerialGC -Xms16m -Xmx1200m -jar build/donner.jar -e '6 * 7'
 ```
 
 Rebuild the archive when the JDK or the runtime JAR changes. Keep it local.
@@ -120,7 +120,7 @@ Larger files and programs with imports execute without caching so edits to
 dependencies always take effect. A hit reuses code, never answers.
 
 For long-lived workloads, compare the default launcher with
-`java -XX:+UseSerialGC -Xms16m -Xmx1200m -Xss4m -jar implementations/donner/build/donner.jar --persistent`.
+`java -XX:+UseSerialGC -Xms16m -Xmx1200m -jar implementations/donner/build/donner.jar --persistent`.
 This lets HotSpot choose higher compilation tiers. Measure the first request
 separately from repeated requests because compiler warmup costs vary by
 program.
