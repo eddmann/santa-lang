@@ -373,6 +373,9 @@ impl<'a> Vm<'a> {
                             Ok(Exit::Tail(..)) => unreachable!(),
                             Err(mut error) => {
                                 error.payload = None;
+                                // The top level of a module belongs to the
+                                // frame of the function that imports it.
+                                frame.current.set(child.current.get());
                                 return Err(error);
                             }
                         }

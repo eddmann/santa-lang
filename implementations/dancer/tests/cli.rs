@@ -118,12 +118,12 @@ fn a_module_has_one_identity_from_any_directory() {
     let text = run(&folder, &["use.santa"]).1;
     assert!(text.contains("in bad.santa at line 1, column 15"), "{text}");
     assert!(text.contains("in f at bad.santa:1:15"), "{text}");
-    assert!(text.contains("in <top-level> at 1:1"), "{text}");
+    assert!(text.contains("in <top-level> at bad.santa:1:20"), "{text}");
     let json: serde_json::Value =
         serde_json::from_str(&run(&folder, &["-o", "json", "use.santa"]).0).unwrap();
     assert_eq!(json["location"]["file"], "bad.santa");
     assert_eq!(json["stack"][0]["file"], "bad.santa");
-    assert!(json["stack"][1].get("file").is_none());
+    assert_eq!(json["stack"][1]["file"], "bad.santa");
     std::fs::remove_dir_all(root).unwrap();
 }
 

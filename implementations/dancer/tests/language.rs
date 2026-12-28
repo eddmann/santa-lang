@@ -371,7 +371,7 @@ fn diagnostics_name_the_imported_file() {
     ];
     assert_eq!(
         show(run("app/main.santa", files)),
-        "ZeroDivision ../b.santa:1:7 [<lambda> ../b.santa:1:7, f 1:12, <top-level> 2:1]"
+        "ZeroDivision ../b.santa:1:7 [<lambda> ../b.santa:1:7, f lib/a.santa:2:1, <top-level> 2:1]"
     );
     let files = &[
         ("main.santa", "\nlet f = || import \"./lib.santa\"\nf()"),
