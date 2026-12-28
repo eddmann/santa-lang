@@ -38,12 +38,6 @@ pub struct Token<'a> {
     pub close: usize,
     pub comma: bool,
 }
-impl Token<'_> {
-    pub fn separated(&self) -> bool {
-        self.blank || self.comments.iter().any(|c| c.blank_before)
-    }
-}
-
 fn digits(bytes: &[u8], i: &mut usize) {
     while bytes.get(*i).is_some_and(u8::is_ascii_digit) {
         *i += 1;

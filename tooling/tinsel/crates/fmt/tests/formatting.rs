@@ -238,3 +238,97 @@ fn import_is_a_primary_expression() {
     assert!(format("import variable").is_err());
     assert!(format("let import = 42").is_err());
 }
+
+#[test]
+fn blank_lines_only_where_a_layout_can_keep_them() {
+    // An operator decides where its blank line goes.
+    golden(
+        "let ok = (\n  a\n\n  && b\n)",
+        "let ok = (\n  a &&\n\n    b\n)\n",
+    );
+    golden(
+        "let f = xs |>\n\n  map(g)",
+        "let f =\n  xs\n\n    |> map(g)\n",
+    );
+    golden("x * [\n\n]", "x * []\n");
+    golden("[] ?? f(\n\n)", "[] ?? f()\n");
+    // It belongs to the next item on either side of a separator, and is
+    // dropped next to the delimiters.
+    golden("[\n\n1\n\n,2\n\n]", "[\n  1,\n\n  2,\n]\n");
+    golden("[\n\n1,2]", "[1, 2]\n");
+    golden(
+        "match x{1{2}\n\n,3{4}}",
+        "match x {\n  1 { 2 }\n\n  3 { 4 }\n}\n",
+    );
+    // A detached comment keeps the blank lines it had.
+    golden(
+        "[1\n// a\n\n// b\n, 2]",
+        "[\n  1,\n  // a\n\n  // b\n  2,\n]\n",
+    );
+    golden("x\n// a\n\n// b\ny", "x\n// a\n\n// b\ny\n");
+}
+
+#[test]
+fn comments_on_both_sides_of_a_separator() {
+    golden("[1 // a\n, // b\n2]", "[\n  1,  // a\n  // b\n  2,\n]\n");
+    golden(
+        "match x{1{2}// a\n,// b\n2{3}}",
+        "match x {\n  1 { 2 }  // a\n  // b\n  2 { 3 }\n}\n",
+    );
+    golden(";// a\nx", "// a\nx\n");
+}
+
+#[test]
+fn tokens_that_would_merge() {
+    golden("! ==", "! ==\n");
+    golden("[.. ==]", "[.. ==]\n");
+    golden("!!=", "!!=\n");
+}
+
+#[test]
+fn line_breaks_and_grammar_choices() {
+    // An open range is an operand of a following ||.
+    golden("1..||true", "1.. || true\n");
+    golden("1..&&true", "1.. && true\n");
+    golden("if 1..||x{2}", "if 1.. || x { 2 }\n");
+    // A complete subject ends at a line break outside delimiters.
+    for (bad, inside) in [
+        ("if a\n&& b {1}", "(if a && b { 1 })\n"),
+        (
+            "match a\n- 1 {_ {1}}",
+            "(\n  match a - 1 {\n    _ { 1 }\n  }\n)\n",
+        ),
+        ("if let x = a\n+ 1 {x}", "(if let x = a + 1 { x })\n"),
+    ] {
+        assert!(format(bad).is_err(), "accepted {bad:?}");
+        golden(&format!("({bad})"), inside);
+    }
+    golden("if a\n|> b {1}", "if a |> b { 1 }\n");
+    // A guard always sits inside the braces of its match.
+    golden(
+        "match 1{x if x==1\n&& true{2}}",
+        "match 1 {\n  x if x == 1 && true { 2 }\n}\n",
+    );
+    // An unbraced trailing lambda ends before a pipe.
+    assert!(format("map |x| if x |> _ > 1 {1}").is_err());
+    golden("map |x| (if x |> f {1})", "map |x| (if x |> f { 1 })\n");
+    // A name on its own line is complete, so nothing can follow it.
+    for bad in [
+        "let mut x = 1\nx\n= 4",
+        "part_one\n: 4",
+        "{a\n: 4}",
+        "let #{_} = #{}",
+        "let #{a, ..r, _} = #{}",
+    ] {
+        assert!(format(bad).is_err(), "accepted {bad:?}");
+    }
+    golden("let x\n= 4", "let x = 4\n");
+    golden("(x\n= 4)", "(x = 4)\n");
+    golden("#{a\n: 4}", "#{a: 4}\n");
+}
+
+#[test]
+fn an_empty_test_is_an_empty_block() {
+    golden("test:{\n\n}", "test: {}\n");
+    golden("test:{part_one:1}", "test: {\n  part_one: 1\n}\n");
+}

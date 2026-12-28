@@ -12,14 +12,20 @@ pub fn format_bytes(bytes: &[u8]) -> Result<String> {
 pub fn format(src: &str) -> Result<String> {
     let src = src.strip_prefix('\u{feff}').unwrap_or(src);
     let (tokens, root) = tinsel_syntax::parse(src)?;
-    let candidate = printer::print(&tokens, &root);
-    let (after, next) = tinsel_syntax::parse(&candidate).map_err(|e| Error {
-        message: format!("unsafe layout: {}", e.message),
-        ..e
-    })?;
+    let layout = printer::print(&tokens, &root);
+    let candidate = &layout.text;
+    let refuse = |offset, why: String| {
+        let at = tokens[layout.token(offset)].offset;
+        Error::at(src, at, format!("cannot format safely: {why}"))
+    };
+    let (after, next) =
+        tinsel_syntax::parse(candidate).map_err(|e| refuse(e.offset(candidate), e.message))?;
     verify::check(src, (&tokens, &root), (&after, &next))?;
-    if printer::print(&after, &next) != candidate {
-        return Err(Error::at(src, 0, "layout is not a fixed point"));
+    let again = printer::print(&after, &next).text;
+    if again != *candidate {
+        let same = candidate.bytes().zip(again.bytes());
+        let offset = same.take_while(|(a, b)| a == b).count();
+        return Err(refuse(offset, "the layout is not stable".into()));
     }
-    Ok(candidate)
+    Ok(layout.text)
 }

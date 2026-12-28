@@ -70,6 +70,11 @@ struct Context {
     before_block: bool,
     trailing: bool,
 }
+const BODY: Context = Context {
+    body: true,
+    before_block: false,
+    trailing: false,
+};
 pub const COALESCE: u8 = 1;
 pub const OR: u8 = 2;
 pub const AND: u8 = 3;
@@ -125,6 +130,13 @@ impl<'s> Parser<'_, 's> {
     fn next(&self) -> &'s str {
         self.t.get(self.i + 1).map_or("", |t| t.text)
     }
+    /// Whether the name here introduces `=` or `:`. Where a line break ends an
+    /// item, it also separates a complete name from either.
+    fn introduces(&self, s: &str, c: Context) -> bool {
+        self.t[self.i].class == Class::Name
+            && self.next() == s
+            && !(c.body && self.t[self.i + 1].newline)
+    }
     fn take(&mut self, s: &str) -> bool {
         if self.text() == s {
             self.i += 1;
@@ -172,28 +184,23 @@ impl<'s> Parser<'_, 's> {
                 break;
             }
             let start = self.i;
-            let ctx = Context {
-                body: true,
-                ..Context::default()
+            let n = if self.text() == "@" || self.introduces(":", BODY) {
+                let mut parts = vec![];
+                if self.take("@") {
+                    let attr = self.name()?;
+                    parts.push(self.node(Attribute, start, vec![attr]));
+                    while self.take(";") {}
+                }
+                parts.push(self.name()?);
+                self.expect(":")?;
+                parts.push(self.suite(BODY)?);
+                self.node(Section, start, parts)
+            } else if self.take("return") || self.take("break") {
+                let val = self.expr(BODY)?;
+                self.node(Transfer, start, vec![val])
+            } else {
+                self.expr(BODY)?
             };
-            let n =
-                if self.text() == "@" || self.t[start].class == Class::Name && self.next() == ":" {
-                    let mut parts = vec![];
-                    if self.take("@") {
-                        let attr = self.name()?;
-                        parts.push(self.node(Attribute, start, vec![attr]));
-                        while self.take(";") {}
-                    }
-                    parts.push(self.name()?);
-                    self.expect(":")?;
-                    parts.push(self.suite(ctx)?);
-                    self.node(Section, start, parts)
-                } else if self.take("return") || self.take("break") {
-                    let val = self.expr(ctx)?;
-                    self.node(Transfer, start, vec![val])
-                } else {
-                    self.expr(ctx)?
-                };
             kids.push(n);
             if self.text() != close && self.text() != ";" && !self.t[self.i].newline {
                 return Err(self.error("expected a newline or ';' between statements"));
@@ -245,16 +252,12 @@ impl<'s> Parser<'_, 's> {
         Ok(self.node(AmbiguousBlock, start, kids))
     }
     fn is_body_only(&self) -> bool {
-        matches!(self.text(), ";" | "return" | "break" | "@")
-            || self.t[self.i].class == Class::Name && self.next() == ":"
+        matches!(self.text(), ";" | "return" | "break" | "@") || self.introduces(":", BODY)
     }
     fn set_element(&mut self) -> Result<Node> {
         let start = self.i;
         let spread = self.take("..");
-        let value = self.expr(Context {
-            body: true,
-            ..Context::default()
-        })?;
+        let value = self.expr(BODY)?;
         if spread {
             if value.hole(self.t) {
                 return Err(self.error("cannot spread a placeholder"));
@@ -267,7 +270,7 @@ impl<'s> Parser<'_, 's> {
     fn expr(&mut self, c: Context) -> Result<Node> {
         self.nested(|p| {
             let start = p.i;
-            if p.take("let") || p.t[p.i].class == Class::Name && p.next() == "=" {
+            if p.take("let") || p.introduces("=", c) {
                 let lhs = if start < p.i {
                     p.take("mut");
                     p.pattern(false, &mut HashSet::new())?
@@ -307,6 +310,7 @@ impl<'s> Parser<'_, 's> {
                     | "<="
                     | ">="
                     | "&&"
+                    | "||"
                     | ".."
                     | "..="
                     | "`"
@@ -586,6 +590,10 @@ impl<'s> Parser<'_, 's> {
                     return Err(self.error("duplicate pattern key"));
                 }
                 if !string && self.next() != ":" {
+                    // The field is a key too, so `_` cannot stand for it.
+                    if self.t[at].class != Class::Name {
+                        return Err(self.error("expected a field name"));
+                    }
                     self.bind(names)?
                 } else {
                     let k = if string { self.leaf() } else { self.name()? };

@@ -1,6 +1,6 @@
 //! Plan the flat and broken alternatives bottom-up, then choose breaks
 //! outside in. Token spelling is read only from the lossless input.
-use crate::lexer::Token;
+use crate::lexer::{Comment, Token};
 use crate::parser::{Kind::*, Node, COALESCE, COMPOSE, PIPE};
 const WIDTH: usize = 88;
 const HARD: usize = WIDTH + 1;
@@ -22,6 +22,10 @@ struct Slot {
     closing: bool,
 }
 
+/// Whether a broken chain starts its lines with the operator.
+fn leading(level: u8) -> bool {
+    matches!(level, PIPE | COMPOSE | COALESCE)
+}
 struct Doc<'a> {
     n: &'a Node,
     kids: Vec<Doc<'a>>,
@@ -36,7 +40,7 @@ impl std::ops::Deref for Doc<'_> {
 }
 impl Doc<'_> {
     fn chain(&self) -> bool {
-        matches!(self.kind, Binary(PIPE | COMPOSE | COALESCE))
+        matches!(self.kind, Binary(level) if leading(level))
     }
     fn fits(&self, column: usize, after: usize) -> bool {
         column + self.flat + after <= WIDTH
@@ -49,10 +53,38 @@ impl Doc<'_> {
 struct Plan<'a> {
     t: &'a [Token<'a>],
     slots: Vec<Slot>,
+    /// Tokens with an intentional blank line before them, or before the
+    /// comments attached to them.
+    blanks: Vec<bool>,
+}
+fn separator(t: &Token) -> bool {
+    matches!(t.text, "," | ";")
+}
+/// Separators move to the end of the preceding item, so a blank line on
+/// either side of one belongs to the next item.
+fn blanks(t: &[Token]) -> Vec<bool> {
+    let mut found = None;
+    let mut blank = false;
+    t.iter()
+        .map(|tok| {
+            for c in tok.comments.iter().filter(|c| !c.trailing) {
+                found.get_or_insert(blank || c.blank_before);
+            }
+            blank |= tok.blank;
+            if separator(tok) {
+                return false;
+            }
+            let before = std::mem::take(&mut blank);
+            found.take().unwrap_or(before)
+        })
+        .collect()
 }
 impl<'a> Plan<'a> {
     fn tight(&mut self, i: usize) {
-        self.slots[i].gap = Tight
+        // `! ==` and `.. ==` would otherwise read as != and ..=.
+        if self.text(i) != "==" || !matches!(self.text(i - 1), "!" | "..") {
+            self.slots[i].gap = Tight
+        }
     }
     fn text(&self, i: usize) -> &str {
         self.t[i].text
@@ -90,7 +122,8 @@ impl<'a> Plan<'a> {
                         self.tight(last);
                         self.tight(s + 1)
                     }
-                    hard = self.text(last - 1) == ",";
+                    hard = self.text(last - 1) == ","
+                        || kids.iter().skip(1).any(|x| self.blanks[x.start]);
                     for x in kids.iter().take(kids.len().saturating_sub(1)) {
                         self.slots[x.end - 1].suffix = ","
                     }
@@ -111,7 +144,9 @@ impl<'a> Plan<'a> {
             Section => {
                 let name = &kids[kids.len() - 2];
                 self.tight(name.end);
-                hard = kids.len() == 3 || self.text(name.start) == "test";
+                // An empty required block stays {}, even in a test (§9).
+                let filled = !kids.last().unwrap().kids.is_empty();
+                hard = kids.len() == 3 || self.text(name.start) == "test" && filled;
             }
             Range => {
                 self.tight(kids[0].end);
@@ -123,6 +158,21 @@ impl<'a> Plan<'a> {
                 // The input is the first child. Two short stages can share a
                 // line unless the pipeline also defines a callback.
                 hard = level == PIPE && (kids.len() > 3 || (kids.len() == 3 && has_lambda));
+                for pair in kids.windows(2) {
+                    // The one place a broken layout can put a blank line.
+                    let marker = if leading(level) {
+                        pair[0].end
+                    } else {
+                        pair[1].start
+                    };
+                    for i in pair[0].end..=pair[1].start {
+                        if self.t[i].comments.is_empty() && self.blanks[i] {
+                            self.blanks[i] = false;
+                            self.blanks[marker] = true;
+                            hard = true;
+                        }
+                    }
+                }
                 for x in kids.iter().skip(1) {
                     if self.text(x.start - 1) == "`" {
                         self.tight(x.start - 1);
@@ -148,13 +198,7 @@ impl<'a> Plan<'a> {
         while i < e {
             let token = &self.t[i];
             if i > s {
-                if !token.comments.is_empty()
-                    || (token.separated()
-                        && matches!(
-                            n.kind,
-                            List | Set | Dictionary | Arguments | Params | Binary(_)
-                        ))
-                {
+                if !token.comments.is_empty() {
                     hard = true
                 }
                 if matches!(self.slots[i].gap, Space) && !matches!(token.text, "," | ";") {
@@ -191,14 +235,11 @@ impl<'a> Plan<'a> {
     fn gap(&self, i: usize) -> usize {
         usize::from(matches!(self.slots[i].gap, Space))
     }
-    fn preserve(&self, i: usize) -> bool {
-        self.t[i].separated()
-    }
     fn items(&mut self, d: &Doc, level: usize, top: bool) {
         let mut prev = false;
         for (i, x) in d.kids.iter().enumerate() {
             let here = top && x.kind == Section;
-            let blank = i > 0 && (self.preserve(x.start) || here || prev);
+            let blank = i > 0 && (self.blanks[x.start] || here || prev);
             self.line(x.start, level, blank);
             let multi = self.layout(x, level, level, 0, false);
             prev = here || top && multi && x.definition();
@@ -232,7 +273,7 @@ impl<'a> Plan<'a> {
                     return false;
                 }
                 for (j, x) in k.iter().enumerate() {
-                    self.line(x.start, deeper, j > 0 && self.preserve(x.start));
+                    self.line(x.start, deeper, j > 0 && self.blanks[x.start]);
                     self.slots[x.end - 1].suffix = ",";
                     self.layout(x, deeper, deeper, 1, false);
                 }
@@ -305,7 +346,7 @@ impl<'a> Plan<'a> {
                             self.line(name.start, ind, false);
                             broken = true
                         }
-                        test = self.text(name.start) == "test";
+                        test = self.text(name.start) == "test" && !rhs.kids.is_empty();
                         start += self.text(name.start).len() + 2
                     }
                     _ => {
@@ -380,7 +421,7 @@ impl<'a> Plan<'a> {
                         col
                     } else {
                         let marker = if lead { k[i - 1].end } else { x.start };
-                        self.line(marker, deeper, self.preserve(marker));
+                        self.line(marker, deeper, self.blanks[marker]);
                         deeper + if lead { 3 } else { 0 }
                     };
                     let suffix = if i == k.len() - 1 {
@@ -437,7 +478,7 @@ impl<'a> Plan<'a> {
             Match => {
                 self.layout(&k[0], ind, col + 6, 2, false);
                 for (i, arm) in k.iter().enumerate().skip(1) {
-                    self.line(arm.start, deeper, i > 1 && self.preserve(arm.start));
+                    self.line(arm.start, deeper, i > 1 && self.blanks[arm.start]);
                     self.layout(arm, deeper, deeper, 0, false);
                 }
                 if k.len() > 1 || !self.t[last].comments.is_empty() {
@@ -471,31 +512,40 @@ impl<'a> Plan<'a> {
         true
     }
 
-    fn emit(&self) -> String {
+    fn emit(&self) -> Layout {
         let mut out = String::new();
-        let mut comments: Vec<&crate::lexer::Comment> = vec![];
-        let mut first = true;
-        for (tok, slot) in self.t.iter().zip(&self.slots) {
-            comments.extend(&tok.comments);
-            if matches!(tok.text, "," | ";") {
+        let mut marks = vec![];
+        // Comments since the last token, each with whether a blank line
+        // precedes it. Only the first can stay at the end of a line.
+        let mut comments: Vec<(&Comment, bool)> = vec![];
+        let mut pending = false;
+        for (i, (tok, slot)) in self.t.iter().zip(&self.slots).enumerate() {
+            for c in &tok.comments {
+                let standalone = !c.trailing || !comments.is_empty();
+                let before = c.blank_before || standalone && std::mem::take(&mut pending);
+                comments.push((c, before));
+            }
+            pending |= tok.blank;
+            if separator(tok) {
                 continue;
             }
+            let before = std::mem::take(&mut pending);
             let (level, mut blank) = match slot.gap {
                 Line(n) => (n, false),
                 Blank(n) => (n, true),
                 _ => (slot.level, false),
             };
             let mut line = matches!(slot.gap, Line(_) | Blank(_));
-            let previous_opener = first || out.ends_with(['[', '(', '{']);
+            let previous_opener = out.is_empty() || out.ends_with(['[', '(', '{']);
             let had_comments = !comments.is_empty();
-            for (j, c) in comments.drain(..).enumerate() {
-                if c.trailing && !out.is_empty() {
+            for (j, (c, before)) in comments.drain(..).enumerate() {
+                if j == 0 && c.trailing && !out.is_empty() {
                     out.push_str("  ")
                 } else {
                     newline(
                         &mut out,
                         level + if slot.closing { 2 } else { 0 },
-                        (j > 0 || !previous_opener) && (blank || c.blank_before),
+                        (j > 0 || !previous_opener) && (blank || before),
                     );
                     blank = false;
                 }
@@ -506,7 +556,7 @@ impl<'a> Plan<'a> {
                 }
                 line = true;
             }
-            blank |= had_comments && tok.blank && !slot.closing;
+            blank |= had_comments && before && !slot.closing;
             if tok.text.is_empty() {
                 break;
             }
@@ -515,12 +565,24 @@ impl<'a> Plan<'a> {
             } else if matches!(slot.gap, Space) && !out.is_empty() {
                 out.push(' ')
             }
+            marks.push((out.len(), i));
             out.push_str(tok.text);
             out.push_str(slot.suffix);
-            first = false;
         }
         out.push('\n');
-        out
+        Layout { text: out, marks }
+    }
+}
+/// A candidate, and where it put each token.
+pub struct Layout {
+    pub text: String,
+    marks: Vec<(usize, usize)>,
+}
+impl Layout {
+    /// The source token at or before an offset in the candidate.
+    pub fn token(&self, offset: usize) -> usize {
+        let next = self.marks.partition_point(|&(at, _)| at <= offset);
+        self.marks[..next].last().map_or(0, |&(_, i)| i)
     }
 }
 fn newline(out: &mut String, level: usize, blank: bool) {
@@ -532,9 +594,10 @@ fn newline(out: &mut String, level: usize, blank: bool) {
     }
     out.extend(std::iter::repeat_n(' ', level));
 }
-pub fn print(t: &[Token], root: &Node) -> String {
+pub fn print(t: &[Token], root: &Node) -> Layout {
     let mut plan = Plan {
         t,
+        blanks: blanks(t),
         slots: vec![
             Slot {
                 gap: Space,

@@ -8,28 +8,40 @@ pub struct Error {
     pub message: String,
 }
 pub type Result<T> = std::result::Result<T, Error>;
+/// The end of each scalar with the line and column after it. A CRLF pair is
+/// one line break.
+fn positions(src: &str) -> impl Iterator<Item = (usize, (usize, usize))> + '_ {
+    let (mut line, mut column, mut cr) = (1, 1, false);
+    src.char_indices().map(move |(i, ch)| {
+        if matches!(ch, '\r' | '\n') {
+            if ch != '\n' || !cr {
+                line += 1
+            }
+            column = 1;
+        } else {
+            column += 1
+        }
+        cr = ch == '\r';
+        (i + ch.len_utf8(), (line, column))
+    })
+}
 impl Error {
     pub fn at(src: &str, at: usize, message: impl Into<String>) -> Self {
-        let prefix = &src[..at];
-        let mut line = 1;
-        let mut column = 1;
-        let mut cr = false;
-        for ch in prefix.chars() {
-            if matches!(ch, '\r' | '\n') {
-                if ch != '\n' || !cr {
-                    line += 1
-                }
-                column = 1;
-            } else {
-                column += 1
-            }
-            cr = ch == '\r';
+        let (mut line, mut column) = (1, 1);
+        for (_, next) in positions(&src[..at]) {
+            (line, column) = next
         }
         Self {
             line,
             column,
             message: message.into(),
         }
+    }
+    /// The offset that `at` was given for this location.
+    pub fn offset(&self, src: &str) -> usize {
+        let target = (self.line, self.column);
+        let before = positions(src).take_while(|(_, next)| *next <= target);
+        before.last().map_or(0, |(end, _)| end)
     }
 }
 impl fmt::Display for Error {
