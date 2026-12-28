@@ -25,3 +25,4 @@
 {"id": "num.cmp", "source": "[1] < [2]", "expect": {"error": "Type"}, "location": [1, 5]}
 {"id": "num.signOnly", "source": "map(int, [\"-\", \"+\", \"+-1\", \"-0\"])", "expect": {"value": "[nil, nil, nil, 0]"}}
 {"id": "num.rangeTypeFirst", "source": "bit_shift_left(1, 2000)..2.5", "expect": {"error": "Type"}, "location": [1, 24]}
+{"id": "num.hugeIntegerDecimal", "source": "let big = 10 |> repeat |> take(400) |> fold(1, *); big..2.5", "expect": {"error": "Type"}}

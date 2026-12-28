@@ -75,6 +75,8 @@ def scan(source):
     nesting = []
     # Unopened blocks of if and match, by nesting depth.
     blocks = []
+    # Nesting depth of a let that still needs its equals sign.
+    binding = None
     while pos < len(text):
         m = TOKEN.match(text, pos)
         if not m:
@@ -99,6 +101,9 @@ def scan(source):
             sep = False
             continue
         opens = value == "{" and blocks and blocks[-1][0] == len(nesting)
+        if value == "=" and binding == len(nesting):
+            binding = None
+            sep = False
         if sep and not opens and value not in ("}", "else", "|>", ">>", "??"):
             if previous is not None or m.start() == 0:
                 yield "Sep", m.start()
@@ -106,6 +111,8 @@ def scan(source):
             r"(?!\?\?)[A-Za-z_0-9?]", text[pos : pos + 2]
         ):
             raise ValueError(f"invalid token continuation at scalar {pos + 1}")
+        if value == "let":
+            binding = len(nesting)
         if value in ("if", "match"):
             blocks.append((len(nesting), "arms" if value == "match" else "body"))
         if value == "{":

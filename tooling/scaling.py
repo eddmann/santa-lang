@@ -35,12 +35,14 @@ WORKLOADS = {
     "prepend": ("size(fold([], |xs, x| [x] + xs, 0..N))", 20000),
     "update": ("let mut xs = list(0..N); 0..N |> each |i| { xs = update(i, |x| [x], xs) }; size(xs)", 8000),
     "table": ("let mut dp = [1] + [0] * N; [1, 5, 10] |> each |c| { c..=N |> each |i| { dp = assoc(i, dp[i] + dp[i - c], dp) } }; dp[-1] > 0", 5000),
+    "stride": ("let xs = fold([0] * N, |a, i| assoc(i, 0.5, a), 0..N); size(by(2, xs))", 8000),
     # Reading a large collection from a small loop
     "lookup": ("let d = 0..N |> map(|i| [i, (i * 7 + 3) % N]) |> dict; let run = |state, n| { let [pos, acc] = state; if n == 0 { return acc }; run([d[pos], acc + pos], n - 1) }; run([0, 0], N)", 5000),
     "rows": ("let d = dict(map(|i| [i, i], 0..N)); map(|y| fold(0, |a, x| a + (d[y + x] ?? 0), 0..70), 0..(N / 50)) |> list |> sum", 10000),
     "nested": ("let xs = list(0..N); let mut n = 0; 0..(N / 100) |> each |y| { 0..70 |> each |x| { n = n + xs[y * 100 + x] } }; n", 20000),
     "ends": ("let xs = list(0..N); 0..N |> map(|i| xs[i] + xs[-1 - i]) |> sum", 8000),
     "rewrites": ("let mut d = dict(map(|x| [x, x], list(0..N))); 0..(N / 4) |> each |r| { 0..40 |> each |j| { d = assoc(j, r, d) } }; sum(d)", 5000),
+    "chains": ("let grid = dict(map(|i| [[i, 0], [i, 0]], 0..N)); let root = |n| { let go = |i| if i < 2 { i } else { go(i / 2) }; go(n) }; fold(0, |a, i| a + root(i), 0..N) + size(grid)", 10000),
     # State held in closures while large values stay live
     "captured": ("let mut big = list(map(|i| [i, \"x\"], 0..N)); let step = |i| { let mut c = 0; let g = || c; g(); big = assoc(i, [i, \"y\"], big); nil }; 0..(N / 20) |> each |i| { step(i) }; size(big)", 10000),
     "helpers": ("let d = dict(map(|i| [i, i], 0..N)); let f = |i| { let mut c = 0; let g = || { c = c + i; c }; g() }; fold(0, |a, i| a + f(i), 0..N) + size(d)", 10000),

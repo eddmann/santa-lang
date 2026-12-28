@@ -6,3 +6,6 @@
 {"id": "scope.builtin", "source": "let sum = |x| 42;\nsum([1])", "expect": {"value": "42"}}
 {"id": "scope.rebind", "source": "let mut x = 1;\n(x = 3)", "expect": {"value": "3"}}
 {"id": "scope.counter", "source": "let make = || { let mut n = 0; || { n = n + 1; n } }; let f = make(); f();\nf()", "expect": {"value": "2"}}
+{"id": "scope.forwardGuardLambda", "source": "let mut h = nil; match 1 { y if (h = || g()) { nil } }; let g = || 5; h()", "expect": {"value": "5"}}
+{"id": "scope.forwardGuardCallback", "source": "let f = |a| { let mut k = nil; match [a] { [b] if any?(|v| { k = || g(v + b); true }, [1]) { 0 } }; let g = |n| n * 10; k() }; f(1)", "expect": {"value": "20"}}
+{"id": "scope.forwardArmBlock", "source": "let mut h = nil; match 1 { _ { h = || g(); nil } }; let g = || 5; h()", "expect": {"error": "Name"}}

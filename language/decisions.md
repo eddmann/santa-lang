@@ -186,6 +186,17 @@ P1–P9 identify the nine clarifications independently of the original decision 
 - **P8 · Puzzle tests (§10).** Give every section a local frame. Run each expectation before its solution on independent snapshots. Continue on mismatch and stop on error. See `audit.roleOrder`, `audit.fixtureFrame`, `audit.helperIsolation`.
 - **P9 · Nested capture (§6.1).** Visible bindings win. Resolve remaining needs from the innermost eligible forward declaration outward, respecting intervening ordinary declarations. See `audit.dynamicForward`, `audit.forwardVisible`, `audit.forwardBlocked`, `audit.forwardConditional`, `audit.forwardBoth`.
 
+## Engine review
+
+Comparing the five engines on generated programs found places where they read the specification differently. These rules settle them.
+
+- **Minus and lambdas (§3.2).** Commas between lambda parameters do not make an argument list, so `-(xs |> fold(0) |a, x| a + x)` negates. A spread does. See `syntax.minusTrailing`, `syntax.minusSpread`.
+- **Conditions and line breaks (§3.1).** Outside delimiters a complete subject ends at a line break, and only its block or `|>`, `>>`, `??` may follow. A match guard is inside the match braces, so it may span lines. See `syntax.subjectOperatorBreak`, `syntax.guardBreak`.
+- **Open ranges (§3.2).** A logical operator after `1..` is infix. See `syntax.openRangeOr`.
+- **Nesting (§12).** Every CLI supports 1,024 nested user calls, however many library calls lie between them, because recursive searches are ordinary puzzle solutions. Hosts with a fixed stack may support fewer. See `recursion.direct`, `recursion.sort`.
+- **Imported files (§11.3).** A diagnostic names the file it points into. Initialising a module adds no frame. See `imports.calleeFrames`, `imports.nestedFrames`.
+- **Section errors (§12).** Report the earliest offending section, including a test without an expectation. See `runner.emptyTestFirst`.
+
 ## Language areas
 
 The following choices complete the language definition alongside decisions 01–43. The original numbers and 76 audit IDs are unchanged. The last column lists representative conformance cases.

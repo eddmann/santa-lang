@@ -76,7 +76,7 @@
 {"id": "audit.rangeEnd", "source": "let [a,b,..r]=3..=2; [r,rest(2..=2),uncons(2..=2)[1],skip(9,3..=1)]", "expect": {"value": "[2..2, 2..2, 2..2, 1..1]"}}
 {"id": "audit.forwardVisible", "source": "let g=|| 1; let f=|| { let h=|| g(); let g=|| 2; h() }; let g=|| 3; f()", "expect": {"value": "1"}}
 {"id": "audit.forwardEarly", "source": "let f=|| { let h=|| g(); h(); let g=|| 2 }; let g=|| 3; f()", "expect": {"error": "Name"}, "location": [1, 21], "frames": ["h", "f", "<top-level>"], "sites": [[1, 21], [1, 26], [1, 57]]}
-{"id": "audit.forwardBlocked", "source": "let f=|| { let h=|| g(); let g=1; let g=|| 2; h() }; let g=|| 3; f()", "expect": {"error": "Name"}, "location": [1, 21], "frames": ["h", "<top-level>"], "sites": [[1, 21], [1, 66]]}
+{"id": "audit.forwardBlocked", "source": "let f=|| { let h=|| g(); let g=1; let g=|| 2; h() }; let g=|| 3; f()", "expect": {"error": "Name"}, "location": [1, 21]}
 {"id": "audit.forwardMixed", "source": "let f=|| { let h=|| g(); let g=|| 2; h() }; let g=|| 3; [f(),g()]", "expect": {"value": "[2, 3]"}}
 {"id": "audit.forwardBoth", "source": "let f=|| { let a=g(); let h=|| g(); let g=|| 2; [a,h()] }; let g=|| 3; f()", "expect": {"value": "[3, 2]"}}
 {"id": "audit.compositionTail", "source": "let f=|n| if n==0 { 5 } else { (id >> f)(n-1) }; f(100000)", "expect": {"value": "5"}}

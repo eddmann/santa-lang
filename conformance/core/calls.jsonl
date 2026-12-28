@@ -40,3 +40,5 @@
 {"id": "calls.guardForwardCallback", "source": "let mut k = nil\nmatch [1] { [a] if any?(|v| { k = || g(v + a); true }, [1]) { nil } }\nlet g = |x| x * 10\nk()", "expect": {"value": "20"}}
 {"id": "calls.memoizeAlias", "source": "let m = memoize; let memoize = m; let f = memoize(|n| if n == 0 { 0 } else { f(n - 1) }); f(3)", "expect": {"error": "Name"}, "location": [1, 78]}
 {"id": "calls.composeOrder", "source": "5 >> (1 / 0)", "expect": {"error": "ZeroDivision"}, "location": [1, 9]}
+{"id": "calls.breakable", "source": "let f = |n| if n == 0 { break 9 } else { breakable(|| f(n - 1)) }; [f(100000)]", "expect": {"value": "[9]"}}
+{"id": "calls.breakInsideHandler", "source": "let mut c = 0; let m = memoize(|n| { c = c + 1; break n }); let g = memoize(|n| { c = c + 100; breakable(|| m(n)) }); [g(1), g(1), c, breakable(|| m(1)), c]", "expect": {"value": "[1, 1, 101, 1, 102]"}}

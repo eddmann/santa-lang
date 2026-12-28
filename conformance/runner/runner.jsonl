@@ -22,3 +22,5 @@
 {"id": "runner.earliestField", "source": "test: { part_one: 1; foo: 2 }; part_one: 1; bad: 3", "expect": {"error": "Section"}, "profile": "runner", "location": [1, 22]}
 {"id": "runner.emptyTestBeforeDuplicate", "source": "test: {}; part_one: 1; part_one: 2", "expect": {"error": "Section"}, "profile": "runner", "location": [1, 1]}
 {"id": "runner.nestedBeforeUnknown", "source": "let f = || { part_one: 1 }\nbad: 1", "expect": {"error": "Section"}, "profile": "runner", "location": [1, 14]}
+{"id": "runner.noExpectation", "source": "part_one: 1; test: { foo: 2 }", "expect": {"error": "Section"}, "profile": "runner", "location": [1, 14]}
+{"id": "runner.beforeImport", "source": "import \"./absent.santa\"\npart_one: 1; part_one: 2", "expect": {"error": "Section"}, "profile": "runner", "location": [2, 14]}

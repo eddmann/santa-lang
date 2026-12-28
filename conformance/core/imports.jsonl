@@ -36,3 +36,4 @@
 {"id": "imports.staticFile", "source": "import \"./sub/bad.santa\"", "expect": {"error": "Syntax"}, "files": {"sub/bad.santa": "let x = 1\nx +"}, "location": [2, 4, "sub/bad.santa"]}
 {"id": "imports.nestedMissing", "source": "import \"./sub/a.santa\"", "expect": {"error": "Import"}, "files": {"sub/a.santa": "import \"./none.santa\""}, "location": [1, 1, "sub/a.santa"]}
 {"id": "imports.nestedFrames", "source": "let g = || import \"./lib/fail.santa\"\nlet h = || { g(); 1 }\nh()", "expect": {"error": "ZeroDivision"}, "files": {"lib/fail.santa": "let f = |x| x / 0\n[f(1)]"}, "location": [1, 15, "lib/fail.santa"], "frames": ["f", "g", "h", "<top-level>"], "sites": [[1, 15, "lib/fail.santa"], [2, 2, "lib/fail.santa"], [2, 14], [3, 1]]}
+{"id": "imports.sameFileOutsideAndBack", "source": "let a = import \"./m.santa\"; let b = import \"./x/../m.santa\"; [a(), b(), a == b]", "expect": {"value": "[1, 2, true]"}, "files": {"m.santa": "let mut n = 0; || { n = n + 1; n }"}}
