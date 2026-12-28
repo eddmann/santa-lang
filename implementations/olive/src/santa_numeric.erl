@@ -350,7 +350,7 @@ each({fn,_,_,{user,_,false,{_,{range,Table,Names,Writes,Guards,F}},Capture}},
         nil
     catch
         throw:unsupported -> fallback;
-        error:badarith -> fallback;
+        error:Reason when Reason=:=badarith;Reason=:=system_limit -> fallback;
         throw:{language,_} -> fallback
     after erase(numeric_order),erase(numeric_slots) end;
 each(_,_) -> fallback.
@@ -386,7 +386,7 @@ fold(Seed,{fn,_,_,{user,_,false,{_,{reducer,Names,Guards,F}},Capture}},
         reduce(A,End,Step,F,Inputs,Acc)
     catch
         throw:unsupported -> fallback;
-        error:badarith -> fallback;
+        error:Reason when Reason=:=badarith;Reason=:=system_limit -> fallback;
         throw:{language,_} -> fallback
     end;
 fold(_,_,_) -> fallback.
@@ -407,7 +407,8 @@ invoke({Code,{recursive,Names,Guards,F}},Capture,Args,Self) ->
         throw:unsupported -> Code(Capture,Args,Self);
         %% A late failure would otherwise repeat the failed suffix at each
         %% subsequent tail dispatch. The key holds only closed module code.
-        error:badarith -> put({numeric_bailout,F},true),Code(Capture,Args,Self);
+        error:Reason when Reason=:=badarith;Reason=:=system_limit ->
+            put({numeric_bailout,F},true),Code(Capture,Args,Self);
         throw:{language,_} -> put({numeric_bailout,F},true),Code(Capture,Args,Self)
     end;
 invoke({Code,{tail,Names,Guards,F}},Capture,[Seed|Ps]=Args,Self)
@@ -420,7 +421,7 @@ invoke({Code,{tail,Names,Guards,F}},Capture,[Seed|Ps]=Args,Self)
         loop(F,array:from_list([primitive(X)||X<-Seed]),Init,Inputs)
     catch
         throw:unsupported -> Args;
-        error:badarith -> Args;
+        error:Reason when Reason=:=badarith;Reason=:=system_limit -> Args;
         throw:{language,_} -> Args
     end,
     Code(Capture,Result,Self);

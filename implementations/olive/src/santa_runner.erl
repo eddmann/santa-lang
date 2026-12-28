@@ -16,6 +16,12 @@ run(Module,Opts) ->
              || {I,{S,Helpers,Sections}} <- lists:enumerate(Tests)],
     Shape=template(TestMode,Parts,Records),
     line(Shape),patch([replace(<<"/status">>,running)]),
+    case santa_limit:run(fun() -> execute(Shape,Setup,Parts,Records,Opts) end) of
+        {ok,Result} -> Result;
+        {exhausted,Frame} -> abort(santa_rt:exhausted(Frame))
+    end.
+
+execute(Shape,Setup,Parts,Records,Opts) ->
     Start=time_ms(),
     try
         santa_rt:init(maps:get(standard,Opts,santa_standard),maps:get(host,Opts,true)),
@@ -47,7 +53,7 @@ run(Module,Opts) ->
     catch
         throw:{language,Err} -> abort(Err);
         throw:{break,_,Err} -> abort(Err);
-        error:system_limit -> abort(santa_rt:diagnostic('Resource',{1,1},[{<<"<top-level>">>,{1,1}}]))
+        error:system_limit -> abort(santa_rt:exhausted(none))
     end.
 
 %% At these boundaries Setup, helper and input thunks have returned.
@@ -89,6 +95,7 @@ part(K,F,Snap) ->
     V=santa_env:scope(F), D=time_ms()-Start,
     Child=#{status=>complete,value=>display(V),duration_ms=>D},
     patch([replace(Path,Child)]),
+    show({part,K,Child}),
     Child.
 
 test({I,_,Helpers,Sections,Skip}=Record,Counts,Setup,Parts) ->
@@ -110,6 +117,7 @@ test({I,_,Helpers,Sections,Skip}=Record,Counts,Setup,Parts) ->
     end,
     N=maps:get(Key,Counts)+1,
     patch([replace(Path,Out),replace(<<"/summary",(path(Key))/binary>>,N)]),
+    show({test,Out}),
     {Out,Counts#{Key:=N}}.
 
 assertion(K,Program,Input,Snapshot,Sections,Parts) ->
@@ -135,6 +143,9 @@ puts(Xs) ->
 time_ms() -> erlang:monotonic_time(millisecond)-get(santa_start).
 line(X) ->
     case get(santa_format) of jsonl -> santa_cli:json(X); _ -> ok end.
+%% Text output keeps what finished before a later failure.
+show(Finished) ->
+    case get(santa_format) of text -> santa_cli:text(Finished); _ -> ok end.
 path(K) -> <<"/",(atom_to_binary(K))/binary>>.
 replace(Path,V) -> #{op=>replace,path=>Path,value=>V}.
 add(Path,V) -> #{op=>add,path=>Path,value=>V}.

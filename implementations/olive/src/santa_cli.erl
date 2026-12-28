@@ -1,7 +1,7 @@
 %% The same entry point serves the CLI, precompiled programs and the
 %% conformance bridge. Input and output callbacks keep byte streams exact.
 -module(santa_cli).
--export([boot/1,main/1,invoke/2,write/2,json/1]).
+-export([boot/1,main/1,invoke/2,write/2,json/1,text/1]).
 
 -define(NAME,<<"Olive">>).
 -define(VERSION,<<"2.0.0">>).
@@ -36,7 +36,7 @@ main([Mode]) ->
     io:setopts(standard_error,[binary,{encoding,latin1}]),
     {ok,Cwd}=file:get_cwd(),
     Args=[unicode:characters_to_binary(A) || A <- init:get_plain_arguments()],
-    Stdout=fun(out,B) -> file:write(standard_io,B);
+    Stdout=fun(out,B) -> file:write(standard_io,B)=:=ok orelse closed();
               (err,B) -> file:write(standard_error,B) end,
     Context=#{start=>Start,mode=>Mode,cwd=>unicode:characters_to_binary(Cwd),
               token=>os_value("SANTA_CLI_SESSION_TOKEN"),stdin=>fun stdin/0,send=>Stdout},
@@ -46,6 +46,9 @@ main([Mode]) ->
         _ -> invoke(Args,Context)
     end,
     halt(Exit).
+
+%% The reader has gone or the disk is full. Do not compute what nobody sees.
+closed() -> fail(<<"santa: cannot write to standard output\n">>).
 
 os_value(Key) -> unicode:characters_to_binary(os:getenv(Key,"")).
 %% -noinput leaves descriptor zero untouched by OTP's terminal Unicode
@@ -114,7 +117,11 @@ dispatch(O,_,_) when is_map_key(help,O);
                      is_map_key(path,O),is_map_key(eval,O) -> invalid();
 dispatch(O,Fmt,C) ->
     try
-        Module=load(O,C),
+        {Module,Base}=case santa_limit:run(fun() -> load(O,C) end) of
+            {ok,Loaded} -> Loaded;
+            {exhausted,_} -> throw({static,'Resource',{1,1}})
+        end,
+        put(santa_base,Base),
         Standard=standard(C),
         Host=maps:get(mode,C)=/=core,
         Result=santa_runner:run(Module,O#{host=>Host,standard=>Standard}),
@@ -135,27 +142,23 @@ standard(#{mode:=core}) ->
     end;
 standard(_) -> santa_standard.
 
-load(_,#{prepared:=Base}) ->
-    put(santa_base,Base),santa_program;
+load(_,#{prepared:=Base}) -> {santa_program,Base};
 load(O,#{compiled:=File,cwd:=Cwd}) ->
     case is_map_key(eval,O) orelse is_map_key(path,O) of true -> invalid();false -> ok end,
     Path=filename:absname(File,Cwd),
-    put(santa_base,filename:dirname(Path)),
     case code:load_binary(santa_program,binary_to_list(Path),read_file(Path)) of
-        {module,santa_program} -> santa_program;
+        {module,santa_program} -> {santa_program,filename:dirname(Path)};
         _ -> usage(<<"Cannot load compiled program">>)
     end;
 load(O,#{cwd:=Cwd,mode:=Mode,stdin:=Input}) ->
-    put(santa_base,Cwd),
-    S=case O of
-        #{eval:=Source} -> Source;
+    {S,Base}=case O of
+        #{eval:=Source} -> {Source,Cwd};
         #{path:=Path} ->
             Full=filename:absname(Path,Cwd),
-            put(santa_base,filename:dirname(Full)),
-            {file,Full,read_file(Full)};
-        _ -> Input()
+            {{file,Full,read_file(Full)},filename:dirname(Full)};
+        _ -> {Input(),Cwd}
     end,
-    santa_compile:load(santa_program,S,Mode).
+    {santa_compile:load(santa_program,S,Mode),Base}.
 read_file(Path) ->
     case file:read_file(Path) of
         {ok,S} -> S;
@@ -178,20 +181,20 @@ output(Result,Fmt) ->
     end.
 
 text(#{type:=script,value:=V}) -> write(out,[V,$\n]);
-text(#{type:=solution}=Result) ->
-    [write(out,[Label,<<"  ">>,V,$\n]) ||
-        {K,Label} <- [{part_one,"Part one"},{part_two,"Part two"}],
-        #{value:=V} <- [maps:get(K,Result,none)]];
-text(#{type:=test,tests:=Tests,summary:=Counts}) ->
-    lists:foreach(fun(#{index:=I}=Test) ->
-        Label=case Test of
-            #{status:=skipped} -> "skip";
-            #{part_one:=#{passed:=false}} -> "fail";
-            #{part_two:=#{passed:=false}} -> "fail";
-            _ -> "pass"
-        end,
-        write(out,["Test ",integer_to_binary(I),"  ",Label,$\n])
-    end,Tests),
+%% The Runner writes each part and test as soon as it is finished.
+text({part,K,#{value:=V}}) ->
+    Label=case K of part_one -> "Part one"; part_two -> "Part two" end,
+    write(out,[Label,<<"  ">>,V,$\n]);
+text({test,#{index:=I}=Test}) ->
+    Label=case Test of
+        #{status:=skipped} -> "skip";
+        #{part_one:=#{passed:=false}} -> "fail";
+        #{part_two:=#{passed:=false}} -> "fail";
+        _ -> "pass"
+    end,
+    write(out,["Test ",integer_to_binary(I),"  ",Label,$\n]);
+text(#{type:=solution}) -> ok;
+text(#{type:=test,summary:=Counts}) ->
     write(out,[[[atom_to_binary(K)," ",integer_to_binary(maps:get(K,Counts)),"  "]
                 || K <- [total,passed,failed,skipped]],$\n]);
 text(#{type:=error,code:=Code,message:=Msg,location:=Loc,stack:=Stack}) ->

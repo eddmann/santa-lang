@@ -89,7 +89,16 @@ op(K,A,B,_) when (K=:='<') orelse (K=:='<=') orelse (K=:='>') orelse (K=:='>='),
     case K of '<' -> A<B; '<=' -> A=<B; '>' -> A>B; '>=' -> A>=B end;
 op('..',A,B,_) when is_integer(A), (is_integer(B) orelse B=:=absent) -> {range,A,B,false};
 op('..=',A,B,_) when is_integer(A),is_integer(B) -> {range,A,B,true};
-op('+',S,B,_) when is_binary(S) -> <<S/binary,(text(B))/binary>>;
+op('+',S,B,P) when is_binary(S) ->
+    T=text(B),
+    N=byte_size(S)+byte_size(T),
+    %% Appending in place gives every result at least 256 bytes. That pays off
+    %% for a String that keeps growing, not for a million short ones.
+    if N=<64 -> iolist_to_binary([S,T]);
+       true ->
+           N<1 bsl 24 orelse santa_limit:fits(N) orelse fail('Resource',P),
+           <<S/binary,T/binary>>
+    end;
 op('+',A,B,_) when (is_list(A) orelse element(1,A)=:=slots) andalso
                    (is_list(B) orelse element(1,B)=:=slots) -> santa_slots:concat(A,B);
 op('+',{K,_,_}=A,{K,Q,M},_) when K=:=set;K=:=dict ->
@@ -106,10 +115,14 @@ op('*',{slots,_,_}=A,N,P) when is_integer(N) ->
        true -> op('*',santa_slots:list(A),N,P)
     end;
 op('*',A,N,P) when (is_binary(A) orelse is_list(A)),is_integer(N) ->
+    Fits=if is_binary(A) -> santa_limit:fits(byte_size(A)*N);
+            tl(A)=:=[] -> true;
+            true -> santa_limit:fits(length(A)*N*16)
+         end,
     if
         N<0 -> fail('Domain',P);
         A=:=[] orelse A=:=<<>> -> A;
-        N>16#7fffffff -> fail('Resource',P);
+        N>16#7fffffff; not Fits -> fail('Resource',P);
         is_binary(A) -> binary:copy(A,N);
         is_list(A),tl(A)=:=[],N>=1024 -> santa_slots:new(N,hd(A));
         is_list(A),tl(A)=:=[] -> lists:duplicate(N,hd(A));
@@ -117,7 +130,9 @@ op('*',A,N,P) when (is_binary(A) orelse is_list(A)),is_integer(N) ->
     end;
 op(K,A,B,P) when is_integer(A),is_integer(B) ->
     case K of
-        '+' -> A+B; '-' -> A-B; '*' -> A*B;
+        '+' -> try A+B catch error:system_limit -> fail('Resource',P) end;
+        '-' -> try A-B catch error:system_limit -> fail('Resource',P) end;
+        '*' -> try A*B catch error:system_limit -> fail('Resource',P) end;
         _ when B=:=0 -> fail('ZeroDivision',P);
         '/' -> floor_div(A,B);
         '%' -> A-B*floor_div(A,B)

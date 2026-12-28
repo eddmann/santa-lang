@@ -7,7 +7,12 @@
 -spec eval(binary()) -> {ok,term()} | {error,map()}.
 eval(Source) when is_binary(Source) ->
     global:trans({?MODULE,self()},fun() ->
-        {Pid,Ref}=spawn_monitor(fun() -> exit({result,evaluate(Source)}) end),
+        {Pid,Ref}=spawn_monitor(fun() ->
+            exit({result,case santa_limit:run(fun() -> evaluate(Source) end) of
+                {ok,Result} -> Result;
+                {exhausted,Frame} -> {error,santa_rt:exhausted(Frame)}
+            end})
+        end),
         receive
             {'DOWN',Ref,process,Pid,{result,Result}} -> Result;
             {'DOWN',Ref,process,Pid,Reason} -> error(Reason)
@@ -23,7 +28,8 @@ evaluate(Source) ->
     catch
         throw:{static,Code,P} -> {error,santa_rt:diagnostic(Code,P,[])};
         throw:{language,Err} -> {error,Err};
-        throw:{break,_,Err} -> {error,Err}
+        throw:{break,_,Err} -> {error,Err};
+        error:system_limit -> {error,santa_rt:exhausted(none)}
     end.
 
 display(Value) -> santa_value:display(Value).

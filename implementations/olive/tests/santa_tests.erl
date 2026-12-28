@@ -246,6 +246,34 @@ long_source_test_() ->
                             Each(fun(I) -> ["a",I] end,"+"),"; f(..[1]*",integer_to_binary(N),")"]))
     end}.
 
+%% Exhaustion must end the program, never the VM, and name a call site.
+resource_test_() ->
+    {timeout,60,fun() ->
+        Old=os:getenv("SANTA_OLIVE_MEMORY"),
+        os:putenv("SANTA_OLIVE_MEMORY","200"),
+        try
+            Site=fun(S) ->
+                {error,#{code:='Resource',location:=#{column:=C},stack:=Stack}}=santa:eval(S),
+                {C,length(Stack)}
+            end,
+            ?assertEqual({15,101},Site(<<"let f=|x| 1 + f(x); f(1)">>)),
+            ?assertEqual({5,1},Site(<<"1.. |> list">>)),
+            ?assertEqual({15,2},Site(<<"let s=|x| s(x + x); s(\"ab\")">>)),
+            ?assertEqual({6,1},Site(<<"\"ab\" * 1000000000 |> size">>)),
+            ?assertEqual({8,1},Site(<<"[1, 2] * 1000000000 |> size">>)),
+            ?assertMatch({ok,_},santa:eval(<<"let f=|n| if n==0 { 0 } else { 1+f(n-1) }; f(20000)">>))
+        after
+            case Old of false -> os:unsetenv("SANTA_OLIVE_MEMORY"); _ -> os:putenv("SANTA_OLIVE_MEMORY",Old) end
+        end,
+        %% OTP bounds an integer to about four million bits.
+        ?assertEqual({'Resource',1,3},at(<<"1+bit_shift_left(1, 4200000)">>)),
+        ?assertEqual({'Resource',1,12},at(<<"let f=|p| p*p; f(bit_shift_left(1, 2200000))">>)),
+        ?assertEqual({'Resource',1,26},at(<<"1..=40 |> fold(7, |p,n| p*p)">>)),
+        ?assertEqual({'Resource',1,1},at(<<"int(\"1\" * 1300000)">>)),
+        ?assertEqual({'Resource',1,4},at(<<"0+ ",(binary:copy(<<"9">>,1300000))/binary>>)),
+        ?assertEqual(<<"true">>,value("bit_shift_left(1, 4000000) > 0"))
+    end}.
+
 runner_test() ->
     Src= <<"let mut n=0; let f=memoize(|x| { n=n+1 }); "
            "input: f(1); part_one: f(2); part_two: f(2)">>,

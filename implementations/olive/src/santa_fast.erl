@@ -199,7 +199,8 @@ run(<<"bit_and">>,[A,B],_) when is_integer(A),is_integer(B) -> A band B;
 run(<<"bit_or">>,[A,B],_) when is_integer(A),is_integer(B) -> A bor B;
 run(<<"bit_xor">>,[A,B],_) when is_integer(A),is_integer(B) -> A bxor B;
 run(<<"bit_not">>,[A],_) when is_integer(A) -> bnot A;
-run(<<"bit_shift_left">>,[A,N],_) when is_integer(A),is_integer(N),N>=0 -> A bsl N;
+run(<<"bit_shift_left">>,[A,N],P) when is_integer(A),is_integer(N),N>=0 ->
+    try A bsl N catch error:system_limit -> fail('Resource',P) end;
 run(<<"bit_shift_right">>,[A,N],_) when is_integer(A),is_integer(N),N>=0 -> A bsr N;
 run(_,_,_) -> fallback.
 

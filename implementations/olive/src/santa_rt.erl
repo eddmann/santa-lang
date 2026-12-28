@@ -3,7 +3,7 @@
 %% the calling frame. A memo miss adds a data continuation, not a BEAM frame.
 -module(santa_rt).
 -export([init/2,modules/1,import/2,service/2,lambda/5,operator/1,compose/3,coalesce/2,call/3,tail/3,
-         pipe/4,infix/5,ret/2,break/2,fail/2,forcing/2,site/1,origin/1,diagnostic/3]).
+         pipe/4,infix/5,ret/2,break/2,fail/2,forcing/2,site/1,origin/1,diagnostic/3,exhausted/1]).
 
 %% top marks code outside any function, where return has no target.
 -record(frame,{name = <<"<top-level>">>, parents = [], library = false, top = false,
@@ -170,10 +170,13 @@ builtin(int,[false],_) -> 0;
 builtin(int,[N],_) when is_integer(N) -> N;
 builtin(int,[F],_) when is_float(F) -> round(F);
 builtin(int,[<<C>>],_) when C>=$0,C=<$9 -> C-$0;
-builtin(int,[S],_) when is_binary(S) ->
+builtin(int,[S],P) when is_binary(S) ->
     try binary_to_integer(S)
-    catch error:badarg ->
-        try binary_to_integer(santa_unicode:trim(S)) catch error:badarg -> nil end
+    catch
+        error:system_limit -> fail('Resource',P);
+        error:badarg ->
+            try binary_to_integer(santa_unicode:trim(S))
+            catch error:system_limit -> fail('Resource',P); error:badarg -> nil end
     end;
 builtin(uncons,[Xs],P) ->
     case santa_value:probe(Xs,P) of done -> nil; {X,T} -> [X,T] end;
@@ -231,6 +234,14 @@ runtime_error(Code,P) ->
 diagnostic(Code,P,Stack) ->
     #{type=>error,code=>Code,location=>point(P),message=>message(Code),
       stack=>[(point(S))#{function=>Name} || {Name,S} <- Stack]}.
+%% Blame the innermost call known from outside the failed worker. Millions of
+%% frames may be waiting, so keep the innermost ones and the program's.
+exhausted(none) -> diagnostic('Resource',{1,1},[{(#frame{})#frame.name,{1,1}}]);
+exhausted(#frame{library=false,top=false,parents=[{_,P}|_]=Stack}) -> exhausted(P,Stack);
+exhausted(#frame{name=N,site=P,parents=Parents}) -> exhausted(P,[{N,P}|Parents]).
+exhausted(P,Stack) ->
+    {Inner,Outer}=lists:split(min(100,length(Stack)),Stack),
+    diagnostic('Resource',P,Inner++case Outer of [] -> []; _ -> [lists:last(Outer)] end).
 point({L,C}) -> #{line=>L,column=>C};
 point({L,C,File}) -> #{line=>L,column=>C,file=>File}.
 message('Import') -> <<"Cannot resolve imported module">>;

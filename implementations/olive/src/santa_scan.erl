@@ -47,7 +47,10 @@ scan([X|_]=S,L,C,A) when ?D(X) ->
             {F,Z,B}=digits([H|Rest],I+1,[$.|D]),
             N=try list_to_float(lists:reverse(F)) catch error:badarg -> overflow end,
             {dec,N,Z,B};
-        _ -> {int,list_to_integer(lists:reverse(D)),R,I}
+        _ ->
+            N=try list_to_integer(lists:reverse(D))
+              catch error:system_limit -> throw({static,'Resource',{L,C}}) end,
+            {int,N,R,I}
     end,
     delimiter(U,L,J),
     scan(U,L,J,[{K,{L,C},V}|A]);
