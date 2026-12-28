@@ -86,9 +86,12 @@ Repeat `--cli` for other built implementations.
 
 `make verify-lean` runs those checks and the native comparison. By default
 `corpus.py --scope single-file` accounts for every selected Core fixture.
+Of the 3,818 Core fixtures, 3,750 are evaluated here. Another 39 are parser-only
+cases (35 `Syntax`, 3 `Section`, 1 `Numeric`) that Prancer rejects before
+a tree exists. The remaining 29 import files and are excluded.
 The report lists import trees as `lean_excluded` and separates parser
-rejections from Lean evaluations. Invalid syntax can still produce a parser
-result before a tree exists. Only a completed comparison can count as a
+rejections (`parser_pass`) from Lean evaluations (`lean_pass`). Quote the
+three numbers together. Only a completed comparison can count as a
 pass. Mismatches, inconclusive results and a selection consisting entirely
 of excluded cases all fail the command. The comparator independently
 searches the parsed tree for an import node. Only an import tree rejected

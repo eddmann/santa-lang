@@ -53,12 +53,20 @@ cases at once try `make verify-prancer OPTIONS="--jobs 2"`.
 The [specification](../language/specification.md) defines the rules. Each
 shared fixture checks an observable example. The interpreter and Lean
 model share the parser in [parser.santa](../implementations/prancer/parser.santa). A front-end rejection
-therefore counts separately from a Lean evaluation. Resource exhaustion
-is inconclusive.
+therefore counts separately from a Lean evaluation, and neither comparison
+can expose a fault in that parser. Resource exhaustion is inconclusive.
 
 The Lean model covers single-file Core evaluation. Before evaluation it
 checks the whole tree for imports, even in branches that cannot run.
-`make verify-lean` lists these fixtures as excluded. They never add to
+The 3,818 Core fixtures divide into three groups.
+
+| Fixtures | Outcome |
+| ---: | --- |
+| 3,750 | Evaluated in Lean and compared |
+| 39 | Rejected by Prancer's parser (35 `Syntax`, 3 `Section`, 1 `Numeric`). They never reach Lean and say nothing about the model. |
+| 29 | Excluded because they import files. They are not checked by the model at all. |
+
+`make verify-lean` prints the current split. Excluded fixtures never add to
 the pass count. The strict comparison `make verify-lean OPTIONS="--scope all"`
 counts them as inconclusive and currently exits with a failure.
 Use Prancer and the five independent engines to check linking and Runner
