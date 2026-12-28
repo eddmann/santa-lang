@@ -417,3 +417,34 @@ fn short_numeric_loop_rolls_back_before_boxed_fallback() {
         "[96, 31, 32, 95, 9223372036854775808, 0]",
     );
 }
+#[test]
+fn short_loops_read_large_tables_in_place() {
+    // Negative keys, nil, wide and foreign values, then a table that cannot be
+    // converted and a callback that fails repeatedly before it succeeds.
+    let source = r#"
+        let d = dict(map(|i| [i * -1, if i == 9 { nil } else { i }], 0..20000)) + #{"k": 1, 7: 10000000000}
+        let g = map(|i| if i == 4000 { "x" } else { i }, list(0..20000))
+        let e = assoc(5, 10000000000, list(0..20000))
+        let mut n = 0
+        let row = |xs, y| fold(0, |a, x| a + (xs[y + x] ?? 1), 0..70)
+        0..3 |> each |y| { 0..70 |> each |x| { n = n + (d[y - x] ?? 100) } }
+        let late = |xs| fold(0, |a, i| if i == 69 && xs[0] == "s" { a + size("abc") } else { a + i }, 0..70)
+        let tries = map(|i| late(if i < 40 { ["s"] } else { list(0..20000) }), 0..50) |> list
+        [n, row(d, 0), row(d, -80), row(g, 0), row(e, 0), row(g, 19960), tries[0], tries[49]]
+    "#;
+    assert_eq!(
+        observe(source, "on"),
+        "[7612, 10000000068, 3185, 2415, 10000002410, 799210, 2349, 2415]"
+    );
+    let failing = "let g = list(map(|i| if i == 4000 { [] } else { i }, 0..20000)); fold(0, |a, x| a + g[3990 + x], 0..70)";
+    let run = |fast| {
+        let output = Command::new(env!("CARGO_BIN_EXE_santa"))
+            .env("SANTA_DANCER_FAST", fast)
+            .args(["-o", "json", "-e", failing])
+            .output()
+            .unwrap();
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    assert_eq!(run("1")["code"], "Type");
+    assert_eq!(run("1"), run("0"));
+}

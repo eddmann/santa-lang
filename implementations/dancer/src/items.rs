@@ -226,6 +226,16 @@ impl Items {
             _ => None,
         }
     }
+    // One number of a packed base, without boxing the page around it. An
+    // edited or missing element has to be read as a value.
+    pub(crate) fn base_number(&self, i: usize) -> Option<i32> {
+        match self {
+            Self::Packed { len, base, edits } if i < *len && edits.get(i).is_none() => {
+                base.values.get(edits.key(i) as usize)
+            }
+            _ => None,
+        }
+    }
     // A slice that doesn't own a full root must rebase before its first
     // write. Its new root can be shared by all subsequent iterations.
     pub(crate) fn fork_blocks(&self) -> Option<Blocks> {

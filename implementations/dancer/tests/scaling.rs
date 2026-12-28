@@ -53,3 +53,23 @@ fn prepends_share_their_tail() {
         );
     }
 }
+#[test]
+fn short_loops_over_large_tables() {
+    for program in [
+        "let d = dict(map(|i| [i, i], 0..N)); map(|y| fold(0, |a, x| a + (d[y + x] ?? 0), 0..70), 0..N / 50) |> sum",
+        "let g = list(map(_ % 9, 0..N)); map(|y| fold(0, |a, x| a + (g[y * 50 + x] ?? 0), 0..70), 0..N / 50) |> sum",
+        "let d = dict(map(|i| [i, i], 0..N)); let mut n = 0; 0..N / 50 |> each |y| { 0..70 |> each |x| { n = n + d[x] } }; n",
+        "let mut d = dict(map(|i| [i, i], 0..N)); 0..N / 50 |> each |y| { 0..70 |> each |x| { d = assoc(x, y, d) } }; d[5]",
+        // The conversion fails at the last item of the list.
+        "let mut g = list(map(id, 0..N)) + [\"x\"]; 0..N / 50 |> each |y| { 0..70 |> each |x| { g = assoc(x, y, g) } }; g[5]",
+    ] {
+        grows_linearly(program, 8000);
+    }
+}
+#[test]
+fn numbers_in_a_large_filled_list() {
+    grows_linearly(
+        "let mut g = [0] * N; 0..N / 100 |> each |y| { 0..70 |> each |x| { g = assoc(y * 100 + x, x + y, g) } }; sum(g)",
+        400000,
+    );
+}

@@ -63,11 +63,21 @@ impl Word {
         })
     }
 }
+#[derive(Clone, Copy, PartialEq)]
+enum Access {
+    Read,
+    Write,
+    Fold,
+}
+#[derive(Default)]
 struct Work {
     list: bool,
     // Borrow packed storage until the first write. The original can also
     // be published unchanged when a mutable capture was only read.
-    original: Option<Rc<crate::items::Items>>,
+    original: Option<Rc<Items>>,
+    // A table that costs more to convert than the loop could ever save. It
+    // is read in place and the loop never writes to it.
+    shared: Option<Value>,
     data: Vec<i32>,
     sparse: bool,
     blocks: Option<Blocks>,
@@ -79,7 +89,32 @@ struct Work {
     limit: usize,
 }
 impl Work {
-    fn from(value: &Value, n: usize) -> Option<Self> {
+    // The conversion must cost no more than the iterations it speeds up, since
+    // the next call repeats it. Copying a number takes far less time than
+    // unboxing one, which takes less than hashing a key.
+    fn from(value: &Value, n: usize, access: Access) -> Option<Self> {
+        let (len, share) = match value {
+            List(xs) => {
+                let flat = matches!(**xs, Items::Packed { .. } | Items::Filled(..));
+                let share = match access {
+                    Access::Read if xs.packed_view().is_some() => usize::MAX,
+                    Access::Read if flat => 64,
+                    Access::Read => 4,
+                    Access::Fold if !flat => 64,
+                    // The loop publishes a packed table for the next one.
+                    Access::Write | Access::Fold => 1024,
+                };
+                (xs.len(), share)
+            }
+            Dict(t) => (t.order.len(), if access == Access::Read { 1 } else { 4 }),
+            _ => return None,
+        };
+        if len > n.saturating_mul(share).min(1 << 26) {
+            return (access == Access::Read).then(|| Self {
+                shared: Some(value.clone()),
+                ..Self::default()
+            });
+        }
         if let List(xs) = value {
             let original = xs.packed_view().map(|_| xs.clone());
             return Some(Self {
@@ -89,31 +124,20 @@ impl Work {
                     xs.numbers()?
                 },
                 original,
-                sparse: xs.len() >= 1 << 20 && n <= xs.len() / 4,
-                blocks: None,
-                wide: HashMap::new(),
-                keys: vec![],
-                version: 0,
-                edits: vec![],
+                sparse: xs.len() >= 1 << 16 && n <= xs.len() / 4,
                 limit: xs.len(),
                 list: true,
+                ..Self::default()
             });
         }
         let Dict(table) = value else { return None };
         let mut t = Self {
-            list: false,
-            original: None,
-            sparse: false,
-            blocks: None,
-            data: vec![],
-            wide: HashMap::new(),
             keys: Vec::with_capacity(table.order.len()),
-            version: 0,
-            edits: vec![],
             limit: n
                 .saturating_add(table.order.len())
                 .saturating_mul(8)
                 .min(1 << 26),
+            ..Self::default()
         };
         for k in &table.order {
             let (Int(key), Int(value)) = (k, table.get(k)?) else {
@@ -124,6 +148,9 @@ impl Work {
         Some(t)
     }
     fn finish(self) -> Value {
+        if let Some(value) = self.shared {
+            return value;
+        }
         if let Some(xs) = self.original {
             return List(xs);
         }
@@ -189,8 +216,34 @@ impl Work {
         }
         w.current(key)
     }
+    fn boxed(source: &Value, key: i64) -> Option<Word> {
+        let owned;
+        let value = match source {
+            List(xs) => {
+                let i = usize::try_from(key).ok()?;
+                match xs.base_number(i) {
+                    Some(EMPTY) => None,
+                    Some(n) => return Some(N(n.into())),
+                    None => xs.get(i),
+                }
+            }
+            Dict(t) => {
+                owned = t.get(&Int(key.into()));
+                owned.as_ref()
+            }
+            _ => None,
+        };
+        match value {
+            None => Some(Null),
+            Some(x @ (Int(_) | Nil)) => Word::from_value(x),
+            Some(_) => None,
+        }
+    }
     #[inline]
     fn current(&self, key: Word) -> Option<Word> {
+        if let Some(source) = &self.shared {
+            return Self::boxed(source, key.number()?);
+        }
         let k = usize::try_from(key.number()?).ok()?;
         let value = if let Some(xs) = &self.original {
             let (data, offset) = xs.packed_view()?;
@@ -361,10 +414,10 @@ impl Plan {
         let mut names = HashMap::new();
         let mut publish = Vec::new();
         let mut tables = Vec::new();
-        let mut lower_value = |value: &'_ Value| -> Option<Word> {
+        let mut lower_value = |value: &'_ Value, id: Reg| -> Option<Word> {
             if matches!(value, List(_) | Dict(_)) {
                 let idx = tables.len();
-                tables.push(value.clone());
+                tables.push((value.clone(), id));
                 Some(Map(idx, 0, 0))
             } else {
                 Word::from_value(value)
@@ -383,7 +436,7 @@ impl Plan {
             }
             if i == 0 && initial.is_some() {
                 fold = Some(id);
-                regs.push(lower_value(initial?)?);
+                regs.push(lower_value(initial?, id)?);
             } else {
                 arg = id;
                 regs.push(Null)
@@ -408,7 +461,7 @@ impl Plan {
                     }
                     Place::Frozen(v) | Place::Service(v) => (v, false),
                 };
-                let word = lower_value(value)?;
+                let word = lower_value(value, id)?;
                 if mutable && matches!(word, Get | Assoc | Iterate) {
                     return None;
                 }
@@ -503,21 +556,16 @@ impl Plan {
             };
             code.push(step)
         }
-        // Short loops can pay for lowering, but not for converting a
-        // disproportionately large collection on every invocation.
-        let mut remaining = if n < 1024 { 1024 * n } else { 1 << 26 };
         let mut work = Vec::new();
-        for value in tables {
-            let len = match &value {
-                List(xs) => xs.len(),
-                Dict(t) => t.order.len(),
-                _ => return None,
+        for (value, id) in tables {
+            let access = if fold == Some(id) {
+                Access::Fold
+            } else if writes.values().any(|w| *w == id) {
+                Access::Write
+            } else {
+                Access::Read
             };
-            if len > remaining {
-                return None;
-            }
-            remaining -= len;
-            work.push(Work::from(&value, n)?);
+            work.push(Work::from(&value, n, access)?);
         }
         let mut plan = Self {
             code,
@@ -688,7 +736,13 @@ impl Vm<'_> {
         let Target::Code(proto, env, _) = &f.target else {
             return None;
         };
-        Plan::lower(self, proto, env, initial, n)?.execute(self, start, step, n)
+        if proto.cache.waits(n) {
+            return None;
+        }
+        let result = Plan::lower(self, proto, env, initial, n)
+            .and_then(|plan| plan.execute(self, start, step, n));
+        proto.cache.learn(n, result.is_some());
+        result
     }
 }
 
@@ -840,6 +894,12 @@ impl Plan {
 pub(crate) struct Quickening {
     calls: std::cell::Cell<u8>,
     plan: std::cell::OnceCell<Option<Callback>>,
+    // Failed attempts at a range loop, the longest range among them and the
+    // calls to let pass before the next attempt. A guard can fail late, after
+    // converting tables, and the following calls are likely to fail as well.
+    misses: Cell<u32>,
+    longest: Cell<usize>,
+    pause: Cell<u32>,
 }
 enum Callback {
     Indexed(Name),
@@ -894,6 +954,25 @@ impl<'a> Operand<'a> {
 }
 
 impl Quickening {
+    fn waits(&self, n: usize) -> bool {
+        let left = self.pause.get();
+        if left == 0 || n > self.longest.get() {
+            return false;
+        }
+        self.pause.set(left - 1);
+        true
+    }
+    fn learn(&self, n: usize, success: bool) {
+        if success {
+            self.misses.set(0);
+            self.longest.set(0);
+        } else {
+            let misses = self.misses.get().min(6);
+            self.misses.set(misses + 1);
+            self.longest.set(self.longest.get().max(n));
+            self.pause.set((1 << misses) - 1);
+        }
+    }
     #[inline]
     pub(super) fn invoke(
         &self,
