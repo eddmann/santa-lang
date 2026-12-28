@@ -300,16 +300,14 @@ expr({match,_,Subject,Arms},Tail) ->
     env(match,[expr(Subject,false),list(Cases)]).
 
 elements(Es,Kind) ->
-    case lists:dropwhile(fun(E) -> element(1,E)=/=spread end,Es) of
-        [] -> list([expr(E,false) || E <- Es]);
-        [_|Rest] ->
-            Joined=call(lists,append,[list([segment(E) || E <- Es])]),
-            %% Preserve cheap prepending to a trailing spread and the
-            %% ordinary cons-list protocol for function argument spreads.
-            case Kind=:=collection andalso Rest=/=[] of
-                true -> call(santa_slots,from_list,[Joined]);
-                false -> Joined
-            end
+    case {lists:splitwith(fun(E) -> element(1,E)=/=spread end,Es),Kind} of
+        {{_,[]},_} -> list([expr(E,false) || E <- Es]);
+        %% Function arguments keep the ordinary cons-list protocol.
+        {_,arguments} -> call(lists,append,[list([segment(E,materialize) || E <- Es])]);
+        %% Preserve cheap prepending to a trailing spread.
+        {{Head,[Last]},_} ->
+            call(santa_slots,concat,[list([expr(E,false) || E <- Head]),segment(Last,positions)]);
+        _ -> call(santa_slots,join,[list([segment(E,positions) || E <- Es])])
     end.
-segment({spread,P,E}) -> value(materialize,[expr(E,false),site(P)]);
-segment(E) -> list([expr(E,false)]).
+segment({spread,P,E},Collect) -> value(Collect,[expr(E,false),site(P)]);
+segment(E,_) -> list([expr(E,false)]).

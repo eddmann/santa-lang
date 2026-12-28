@@ -4,7 +4,7 @@
 -module(santa_value).
 -export([type/1,truth/1,display/1,text/1,equal/2,op/4,unary/3,
          empty/1,key/2,add/3,entries/1,lookup/2,without/2,union_items/3,
-         index/3,probe/2,materialize/2,replay/2,lazy/3]).
+         index/3,probe/2,materialize/2,positions/2,replay/2,lazy/3]).
 -import(santa_rt,[fail/2]).
 
 type(nil) -> <<"Nil">>;
@@ -90,11 +90,8 @@ op(K,A,B,_) when (K=:='<') orelse (K=:='<=') orelse (K=:='>') orelse (K=:='>='),
 op('..',A,B,_) when is_integer(A), (is_integer(B) orelse B=:=absent) -> {range,A,B,false};
 op('..=',A,B,_) when is_integer(A),is_integer(B) -> {range,A,B,true};
 op('+',S,B,_) when is_binary(S) -> <<S/binary,(text(B))/binary>>;
-op('+',{slots,_,_}=S,[V],_) -> santa_slots:push(S,V);
-op('+',A,{slots,_,_}=B,_) when is_list(A);element(1,A)=:=slots ->
-    santa_slots:concat(A,B);
-op('+',{slots,_,_}=S,B,_) when is_list(B) -> santa_slots:list(S)++B;
-op('+',A,B,_) when is_list(A),is_list(B) -> A++B;
+op('+',A,B,_) when (is_list(A) orelse element(1,A)=:=slots) andalso
+                   (is_list(B) orelse element(1,B)=:=slots) -> santa_slots:concat(A,B);
 op('+',{K,_,_}=A,{K,Q,M},_) when K=:=set;K=:=dict ->
     queue:fold(fun(H,Acc) ->
         {Key,V}=maps:get(H,M), add(Acc,{H,Key},V)
@@ -187,6 +184,9 @@ probe(_,P) -> fail('Type',P).
 step(A,B) when A>B -> -1;
 step(_,_) -> 1.
 
+%% A List in either representation. Only materialize promises cons cells.
+positions({slots,_,_}=S,_) -> S;
+positions(Xs,P) -> materialize(Xs,P).
 materialize({slots,_,_}=S,_) -> santa_slots:list(S);
 materialize(L,_) when is_list(L) -> L;
 materialize(S,_) when is_binary(S) -> santa_unicode:units(S);
@@ -206,33 +206,32 @@ index({K,_,_}=Map,X,P) when K=:=set;K=:=dict ->
         {ok,{_,V}} -> V
     end;
 index({slots,_,_}=S,I,_) when is_integer(I) -> santa_slots:get(S,I);
-index({slots,Array,Off}=S,{range,A,B,C},_) ->
+index({slots,_,_}=S,{range,A,B,C},_) ->
     N=santa_slots:size(S),Lo=clip(norm(A,N),N),
     Hi=case B of absent -> N; _ -> clip(norm(B,N)+inc(C),N) end,
-    if Hi=<Lo -> [];
-       Hi=:=N,Hi-Lo>2 -> {slots,Array,Off+Lo};
-       true -> [santa_slots:get(S,I) || I <- lists:seq(Lo,Hi-1)]
-    end;
+    santa_slots:cut(S,Lo,Hi);
 index(S,{range,A,B,C},_) when is_binary(S) ->
     {N,View}=santa_unicode:view(S),
     Lo=clip(norm(A,N),N),
     Hi=case B of absent -> N; _ -> clip(norm(B,N)+inc(C),N) end,
     santa_unicode:slice(S,View,Lo,Hi);
-index(Units,{range,A,B,C},_) when is_list(Units) ->
-    N=length(Units),
+%% Do not measure the List when both bounds count from the start.
+index(L,{range,A,absent,_},_) when is_list(L),A>=0 -> santa_slots:drop(A,L);
+index(L,{range,A,B,C},_) when is_list(L),A>=0,is_integer(B),B>=0 ->
+    santa_slots:cut_list(L,A,B+inc(C));
+index(L,{range,A,B,C},_) when is_list(L) ->
+    N=length(L),
     Lo=clip(norm(A,N),N),
-    Hi=case B of absent -> N; _ -> clip(norm(B,N)+inc(C),N) end,
-    if
-        Hi=<Lo -> [];
-        Hi=:=N -> lists:nthtail(Lo,Units);
-        true -> lists:sublist(Units,Lo+1,Hi-Lo)
+    case B of
+        absent -> lists:nthtail(Lo,L);
+        _ -> santa_slots:cut_list(L,Lo,clip(norm(B,N)+inc(C),N))
     end;
 index(_,I,P) when not is_integer(I) -> fail('Type',P);
 index({range,A,absent,_},I,_) when I>=0 -> A+I;
 index({range,A,B,C},I,_) when is_integer(B) ->
     N=abs(B-A)+inc(C), J=norm(I,N),
     if J<0;J>=N -> nil; true -> A+step(A,B)*J end;
-index(L,I,_) when is_list(L) -> list_index(L,if I<0 -> length(L)+I; true -> I end);
+index(L,I,_) when is_list(L) -> santa_slots:nth(L,I);
 index(S,I,_) when is_binary(S) -> santa_unicode:at(S,I);
 index(Xs,I,P) when I<0 ->
     L=materialize(Xs,P),
@@ -243,9 +242,6 @@ index(Xs,I,P) ->
         {X,_} when I=:=0 -> X;
         {_,T} -> index(T,I-1,P)
     end.
-list_index([X|_],0) -> X;
-list_index([_|T],N) when N>0 -> list_index(T,N-1);
-list_index(_,_) -> nil.
 norm(I,N) when I<0 -> I+N;
 norm(I,_) -> I.
 clip(X,N) -> max(0,min(X,N)).

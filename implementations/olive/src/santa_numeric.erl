@@ -443,9 +443,11 @@ run_table(Input,Steps,Run) ->
         T=prepare(Input,Steps),
         {T,Run(T)}
     catch throw:wide ->
-        Wide=dense(Input,list),
+        Wide=widen(Input),
         {Wide,Run(Wide)}
     end.
+widen({slots,_,_}=S) -> dense(S,list);
+widen(Table) -> filled(freeze(Table)).
 
 dense({slots,A,Off}=S,Tag) ->
     Size=santa_slots:size(S),
@@ -463,6 +465,17 @@ dense({slots,A,Off}=S,Tag) ->
 %% Slot zero in the encoding represents absence; one represents stored nil.
 %% The table has a fixed upper bound. A list edit that would grow its length
 %% or an arbitrary integer outside the packed domain restarts ordinary code.
+%% A few edits to a large collection must not pay for copying all of it.
+prepare({numeric_table,{Tag,Ref,Size},Q},Steps) when Steps*8>=Size ->
+    %% The previous loop sealed this table, and a snapshot may hold it.
+    #{size:=Words}=atomics:info(Ref),
+    Next=case Tag of dict -> max(Size,Steps+1); _ -> Size end,
+    check(Next=< ?LIMIT),
+    Copy=atomics:new(max(Words,Next-Size+Words),[]),
+    copy(Words,Ref,Copy),
+    put(numeric_order,Q),
+    {Tag,Copy,Next};
+prepare({numeric_table,_,_}=T,Steps) -> prepare(freeze(T),Steps);
 prepare({slots,A,_}=S,Steps) ->
     Size=santa_slots:size(S),
     %% Keep sparse edits on the persistent tree, publishing only the last
@@ -476,11 +489,12 @@ prepare({slots,A,_}=S,Steps) ->
         _ when Size>= ?FRONT -> put(numeric_slots,S),slots;
         _ -> prepare(santa_slots:list(S),Steps)
     end;
-prepare(Xs,_) when is_list(Xs) ->
-    Size=length(Xs),check(Size=< ?LIMIT),
-    T={list,atomics:new(max(1,Size),[]),Size},
-    fill(Xs,T,0),T;
-prepare({dict,Q,M},N) ->
+prepare(Xs,Steps) when is_list(Xs) ->
+    case santa_slots:longer(Xs,Steps*8) of
+        true -> put(numeric_slots,santa_slots:indexed(Xs)),slots;
+        false -> filled(Xs)
+    end;
+prepare({dict,Q,M},N) when N*8>=map_size(M) ->
     Size=max(N+1,map_size(M)+1),check(Size=< ?LIMIT),
     Ref=atomics:new(Size,[]),
     queue:fold(fun(K,_) ->
@@ -492,6 +506,13 @@ prepare({dict,Q,M},N) ->
     {dict,Ref,Size};
 prepare(_,_) -> decline().
 
+copy(0,_,_) -> ok;
+copy(I,From,To) -> atomics:put(To,I,atomics:get(From,I)),copy(I-1,From,To).
+
+filled(Xs) ->
+    Size=length(Xs),check(Size=< ?LIMIT),
+    T={list,atomics:new(max(1,Size),[]),Size},
+    fill(Xs,T,0),T.
 fill([],_,_) -> ok;
 fill([nil|T],Data,I) -> fill(T,Data,I+1);
 fill([H|T],{_,Ref,_}=Data,I) ->

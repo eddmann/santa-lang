@@ -215,6 +215,59 @@ store_test_() ->
         ?assertEqual([1,true],Y)
     end}.
 
+%% Reductions count work without a clock. Four times the input costs a linear
+%% program about four times as many and a quadratic one sixteen.
+growth_test_() ->
+    [{Name,{timeout,60,fun() ->
+        Work=fun(N) ->
+            Source=binary:replace(Program,<<"N">>,integer_to_binary(N),[global]),
+            {_,Before}=process_info(self(),reductions),
+            run_local(Source,false),
+            {_,After}=process_info(self(),reductions),After-Before
+        end,
+        Small=Work(3000),Large=Work(12000),
+        ?assert(Large<8*Small)
+    end}} || os:getenv("SANTA_OLIVE_FAST")=/="off", {Name,Program} <- [
+        {"queue",<<"let go=|q,n| if n==0 { q } else { go(q[1..]+[q[0]],n-1) }; go(list(0..N),N)">>},
+        {"stack",<<"let go=|s,n| if n==0 { s } else { go(s[0..-1]+[n,n],n-1) }; go([1,2],N)">>},
+        {"both ends",<<"let go=|s,n| if n==0 { s } else { go([n,..s,n],n-1) }; go([1,2],N)">>},
+        {"destructure",<<"let go=|xs,a| match xs { [] { a } [x,..r] { go(r,a+x) } }; go(list(0..N),0)">>},
+        {"append",<<"fold([],|xs,x| xs+[x],0..N)">>},
+        {"growing",<<"let mut xs=[0]; 0..N |> each |i| { xs=assoc(i*4,i,xs) }; xs">>},
+        {"update",<<"let mut xs=list(0..N); 0..N |> each |i| { xs=update(i,|x| [x],xs) }; xs">>},
+        {"reads",<<"let xs=list(0..N); list(0..N) |> map(|i| [xs[i],xs[-1-i]])">>},
+        {"scan",<<"scan(0,|a,x| [x],list(0..N))">>},
+        {"sort",<<"0..N |> map(|x| x*7919%10007) |> sort(<)">>},
+        {"reverse",<<"[reverse(0..N),reverse(set(0..N))]">>},
+        {"text",<<"let a=\"xy\"*N; let b=\"xz\"*N; 0..N |> count(|i| a[i]==b[i])">>},
+        {"numeric loops",<<"let mut xs=list(0..N); let step=|k| 0..N |> each |i| { xs=assoc(i,xs[i]+k,xs) };"
+                           "step(1); step(2); step(3); xs">>},
+        {"short loops",<<"let mut xs=list(0..N); 0..N/10 |> each |k| { 0..40 |> each |i| { xs=assoc(i,k,xs) } }; xs">>}]].
+
+indexed_edits_test_() ->
+    {timeout,60,fun() ->
+        ?assertEqual(<<"[[0, 1, 2], 201, 9, nil, 200, nil]">>,value(
+            "let xs=list(0..200); let ys=assoc(200,9,xs); let zs=assoc(300,1,xs);"
+            "[xs[0..3],size(ys),ys[-1],zs[299],size(xs),xs[200]]")),
+        %% Cells dropped from the end must not reappear in a later gap.
+        ?assertEqual(<<"[nil, nil, 7]">>,value(
+            "let xs=push(1,list(0..200)); let ys=xs[0..-3]; assoc(200,7,ys)[-3..]")),
+        %% Growth after a shrink across a power of the node width.
+        ?assertEqual(<<"[176, 1, 175]">>,value(
+            "let xs=list(0..176); let ys=xs[0..88]+[1]+xs[89..]; [size(ys*2)/2,ys[88],(ys*2)[-1]]")),
+        ?assertEqual(<<"[1, 0, 2, 203]">>,value(
+            "let xs=[1,..push(2,list(0..201))]; [xs[0],xs[1],xs[-1],size(xs)]")),
+        ?assertMatch({error,#{code:='Resource'}},santa:eval(<<"assoc(4294967296,1,list(0..200))">>)),
+        ?assertMatch({error,#{code:='Domain'}},santa:eval(<<"update(-202,id,list(0..200))">>)),
+        ?assertEqual(<<"[3, [0, 1, 3, 6]]">>,value(
+            "[scan(0,|a,x| if x==2 { break 3 } else { a+x },[1,2]),scan(0,+,{1,2,3})]"))
+    end}.
+
+range_skip_test() ->
+    ?assertEqual(<<"[\"LazySequence\", 1000000000005, 5..=9, 9..9, 3..1, 1..1, 4..9]">>,value(
+        "let xs=skip(1000000000000,5..); let f=|n,xs| skip(n,xs);"
+        "[type(xs),first(xs),f(1,4..=9),f(10,4..=9),f(2,5..1),f(4,5..1),f(0,4..9)]")).
+
 builder_test() ->
     ?assertEqual(<<"[[0, 1], [0, [0, 1]], [0, 1, nil, nil, 9], true, [2, 1]]">>,
         value("let xs=[0,1]; let d=assoc({2,1},nil,#{}); let has=includes?(d);"

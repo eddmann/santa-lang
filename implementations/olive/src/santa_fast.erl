@@ -28,30 +28,24 @@ run(<<"size">>,[{range,A,B,Inc}],_) when is_integer(B) -> abs(B-A)+inc(Inc);
 run(<<"size">>,[S],_) when is_binary(S) -> santa_unicode:size(S);
 run(<<"keys">>,[{dict,_,_}=D],_) -> [K || {K,_} <- santa_value:entries(D)];
 run(<<"values">>,[{dict,_,_}=D],_) -> [V || {_,V} <- santa_value:entries(D)];
-run(<<"push">>,[X,{slots,_,_}=S],_) -> santa_slots:push(S,X);
-run(<<"push">>,[X,Xs],_) when is_list(Xs) -> Xs++[X];
+run(<<"push">>,[X,Xs],_) when is_list(Xs);element(1,Xs)=:=slots -> santa_slots:concat(Xs,[X]);
 run(<<"push">>,[X,{set,_,_}=S],P) -> add(S,key(X,P),true);
 run(<<"push">>,[[K,X],{dict,_,_}=D],P) -> add(D,key(K,P),X);
 run(<<"assoc">>,[K,X,{dict,_,_}=D],P) -> add(D,key(K,P),X);
-run(<<"assoc">>,[I,X,{slots,_,_}=S],P) when is_integer(I) ->
-    Size=santa_slots:size(S),
-    J=if I<0 -> Size+I; true -> I end,
-    if J<0 -> fail('Domain',P);
-       J=:=Size -> santa_slots:push(S,X);
-       J>Size -> assoc(J,X,santa_slots:list(S),P);
-       true -> santa_slots:set(S,J,X)
-    end;
-run(<<"assoc">>,[I,X,L],P) when is_integer(I),is_list(L) ->
-    J=if I<0 -> length(L)+I; true -> I end,
-    assoc(J,X,L,P);
+run(<<"assoc">>,[I,X,L],P) when is_integer(I),is_list(L);is_integer(I),element(1,L)=:=slots ->
+    assoc(place(I,L,P),X,L,P);
 run(<<"update">>,[K,{fn,_,_,_}=F,{dict,_,_}=D],P) ->
     {H,_}=Pair=key(K,P),
     X=case santa_value:lookup(D,H) of error -> nil; {ok,{_,V}} -> V end,
     add(D,Pair,call(F,[X],P));
+run(<<"update">>,[I,{fn,_,_,_}=F,L],P)
+  when is_integer(I),is_list(L);is_integer(I),element(1,L)=:=slots ->
+    J=place(I,L,P),
+    assoc(J,call(F,[santa_value:index(L,J,P)],P),L,P);
 run(<<"into">>,[[],S],_) when is_binary(S),byte_size(S)>=1024 ->
     santa_slots:from_list(santa_unicode:units(S));
-run(<<"into">>,[L,Xs],_) when is_list(L),is_list(Xs) -> L++Xs;
-run(<<"into">>,[L,Xs],P) when is_list(L) -> L++santa_value:materialize(Xs,P);
+run(<<"into">>,[L,Xs],P) when is_list(L);element(1,L)=:=slots ->
+    santa_slots:concat(L,santa_value:positions(Xs,P));
 run(<<"into">>,[B,Xs],P) when is_binary(B) ->
     iolist_to_binary([B|build(text,Xs,[],P,santa_store:boundary())]);
 run(<<"into">>,[{Tag,_,_}=T,Xs],P) when Tag=:=set; Tag=:=dict ->
@@ -90,7 +84,7 @@ run(<<"take">>,[N,L],_) when is_integer(N),N>=0,is_list(L) -> lists:sublist(L,N)
 run(<<"take">>,[N,Xs],P) when is_integer(N),N>=0,
           (element(1,Xs)=:=range orelse element(1,Xs)=:=lazy orelse element(1,Xs)=:=set) ->
     take(N,Xs,P,[],santa_store:boundary());
-run(<<"skip">>,[N,L],_) when is_integer(N),N>=0,is_list(L) -> drop(N,L);
+run(<<"skip">>,[N,L],_) when is_integer(N),N>=0,is_list(L) -> santa_slots:drop(N,L);
 run(<<"take">>,[N,S],_) when is_integer(N),N>=0,is_binary(S) ->
     santa_unicode:prefix(S,N);
 run(<<"skip">>,[N,S],_) when is_integer(N),N>=0,is_binary(S) ->
@@ -111,6 +105,32 @@ run(<<"reverse">>,[S],_) when is_binary(S) ->
     iolist_to_binary(lists:reverse(santa_unicode:units(S)));
 run(<<"sort">>,[{fn,_,_,_}=F,Xs],P) when is_list(Xs) ->
     sort([[X] || X <- Xs],F,P);
+%% Both collect their input into a List first. Doing that here keeps the
+%% library's indexed steps off a cons list.
+run(<<"reverse">>,[Xs],P) ->
+    case sequence(Xs) of
+        true -> lists:reverse(santa_value:materialize(Xs,P));
+        false -> fallback
+    end;
+run(<<"sort">>=Op,[{fn,_,_,_}=F,Xs],P) ->
+    case sequence(Xs) of
+        true -> run(Op,[F,santa_value:materialize(Xs,P)],P);
+        false -> fallback
+    end;
+run(<<"scan">>,[Seed,{fn,_,_,_}=F,Xs],P)
+  when is_list(Xs);is_binary(Xs);element(1,Xs)=:=slots;element(1,Xs)=:=set;element(1,Xs)=:=dict ->
+    try scan(Xs,[Seed],F,P,santa_store:boundary())
+    catch throw:{break,V,_} -> V end;
+%% A step per skipped value would be wasted on a range.
+run(<<"skip">>,[N,{range,A,absent,_}],P) when is_integer(N),N>=0 ->
+    cursor({replay,{range,A+N,absent,false}},P);
+run(<<"skip">>,[N,{range,A,B,Inc}=Xs],_) when is_integer(N),N>=0,is_integer(B) ->
+    Size=abs(B-A)+inc(Inc),
+    if N=:=0 -> Xs;
+       N>=Size -> {range,B,B,false};
+       A<B -> {range,A+N,B,Inc};
+       true -> {range,A-N,B,Inc}
+    end;
 run(Op,[{fn,_,_,_}=F,Xs],P) when Op=:= <<"map">>;Op=:= <<"filter">>;
                                     Op=:= <<"filter_map">>;Op=:= <<"transform">> ->
     case Xs of
@@ -219,6 +239,8 @@ positional(X) -> is_list(X) orelse lazy(X).
 cursor(State,P) -> {lazy,make_ref(),{native,State,P}}.
 
 pull({cycle,[],[]},_) -> done;
+pull({replay,Xs},P) ->
+    {X,T}=probe(Xs,P),{X,cursor({replay,T},P)};
 pull({cycle,Items,[]},P) -> pull({cycle,Items,Items},P);
 pull({cycle,Items,[H|T]},P) -> {H,cursor({cycle,Items,T},P)};
 pull({zip,Columns},P) -> zip(Columns,P,[],[]);
@@ -270,10 +292,6 @@ contains(_,_,_) -> fallback.
 
 inc(true) -> 1;
 inc(false) -> 0.
-drop(0,L) -> L;
-drop(_,[]) -> [];
-drop(N,[_|T]) -> drop(N-1,T).
-
 chunks(L,N,0,C,A) -> chunks(L,N,N,[],[lists:reverse(C)|A]);
 chunks([],_,_,[],A) -> lists:reverse(A);
 chunks([],_,_,C,A) -> lists:reverse([lists:reverse(C)|A]);
@@ -288,13 +306,13 @@ take(N,Xs,P,A,B) ->
             take(N-1,T,P,Next,santa_store:check(B,T,Next))
     end.
 
-%% Copy only the prefix. Preserve the original tail and any occurrence of
-%% the original list in the inserted value.
-assoc(I,_,_,P) when I<0 -> fail('Domain',P);
-assoc(I,_,[],P) when I>16#7fffffff -> fail('Resource',P);
-assoc(I,V,[],_) -> lists:duplicate(I,nil)++[V];
-assoc(0,V,[_|T],_) -> [V|T];
-assoc(I,V,[X|T],P) -> [X|assoc(I-1,V,T,P)].
+place(I,_,_) when I>=0 -> I;
+place(I,L,P) ->
+    Size=case L of {slots,_,_} -> santa_slots:size(L); _ -> length(L) end,
+    if Size+I<0 -> fail('Domain',P); true -> Size+I end.
+%% No List reaches this index, so the edit would fill a gap.
+assoc(I,_,_,P) when I>16#7fffffff -> fail('Resource',P);
+assoc(I,V,L,_) -> santa_slots:assoc(I,V,L).
 
 build(Tag,Xs,A,P,B) ->
     case probe(Xs,P) of
@@ -319,6 +337,14 @@ fold(Xs,A,F,P,B) ->
             V=item(Xs,X),
             Next=call(F,[A,V],P),
             fold(T,Next,F,P,santa_store:check(B,T,Next))
+    end.
+
+scan(Xs,[Last|_]=A,F,P,B) ->
+    case probe(Xs,P) of
+        done -> lists:reverse(A);
+        {X,T} ->
+            Next=[call(F,[Last,item(Xs,X)],P)|A],
+            scan(T,Next,F,P,santa_store:check(B,T,Next))
     end.
 
 transform(Op,F,Xs,A,P,B) ->

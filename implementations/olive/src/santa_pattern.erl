@@ -47,9 +47,7 @@ visit({fields,P,Fields,Rest},X,M,Path,B) ->
 visit({bracket,P,Pre,Rest,Post},X,M,Path,B) ->
     case X of
         L when M=/=bind, (is_list(L) orelse element(1,L)=:=slots) ->
-            N=case L of {slots,_,_} -> santa_slots:size(L); _ -> length(L) end,
-            check(if Rest=:=none -> N=:=length(Pre);
-                     true -> N>=length(Pre)+length(Post) end,P);
+            check(fits(L,length(Pre)+length(Post),Rest),P);
         {slots,_,_} -> ok;
         L when is_list(L) -> ok;
         {range,_,_,_} -> ok;
@@ -72,6 +70,13 @@ visit({bracket,P,Pre,Rest,Post},X,M,Path,B) ->
             {_,_,Out}=prefix(Post,Pad++Last,I+Count,M,Path,B2,P),
             Out
     end.
+
+%% Look no further than the pattern does. Recursion over a List tests every
+%% suffix, and measuring each would take quadratic time.
+fits({slots,_,_}=S,N,none) -> santa_slots:size(S)=:=N;
+fits({slots,_,_}=S,N,_) -> santa_slots:size(S)>=N;
+fits(L,N,none) -> not santa_slots:longer(L,N) andalso length(L)=:=N;
+fits(L,N,_) -> N=:=0 orelse santa_slots:longer(L,N-1).
 
 prefix([],Xs,I,_,_,B,_) -> {Xs,I,B};
 prefix([P|Ps],Xs,I,M,Path,B,At) ->

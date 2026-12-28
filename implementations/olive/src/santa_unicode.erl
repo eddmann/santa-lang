@@ -24,9 +24,11 @@ units(S,A) ->
 detach(B) ->
     N=binary:referenced_byte_size(B),
     if N>4096,byte_size(B)*8<N -> binary:copy(B);true -> B end.
-%% Cache a single immutable view per worker. The byte cap also bounds
-%% the offset tuple. Never keep a much larger parent through a subbinary.
+%% Cache a few immutable views per worker, enough to compare Strings by
+%% index. The byte cap also bounds the offset tuples. Never keep a much
+%% larger parent through a subbinary.
 -define(VIEW_LIMIT,1048576).
+-define(VIEWS,4).
 -define(STRIDE,64).
 
 %% Short positive lookups can stop before building an index.
@@ -45,18 +47,20 @@ at(S,I) ->
     end.
 
 view(S) when byte_size(S)>=256,byte_size(S)=< ?VIEW_LIMIT ->
-    case get(santa_text_view) of
-        {S,View} -> View;
-        _ ->
+    case cached(S) of
+        {_,View} -> View;
+        false ->
             View=checkpoints(S,byte_size(S),0,[]),
             Key=case binary:referenced_byte_size(S)>?VIEW_LIMIT of
                 true -> binary:copy(S);
                 false -> S
             end,
-            put(santa_text_view,{Key,View}),
+            put(santa_text_views,lists:sublist([{Key,View}|views()],?VIEWS)),
             View
     end;
 view(S) -> {count(S,0),plain}.
+views() -> case get(santa_text_views) of undefined -> []; Views -> Views end.
+cached(S) -> lists:keyfind(S,1,views()).
 
 %% All checkpoints start at known grapheme boundaries, including a
 %% possible one-past-the-end boundary for an exact multiple of STRIDE.
@@ -90,9 +94,9 @@ tail(S,Index,N) ->
     advance_n(Rest,N rem ?STRIDE).
 
 size(S) ->
-    case get(santa_text_view) of
-        {S,{N,_}} -> N;
-        _ -> count(S,0)
+    case cached(S) of
+        {_,{N,_}} -> N;
+        false -> count(S,0)
     end.
 count(<<>>,N) -> N;
 count(<<13,10,T/binary>>,N) -> count(T,N+1);
