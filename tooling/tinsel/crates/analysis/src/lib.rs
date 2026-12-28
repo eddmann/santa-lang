@@ -2,7 +2,9 @@
 mod calls;
 mod collections;
 mod expressions;
+mod matching;
 mod types;
+use matching::Verdict;
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -22,6 +24,16 @@ struct BindingInfo<'a> {
     value: Ty<'a>,
     mutable: bool,
     future: bool,
+}
+/// How a pattern treats a value that does not fit it (§6.2).
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    /// let and parameters. A mismatch is an error and missing slots are nil.
+    Required,
+    /// if let. A mismatch takes the other branch and missing slots are nil.
+    Optional,
+    /// match arms. Every slot is present.
+    Matching,
 }
 type Env<'a> = HashMap<&'a str, BindingInfo<'a>>;
 
@@ -371,7 +383,8 @@ impl<'a> Analyzer<'a> {
         }
         result
     }
-    fn bind(&mut self, p: &'a Node, v: Ty<'a>, env: &mut Env<'a>, mutable: bool, required: bool) {
+    /// Matching patterns are bound only once `verdict` admits the subject.
+    fn bind(&mut self, p: &'a Node, v: Ty<'a>, env: &mut Env<'a>, mutable: bool, mode: Mode) {
         let name = self.word(p);
         let expected = match p.kind {
             Tag => tag(name),
@@ -379,7 +392,7 @@ impl<'a> Analyzer<'a> {
             Dictionary => DICT,
             _ => ANY,
         };
-        if required && v.0 & expected == 0 {
+        if mode == Mode::Required && v.0 & expected == 0 {
             let code = if p.kind == Tag { "Type" } else { "Pattern" };
             self.issue(
                 p.start,
@@ -405,12 +418,12 @@ impl<'a> Analyzer<'a> {
                     },
                 );
             }
-            Tag => self.bind(&p.kids[0], v.narrow(expected), env, mutable, required),
+            Tag => self.bind(&p.kids[0], v.narrow(expected), env, mutable, mode),
             List => {
                 let rest = p.kids.iter().position(|x| x.kind == Prefix);
                 for (i, child) in p.kids.iter().enumerate() {
                     if child.kind == Prefix {
-                        self.bind(&child.kids[0], ty(LIST | STREAM), env, mutable, required);
+                        self.bind(&child.kids[0], ty(LIST | STREAM), env, mutable, mode);
                         continue;
                     }
                     let item = if let Some(items) = v.items() {
@@ -430,10 +443,12 @@ impl<'a> Analyzer<'a> {
                             })
                     } else if v.0 == OPEN {
                         ty(INT)
+                    } else if mode == Mode::Matching {
+                        v.item()
                     } else {
                         ty(v.item().0 | NIL)
                     };
-                    self.bind(child, item, env, mutable, required)
+                    self.bind(child, item, env, mutable, mode)
                 }
             }
             Dictionary => {
@@ -450,7 +465,7 @@ impl<'a> Analyzer<'a> {
                         value,
                         env,
                         mutable,
-                        required,
+                        mode,
                     );
                 }
             }

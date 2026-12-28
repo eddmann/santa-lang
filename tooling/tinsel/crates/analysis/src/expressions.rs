@@ -50,9 +50,9 @@ impl<'a> Analyzer<'a> {
                     } else {
                         list(args[i..].to_vec())
                     };
-                    self.bind(last(p), rest, &mut env, false, true)
+                    self.bind(last(p), rest, &mut env, false, Mode::Required)
                 } else {
-                    self.bind(p, args[i].clone(), &mut env, false, true)
+                    self.bind(p, args[i].clone(), &mut env, false, Mode::Required)
                 }
             }
             let body = last(n);
@@ -121,7 +121,12 @@ impl<'a> Analyzer<'a> {
             }
         }
         let value = self.region(last(n), env);
-        self.bind(pat, value.clone(), env, mutable, required);
+        let mode = if required {
+            Mode::Required
+        } else {
+            Mode::Optional
+        };
+        self.bind(pat, value.clone(), env, mutable, mode);
         value
     }
     fn refine(&self, n: &Node, env: &mut Env<'a>) {
@@ -338,30 +343,38 @@ impl<'a> Analyzer<'a> {
                 ty(v.0 | no.0)
             }
             Match => {
-                let subject = self.region(&kids[0], env);
+                // What earlier unguarded arms have left for this one.
+                let mut subject = self.region(&kids[0], env);
                 let mut tags = 0;
                 for arm in &kids[1..] {
-                    let mut local = env.clone();
                     let pat = &arm.kids[0];
-                    if pat.kind == Tag {
-                        let wanted = tag(self.word(pat));
-                        if wanted & subject.0 == 0 {
+                    let guarded = arm.kids.len() == 3;
+                    let verdict = self.verdict(pat, &subject);
+                    if verdict == Verdict::Never {
+                        continue;
+                    }
+                    let mut local = env.clone();
+                    let accepted = subject.narrow(subject.0 & self.accepts(pat));
+                    if accepted.0 != ANY {
+                        self.narrow(&kids[0], accepted.0, &mut local);
+                    }
+                    self.bind(pat, accepted, &mut local, false, Mode::Matching);
+                    if guarded {
+                        let guard = self.region(&arm.kids[1], &mut local);
+                        if guard.truth() == Some(false) {
                             continue;
                         }
-                        self.narrow(&kids[0], wanted, &mut local);
-                    }
-                    self.bind(pat, subject.clone(), &mut local, false, false);
-                    if arm.kids.len() == 3 {
-                        self.region(&arm.kids[1], &mut local);
                         self.refine(&arm.kids[1], &mut local);
                     }
                     tags |= self.region(last(arm), &mut local).0;
-                    if pat.kind == Atom
-                        && (self.word(pat) == "_" || self.tokens[pat.start].class == Class::Name)
-                        && arm.kids.len() == 2
-                    {
+                    if guarded {
+                        continue;
+                    }
+                    let left = subject.0 & !self.covers(pat);
+                    if verdict == Verdict::Always || left == 0 {
                         return ty(tags);
                     }
+                    subject = subject.narrow(left);
                 }
                 ty(tags | NIL)
             }

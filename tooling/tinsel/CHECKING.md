@@ -90,7 +90,8 @@ validates Runner sections and walks lexical scopes, including the separate
 frames for inputs, solutions and tests. It resolves local names before
 consulting [the generated library catalog](../../stdlib/catalog.json).
 Patterns narrow possible tags, and a known short list carries a type for
-each position. Calls fill holes before checking types or domains.
+each position. A match arm is checked only against values it can accept, after
+earlier arms have removed the types they always handle. Calls fill holes before checking types or domains.
 [Call rules](crates/analysis/src/calls.rs) specialize closures and propagate facts through
 composition. [Collection rules](crates/analysis/src/collections.rs) handle key restrictions,
 shapes and literal dictionary fields.

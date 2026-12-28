@@ -45,6 +45,44 @@ fn binding_failures() {
 }
 
 #[test]
+fn match_arms_see_only_values_they_accept() {
+    for src in [
+        // The length selects the arm, so no position is missing.
+        r#"let instr=|i| match i {["add",a,b] {a+b} ["neg",a] {-a}}; [["add",1,2],["neg",3]] |> map(instr)"#,
+        "match [1] {[a,b] {a+b} [a] {a+1}}",
+        "match [1,2,3] {[a,..r] {a+1}}",
+        "match [1] {[a,..m,z] {a+z} _ {0}}",
+        "let total=|xs| match xs {[] {0} [x,..r] {x+total(r)}}; total([1,2,3])",
+        "match #{\"a\": 1} {#{b} {b+1} #{a} {a+1}}",
+        // Earlier arms have already dealt with these values.
+        "let f=|x| match x {nil {0} n {n+1}}; [f(nil),f(2)]",
+        "let f=|x| match x {nil {0} _ {x+1}}; [f(nil),f(2)]",
+        "let f=|x| match x {Integer(n) {n+1} s {size(s)}}; [f(1),f(\"ab\")]",
+        "let f=|x| match x {List(xs) {size(xs)} n {n+1}}; [f([1]),f(2)]",
+        "match 5 {0..3 {1} 5 {2} _ {1+nil}}",
+        "match \"a\" {\"b\" {1+nil} \"a\" {1}}",
+        "1+match 2 {Integer(n) {n}}",
+        "1+match true {true {1} false {nil}}",
+        "match [1] {xs if false {xs+1}}",
+    ] {
+        assert_eq!(codes(src), Vec::<&str>::new(), "{src}")
+    }
+    // Arms that can run are still checked.
+    for src in [
+        r#"let f=|i| match i {["add",a,b] {a+b} _ {0}}; f(["add",1,nil])"#,
+        "match [1,\"a\"] {[a,b] {a+b}}",
+        "let f=|x| match x {nil if false {0} n {n+1}}; f(nil)",
+        "let f=|x| match x {[] {0} n {n+1}}; f([2])",
+        "match 2 {Integer(n) if n>5 {1} n {n+nil}}",
+        "1+match 2 {3 {1}}",
+    ] {
+        assert_eq!(codes(src), ["Type"], "{src}")
+    }
+    // if let binds missing positions to nil, unlike match.
+    assert_eq!(codes("if let [a,b]=[1] {a+b}"), ["Type"]);
+}
+
+#[test]
 fn partials_and_holes() {
     for src in [
         "chunk(0)",
