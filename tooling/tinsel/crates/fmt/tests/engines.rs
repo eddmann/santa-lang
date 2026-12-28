@@ -87,10 +87,6 @@ fn random_programs_parse_alike() {
             depth: 2 + (seed % 4) as usize,
         };
         g.body(1, 3, true);
-        // formatting.rs covers `1.. || x`, which engines have settled apart.
-        if g.out.windows(2).any(|w| w[0] == ".." && w[1] == "||") {
-            continue;
-        }
         valid += usize::from(compare(&g.layout()));
     }
     assert!(valid > 4000, "{valid}");

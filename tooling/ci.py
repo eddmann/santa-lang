@@ -83,8 +83,8 @@ def plan(paths=None):
                 suites.add("website")
             if engine == "dancer":
                 suites.update(("prancer", "lean", "website"))
-            if engine == "cupid":
-                suites.add("tinsel")  # independent formatter tree comparison
+            if engine in ("cupid", "rudolph"):
+                suites.add("tinsel")  # independent formatter tree comparisons
         else:
             # Shared language, library, fixtures, build/CI files and unknown inputs.
             return plan()

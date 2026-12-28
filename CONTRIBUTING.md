@@ -59,7 +59,7 @@ sides of renames. Here are common cases.
 | Inside Santa exercises or captures | Website, plus the exercises and captures on all five engines |
 | One production engine | That engine's tests, examples, launcher integration, conformance and both Core library modes, plus the website, which quotes its source |
 | Dancer | Its engine checks plus Prancer, Lean and the website, which depend on Dancer |
-| Cupid | Its engine checks plus Tinsel's syntax tree comparisons |
+| Cupid or Rudolph | Its engine checks plus Tinsel's syntax tree comparisons |
 | Prancer | Prancer, Lean (which uses its parser) and the website course |
 | Lean | Lean and the website's captured observations |
 | Tinsel | Shared tool tests, all five launchers' `fmt` and `check` dispatch, and the website |

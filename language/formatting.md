@@ -485,7 +485,9 @@ comment or interpret a formatter directive.
 - A comment after code on the same physical line is trailing. Keep it on
   the line of the preceding token with two spaces before `//`. Place a
   required comma or retained semicolon before a trailing comment on its
-  item. Never put code after the comment on that line.
+  item. Never put code after the comment on that line. When two
+  comments claim one line, as on both sides of a comma, the second moves to
+  its own line.
 - A standalone comment belongs to the following item or continuation
   when there is no intervening blank line. Indent it like that item.
   A comment before a closing delimiter stays inside the delimiter, one

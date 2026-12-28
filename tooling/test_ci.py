@@ -53,6 +53,7 @@ class WorkflowPlan(unittest.TestCase):
     def test_engine_dependencies(self):
         self.assert_checks(["implementations/donner/tools/test-jar"], ["website"], ["donner"])
         self.assert_checks(["implementations/cupid/parser.ml"], ["tinsel", "website"], ["cupid"])
+        self.assert_checks(["implementations/rudolph/src/parse.rs"], ["tinsel", "website"], ["rudolph"])
         self.assert_checks(["implementations/dancer/src/vm.rs"],
                            ["prancer", "lean", "website"], ["dancer"])
         self.assert_checks(["implementations/prancer/interpreter.santa"],
