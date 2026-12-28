@@ -70,7 +70,7 @@ Now `sum` asks for an item. The map step pulls `1` from the range, calls `double
 
 Picture a function that creates a mutable counter and returns a closure that increments it. The function's frame can disappear, but the returned closure still needs the counter's location. A function that discards its counter leaves a different memory graph.
 
-Rudolph records which locations and memo tables were created during each call. At exit the collector traces references from the result and from older locations or tables changed during the call. This second path matters when a function saves the closure into an outer variable and returns nil. Reachable handles survive into the enclosing call. The collector can reclaim the others without scanning the native stack.
+Rudolph records which locations and memo tables were created during each call. At exit the collector traces references from the result and from older locations or tables changed during the call. This second path matters when a function saves the closure into an outer variable and returns nil. Persistent values from before the call cannot lead to anything new, so the trace passes over them however large they are. Reachable handles survive into the enclosing call. The collector can reclaim the others without scanning the native stack.
 
 @source src/reclaim.rs|if self.initialized.len() > self.current.start {|11
 
