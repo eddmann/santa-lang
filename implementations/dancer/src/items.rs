@@ -21,15 +21,74 @@ pub enum Items {
     Bytes(Vector<u8>, Rc<[Value; 256]>),
     // A single shared value and persistent overrides. Nil can be an
     // explicit override when the base is a different value.
-    Filled(usize, Value, OrdMap<usize, Value>),
+    Filled(usize, Value, Edits),
     // Reference-based reads box only the observed pages. Slices retain a
     // view of the numeric base. Edits always override it, including nil.
+    // The view of the base starts where the view of the edits does.
     Packed {
         len: usize,
-        offset: usize,
         base: Rc<Pages>,
-        edits: OrdMap<usize, Value>,
+        edits: Edits,
     },
+}
+
+/// Overrides keyed by their position in the list that was first edited. A
+/// slice moves its window instead of rebuilding the tree, so a queue that
+/// drops one element at a time stays cheap. Prepending moves the window below
+/// zero. Keys outside the window are invisible, and growing the window must
+/// replace whatever they hold.
+#[derive(Clone, Default)]
+pub struct Edits {
+    start: isize,
+    map: OrdMap<isize, Value>,
+}
+impl Edits {
+    fn key(&self, i: usize) -> isize {
+        self.start + i as isize
+    }
+    fn get(&self, i: usize) -> Option<&Value> {
+        self.map.get(&self.key(i))
+    }
+    fn insert(&mut self, i: usize, x: Value) {
+        self.map.insert(self.key(i), x);
+    }
+    fn remove(&mut self, i: usize) {
+        self.map.remove(&self.key(i));
+    }
+    fn iter(&self, len: usize) -> impl Iterator<Item = (usize, &Value)> {
+        self.map
+            .range(self.start..self.key(len))
+            .map(|(i, x)| ((i - self.start) as usize, x))
+    }
+    fn is_empty(&self, len: usize) -> bool {
+        self.map.is_empty() || self.iter(len).next().is_none()
+    }
+    /// Forget everything outside the window. Moves no key.
+    fn trim(&mut self, len: usize) {
+        self.map = self
+            .map
+            .range(self.start..self.key(len))
+            .map(|(&i, x)| (i, x.clone()))
+            .collect();
+    }
+    fn slice(&self, a: usize, len: usize) -> Self {
+        let mut part = Self {
+            start: self.key(a),
+            map: self.map.clone(),
+        };
+        // A small window must not keep a large history alive. The factor
+        // makes a sliding window pay for each trim with its own insertions.
+        if part.is_empty(len) {
+            part.map = OrdMap::new();
+        } else if self.map.len() > 64 + 4 * len {
+            part.trim(len);
+        }
+        part
+    }
+    /// Every stored value, visible or not. The collector may visit more.
+    pub(crate) fn values(&self) -> impl Iterator<Item = &Value> {
+        self.map.values()
+    }
 }
 const WIDTH: usize = 256;
 // Keep long, repeatedly edited numeric tables in independently shared blocks.
@@ -152,24 +211,18 @@ impl Items {
         let len = values.len();
         Self::Packed {
             len,
-            offset: 0,
             base: Rc::new(Pages {
                 cache: vec![Default::default(); len.div_ceil(WIDTH)],
                 values,
             }),
-            edits: OrdMap::new(),
+            edits: Edits::default(),
         }
     }
     // An unedited packed view can be read directly by a speculative loop.
     pub(crate) fn packed_view(&self) -> Option<(&Numbers, usize)> {
         match self {
-            Self::Packed {
-                len,
-                offset,
-                base,
-                edits,
-            } if edits.is_empty() && *offset + len <= base.values.len() => {
-                Some((&base.values, *offset))
+            Self::Packed { len, base, edits } if edits.is_empty(*len) => {
+                Some((&base.values, edits.start as usize))
             }
             _ => None,
         }
@@ -221,15 +274,13 @@ impl Items {
                 values.resize(start + n, number(base)?);
                 edits
             }
-            Self::Packed {
-                len,
-                offset,
-                base,
-                edits,
-            } => {
-                // Appended elements beyond the original base are all in edits.
-                let count = (*len).min(base.values.len().saturating_sub(*offset));
-                for chunk in base.values.segments(*offset, *offset + count) {
+            Self::Packed { len, base, edits } => {
+                // Elements before or after the original base are all in edits.
+                let limit = base.values.len() as isize;
+                let [from, to] = [edits.start, edits.key(*len)].map(|k| k.clamp(0, limit));
+                let missing = (from - edits.start).clamp(0, *len as isize);
+                values.resize(start + missing as usize, EMPTY);
+                for chunk in base.values.segments(from as usize, to as usize) {
                     values.extend_from_slice(chunk);
                 }
                 values.resize(start + len, EMPTY);
@@ -242,7 +293,7 @@ impl Items {
             Self::Small(xs) => return xs.iter().try_for_each(append),
             Self::General(xs) => return xs.iter().try_for_each(append),
         };
-        for (&i, x) in edits {
+        for (i, x) in edits.iter(self.len()) {
             values[start + i] = number(x)?;
         }
         Some(())
@@ -257,21 +308,19 @@ impl Items {
         };
         match self {
             Self::Filled(n, Int(base), edits) => {
-                let mut total = base * (*n - edits.len());
-                for x in edits.values() {
+                let mut rest = *n;
+                let mut total = BigInt::default();
+                for (_, x) in edits.iter(*n) {
                     let Int(i) = x else { return None };
                     total += i;
+                    rest -= 1;
                 }
-                Some(total)
+                Some(total + base * rest)
             }
-            Self::Packed {
-                len,
-                offset,
-                base,
-                edits,
-            } if edits.is_empty() => {
+            Self::Packed { .. } if self.packed_view().is_some() => {
+                let (values, offset) = self.packed_view()?;
                 let mut total = 0i128;
-                for &x in base.values.segments(*offset, offset + len).flatten() {
+                for &x in values.segments(offset, offset + self.len()).flatten() {
                     if x == crate::value::EMPTY {
                         return None;
                     }
@@ -305,13 +354,12 @@ impl Items {
             Self::Small(xs) => xs.get(i),
             Self::General(xs) => xs.get(i),
             Self::Bytes(xs, pool) => xs.get(i).map(|&k| &pool[k as usize]),
-            Self::Packed {
-                len,
-                offset,
-                base,
-                edits,
-            } => (i < *len).then(|| edits.get(&i).unwrap_or_else(|| base.get(i + offset))),
-            Self::Filled(n, base, edits) => (i < *n).then(|| edits.get(&i).unwrap_or(base)),
+            Self::Packed { len, base, edits } => (i < *len).then(|| {
+                edits
+                    .get(i)
+                    .unwrap_or_else(|| base.get(edits.key(i) as usize))
+            }),
+            Self::Filled(n, base, edits) => (i < *n).then(|| edits.get(i).unwrap_or(base)),
         }
     }
     pub fn iter(&self) -> impl Iterator<Item = &Value> {
@@ -337,7 +385,7 @@ impl Items {
             }
             Self::Filled(_, base, edits) => {
                 if same_scalar(base, &x) {
-                    edits.remove(&i);
+                    edits.remove(i);
                 } else {
                     edits.insert(i, x);
                 }
@@ -354,7 +402,10 @@ impl Items {
                 *len += 1;
             }
             Self::Filled(n, base, edits) => {
-                if !same_scalar(base, &x) {
+                if same_scalar(base, &x) {
+                    // A shortened list may still hold the old value here.
+                    edits.remove(*n);
+                } else {
                     edits.insert(*n, x);
                 }
                 *n += 1;
@@ -371,28 +422,49 @@ impl Items {
             }
         }
     }
+    fn push_front(&mut self, x: Value) {
+        match self {
+            Self::Bytes(xs, _) if byte(&x).is_some() => xs.push_front(byte(&x).unwrap()),
+            Self::Packed { len, edits, .. } => {
+                edits.start -= 1;
+                edits.insert(0, x);
+                *len += 1;
+            }
+            Self::Filled(n, base, edits) => {
+                edits.start -= 1;
+                if same_scalar(base, &x) {
+                    edits.remove(0);
+                } else {
+                    edits.insert(0, x);
+                }
+                *n += 1;
+            }
+            _ => self.general().push_front(x),
+        }
+    }
     pub fn extend_from(&mut self, other: &Self) {
         if self.is_empty() {
             *self = other.clone();
             return;
         }
-        // For a short prefix and a long tail, share the tail's tree and
+        // For a short prefix and a long tail, share the tail's storage and
         // prepend in reverse. This also keeps queue operations bounded.
-        if let Self::General(tail) = other {
-            if tail.len() >= 64 && self.len() <= 64 {
-                let mut joined = tail.clone();
-                for i in (0..self.len()).rev() {
-                    joined.push_front(self[i].clone());
-                }
-                *self = Self::General(joined);
-                return;
+        if other.len() >= 64 && self.len() <= 64 {
+            let mut joined = other.clone();
+            for i in (0..self.len()).rev() {
+                joined.push_front(self[i].clone());
             }
+            *self = joined;
+            return;
         }
         // Keep bulk conversions within the numeric loop's storage budget.
         let len = self.len().saturating_add(other.len());
         if let (Self::Filled(n, x, a), Self::Filled(m, y, b)) = (&mut *self, other) {
             if len <= 1 << 26 && same_scalar(x, y) {
-                for (&i, v) in b {
+                if !a.is_empty(len) {
+                    a.trim(*n);
+                }
+                for (i, v) in b.iter(*m) {
                     a.insert(*n + i, v.clone());
                 }
                 *n += m;
@@ -423,22 +495,14 @@ impl Items {
             Self::Small(xs) => Self::Small(xs[a..b].to_vec()),
             Self::General(xs) => Self::General(xs.skip(a).take(b - a)),
             Self::Bytes(xs, pool) => Self::Bytes(xs.skip(a).take(b - a), pool.clone()),
-            Self::Packed {
-                offset,
-                base,
-                edits,
-                ..
-            } => Self::Packed {
+            Self::Packed { base, edits, .. } => Self::Packed {
                 len: b - a,
-                offset: offset + a,
                 base: base.clone(),
-                edits: edits.range(a..b).map(|(k, v)| (k - a, v.clone())).collect(),
+                edits: edits.slice(a, b - a),
             },
-            Self::Filled(_, base, edits) => Self::Filled(
-                b - a,
-                base.clone(),
-                edits.range(a..b).map(|(k, v)| (k - a, v.clone())).collect(),
-            ),
+            Self::Filled(_, base, edits) => {
+                Self::Filled(b - a, base.clone(), edits.slice(a, b - a))
+            }
         }
     }
     pub fn skip(&self, a: usize) -> Self {
@@ -460,7 +524,9 @@ impl PartialEq for Items {
             (Self::Small(a), Self::Small(b)) => a == b,
             (Self::General(a), Self::General(b)) => a == b,
             (Self::Bytes(a, _), Self::Bytes(b, _)) => a == b,
-            (Self::Filled(n, x, a), Self::Filled(m, y, b)) if same_scalar(x, y) => n == m && a == b,
+            (Self::Filled(n, x, a), Self::Filled(m, y, b)) if same_scalar(x, y) => {
+                n == m && a.iter(*n).eq(b.iter(*n))
+            }
             _ => self.len() == b.len() && self.iter().eq(b.iter()),
         }
     }
@@ -470,5 +536,136 @@ impl Hash for Items {
     fn hash<H: Hasher>(&self, h: &mut H) {
         self.len().hash(h);
         self.iter().for_each(|v| v.hash(h))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Every representation against a plain vector, keeping old versions alive
+    // so that a shared tree or page cannot change under them.
+    #[test]
+    fn edits_and_slices_match_a_vector() {
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut random = move |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % n as u64) as usize
+        };
+        let value = |k: usize| match k % 12 {
+            0 => Nil,
+            1 => Dec(1.5),
+            2 => Int((1i64 << 40).into()),
+            n => Int((n / 6 * k).into()),
+        };
+        let numbers = |n: usize| (0..n).map(|i| Int(i.into())).collect::<Vec<_>>();
+        let seeds: Vec<(Items, Vec<Value>)> = vec![
+            (Items::packed((0..1500).collect()), numbers(1500)),
+            (
+                Items::Filled(1500, Int(0.into()), Edits::default()),
+                vec![Int(0.into()); 1500],
+            ),
+            (
+                Items::Filled(1100, Dec(2.), Edits::default()),
+                vec![Dec(2.); 1100],
+            ),
+            (numbers(1200).into_iter().collect(), numbers(1200)),
+            (Items::default(), vec![]),
+        ];
+        for round in 0..60 {
+            let mut versions = seeds.clone();
+            for _ in 0..150 {
+                let pick = random(versions.len());
+                let (mut items, mut model) = versions[pick].clone();
+                let (n, x) = (model.len(), value(random(300)));
+                match random(9) {
+                    0 | 1 if n > 0 => {
+                        let i = random(n);
+                        items.set(i, x.clone());
+                        model[i] = x;
+                    }
+                    2 => {
+                        items.push_back(x.clone());
+                        model.push(x);
+                    }
+                    3 => {
+                        let a = random(n + 1);
+                        let b = a + random(n - a + 1);
+                        items = items.slice(a, b);
+                        model = model[a..b].to_vec();
+                    }
+                    4 => {
+                        let a = random(3).min(n);
+                        items = items.slice(a, n);
+                        model.drain(..a);
+                    }
+                    5 => {
+                        items = items.take(n - random(3).min(n));
+                        model.truncate(items.len());
+                    }
+                    6 => {
+                        let mut front = Items::from_iter([x.clone()]);
+                        front.extend_from(&items);
+                        items = front;
+                        model.insert(0, x);
+                    }
+                    _ => {
+                        let (other, tail) = versions[random(versions.len())].clone();
+                        if n + tail.len() < 6000 {
+                            items.extend_from(&other);
+                            model.extend(tail);
+                        }
+                    }
+                }
+                assert_eq!(items.len(), model.len());
+                if versions.len() == 12 {
+                    let old = random(12);
+                    versions.swap_remove(old);
+                }
+                versions.push((items, model));
+            }
+            for (i, (items, model)) in versions.iter().enumerate() {
+                assert!(items.iter().eq(model.iter()), "round {round}, version {i}");
+                let plain: Items = model.iter().cloned().collect();
+                assert!(*items == plain && plain == *items);
+                for (other, content) in &versions {
+                    assert_eq!(items == other, model == content);
+                }
+                let sum = model.iter().try_fold(BigInt::default(), |acc, x| match x {
+                    Int(i) => Some(acc + i),
+                    _ => None,
+                });
+                assert!(items.integer_sum().is_none_or(|n| Some(n) == sum));
+                if let Some(cells) = items.numbers() {
+                    let same = |(c, x): (&i32, &Value)| match x {
+                        Nil => *c == crate::value::EMPTY,
+                        x => *x == Int((*c).into()),
+                    };
+                    assert_eq!(cells.len(), model.len());
+                    assert!(cells.iter().zip(model).all(same));
+                }
+            }
+        }
+    }
+
+    // A queue pays for its own edits only, whatever its length or history.
+    #[test]
+    fn sliding_window_drops_old_edits() {
+        for mut q in [
+            Items::packed((0..2000).collect()),
+            Items::Filled(2000, Nil, Edits::default()),
+        ] {
+            for i in 0..50_000 {
+                q = q.skip(1);
+                q.push_back(Int(i.into()));
+            }
+            let (Items::Packed { edits, .. } | Items::Filled(_, _, edits)) = &q else {
+                panic!("a uniform queue changed representation")
+            };
+            assert!(edits.map.len() <= 64 + 5 * q.len());
+            assert_eq!(q.get(1999), Some(&Int(49_999.into())));
+        }
     }
 }

@@ -626,6 +626,19 @@ impl<'a> Vm<'a> {
         Ok(())
     }
     fn expand(&mut self, dst: &mut Value, mut src: Value, p: Pos, roots: &dyn Trace) -> Result<()> {
+        // A stored List has no effects to interleave. Share or copy it whole.
+        if let List(xs) = &src {
+            match dst {
+                List(out) if out.is_empty() => *dst = src,
+                List(out) => Rc::make_mut(out).extend_from(xs),
+                _ => {
+                    for x in xs.iter() {
+                        Self::append(dst, x.clone(), p)?
+                    }
+                }
+            }
+            return Ok(());
+        }
         while let Some((item, tail)) = self.probe(&src, p, &(roots, &*dst))? {
             Self::append(dst, item, p)?;
             src = tail
