@@ -174,9 +174,13 @@ def check_limits(page, url):
     editor.fill("1.. |> sum")
     page.click(".run")
     expect(output).to_have_text("Resource: out of memory. Programs can use up to 256 MiB in the browser. Try a smaller input.")
-    editor.fill("1..=20000 |> fold([], |a, _| [a])")
+    # Deep values and runaway recursion stay within the browser's stack.
+    editor.fill('size("" + fold([], |t, _| [t], 0..100000))')
     page.click(".run")
-    expect(output).to_contain_text("nested too deeply")
+    expect(output).to_have_text("200002")
+    editor.fill('puts("before"); let f = |n| 1 + f(n + 1); f(0)')
+    page.click(".run")
+    expect(output).to_contain_text("before\nResource at line 1, column 33")
 
     editor.fill('puts("before"); 1.. |> sum')
     page.click(".run")

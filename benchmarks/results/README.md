@@ -22,6 +22,9 @@ toolchains were OCaml 5.3.0, Rust 1.85.1, LLVM 19, Java 25 and Erlang/OTP 27.
 The host ran Linux x86-64 with a shared quota of four CPUs. We measured one
 public command at a time with a 180-second deadline while other tests ran.
 
+**These times are from an earlier build.** Every engine's optimisations have changed
+since `eeb7fa1`, so both timing studies need to be repeated.
+
 **These times are noisy.** In 16 of the 30 engine and workload pairs, the median
 CPU time is lower for the input four times larger. In 23 of the 60 rows, the
 slowest trial used at least twice the CPU of the fastest, and up to 9.6 times.
@@ -111,7 +114,8 @@ build directory, then `python3 benchmarks/site_results.py --checks build`.
 [verification.json](verification.json) records the engine revision, digests of
 the selected case IDs and hashes of the executables and runtime files.
 The 13 text presentations per engine received a separate review against the
-binaries of revision eeb7fa1. Their output is unchanged in this snapshot. Both help forms agreed, all version forms named the engine and
+binaries of revision eeb7fa1. Their output is unchanged in this snapshot, and two
+cases added since are checked automatically. Both help forms agreed, all version forms named the engine and
 2.0.0, script output preserved quoting and line order, and the two parts
 appeared in order. Pass, skip and failure summaries agreed with their totals.
 The division error went to stderr with a location and a top-level frame.
