@@ -302,7 +302,10 @@ and eval ctx scope tail e =
       let append=V.Builder.add values in
       List.iter (fun (spread,e) ->
         let x=run e in
-        if spread then Traversal.iter apply ctx e.start append x else append x) items;
+        match x with
+        | Seq xs when spread -> V.Builder.splice values xs
+        | _ when spread -> Traversal.iter apply ctx e.start append x
+        | _ -> append x) items;
       Seq(V.Builder.finish values)
   | Set items ->
       let values=ref empty in

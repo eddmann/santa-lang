@@ -26,5 +26,6 @@ module Builder : sig
   type 'a builder
   val create : 'a t -> 'a builder
   val add : 'a builder -> 'a -> unit
+  val splice : 'a builder -> 'a t -> unit
   val finish : 'a builder -> 'a t
 end

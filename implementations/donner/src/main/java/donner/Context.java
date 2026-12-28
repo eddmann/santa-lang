@@ -4,7 +4,6 @@ import static donner.Scope.*;
 import static donner.Values.NIL;
 
 import java.math.BigInteger;
-import java.util.ArrayList;
 import java.util.Arrays;
 
 /** Calling convention and runtime intrinsics used by generated methods. */
@@ -210,28 +209,31 @@ final class Context {
         return switch (kind) {
             case 1 -> new Values.Bag();
             case 2 -> new Values.Dict();
-            default -> new ArrayList<>();
+            default -> new Values.Vec.Builder();
         };
     }
 
-    @SuppressWarnings("unchecked")
     private static Object add(Object target, Object value) {
         if (target instanceof Values.Bag bag) return bag.add(value);
-        ((ArrayList<Object>) target).add(value);
+        ((Values.Vec.Builder) target).add(value);
         return target;
     }
 
     Object append(Object target, Object value, boolean spread, int at) {
         mark(at);
         if (!spread) return add(target, value);
+        if (target instanceof Values.Vec.Builder list && value instanceof Values.Vec more) {
+            list.addAll(more);
+            return target;
+        }
         for (Object item : Values.items(value)) target = add(target, item);
         return target;
     }
 
     // The generated array has no other owner after this instruction.
     static Object vector(Object[] values) { return Values.Vec.owned(values); }
-    static Object list(Object buffer) { return Values.Vec.from((ArrayList<?>) buffer); }
-    static Object[] args(Object buffer) { return ((ArrayList<?>) buffer).toArray(); }
+    static Object list(Object buffer) { return ((Values.Vec.Builder) buffer).finish(); }
+    static Object[] args(Object buffer) { return ((Values.Vec.Builder) buffer).finish().toArray(); }
     Object hash(Object key, int at) {
         mark(at);
         Values.checkHash(key);

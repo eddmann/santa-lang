@@ -192,6 +192,16 @@ public final class Values {
                 values[used++] = value;
             }
 
+            // Share a long list instead of copying its items.
+            void addAll(Vec more) {
+                if (more.length <= CHUNK) {
+                    for (Object value : more) add(value);
+                } else {
+                    result = finish().concat(more);
+                    used = 0;
+                }
+            }
+
             Vec finish() {
                 return used == 0 ? result : result.concat(new Vec(Arrays.copyOf(values, used)));
             }
@@ -206,6 +216,13 @@ public final class Values {
         }
 
         public int size() { return length; }
+
+        Object[] toArray() {
+            var values = new Object[length];
+            int i = 0;
+            for (Object value : this) values[i++] = value;
+            return values;
+        }
 
         public Object get(int index) {
             Vec node = this;

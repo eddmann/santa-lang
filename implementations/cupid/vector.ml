@@ -181,6 +181,10 @@ module Builder = struct
     if b.n=width then (
       b.out<-append b.out (Leaf b.buf);
       b.buf<-[||]; b.n<-0)
+  (* Share a long vector instead of copying its items. *)
+  let splice b xs =
+    if length xs<=width then iter (add b) xs
+    else (b.out<-append (append b.out (block b.buf 0 b.n)) xs; b.buf<-[||]; b.n<-0)
   (* A partial buffer stays private even if the builder is used again. *)
   let finish b = append b.out (block b.buf 0 b.n)
 end
