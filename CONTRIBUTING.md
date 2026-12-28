@@ -4,7 +4,7 @@ For examples and library code, follow [Writing Santa](language/writing.md). Use 
 
 ## Change a rule
 
-First describe a small program whose result is surprising. Check the [specification](language/specification.md), [philosophy](language/philosophy.md) and [decision record](language/decisions.md). Describe any observable differences in values, evaluation order, errors, termination or host effects.
+First describe a small program whose result is surprising. Check the [specification](language/specification.md), [philosophy](language/philosophy.md) and [reasons behind the rules](language/decisions.md). Describe any observable differences in values, evaluation order, errors, termination or host effects.
 
 1. Edit the canonical Markdown specification. Keep its grammar block identical to [grammar.ebnf](language/grammar.ebnf).
 2. Update applicable conformance cases in the same change. Preserve IDs. Standard library coverage belongs to Core. The Runner and CLI add host behavior. Generated cases and harness details are in the [suite guide](conformance/README.md).

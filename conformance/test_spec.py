@@ -21,7 +21,7 @@ class Specification(unittest.TestCase):
     def test_style_examples(self):
         language = catalog.ROOT / "language"
         recognizer = grammar.Grammar((language / "grammar.ebnf").read_text(encoding="utf-8"))
-        for name in ("writing.md", "formatting.md"):
+        for name in ("writing.md", "formatting.md", "decisions.md"):
             text = (language / name).read_text(encoding="utf-8")
             examples = re.findall(r"^```santa\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
             self.assertTrue(examples, name)

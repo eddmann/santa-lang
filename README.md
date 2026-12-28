@@ -175,7 +175,7 @@ This strict comparison fails while multi-file evaluation remains outside the mod
 | `make check-lean` · `make verify-lean` | Check the proofs and examples or also compare single-file Core fixtures |
 | `make check-website` | Check links, guides, playground, worked puzzles and benchmark comparisons in Chromium |
 
-See [the fixture protocol](conformance/), [benchmark methodology](benchmarks/), [design principles](language/philosophy.md) and [decision record](language/decisions.md). The language edition is 2.0. The conformance suite and all five engines use version `2.0.0`. The [changelog](CHANGELOG.md) summarises the changes in 2.0.
+See [the fixture protocol](conformance/), [benchmark methodology](benchmarks/), [design principles](language/philosophy.md) and [the reasons behind the rules](language/decisions.md). The language edition is 2.0. The conformance suite and all five engines use version `2.0.0`. The [changelog](CHANGELOG.md) summarises the changes in 2.0.
 
 ## License
 

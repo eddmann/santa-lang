@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import resource
 import shutil
 import signal
@@ -170,6 +171,25 @@ def examples(binary):
         print("Passed", name)
 
 
+def guide(binary):
+    """Every result shown in the design guide must be what the engine prints."""
+    text = (ROOT / "language/decisions.md").read_text(encoding="utf8")
+    claims = 0
+    for block in re.findall(r"^```santa\n(.*?)^```$", text, re.MULTILINE | re.DOTALL):
+        lines = []
+        for line in block.splitlines():
+            code, _, expected = line.partition("  // ")
+            source = "\n".join([*lines, code])
+            if expected:
+                actual = subprocess.check_output([binary, "-e", source], text=True, encoding="utf8").strip()
+                if actual != expected:
+                    raise SystemExit(f"{binary} {source!r}: expected {expected}, got {actual}")
+                claims += 1
+            else:
+                lines.append(line)
+    print("Passed", claims, "design guide results")
+
+
 def launcher(binary):
     """Run the shipped command outside a UTF-8 locale, as in a container or cron.
 
@@ -301,6 +321,7 @@ def main():
         elif args.action in ("test", "examples"):
             examples(binary)
             if args.action == "test":
+                guide(binary)
                 run(PYTHON, "tooling/scaling.py", engine)
         elif args.action == "benchmark":
             run(

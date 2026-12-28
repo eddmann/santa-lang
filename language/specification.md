@@ -40,7 +40,7 @@ These principles guide evolution. The numbered rules below decide conformance.
 
 ## 1. Conformance
 
-This document defines the observable behaviour of a santa-lang program. A reader can implement it without consulting a reindeer. The normative parts are the rules, grammar, algorithms and library contracts. Examples, rationale, the decision record and tests are informative. If a test conflicts with a rule, correct the test. Within this document a specific rule overrides a general rule. The key words MUST, MUST NOT, SHOULD and MAY have the meanings of BCP 14 (RFC 2119 and RFC 8174) only in capitals. Indicative statements of behaviour are requirements too.
+This document defines the observable behaviour of a santa-lang program. A reader can implement it without consulting a reindeer. The normative parts are the rules, grammar, algorithms and library contracts. Examples, rationale, the design guide and tests are informative. If a test conflicts with a rule, correct the test. Within this document a specific rule overrides a general rule. The key words MUST, MUST NOT, SHOULD and MAY have the meanings of BCP 14 (RFC 2119 and RFC 8174) only in capitals. Indicative statements of behaviour are requirements too.
 
 * **Core** implements §§2–9 and §12, including all 84 named functions and the eleven operator functions. Its host supplies UTF-8 source and receives a value or a language error. The Core entry point accepts a script without sections.
 * **Runner** adds §10 to Core. **CLI** adds §11 to Runner. Optional hosts can provide external bindings in an outer environment. They MUST document these and any additional section handlers. In standard mode extensions MUST NOT change standard behaviour.

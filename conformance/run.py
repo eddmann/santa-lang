@@ -317,16 +317,6 @@ def unicode_cases():
     require(number == 1187, "Unicode boundary corpus changed")
 
 
-def decision_ids():
-    decisions = (ROOT.parent / "language/decisions.md").read_text(encoding="utf-8")
-    entries = re.findall(r"^- \[x\] (\d+) .*? — (.+)$", decisions, re.MULTILINE)
-    require(
-        [n for n, _ in entries] == [f"{i:02}" for i in range(1, 44)],
-        "decision list incomplete",
-    )
-    return {int(n): re.findall("`([^`]+)`", s) for n, s in entries}
-
-
 GROUPS = ("language", "runtime", "library", "runner", "cli")
 
 
@@ -410,35 +400,11 @@ def validate():
     require(
         len([k for k in by_id if k.startswith("operator.")]) == 11, "operator coverage"
     )
-    areas = (
-        (repo / "language/decisions.md")
-        .read_text(encoding="utf-8")
-        .partition("## Language areas")[2]
-    )
-    refs = re.findall(r"`([a-z]+\.[a-z_?]+)`", areas)
-    require(
-        len(re.findall(r"^\| [^|]+\(§", areas, re.MULTILINE)) == 7
-        and set(refs) <= by_id.keys(),
-        "incomplete historical decision record or missing case",
-    )
-    audit_entries = re.findall(
-        r"^- \*\*P([1-9]) (.+)$",
-        (repo / "language/decisions.md").read_text(encoding="utf-8"),
-        re.MULTILINE,
-    )
-    require(
-        [p for p, _ in audit_entries] == list("123456789"),
-        "missing or repeated audit decision",
-    )
-    for p, entry in audit_entries:
-        examples = re.findall(r"`(audit\.\w+)`", entry)
-        require(examples and set(examples) <= by_id.keys(), f"P{p} missing audit cases")
-    entries = decision_ids()
-    ids = [k for group in entries.values() for k in group]
-    require(
-        len(ids) == len(set(ids)) == 76 and set(ids) <= by_id.keys(),
-        "missing or repeated disputed case",
-    )
+    guide = (repo / "language/decisions.md").read_text(encoding="utf-8")
+    for topic in guide.split("\n## ")[1:]:
+        cited = re.findall(r"`([a-z]+\.\w+\??)`", topic.rpartition("\nCases: ")[2])
+        title = topic.partition("\n")[0]
+        require(cited and set(cited) <= by_id.keys(), f"cases for {title} in decisions.md")
     require(
         spec.split("## 10. Advent of Code runner", 1)[1].split("```santa\n")[1].split("```")[0]
         == by_id["fixture.calories"]["source"],
@@ -618,13 +584,6 @@ def main():
     )
     parser.add_argument("command", nargs=argparse.REMAINDER)
     parser.add_argument(
-        "--decision",
-        type=int,
-        choices=range(1, 44),
-        metavar="1..43",
-        help="restrict selection to one agreed decision",
-    )
-    parser.add_argument(
         "--dump",
         action="store_true",
         help="write selected cases as JSON Lines and exit",
@@ -658,21 +617,19 @@ def main():
         )
         print(dict(Counter(c.get("profile", "core") for c in rows)))
         print(
-            f"{len(rows)} fixtures, 84 functions (71 Santa + 13 services), 11 operators, 43 original decisions, 76 disputed cases, 9 audit decisions"
+            f"{len(rows)} fixtures, 84 functions (71 Santa + 13 services), 11 operators"
         )
         return 0
     if opts.command[:1] == ["--"]:
         opts.command = opts.command[1:]
     if (not opts.command and not opts.dump) or opts.timeout <= 0 or opts.jobs < 1:
         parser.error("provide a command, positive timeout and job count")
-    allowed = decision_ids().get(opts.decision)
     selected = [
         c
         for c in rows
         if c.get("profile", "core") in LEVELS[opts.profile]
         and (opts.group is None or group(c) == opts.group)
         and re.search(opts.match, c["id"])
-        and (allowed is None or c["id"] in allowed)
     ]
     if not selected:
         parser.error("no cases selected")
@@ -722,7 +679,7 @@ def main():
                         if opts.profile == "cli" and not opts.mock_aoc
                         else 0,
                     },
-                    "filtered": bool(opts.group or opts.decision or opts.match != "."),
+                    "filtered": bool(opts.group or opts.match != "."),
                     "suite": SUITE_REVISION,
                     "group": opts.group,
                     "mock_aoc": opts.mock_aoc,
@@ -730,7 +687,6 @@ def main():
                     "jobs": opts.jobs,
                     "profile": opts.profile,
                     "match": opts.match,
-                    "decision": opts.decision,
                     "timeout": opts.timeout,
                     "results": results,
                 },

@@ -150,7 +150,7 @@ def export():
 
 Start with the [implementer guide](language/README.md). The [standalone specification](language/specification.md) is authoritative. The HTML and PDF editions add an index, executable examples and the full Santa library listing.
 
-- [Grammar](language/grammar.ebnf) and [decisions](language/decisions.md)
+- [Grammar](language/grammar.ebnf) and [design guide](language/decisions.md)
 - [Writing Santa](language/writing.md) and [Formatting Santa](language/formatting.md)
 - [Worked Advent of Code solutions](examples/advent-of-code/README.md)
 - [Reference standard library](stdlib/README.md) and [source](stdlib/standard.santa)

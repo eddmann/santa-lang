@@ -19,4 +19,4 @@ The initial value and multiplication operator leave one argument of `fold` open.
 - How much work is demanded? Check an empty input and the first item of an open sequence. Count callback invocations, including failures.
 - Can independent runtimes implement and explain the same result? Write a small conformance case that distinguishes the plausible interpretations.
 
-The [specification](specification.md#design-principles-informative) describes these principles and the numbered rules that decide behavior. [Past choices](decisions.md) include alternatives considered for numbers, functions and sequence traversal.
+The [specification](specification.md#design-principles-informative) describes these principles and the numbered rules that decide behavior. [Why Santa works this way](decisions.md) applies them to numbers, functions, sequences and puzzles.
