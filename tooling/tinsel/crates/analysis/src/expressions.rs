@@ -26,7 +26,7 @@ impl<'a> Analyzer<'a> {
         } else {
             (holes.len(), false)
         };
-        let captured = Rc::new(env.capture());
+        let captured = self.captured.keep(env.capture());
         if self.depth == 0 {
             // A body can be stored indefinitely or never called. Keep lexical
             // checks, but only diagnose runtime failures at a known invocation.

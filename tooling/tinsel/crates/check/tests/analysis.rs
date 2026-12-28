@@ -439,16 +439,24 @@ fn cost(mut run: impl FnMut()) -> f64 {
 
 #[test]
 fn closures_share_their_environment() {
-    let checked = |n: usize| {
-        let src: String = (0..n)
-            .map(|i| format!("let f{i} = |x| x + {i}\n"))
-            .collect();
+    let source = |n: usize| -> String {
+        let functions = (0..n).map(|i| format!("let f{i} = |x| x + {i}\n"));
+        functions.collect()
+    };
+    let checked = |n| {
+        let src = source(n);
         cost(|| assert!(codes(&src).is_empty()))
     };
     // Copying every visible name into each closure took some 60 times as long
     // and over a gigabyte for the larger program.
     let (small, large) = (checked(500), checked(4000));
     assert!(large < 24. * small + 0.05, "{small} then {large}");
+    // Each one refers to those before it, which must not cost stack to release.
+    // A browser has little.
+    let src = source(20_000);
+    let small_stack = std::thread::Builder::new().stack_size(512 << 10);
+    let worker = small_stack.spawn(move || codes(&src));
+    assert!(worker.unwrap().join().unwrap().is_empty());
 }
 
 #[test]

@@ -7,7 +7,7 @@ mod matching;
 mod scope;
 mod types;
 use matching::{Cover, Verdict};
-use scope::{BindingInfo, Env};
+use scope::{BindingInfo, Captured, Env};
 use serde_json::Value;
 use std::{
     cmp::Ordering,
@@ -68,6 +68,8 @@ struct Analyzer<'a> {
     bodies: usize,
     /// Control has left the current Body or branch by return or break.
     dead: bool,
+    /// Last, to be dropped after everything that holds a closure.
+    captured: Captured<'a>,
 }
 
 /// Section placement (§10.1). A program that fails here never gets as far as
@@ -124,6 +126,7 @@ impl<'a> Analyzer<'a> {
             holes: HashMap::new(),
             bodies: 0,
             dead: false,
+            captured: Captured::default(),
         }
     }
     fn report(self, src: &str, root: &Node) -> Report {

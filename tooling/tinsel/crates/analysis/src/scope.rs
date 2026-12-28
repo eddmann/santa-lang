@@ -46,6 +46,31 @@ impl<'a> Env<'a> {
     }
 }
 
+/// Every environment a closure holds. Each function sees the ones before it,
+/// so releasing the last would otherwise recurse through the whole program.
+#[derive(Default)]
+pub(super) struct Captured<'a> {
+    list: Vec<Rc<Env<'a>>>,
+    limit: usize,
+}
+impl<'a> Captured<'a> {
+    pub fn keep(&mut self, env: Env<'a>) -> Rc<Env<'a>> {
+        if self.list.len() >= self.limit {
+            self.list.retain(|env| Rc::strong_count(env) > 1);
+            self.limit = 1024.max(2 * self.list.len());
+        }
+        let env = Rc::new(env);
+        self.list.push(env.clone());
+        env
+    }
+}
+impl Drop for Captured<'_> {
+    fn drop(&mut self) {
+        // Latest first, while what it refers to is still held here.
+        while self.list.pop().is_some() {}
+    }
+}
+
 /// A persistent treap. Ranks come from the names, so the shape is repeatable.
 #[derive(Clone, Default)]
 struct Tree<'a>(Option<Rc<Entry<'a>>>);
