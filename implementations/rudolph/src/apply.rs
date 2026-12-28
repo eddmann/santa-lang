@@ -6,7 +6,7 @@ use V::*;
 
 /// Active applications, library callbacks included. One user call can hold up
 /// to three (sort calls a merge, which calls the comparator), so this keeps
-/// the 1,024 nested user calls that §12 requires.
+/// the 1,024 nested user calls that §7.2 requires.
 pub(super) const MAX_CALLS: usize = 4096;
 
 pub struct Callable {

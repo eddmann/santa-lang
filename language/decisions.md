@@ -55,6 +55,26 @@ The 43 original decision numbers remain stable. See the [seven language areas](#
 - [x] 22 · Newline before else (§3.1) — `check.nl`
   - Allow a newline before the associated else.
 
+### Statement layout and minus (§§3.1–3.2)
+
+Outside delimiters a complete condition ends at its line break, so a missing
+block is reported where it was expected. Parentheses let a condition span
+lines. A match guard already sits inside the match braces and needs none. See
+`syntax.subjectOperatorBreak`, `syntax.subjectGroupedBreak` and `syntax.guardBreak`.
+
+A minus before parentheses negates unless they hold arguments. The commas of a
+lambda such as `|a, x|` belong to its parameters, so a parenthesized pipeline that
+ends in a lambda is still negated. See `syntax.minusTrailing` and
+`syntax.minusSpread`. After an open range `||` can only be a disjunction,
+because no range ends in a function. See `syntax.openRangeOr`.
+
+### Nested calls (§7.2)
+
+A recursive search is an ordinary puzzle solution, so every CLI supports 1,024
+nested user calls. Library calls between them do not use up that allowance.
+Hosts with a small fixed stack, such as browsers, may stop earlier. See
+`recursion.direct` and `recursion.sort`.
+
 ## Patterns and destructuring
 
 - [x] 23 · Missing and surplus items in let and parameter destructuring (§6.2) — `match.short`, `match.long`, `more.param`
@@ -121,6 +141,14 @@ The conditional forms keep their ordinary fallback behaviour.
 - [x] 43 · Expectations for a missing solution part (§10.1) — `runner.testmiss`
   - Reject a test expecting a missing part as an invalid section with exit code 2. Never report a passing test with zero assertions.
 
+### Diagnostics across files and sections (§11.3)
+
+A position means little without its file, so a diagnostic names the imported file
+it points into. Loading a module is part of evaluating the import and adds no
+frame. See `imports.calleeFrames` and `imports.nestedFrames`. When a source has
+several section errors, report the earliest, as in every other static phase. See
+`runner.emptyTestFirst`.
+
 ## Agreed wording
 
 ### 01 · Numeric promotion for addition, subtraction and multiplication
@@ -185,17 +213,6 @@ P1–P9 identify the nine clarifications independently of the original decision 
 - **P7 · Identity (§§4.3, 10).** Snapshots preserve existing identities and isolate mutable state. Fresh allocations in different branches are distinct. See `audit.snapshot_closure`, `audit.snapshot_stream`, `audit.snapshot_newClosure`.
 - **P8 · Puzzle tests (§10).** Give every section a local frame. Run each expectation before its solution on independent snapshots. Continue on mismatch and stop on error. See `audit.roleOrder`, `audit.fixtureFrame`, `audit.helperIsolation`.
 - **P9 · Nested capture (§6.1).** Visible bindings win. Resolve remaining needs from the innermost eligible forward declaration outward, respecting intervening ordinary declarations. See `audit.dynamicForward`, `audit.forwardVisible`, `audit.forwardBlocked`, `audit.forwardConditional`, `audit.forwardBoth`.
-
-## Engine review
-
-Comparing the five engines on generated programs found places where they read the specification differently. These rules settle them.
-
-- **Minus and lambdas (§3.2).** Commas between lambda parameters do not make an argument list, so `-(xs |> fold(0) |a, x| a + x)` negates. A spread does. See `syntax.minusTrailing`, `syntax.minusSpread`.
-- **Conditions and line breaks (§3.1).** Outside delimiters a complete subject ends at a line break, and only its block or `|>`, `>>`, `??` may follow. A match guard is inside the match braces, so it may span lines. See `syntax.subjectOperatorBreak`, `syntax.guardBreak`.
-- **Open ranges (§3.2).** A logical operator after `1..` is infix. See `syntax.openRangeOr`.
-- **Nesting (§12).** Every CLI supports 1,024 nested user calls, however many library calls lie between them, because recursive searches are ordinary puzzle solutions. Hosts with a fixed stack may support fewer. See `recursion.direct`, `recursion.sort`.
-- **Imported files (§11.3).** A diagnostic names the file it points into. Initialising a module adds no frame. See `imports.calleeFrames`, `imports.nestedFrames`.
-- **Section errors (§12).** Report the earliest offending section, including a test without an expectation. See `runner.emptyTestFirst`.
 
 ## Language areas
 

@@ -231,7 +231,7 @@ def files():
 
 
 def recursion():
-    """§12 promises 1,024 nested calls, whatever library code lies between them."""
+    """§7.2 promises 1,024 nested calls, whatever library code lies between them."""
     for key, body, value in [
         ("direct", "1 + f(n - 1)", 1023),
         ("map", "1 + ([n - 1] |> map(f) |> sum)", 1023),

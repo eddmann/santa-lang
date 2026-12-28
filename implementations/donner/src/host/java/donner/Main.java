@@ -146,7 +146,7 @@ public final class Main {
         var out = output();
         var err = new PrintStream(System.err, true, UTF_8);
         // A packaged JAR has no launcher to pass -Xss, and the default stack is
-        // too small for the nested calls that §12 of the specification requires.
+        // too small for the nested calls that §7.2 of the specification requires.
         new Thread(null, () -> System.exit(start(args, out, err)), "santa", 64L << 20).start();
     }
 
