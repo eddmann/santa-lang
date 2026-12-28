@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 const wasm = await WebAssembly.compile(await readFile(process.argv[2]));
-assert.deepEqual(WebAssembly.Module.imports(wasm), []);
-const api = (await WebAssembly.instantiate(wasm)).exports;
+assert.deepEqual(WebAssembly.Module.imports(wasm), [{module:'santa', name:'print', kind:'function'}]);
+let printed = [];
+const print = (address, length) =>
+  printed.push(new TextDecoder().decode(new Uint8Array(api.memory.buffer, address, length)));
+const api = (await WebAssembly.instantiate(wasm, {santa:{print}})).exports;
 
 function run(source, mode = 'script') {
   const project = typeof source === 'object';
@@ -20,6 +23,9 @@ function run(source, mode = 'script') {
 
 assert.deepEqual(run('1.. |> filter(_ % 3 == 0) |> take(4) |> sum'), {ok:true, output:'30'});
 assert.deepEqual(run('puts("雪"); 9223372036854775807 + 1'), {ok:true, output:'雪\n9223372036854775808'});
+printed = [];
+assert.equal(run('puts("雪"); puts(1, 2); 1 / 0').ok, false);
+assert.deepEqual(printed, ['雪', '1 2']);
 assert.deepEqual(run('read("aoc://2020/1")'), {ok:true, output:'nil'});
 assert.deepEqual(run('read("/etc/passwd")'), {ok:true, output:'nil'});
 const puzzle = 'input: 3; part_one: input * 2; part_two: input + 1; test: {input: 2; part_one: 4}';

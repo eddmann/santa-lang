@@ -178,6 +178,13 @@ def check_limits(page, url):
     page.click(".run")
     expect(output).to_contain_text("nested too deeply")
 
+    editor.fill('puts("before"); 1.. |> sum')
+    page.click(".run")
+    expect(output).to_contain_text("before\nResource: out of memory.")
+    editor.fill('puts("before"); 1.. |> each(|x| x)')
+    page.click(".run")
+    expect(output).to_have_text("before\nStopped after 8 seconds. Try a smaller input.")
+
     # A pasted input is not coloured, so typing in it stays quick.
     def paste(text):
         editor.evaluate("(el, text) => { el.value = text; el.dispatchEvent(new Event('input')); }", text)

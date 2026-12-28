@@ -1,4 +1,6 @@
 //! Host for a single playground Worker. No files, network, clock or WASI.
+//! The only import receives each output line as it is produced, so the page can
+//! still show it if the run is stopped, times out or exhausts memory.
 //! Each instance owns one source buffer and one UTF-8 JSON result. The JS
 //! caller must refresh its memory view after calls that can grow the heap.
 use crate::{Config, Core, Event, Host, Program, STANDARD};
@@ -23,31 +25,44 @@ pub extern "C" fn result_len() -> usize {
     OUTPUT.with_borrow(String::len)
 }
 
+#[link(wasm_import_module = "santa")]
+extern "C" {
+    fn print(text: *const u8, len: usize);
+}
+
 struct Browser(String);
+
+impl Browser {
+    fn line(&mut self, text: std::fmt::Arguments) {
+        let start = self.0.len();
+        writeln!(self.0, "{text}").unwrap();
+        let line = &self.0[start..self.0.len() - 1];
+        // The page copies the bytes before it returns.
+        unsafe { print(line.as_ptr(), line.len()) };
+    }
+}
 
 impl Host for Browser {
     fn puts(&mut self, message: String) {
-        writeln!(self.0, "{message}").unwrap()
+        self.line(format_args!("{message}"))
     }
     fn event(&mut self, event: Event) {
         match event {
-            Event::Script(v, _) => writeln!(self.0, "{v}").unwrap(),
-            Event::EndPart(i, v, _) => writeln!(self.0, "Part {}: {v}", i + 1).unwrap(),
-            Event::Skip(i) => writeln!(self.0, "Test {} skipped", i + 1).unwrap(),
+            Event::Script(v, _) => self.line(format_args!("{v}")),
+            Event::EndPart(i, v, _) => self.line(format_args!("Part {}: {v}", i + 1)),
+            Event::Skip(i) => self.line(format_args!("Test {} skipped", i + 1)),
             Event::EndTest(i, results, passed) => {
                 let label = if passed { "passed" } else { "failed" };
-                writeln!(self.0, "Test {} {label}", i + 1).unwrap();
+                self.line(format_args!("Test {} {label}", i + 1));
                 for (part, assertion) in results.iter().enumerate() {
                     if let Some(a) = assertion {
                         if !a.passed() {
-                            writeln!(
-                                self.0,
+                            self.line(format_args!(
                                 "Part {} expected {}, got {}",
                                 part + 1,
                                 a.expected,
                                 a.actual
-                            )
-                            .unwrap();
+                            ));
                         }
                     }
                 }
