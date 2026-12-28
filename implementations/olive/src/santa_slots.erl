@@ -3,7 +3,7 @@
 %% Lists of one or two values always have ordinary cons representation for
 %% the public step protocol. Cells past the end hold the array's default.
 -module(santa_slots).
--export([new/2,from_list/1,indexed/1,size/1,get/2,set/3,assoc/3,concat/2,join/1,
+-export([new/2,from_list/1,indexed/1,size/1,get/2,set/3,assoc/3,concat/2,join/1,pieces/1,
          cut/3,cut_list/3,drop/2,longer/2,probe/1,list/1,nth/2]).
 -compile({no_auto_import,[size/1]}).
 
@@ -75,6 +75,7 @@ concat({slots,A,Off}=L,{slots,B,Skip}=S) ->
         _ -> concat(L,list(S))
     end.
 
+pieces(Makers) -> lists:append([Make() || Make <- Makers]).
 join(Parts) ->
     case lists:all(fun erlang:is_list/1,Parts) of
         true -> from_list(lists:append(Parts));

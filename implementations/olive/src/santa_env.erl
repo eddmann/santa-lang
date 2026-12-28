@@ -135,6 +135,7 @@ match(X,Arms) ->
     Cache=make_ref(),put(Cache,#{}),
     try arms(X,Arms,Cache) after erase(Cache) end.
 arms(_,[],_) -> nil;
+arms(X,[Piece|Rest],Cache) when is_function(Piece) -> arms(X,Piece()++Rest,Cache);
 arms(X,[{Pat,Guard,Body}|Rest],Cache) ->
     case santa_pattern:test(Pat,X,{match,Cache}) of
         failed -> arms(X,Rest,Cache);

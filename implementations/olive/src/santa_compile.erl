@@ -9,7 +9,8 @@ compile(Module,Source,Mode) ->
     case compile:forms(Forms,[binary,deterministic,return_errors,return_warnings,
                                no_spawn_compiler_process]) of
         {ok,Module,Bin,_} -> Bin;
-        Error -> error({compiler,Error})
+        %% The BEAM format bounds registers, arities and literals per function.
+        _ -> throw({static,'Resource',{1,1}})
     end.
 
 load(Module,Source,Mode) ->
@@ -37,8 +38,8 @@ forms(Module,Source,Mode) ->
         canonical_source(Source)),
     put(santa_locals,#{}),put(santa_var,0),
     Plan=tuple([program(Setup,Modules),suites(Parts),
-                list([tuple([lit(Slow),setup(Helpers),suites(Assertions)])
-                      || {Slow,Helpers,Assertions} <- Tests])]),
+                pieces([tuple([lit(Slow),setup(Helpers),suites(Assertions)])
+                        || {Slow,Helpers,Assertions} <- Tests])]),
     [{attribute,1,module,Module},{attribute,1,export,[{plan,0}]},
      {function,1,plan,0,[clause([],Plan)]}].
 
@@ -60,6 +61,15 @@ site(Pos) -> case get(santa_library) of true -> lit(library); false -> lit(Pos) 
 var(X) -> {var,1,X}.
 tuple(Es) -> {tuple,1,Es}.
 list(Es) -> lists:foldr(fun(E,T)->{cons,1,E,T} end,{nil,1},Es).
+%% Every element of a list under construction occupies a stack slot until the
+%% list is complete, and a BEAM function has at most 1,023 of those. Build the
+%% pieces of a long one in functions of their own, which also compile faster.
+-define(PIECE,64).
+pieces(Es) when length(Es)=< ?PIECE -> list(Es);
+pieces(Es) -> call(santa_slots,pieces,[pieces([thunk(list(Piece)) || Piece <- chunks(Es)])]).
+chunks([]) -> [];
+chunks(Es) when length(Es)=< ?PIECE -> [Es];
+chunks(Es) -> {Piece,Rest}=lists:split(?PIECE,Es),[Piece|chunks(Rest)].
 clause(V,Body) -> {clause,1,V,[],[Body]}.
 fn(V,Body) -> {'fun',1,{clauses,[clause(V,Body)]}}.
 thunk(E) -> fn([],E).
@@ -121,7 +131,9 @@ local(<<"memoize">>,_) -> false;
 local(N,Bound) ->
     M=get(santa_locals),
     I=get(santa_var),
-    case I<4096 andalso length([ok || X <- Bound,X=:=N])=:=1 of
+    %% Each local may need a stack slot of the function or a free variable of
+    %% a closure in it. BEAM limits both.
+    case I<4096 andalso map_size(M)<128 andalso length([ok || X <- Bound,X=:=N])=:=1 of
         false -> false;
         true ->
             put(santa_var,I+1),
@@ -234,7 +246,7 @@ parameters(Params,Bound,Capture,Args) ->
         ({wild,_}) -> true;
         (_) -> false
     end,Params),
-    case Simple andalso length(Params)+get(santa_var)=<4096 of
+    case Simple andalso length(Params)=<128 andalso length(Params)+get(santa_var)=<4096 of
         true ->
             Vs=[case P of {bind,_,N}->local(N,Bound);_->var('_') end || P <- Params],
             {list(Vs),env(enter,[Capture,lit([]),lit([])])};
@@ -297,17 +309,27 @@ expr({branch,_,Pat,Init,Yes,No},Tail) ->
 expr({match,_,Subject,Arms},Tail) ->
     Cases=[tuple([lit(Pat),thunk(expr(Guard,false)),thunk(expr(B,Tail))])
            || {Pat,Guard,B} <- Arms],
-    env(match,[expr(Subject,false),list(Cases)]).
+    %% Construct the closures of later arms only when a match gets there.
+    env(match,[expr(Subject,false),case length(Cases)=< ?PIECE of
+        true -> list(Cases);
+        false -> pieces([thunk(list(Piece)) || Piece <- chunks(Cases)])
+    end]).
 
 elements(Es,Kind) ->
     case {lists:splitwith(fun(E) -> element(1,E)=/=spread end,Es),Kind} of
-        {{_,[]},_} -> list([expr(E,false) || E <- Es]);
+        {{_,[]},_} ->
+            Values=[expr(E,false) || E <- Es],
+            %% The compiler folds literals into one constant.
+            case lists:all(fun(E) -> element(1,E)=:=lit end,Es) of
+                true -> list(Values);
+                false -> pieces(Values)
+            end;
         %% Function arguments keep the ordinary cons-list protocol.
-        {_,arguments} -> call(lists,append,[list([segment(E,materialize) || E <- Es])]);
+        {_,arguments} -> call(lists,append,[pieces([segment(E,materialize) || E <- Es])]);
         %% Preserve cheap prepending to a trailing spread.
         {{Head,[Last]},_} ->
-            call(santa_slots,concat,[list([expr(E,false) || E <- Head]),segment(Last,positions)]);
-        _ -> call(santa_slots,join,[list([segment(E,positions) || E <- Es])])
+            call(santa_slots,concat,[pieces([expr(E,false) || E <- Head]),segment(Last,positions)]);
+        _ -> call(santa_slots,join,[pieces([segment(E,positions) || E <- Es])])
     end.
 segment({spread,P,E},Collect) -> value(Collect,[expr(E,false),site(P)]);
 segment(E,_) -> list([expr(E,false)]).
