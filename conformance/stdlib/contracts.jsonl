@@ -1,0 +1,115 @@
+{"id": "contracts.takeTypeFirst", "source": "take(-1, #{})", "expect": {"error": "Type"}}
+{"id": "contracts.skipTypeFirst", "source": "skip(-1, #{})", "expect": {"error": "Type"}}
+{"id": "contracts.limitTypeFirst", "source": "limit(-1, nil)", "expect": {"error": "Type"}}
+{"id": "contracts.byTypeFirst", "source": "by(0, #{})", "expect": {"error": "Type"}}
+{"id": "contracts.chunkTypeFirst", "source": "chunk(0, #{})", "expect": {"error": "Type"}}
+{"id": "contracts.combinationsTypeFirst", "source": "combinations(-1, #{})", "expect": {"error": "Type"}}
+{"id": "contracts.rangeTypeFirst", "source": "range(1, 1.5, 0)", "expect": {"error": "Type"}}
+{"id": "contracts.shiftTypeFirst", "source": "bit_shift_left(1.5, -1)", "expect": {"error": "Type"}}
+{"id": "contracts.reduceTypeFirst", "source": "reduce(nil, [])", "expect": {"error": "Type"}}
+{"id": "contracts.takeString", "source": "take(-1, \"abc\")", "expect": {"error": "Domain"}}
+{"id": "contracts.takeRange", "source": "take(-1, 1..)", "expect": {"error": "Domain"}}
+{"id": "contracts.skipString", "source": "skip(-1, \"abc\")", "expect": {"error": "Domain"}}
+{"id": "contracts.skipSet", "source": "skip(-1, {1})", "expect": {"error": "Domain"}}
+{"id": "contracts.skipLazy", "source": "skip(-1, seq([1]))", "expect": {"error": "Domain"}}
+{"id": "contracts.limitBeforeProbe", "source": "limit(-1, map(|x| 1 / 0, 1..))", "expect": {"error": "Domain"}}
+{"id": "contracts.chunkString", "source": "chunk(0, \"abc\")", "expect": {"error": "Domain"}}
+{"id": "contracts.byLazy", "source": "by(0, 1..)", "expect": {"error": "Domain"}}
+{"id": "contracts.rangeZeroEqual", "source": "range(1, 1, 0)", "expect": {"error": "Domain"}}
+{"id": "contracts.shiftLeftZero", "source": "bit_shift_left(0, -1)", "expect": {"error": "Domain"}}
+{"id": "contracts.shiftRightZero", "source": "bit_shift_right(0, -1)", "expect": {"error": "Domain"}}
+{"id": "contracts.combinationsBeforeCollect", "source": "let mut n = 0; combinations(-1, map(|x| 1 / 0, 1..3))", "expect": {"error": "Domain"}}
+{"id": "contracts.updateBeforeCallback", "source": "update(-3, |_| 1 / 0, [1, 2])", "expect": {"error": "Domain"}}
+{"id": "contracts.vecAddLengthFirst", "source": "vec_add([\"a\"], [1, 2])", "expect": {"error": "Domain"}}
+{"id": "contracts.vecAddElements", "source": "vec_add([\"a\"], [\"b\"])", "expect": {"error": "Type"}}
+{"id": "contracts.skipSetKind", "source": "[skip(1, {1, 2, 3}), skip(5, {1}), rest({1, 2})]", "expect": {"value": "[{2, 3}, {}, {2}]"}}
+{"id": "contracts.rotateString", "source": "[rotate(1, \"abc\"), rotate(-1, \"abc\"), rotate(1, {1, 2})]", "expect": {"value": "[[\"c\", \"a\", \"b\"], [\"b\", \"c\", \"a\"], [2, 1]]"}}
+{"id": "contracts.bySet", "source": "[by(2, {1, 2, 3}), by(2, \"abcde\")]", "expect": {"value": "[[1, 3], \"ace\"]"}}
+{"id": "contracts.chunkSet", "source": "chunk(2, {1, 2, 3})", "expect": {"value": "[[1, 2], [3]]"}}
+{"id": "contracts.flatMapSet", "source": "[flat_map(|x| [x, x], {1, 2}), flat_map(|x| [x], #{\"a\": 1})]", "expect": {"value": "[[1, 1, 2, 2], [1]]"}}
+{"id": "contracts.flatMapGroupSet", "source": "flat_map(|x| {x}, [1])", "expect": {"error": "Type"}}
+{"id": "contracts.flatMapGroupString", "source": "flat_map(|x| \"a\", [1])", "expect": {"error": "Type"}}
+{"id": "contracts.signumKind", "source": "[signum(-2.5), signum(0.0), signum(3), signum(2.5)]", "expect": {"value": "[-1, 0, 1, 1]"}}
+{"id": "contracts.absKind", "source": "[abs(-2.5), abs(-2), abs(0.0)]", "expect": {"value": "[2.5, 2, 0.0]"}}
+{"id": "contracts.intersectionOrder", "source": "intersection([3, 1, 2], [1, 2, 3], [2, 3])", "expect": {"value": "{3, 2}"}}
+{"id": "contracts.reverseSet", "source": "[reverse({1, 2}), reverse(1..4)]", "expect": {"value": "[[2, 1], [3, 2, 1]]"}}
+{"id": "contracts.empties", "source": "[sum([]), sum(1..1), max([]), min({}), first([]), last(\"\"), rest(\"\"), reverse(\"\"), rotate(3, []), chunk(2, []), sort(<, []), list(cycle([]))]", "expect": {"value": "[0, 0, nil, nil, nil, nil, \"\", \"\", [], [], [], []]"}}
+{"id": "contracts.emptyText", "source": "[lines(\"\"), split(\",\", \"\"), join(\",\", []), replace(\"\", \"-\", \"\"), ints(\"\")]", "expect": {"value": "[[], [\"\"], \"\", \"-\", []]"}}
+{"id": "contracts.sumString", "source": "sum(\"\")", "expect": {"error": "Type"}}
+{"id": "contracts.sumDecimalLater", "source": "[sum([1, 2, 0.5]), sum([1, 2.0])]", "expect": {"value": "[3.5, 3.0]"}}
+{"id": "contracts.sumKeepsInteger", "source": "type(sum(1..4))", "expect": {"value": "\"Integer\""}}
+{"id": "contracts.includesStringType", "source": "includes?(\"a\", 1)", "expect": {"error": "Type"}}
+{"id": "contracts.includesRangeOther", "source": "[includes?(1..3, \"a\"), includes?(1.., 1.0), includes?(5..1, 5), includes?(5..1, 1)]", "expect": {"value": "[false, false, true, false]"}}
+{"id": "contracts.includesStoredNil", "source": "[includes?(#{1: nil}, 1), get(1, #{1: nil}), includes?({nil}, nil), includes?([nil], nil)]", "expect": {"value": "[true, nil, true, true]"}}
+{"id": "contracts.sortNil", "source": "sort(|a, b| nil, [2, 1])", "expect": {"error": "Type"}}
+{"id": "contracts.sortDecimal", "source": "sort(|a, b| 1.5, [2, 1])", "expect": {"error": "Type"}}
+{"id": "contracts.sortInteger", "source": "[sort(-, [3, 1, 2]), sort(|a, b| 0, [3, 1, 2])]", "expect": {"value": "[[1, 2, 3], [3, 1, 2]]"}}
+{"id": "contracts.maxTies", "source": "let a = [1, \"a\"]; let b = [1, \"b\"]; [max(1, 1.0), max(1.0, 1), min(1, 1.0), min(1.0, 1)]", "expect": {"value": "[1, 1.0, 1, 1.0]"}}
+{"id": "contracts.mapperResult", "source": "[count(|x| 0, [1]), any?(|x| nil, [1]), all?(|x| 0.0, [1]), filter(|x| [], [1])]", "expect": {"value": "[0, false, false, []]"}}
+{"id": "contracts.findMapFalse", "source": "[find_map(|x| false, [1]), filter_map(|x| 0, [1]), find(|x| x == nil, [1, nil])]", "expect": {"value": "[false, [0], nil]"}}
+{"id": "contracts.pushDictionaryShape", "source": "push(1, #{})", "expect": {"error": "Pattern"}}
+{"id": "contracts.pushDictionaryLength", "source": "push([1, 2, 3], #{})", "expect": {"error": "Pattern"}}
+{"id": "contracts.assocListKey", "source": "assoc(\"a\", 1, [])", "expect": {"error": "Type"}}
+{"id": "contracts.updateListKey", "source": "update(nil, id, [])", "expect": {"error": "Type"}}
+{"id": "contracts.reduceEmpty", "source": "reduce(+, map(id, 1..1))", "expect": {"error": "Empty"}}
+{"id": "contracts.transformShape", "source": "transform(|x| x, [1])", "expect": {"error": "Pattern"}}
+{"id": "contracts.transformPair", "source": "transform(|x| [x, x], [1])", "expect": {"error": "Pattern"}}
+{"id": "contracts.requireCode", "source": "require(true, \"Name\")", "expect": {"error": "Domain"}}
+{"id": "contracts.assocExtend", "source": "[assoc(3, 9, [1]), assoc(-1, 9, [1, 2]), assoc(2, 9, [1, 2])]", "expect": {"value": "[[1, nil, nil, 9], [1, 9], [1, 2, 9]]"}}
+{"id": "contracts.assocBelow", "source": "assoc(-3, 9, [1, 2])", "expect": {"error": "Domain"}}
+{"id": "contracts.linesReturn", "source": "[lines(\"a\\rb\"), lines(\"a\\r\\nb\\n\\nc\\n\"), lines(\"\\n\")]", "expect": {"value": "[[\"a\\rb\"], [\"a\", \"b\", \"\", \"c\"], [\"\"]]"}}
+{"id": "contracts.replaceOnce", "source": "[replace(\"aa\", \"a\", \"aaaa\"), replace(\"ab\", \"b\", \"aab\"), replace(\"a.c\", \"x\", \"abc a.c\")]", "expect": {"value": "[\"aa\", \"ab\", \"abc x\"]"}}
+{"id": "contracts.joinText", "source": "[join(\"-\", [1, \"a\", nil, [2, \"b\"]]), join(\"\", {1.5, true})]", "expect": {"value": "[\"1-a-nil-[2, \\\"b\\\"]\", \"1.5true\"]"}}
+{"id": "contracts.iterateOnDemand", "source": "take(1, iterate(|x| 1 / 0, 1))", "expect": {"value": "[1]"}}
+{"id": "contracts.valuesIdentity", "source": "let s = seq([1]); [values(s) == s, seq(s) == s]", "expect": {"value": "[true, false]"}}
+{"id": "contracts.repeatIdentity", "source": "let f = |x| x; let [a, b] = take(2, repeat(f)); a == b && a == f", "expect": {"value": "true"}}
+{"id": "contracts.scanSeedFirst", "source": "take(1, scan(0, +, map(|x| 1 / 0, 1..)))", "expect": {"value": "[0]"}}
+{"id": "contracts.limitNoProbe", "source": "list(limit(0, map(|x| 1 / 0, 1..)))", "expect": {"value": "[]"}}
+{"id": "contracts.limitNoExtra", "source": "let mut n = 0; let xs = list(limit(2, map(|x| { n = n + 1; x }, 1..))); [xs, n]", "expect": {"value": "[[1, 2], 2]"}}
+{"id": "contracts.zipStops", "source": "let mut n = 0; let a = map(|x| { n = n + 1; x }, 1..); [list(zip(a, [7, 8])), n]", "expect": {"value": "[[[1, 7], [2, 8]], 3]"}}
+{"id": "contracts.combinationsCollects", "source": "let mut n = 0; let c = combinations(0, map(|x| { n = n + 1; x }, 1..=3)); [n, list(c), n]", "expect": {"value": "[3, [[]], 3]"}}
+{"id": "contracts.chunkNoExtra", "source": "let mut n = 0; let xs = take(1, chunk(2, map(|x| { n = n + 1; x }, 1..))); [xs, n]", "expect": {"value": "[[[1, 2]], 2]"}}
+{"id": "contracts.sizePassesBreak", "source": "breakable(|| [size(map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.listPassesBreak", "source": "breakable(|| [list(map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.setPassesBreak", "source": "breakable(|| [set(map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.intoPassesBreak", "source": "breakable(|| [into([], map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.sumPassesBreak", "source": "breakable(|| [sum(map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.maxPassesBreak", "source": "breakable(|| [max(map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.minPassesBreak", "source": "breakable(|| [min(map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.sortPassesBreak", "source": "breakable(|| [sort(<, map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.reversePassesBreak", "source": "breakable(|| [reverse(map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.rotatePassesBreak", "source": "breakable(|| [rotate(1, map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.lastPassesBreak", "source": "breakable(|| [last(map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.joinPassesBreak", "source": "breakable(|| [join(\"\", map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.takePassesBreak", "source": "breakable(|| [take(3, map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.cyclePassesBreak", "source": "breakable(|| [cycle(map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.combinationsPassesBreak", "source": "breakable(|| [combinations(1, map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "7"}}
+{"id": "contracts.vecAddPassesBreak", "source": "breakable(|| [vec_add(map(|x| if x == 2 { break 7 } else { x }, 1..4), [1, 2, 3])])", "expect": {"value": "7"}}
+{"id": "contracts.intersectionPassesBreak", "source": "breakable(|| [intersection(map(|x| if x == 2 { break 7 } else { x }, 1..4), [1])])", "expect": {"value": "7"}}
+{"id": "contracts.includesPassesBreak", "source": "breakable(|| [includes?(map(|x| if x == 2 { break 7 } else { x }, 1..4), 9)])", "expect": {"value": "7"}}
+{"id": "contracts.spreadPassesBreak", "source": "breakable(|| [[..map(|x| if x == 2 { break 7 } else { x }, 1..4)]])", "expect": {"value": "7"}}
+{"id": "contracts.countPassesBreak", "source": "breakable(|| [count(|x| { break 7 }, [1])])", "expect": {"value": "7"}}
+{"id": "contracts.findPassesBreak", "source": "breakable(|| [find(|x| { break 7 }, [1])])", "expect": {"value": "7"}}
+{"id": "contracts.findMapPassesBreak", "source": "breakable(|| [find_map(|x| { break 7 }, [1])])", "expect": {"value": "7"}}
+{"id": "contracts.anyPassesBreak", "source": "breakable(|| [any?(|x| { break 7 }, [1])])", "expect": {"value": "7"}}
+{"id": "contracts.allPassesBreak", "source": "breakable(|| [all?(|x| { break 7 }, [1])])", "expect": {"value": "7"}}
+{"id": "contracts.mapPassesBreak", "source": "breakable(|| [map(|x| { break 7 }, [1])])", "expect": {"value": "7"}}
+{"id": "contracts.filterPassesBreak", "source": "breakable(|| [filter(|x| { break 7 }, [1])])", "expect": {"value": "7"}}
+{"id": "contracts.flatMapPassesBreak", "source": "breakable(|| [flat_map(|x| { break 7 }, [1])])", "expect": {"value": "7"}}
+{"id": "contracts.sortByPassesBreak", "source": "breakable(|| [sort(|a, b| { break 7 }, [2, 1])])", "expect": {"value": "7"}}
+{"id": "contracts.updatePassesBreak", "source": "breakable(|| [update(0, |x| { break 7 }, [1])])", "expect": {"value": "7"}}
+{"id": "contracts.foldCatchesBreak", "source": "breakable(|| [fold(0, |a, x| { break x }, [5])])", "expect": {"value": "[5]"}}
+{"id": "contracts.foldInputCatchesBreak", "source": "breakable(|| [fold(0, +, map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "[7]"}}
+{"id": "contracts.reduceCatchesBreak", "source": "breakable(|| [reduce(+, map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "[7]"}}
+{"id": "contracts.scanCatchesBreak", "source": "breakable(|| [scan(0, |a, x| { break x }, [5])])", "expect": {"value": "[5]"}}
+{"id": "contracts.eachCatchesBreak", "source": "breakable(|| [each(|x| { break x }, [5])])", "expect": {"value": "[nil]"}}
+{"id": "contracts.eachInputCatchesBreak", "source": "breakable(|| [each(id, map(|x| if x == 2 { break 7 } else { x }, 1..4))])", "expect": {"value": "[nil]"}}
+{"id": "contracts.unionCatchesBreak", "source": "breakable(|| [union(map(|x| if x == 2 { break 7 } else { x }, 1..4), [1])])", "expect": {"value": "[7]"}}
+{"id": "contracts.intersectionGroups", "source": "intersection([1], #{1: 2})", "expect": {"error": "Type"}}
+{"id": "contracts.intersectionListGroups", "source": "intersection([[1], #{1: 2}])", "expect": {"error": "Type"}}
+{"id": "contracts.intersectionBeforePull", "source": "intersection(map(|x| 1 / 0, 1..3), 1)", "expect": {"error": "Type"}}
+{"id": "contracts.unionBeforePull", "source": "union(map(|x| 1 / 0, 1..3), 1)", "expect": {"error": "Type"}}
+{"id": "contracts.unionGroups", "source": "union([[1], #{1: 2}])", "expect": {"error": "Type"}}
+{"id": "contracts.sumTypeBeforeNumeric", "source": "sum([bit_shift_left(1, 2000), 1.0, \"a\"])", "expect": {"error": "Type"}}
+{"id": "contracts.sumDecimalOrder", "source": "sum([9007199254740992, 1, 1, 0.5])", "expect": {"value": "9007199254740992.0"}}
+{"id": "contracts.zipBeforePull", "source": "zip(map(|x| 1 / 0, 1..3), #{})", "expect": {"error": "Type"}}

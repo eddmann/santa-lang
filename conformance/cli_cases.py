@@ -150,6 +150,26 @@ def invocation():
         ("error", "1/0", {"error": "ZeroDivision"}, ["--eval", "{source}"]),
     ]:
         yield cli("text." + key, src, expect, format="text", argv=argv)
+    yield cli(
+        "text.partialError",
+        'puts("before"); part_one: 42; part_two: { puts("during"); 1 / 0 }',
+        {"error": "ZeroDivision"},
+        format="text",
+        trace={
+            "parts": {"part_one": "42", "part_two": None},
+            "finished": 1,
+            "active": True,
+            "console": ["before"],
+        },
+    )
+    yield cli(
+        "text.importError",
+        'let #{half} = import "./lib/half.santa"; half(0)',
+        {"error": "ZeroDivision"},
+        format="text",
+        files={"lib/half.santa": "let half = |x| 1 / x\n#{half}"},
+        location=[1, 18, "lib/half.santa"],
+    )
 
 
 def files():

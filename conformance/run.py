@@ -16,6 +16,7 @@ from pathlib import Path
 
 import catalog
 import cli_cases
+import contracts
 import grammar as syntax
 import loopback
 import runner_cases
@@ -179,7 +180,7 @@ def check_case(c):
         require(c["expect"].get("error") == "Numeric", "unexpected static flag")
     if "trace" in c:
         require(
-            "error" in c["expect"] and c.get("format") == "jsonl",
+            "error" in c["expect"] and c.get("format") in ("jsonl", "text"),
             "unexpected partial trace",
         )
         trace = c["trace"]
@@ -234,8 +235,7 @@ def check_case(c):
             len(c["sites"]) == len(c["frames"])
             and c["sites"][0] == c["location"]
             and all(
-                len(site) == 2 and all(type(n) is int and n >= 1 for n in site)
-                for site in c["sites"]
+                valid_position(site, c) for site in c["sites"]
             ),
             "invalid stack sites",
         )
@@ -249,10 +249,18 @@ def check_case(c):
     if "location" in c:
         require(
             "error" in c["expect"]
-            and len(c["location"]) == 2
-            and all(type(v) == int and v > 0 for v in c["location"]),
+            and valid_position(c["location"], c),
             "bad position",
         )
+
+
+def valid_position(point, case):
+    """Line, column and, in an imported file, its path."""
+    line, column, *name = point
+    return (
+        all(type(n) is int and n >= 1 for n in (line, column))
+        and (not name or len(name) == 1 and name[0] in case.get("files", {}))
+    )
 
 
 def fixture_bytes(body):
@@ -342,7 +350,7 @@ def group(case):
         "runtime",
     }:
         return "runtime"
-    if prefix in {"library", "invalid", "predicates", "agg", "col", "text", "strings"}:
+    if prefix in {"library", "invalid", "types", "contracts", "predicates", "agg", "col", "text", "strings"}:
         return "library"
     return "language"
 
@@ -350,6 +358,7 @@ def group(case):
 def validate():
     rows = [
         *cases(),
+        *contracts.cases(),
         *sequences.positions(),
         *sequences.lengths(),
         *unicode_cases(),

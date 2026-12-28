@@ -38,23 +38,28 @@ def equal(actual, want, label):
 
 
 def position(x, sources):
-    """Line endings and columns count source scalars, including tabs."""
-    line, col = x["line"], x["column"]
+    """Return line, column and, for an imported file, its path.
+
+    Line endings and columns count source scalars, including tabs.
+    """
+    line, col, name = x["line"], x["column"], x.get("file")
     require(integer(line, 1) and integer(col, 1), "invalid location")
+    require(name in sources, f"unknown source file {name}")
+    lines = sources[name]
     require(
-        any(line <= len(lines) and col <= len(lines[line - 1]) + 1 for lines in sources),
+        line <= len(lines) and col <= len(lines[line - 1]) + 1,
         "location outside source",
     )
-    return [line, col]
+    return [line, col] if name is None else [line, col, name]
 
 
 def diagnostic(obj, case):
-    # The 2.0 wire format has line and column, but no source identifier.
-    texts = [case["source"]]
-    if "import" in case["source"]:
-        texts.extend(body for path, body in case.get("files", {}).items()
-                     if path.endswith(".santa") and isinstance(body, str))
-    sources = [re.split(r"\r\n?|\n", text.removeprefix("\ufeff")) for text in texts]
+    # Only a location in an imported file carries a path. None is the entry.
+    texts = {None: case["source"]}
+    texts.update((path, body) for path, body in case.get("files", {}).items()
+                 if path.endswith(".santa") and isinstance(body, str))
+    sources = {path: re.split(r"\r\n?|\n", text.removeprefix("\ufeff"))
+               for path, text in texts.items()}
     equal(obj["code"], case["expect"]["error"], "error")
     require(isinstance(obj["message"], str) and obj["message"], "missing diagnostic")
     point = position(obj["location"], sources)
@@ -355,19 +360,36 @@ def patch_stream(out, case):
     return obj
 
 
+VERDICTS = {
+    "passed": r"pass(?:ed|es)?|ok",
+    "failed": r"fail(?:ed|s|ure)?",
+    "skipped": r"skip(?:ped|s)?",
+}
+
+
+def said(line, words):
+    """The labels a line uses, so that a wrong one cannot pass as decoration."""
+    return {
+        name for name, pattern in words.items()
+        if re.search(rf"(?<![A-Za-z])(?:{pattern})(?![A-Za-z])", line, re.IGNORECASE)
+    }
+
+
 def compare_text(want, code, out, err):
-    # Santa 2.0 leaves labels, formatting and language of diagnostics to the CLI.
+    # Santa 2.0 leaves formatting, styling and language to the CLI. English
+    # labels are checked wherever they appear.
     def plain(s):
         return re.sub(r"\x1b\[[0-9;]*m", "", s).replace("\r\n", "\n")
 
     out = plain(out)
-    if "error" in want:
+    failure = "error" in want
+    tests = want.get("tests", [])
+    if failure:
         equal(code, 2, "text error exit")
         require(err.strip(), "missing stderr diagnostic")
-        return
-    tests = want.get("tests", [])
-    failed = any(not t[p][2] for t in tests for p in PARTS & t.keys())
-    equal(code, 3 if failed else 0, "text exit")
+    else:
+        failed = any(not t[p][2] for t in tests for p in PARTS & t.keys())
+        equal(code, 3 if failed else 0, "text exit")
     if "help" in want:
         usage = out + err
         for flag in ("eval", "output", "test", "slow", "help", "version"):
@@ -378,37 +400,38 @@ def compare_text(want, code, out, err):
                 f"missing {flag} in help",
             )
         return
-    require(out.strip(), "empty text output")
+    require(failure or out.strip(), "empty text output")
     if "version" in want:
         require(len(out.split()) >= 2, "missing implementation or version")
         return
     offset = 0
+    messages = Counter(want.get("console", []))
     for msg in want.get("console", []):
         found = re.search(r"(?m)^" + re.escape(msg) + "\n", out[offset:])
         require(found, "missing or out-of-order text event")
         offset += found.end()
+    for msg, times in messages.items():
+        equal(out.split("\n").count(msg), times, f"text event {msg!r}")
     remaining = out[offset:].split("\n")
     if "value" in want:
         require(
             want["value"] in (line.strip() for line in remaining),
             "missing script result",
         )
-    if "parts" in want:
+    # An error keeps the results of the parts that finished before it.
+    for part in sorted(want.get("parts", {})):
         # Validate full numeric tokens and order without prescribing a locale.
-        for part in ("part_one", "part_two"):
-            if part not in want["parts"]:
-                continue
-            token = re.escape(want["parts"][part])
-            for index, line in enumerate(remaining):
-                if re.search(r"(?<![\w.+-])" + token + r"(?![\w.])", line) and any(
-                    c.isalpha() for c in line
-                ):
-                    remaining = remaining[index + 1 :]
-                    break
-            else:
-                raise ValueError(f"missing labelled {part} result")
+        token = r"(?<![\w.+-])" + re.escape(want["parts"][part]) + r"(?![\w.])"
+        for index, line in enumerate(remaining):
+            label = re.sub(token, "", line, count=1)
+            if label != line and any(c.isalpha() for c in label):
+                names = said(label.replace("_", " "), {"part_one": "one|1", "part_two": "two|2"})
+                require(names <= {part}, f"mislabelled {part} result")
+                remaining = remaining[index + 1 :]
+                break
+        else:
+            raise ValueError(f"missing labelled {part} result")
     if "tests" in want:
-        # Check explicit English verdicts. Other localisations still need review.
         counts = Counter()
         for i, t in enumerate(tests, 1):
             parts = PARTS & t.keys()
@@ -425,12 +448,7 @@ def compare_text(want, code, out, err):
                     re.search(r"(?<!\d)" + str(i) + r"(?!\d)", line)
                     and line.replace(str(i), "").strip()
                 ):
-                    label = re.fullmatch(
-                        rf"(?:test\s+)?{i}\s*:?\s*(pass(?:ed)?|fail(?:ed)?|skip(?:ped)?)",
-                        line.strip(), re.IGNORECASE,
-                    )
-                    if label:
-                        equal(label[1].lower()[:4], verdict[:4], f"test {i} verdict")
+                    require(said(line, VERDICTS) <= {verdict}, f"test {i} verdict")
                     remaining = remaining[index + 1 :]
                     break
             else:
@@ -439,10 +457,22 @@ def compare_text(want, code, out, err):
         numbers = Counter(
             int(x) for x in re.findall(r"(?<![\d.])\d+(?![\d.])", summary_text)
         )
-        required = Counter(
-            [len(tests), counts["passed"], counts["failed"], counts["skipped"]]
-        )
-        require(required <= numbers, "missing test summary")
+        totals = {"total": len(tests), **{name: counts[name] for name in VERDICTS}}
+        require(Counter(totals.values()) <= numbers, "missing test summary")
+        # Labels go before all of their counts or after all of them.
+        labels = {name: VERDICTS.get(name, "total") for name in totals}
+        if said(" ".join(remaining), labels):
+            require(
+                any(
+                    all(
+                        re.search(order.format(label=label, count=totals[name]),
+                                  summary_text, re.IGNORECASE)
+                        for name, label in labels.items()
+                    )
+                    for order in (r"\b(?:{label})\b[^\w\n]*{count}\b", r"\b{count}[^\w\n]*(?:{label})\b")
+                ),
+                "mislabelled test summary",
+            )
 
 
 def test_result(obj, tests):
@@ -480,7 +510,15 @@ def compare(c, exit_code, out, err=""):
         require(not out and err.strip(), "usage requires stderr only")
         return
     if c.get("format") == "text":
+        # A failed run still shows its events and the parts that finished.
+        trace = c.get("trace", {})
+        kept = {p: v for p, v in trace.get("parts", {}).items() if v is not None}
+        want = {**want, **({"parts": kept} if kept else {})}
+        if "console" in trace:
+            want["console"] = trace["console"]
         compare_text(want, exit_code, out, err)
+        for name in c.get("location", [])[2:]:
+            require(name in err, "diagnostic does not name the imported file")
         return
     obj = patch_stream(out, c) if c.get("format") == "jsonl" else decode(out)
     require(type(obj) is dict, "object required")

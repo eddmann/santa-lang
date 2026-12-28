@@ -16,7 +16,7 @@
 {"id": "audit.typeBeforeBound", "source": "vec_add(1..,true)", "expect": {"error": "Type"}}
 {"id": "audit.unionType", "source": "union(unfold(1,|x|1/0), false)", "expect": {"error": "Type"}}
 {"id": "audit.unionBreak", "source": "union([unfold(0,|x| { break 42 })])", "expect": {"value": "42"}}
-{"id": "audit.intersectBreak", "source": "breakable(|| intersection([unfold(0,|x| { break 42 })]))", "expect": {"value": "42"}}
+{"id": "audit.intersectBreak", "source": "breakable(|| [intersection([unfold(0,|x| { break 42 })])])", "expect": {"value": "42"}}
 {"id": "audit.nilEnd", "source": "let mut n=0; let s=unfold(0,|i| { n=n+1; if i==0 { [nil,1] } }); let [x,y,..r]=s; [x,y,size(r),n]", "expect": {"value": "[nil, nil, 0, 2]"}}
 {"id": "audit.aliasPaths", "source": "let mut n=0; let s=map(|i| { n=n+1 },1..); match [s,s] { [[a,.._],[b,.._]] { [a,b,n] } }", "expect": {"value": "[1, 2, 2]"}}
 {"id": "audit.guardPull", "source": "let mut n=0; let s=map(|i| { n=n+1 },1..); match s { [a,..t] if first(t)==0 { 0 } [a,b,.._] { [a,b,n] } }", "expect": {"value": "[1, 3, 3]"}}

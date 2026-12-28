@@ -116,7 +116,7 @@ class Host(unittest.TestCase):
                 for c in rows
                 if "mock_aoc" not in c and not c.get("core_only")
             ),
-            {"core": 3815, "runner": 449, "cli": 414},
+            {"core": 4891, "runner": 449, "cli": 416},
         )
         self.assertEqual(len([c for c in rows if "mock_aoc" in c]), 11)
         for prefix, width in [
@@ -292,6 +292,11 @@ class Host(unittest.TestCase):
                 3,
                 "1 pass\n2 skip\n3 fail\nTotal 3 passed 2 failed 1 skipped 0\n",
             ),
+            # Decoration must not hide a wrong label.
+            ("text.mixed", 3, "✗ 1 fail (0ms)\n2 skip\n✓ 3 pass (0ms)\n3 total 1 passed 1 failed 1 skipped\n"),
+            ("text.failed", 3, "1 fail\nTotal 0 passed 1 failed 0 skipped 1\n"),
+            ("text.explicit", 0, "Part 2: 31459\nPart 1: 20982\n"),
+            ("text.default", 0, "alpha\nalpha\nbeta\n74519\n"),
         ]:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 run.compare(self.cases[key], code, output + "\n")
@@ -324,9 +329,13 @@ class Host(unittest.TestCase):
         case = dict(source='import "./lib.santa"', expect={"error": "Syntax"},
                     files={"lib.santa": "let x = 1\nx +"})
         error = dict(type="error", code="Syntax", message="expected operand",
-                     stack=[], location={"line": 2, "column": 4})
+                     stack=[], location={"line": 2, "column": 4, "file": "lib.santa"})
         run.compare(case, 2, json.dumps(error))
-        error["location"]["column"] = 5
+        for wrong in [{"column": 5}, {"file": "other.santa"}]:
+            with self.assertRaises(ValueError):
+                run.compare(case, 2, json.dumps(
+                    dict(error, location={**error["location"], **wrong})))
+        del error["location"]["file"]
         with self.assertRaises(ValueError):
             run.compare(case, 2, json.dumps(error))
 
