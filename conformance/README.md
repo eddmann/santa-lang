@@ -37,7 +37,7 @@ make compare-core SANTA=./core-adapter
 
 ### Comparing library execution
 
-From the monorepo, run `make compare-core IMPL=all` or pick one engine with a selector such as `IMPL=dancer`. Each adapter runs the same 3,811 Core cases twice, including the three section rejections. Both modes must meet the same expectations for results, failures, callback effects and demand. Reports go to `build/compare-core/<engine>/core-source.json` and `core-optimized.json`.
+From the monorepo, run `make compare-core IMPL=all` or pick one engine with a selector such as `IMPL=dancer`. Each adapter runs the same 3,818 Core cases twice, including the three section rejections. Both modes must meet the same expectations for results, failures, callback effects and demand. Reports go to `build/compare-core/<engine>/core-source.json` and `core-optimized.json`.
 
 - **Source.** The harness sets `SANTA_CONFORMANCE_LIBRARY` to the absolute path of [standard.santa](../stdlib/standard.santa). Start with the 13 public services and 11 operator values and run the definitions under the [bootstrap rules](../stdlib/README.md). Disable replacements for library functions even if the source equals the bundled bytes. Compiling ordinary Santa definitions ahead of time is fine. Fail if the requested file cannot be loaded.
 - **Optimized.** The harness removes the override and the adapter uses the engine’s normal library, including eligible shortcuts. Both runs still use the engine’s normal implementation of syntax, values and operators.

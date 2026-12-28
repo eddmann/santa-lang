@@ -129,14 +129,17 @@ let parse ?(module_key=unavailable) source =
     | "("|"["|"#{"|"if"|"match"|"import"|"name"|"integer"|"decimal"|"str"|"nil"
     | "true"|"false"|"!"|"_"|"|"|"||" -> true
     | k -> List.mem k operators in
+  (* A single bar only ever delimits lambda parameters, whose commas do not
+     separate arguments. *)
   let minus_call () =
-    let rec check j depth = match tokens.(j).kind with
+    let rec check j depth params = match tokens.(j).kind with
       | "eof" -> false
-      | "["|"("|"{"|"#{" -> check (j+1) (depth+1)
-      | "]"|")"|"}" -> if depth=0 then false else check (j+1) (depth-1)
-      | "," when depth=0 -> true
-      | _ -> check (j+1) depth
-    in kind ()="(" && ((next ()).kind=")" || check (!i+1) 0) in
+      | "["|"("|"{"|"#{" -> check (j+1) (depth+1) params
+      | "]"|")"|"}" -> if depth=0 then false else check (j+1) (depth-1) params
+      | "|" when depth=0 -> check (j+1) depth (not params)
+      | "," when depth=0 && not params -> true
+      | _ -> check (j+1) depth params
+    in kind ()="(" && (List.mem (next ()).kind [")";".."] || check (!i+1) 0 false) in
   let power = function
     | "??" -> 1 | "||" -> 2 | "&&" -> 3 | "=="|"!=" -> 4
     | "<"|"<="|">"|">=" -> 5 | "|>" -> 6 | ">>" -> 7 | ".."|"..=" -> 8

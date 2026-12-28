@@ -46,22 +46,26 @@ let token_cursor = |tokens| {
   }
 
   // In -(x, y) the minus is a function. In -(x) it is a prefix.
+  // Commas between single bars separate lambda parameters.
   let minus_call? = || {
-    let scan = |i, depth| {
+    let scan = |i, depth, params| {
       let word = tokens[i][0]
       if word == "" || (depth == 0 && word == ")") {
         false
-      } else if depth == 0 && word == "," {
+      } else if depth == 0 && word == "|" {
+        scan(i + 1, depth, !params)
+      } else if depth == 0 && word == "," && !params {
         true
       } else if includes?({"(", "[", "{", "#{"}, word) {
-        scan(i + 1, depth + 1)
+        scan(i + 1, depth + 1, params)
       } else if includes?({")", "]", "}"}, word) {
-        scan(i + 1, depth - 1)
+        scan(i + 1, depth - 1, params)
       } else {
-        scan(i + 1, depth)
+        scan(i + 1, depth, params)
       }
     }
-    peek() == "(" && (tokens[pos + 1][0] == ")" || scan(pos + 1, 0))
+    peek() == "(" &&
+      (includes?({")", ".."}, tokens[pos + 1][0]) || scan(pos + 1, 0, false))
   }
 
   #{

@@ -355,7 +355,7 @@ impl<'s> Parser<'_, 's> {
         let n = self.next();
         if n == "(" {
             let t = &self.t[self.i + 1];
-            if t.close == self.i + 2 || t.comma {
+            if t.close == self.i + 2 || t.comma || self.t[self.i + 2].text == ".." {
                 return false;
             }
         }

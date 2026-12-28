@@ -252,12 +252,17 @@ impl Parser {
             return false;
         }
         let mut depth = 0;
+        // A single bar only ever delimits lambda parameters, whose commas do
+        // not separate arguments.
+        let mut params = false;
         for (i, t) in self.tokens[self.at..].iter().enumerate() {
             match t.text.as_str() {
                 "(" | "[" | "{" | "#{" => depth += 1,
                 ")" | "]" | "}" if depth == 1 => return i == 1,
                 ")" | "]" | "}" => depth -= 1,
-                "," if depth == 1 => return true,
+                ".." if i == 1 => return true,
+                "|" if depth == 1 => params = !params,
+                "," if depth == 1 && !params => return true,
                 _ => (),
             }
         }

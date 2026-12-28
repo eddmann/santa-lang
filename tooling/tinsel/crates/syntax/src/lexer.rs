@@ -60,7 +60,8 @@ fn name_char(s: &[u8]) -> bool {
 pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
     let b = src.as_bytes();
     let mut out: Vec<Token> = vec![];
-    let mut delimiters: Vec<usize> = vec![];
+    // Open delimiters, each with whether it is inside lambda parameters.
+    let mut delimiters: Vec<(usize, bool)> = vec![];
     let mut i = 0;
     loop {
         let mut breaks = 0;
@@ -176,9 +177,9 @@ pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
         let text = &src[start..i];
         let n = out.len();
         match text {
-            "[" | "(" | "{" | "#{" => delimiters.push(n),
+            "[" | "(" | "{" | "#{" => delimiters.push((n, false)),
             "]" | ")" | "}" => {
-                let Some(open) = delimiters.pop() else {
+                let Some((open, _)) = delimiters.pop() else {
                     return Err(Error::at(src, start, "unexpected closing delimiter"));
                 };
                 if !matches!(
@@ -189,8 +190,15 @@ pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
                 }
                 out[open].close = n;
             }
+            // A single bar only ever delimits lambda parameters, whose commas
+            // do not separate the items of the enclosing delimiter.
+            "|" => {
+                if let Some((_, params)) = delimiters.last_mut() {
+                    *params = !*params
+                }
+            }
             "," => {
-                if let Some(k) = delimiters.last() {
+                if let Some((k, false)) = delimiters.last() {
                     out[*k].comma = true
                 }
             }
@@ -210,7 +218,7 @@ pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
             break;
         }
     }
-    if let Some(open) = delimiters.pop() {
+    if let Some((open, _)) = delimiters.pop() {
         return Err(Error::at(src, out[open].offset, "unclosed delimiter"));
     }
     Ok(out)

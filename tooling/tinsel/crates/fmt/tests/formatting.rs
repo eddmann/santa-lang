@@ -208,6 +208,23 @@ fn numeric_literals_are_checked_without_execution() {
 }
 
 #[test]
+fn a_minus_before_a_group_stays_a_negation() {
+    // The comma between lambda parameters does not make an argument list, so
+    // breaking the group must not add a trailing comma.
+    golden(
+        "-(xs |> fold(0) |acc, x| {\nlet y = acc + x\ny\n})",
+        "-(\n  xs\n    |> fold(0) |acc, x| {\n      let y = acc + x\n      y\n    }\n)\n",
+    );
+    golden(
+        "-([1,2]|>reduce|a,b|a+b)",
+        "-([1, 2] |> reduce |a, b| a + b)\n",
+    );
+    // These are calls to the subtraction operator.
+    golden("-(|a,b|a,1)", "-(|a, b| a, 1)\n");
+    golden("-(..xs)", "-(..xs)\n");
+}
+
+#[test]
 fn comments_after_assignment() {
     golden("let a= //why\n42", "let a =  // why\n  42\n");
 }
