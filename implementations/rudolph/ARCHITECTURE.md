@@ -373,9 +373,11 @@ cover aliases, overflow, snapshots, descending ranges and partial commits.
   must be at least 128 elements and at least half the size of the left
   (rounded down), so a small append never copies a large prefix. Above
   131,072 elements the left side must already be dense. The shortcut
-  stops at 67,108,864 elements. Other concatenations grow through the
-  end buffer to avoid an im-rc 15.1 tree merge panic on long sequences
-  of two-element appends. A shared page or directory is copied on write.
+  stops at 67,108,864 elements. A left operand of at most an eighth of
+  the length goes in front of the right one, so prepending an item does
+  not copy the List. Other concatenations append item by item. Both use
+  the buffers at the ends of the vector, because an im-rc 15.1 tree merge
+  can panic on long sequences of two-element appends. A shared page or directory is copied on write.
 * The compiler recognizes direct and piped assignments back to the same
   location through `assoc`. After evaluating operands in order, the runtime
   checks the distributed closure, input identity and an integer key.

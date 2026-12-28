@@ -37,6 +37,13 @@ pub(super) enum Page {
 }
 
 impl Page {
+    fn fresh(first: &V) -> Self {
+        if Items::coordinates(first).is_some() {
+            Self::Pairs(Box::new([[0; 2]; WIDTH]))
+        } else {
+            Self::Integers([NIL; WIDTH])
+        }
+    }
     fn get(&self, i: usize) -> V {
         match self {
             Self::Integers(xs) => decode(xs[i]),
@@ -540,6 +547,37 @@ impl Items {
             Self::Packed(p) => Rc::make_mut(p).set(i, x),
         }
     }
+    // Try once, when a growing vector could fill exactly one page.
+    fn pack(&mut self) {
+        let Self::Plain(xs) = self else { return };
+        if xs.len() != WIDTH {
+            return;
+        }
+        let page = if Items::coordinates(&xs[0]).is_some() {
+            let mut page = Box::new([[0; 2]; WIDTH]);
+            for (slot, item) in page.iter_mut().zip(xs.iter()) {
+                let Some(pair) = Items::coordinates(item) else {
+                    return;
+                };
+                *slot = pair;
+            }
+            Page::Pairs(page)
+        } else {
+            let mut page = [NIL; WIDTH];
+            for (slot, item) in page.iter_mut().zip(xs.iter()) {
+                let Some(word) = encode(item) else { return };
+                *slot = word;
+            }
+            Page::Integers(page)
+        };
+        *self = Self::Packed(Rc::new(Pages {
+            data: Storage::Paged(Vector::unit(Rc::new(page)), 0),
+            start: 0,
+            len: WIDTH,
+            mixed: false,
+            reach: Reach::default(),
+        }));
+    }
     pub fn push_back(&mut self, x: V) {
         match self {
             Self::Words(buf, n) if *n < SHORT => {
@@ -562,53 +600,50 @@ impl Items {
             }
             Self::Plain(xs) => {
                 Rc::make_mut(xs).insert(x, Vector::push_back);
-                if xs.len() == WIDTH {
-                    let page = if Items::coordinates(&xs[0]).is_some() {
-                        let mut page = Box::new([[0; 2]; WIDTH]);
-                        for (slot, item) in page.iter_mut().zip(xs.iter()) {
-                            let Some(pair) = Items::coordinates(item) else {
-                                return;
-                            };
-                            *slot = pair;
-                        }
-                        Page::Pairs(page)
-                    } else {
-                        let mut page = [NIL; WIDTH];
-                        for (slot, item) in page.iter_mut().zip(xs.iter()) {
-                            let Some(word) = encode(item) else { return };
-                            *slot = word;
-                        }
-                        Page::Integers(page)
-                    };
-                    *self = Self::Packed(Rc::new(Pages {
-                        data: Storage::Paged(Vector::unit(Rc::new(page)), 0),
-                        start: 0,
-                        len: WIDTH,
-                        mixed: false,
-                        reach: Reach::default(),
-                    }));
-                }
+                self.pack();
             }
             Self::Packed(p) => {
                 let p = Rc::make_mut(p);
                 if p.start + p.len == p.data.spine().len() * WIDTH {
-                    let page = if Items::coordinates(&x).is_some() {
-                        Page::Pairs(Box::new([[0; 2]; WIDTH]))
-                    } else {
-                        Page::Integers([NIL; WIDTH])
-                    };
-                    p.data.edit().push_back(Rc::new(page));
+                    p.data.edit().push_back(Rc::new(Page::fresh(&x)));
                 }
                 p.set(p.len, x);
                 p.len += 1;
             }
         }
     }
+    fn push_front(&mut self, x: V) {
+        match self {
+            Self::Words(..) | Self::Small(_) => unreachable!("only long lists grow in front"),
+            Self::Plain(xs) => {
+                Rc::make_mut(xs).insert(x, Vector::push_front);
+                self.pack();
+            }
+            Self::Packed(p) => {
+                let p = Rc::make_mut(p);
+                if p.start == 0 {
+                    p.data.edit().push_front(Rc::new(Page::fresh(&x)));
+                    p.start = WIDTH;
+                }
+                p.start -= 1;
+                p.len += 1;
+                p.set(0, x);
+            }
+        }
+    }
     pub fn extend(&mut self, rhs: &Self) {
-        // im-rc 15.1 tree merges can panic on repeated short appends.
-        // Grow through the end buffer only, including for aliased operands.
+        // im-rc 15.1 tree merges can panic on repeated short appends. Grow
+        // through the buffers at either end, including for aliased operands.
         if self.is_empty() {
             *self = rhs.clone();
+            return;
+        }
+        // A short prefix joins the long operand, which keeps its nodes.
+        if rhs.len() > SHORT && self.len() <= rhs.len() / 8 {
+            let prefix = std::mem::replace(self, rhs.clone());
+            for item in prefix.iter().rev() {
+                self.push_front(item)
+            }
             return;
         }
         if let (Self::Packed(a), Self::Packed(b)) = (&*self, rhs) {

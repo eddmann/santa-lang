@@ -802,7 +802,12 @@ runtime! {
     st_set(f,s,a,b,c){Ok(f.reg(Set(Rc::default())))}
     st_push(f,s,a,b,c){let x=f.argument(b);f.regs[a - FIRST].push(x)?;Ok(a)}
     st_spread(f,s,a,b,c){
-        let mut xs=fast::Cursor::new(&f.val(b),false);
+        let source=f.val(b);
+        if let (List(xs),List(ys))=(&mut f.regs[a-FIRST],&source) {
+            xs.extend(ys);
+            return Ok(a);
+        }
+        let mut xs=fast::Cursor::new(&source,false);
         while let Some(x)=xs.next(f.ctx)?{f.regs[a - FIRST].push(x)?;}
         Ok(a)
     }

@@ -148,3 +148,29 @@ fn reclaiming_a_cell_does_not_visit_older_data() {
         assert!(spent < limit, "{spent:?} exceeds {limit:?}: {body}");
     }
 }
+
+#[test]
+fn prepending_does_not_copy_the_list() {
+    let build = |n: usize, step: &str| {
+        let start = Instant::now();
+        let source = format!("let xs = fold([], |a, x| {step}, 0..{n}); [size(xs), xs[0], xs[-1]]");
+        (run(&source), start.elapsed())
+    };
+    let limit = build(100000, "a + [x]").1 * 10 + Duration::from_secs(5);
+    for step in ["[x] + a", "[x, ..a]"] {
+        let (value, spent) = build(100000, step);
+        assert_eq!(value, "[100000, 99999, 0]");
+        assert!(spent < limit, "{spent:?} exceeds {limit:?}: {step}");
+    }
+    // Growth in front crosses every storage form and leaves aliases alone.
+    let source = r#"let items = [|i| i, |i| [i, i], |i| "s" + i, |i| if i % 50 == 0 { [i] } else { i }]
+        items |> all?(|f| {
+          let grow = |n| fold([], |a, i| [f(i)] + a, 0..n)
+          let old = grow(300); let kept = old[0..]
+          let more = [nil, f(7)] + old[5..290] + [f(1)]
+          let plain = 0..300 |> map(|i| f(299 - i)) |> list
+          old == plain && kept == plain && more[2..-1] == plain[5..290] &&
+            size({old, plain}) == 1 && more[0] == nil && assoc(0, "z", old)[1..] == plain[1..]
+        })"#;
+    assert_eq!(run(source), "true");
+}
