@@ -127,35 +127,37 @@ impl Emitter<'_> {
                 writeln!(self.current.buf, "  %not{r} = xor i1 {a}, true").unwrap();
                 Boolean(format!("%not{r}"))
             }
+            // Branch as Santa does. The skipped operand can be a call that
+            // searches as far as the whole program.
+            Kind::Binary(op, x, y) if op == "&&" || op == "||" => {
+                let a = self.scalar(x, vars, inputs, slow)?.truth(self);
+                let from = self.current.block;
+                let more = self.fresh();
+                let end = self.fresh();
+                let decided = op == "||";
+                let (yes, no) = if decided { (end, more) } else { (more, end) };
+                writeln!(self.current.buf, "  br i1 {a}, label %b{yes}, label %b{no}").unwrap();
+                self.start(more);
+                let b = self.scalar(y, vars, inputs, slow)?.truth(self);
+                let other = self.current.block;
+                self.current.buf.jump(end);
+                self.start(end);
+                writeln!(
+                    self.current.buf,
+                    "  %logical{end} = phi i1 [ {decided}, %b{from} ], [ {b}, %b{other} ]"
+                )
+                .unwrap();
+                Boolean(format!("%logical{end}"))
+            }
             Kind::Binary(op, x, y) => {
                 if !matches!(
                     op.as_str(),
-                    "+" | "-"
-                        | "*"
-                        | "/"
-                        | "%"
-                        | "=="
-                        | "!="
-                        | "<"
-                        | ">"
-                        | "<="
-                        | ">="
-                        | "&&"
-                        | "||"
+                    "+" | "-" | "*" | "/" | "%" | "==" | "!=" | "<" | ">" | "<=" | ">="
                 ) {
                     return None;
                 }
                 let a = self.scalar(x, vars, inputs, slow)?;
                 let b = self.scalar(y, vars, inputs, slow)?;
-                // Speculation is safe even for short circuit: an exceptional
-                // unused operand bails out and is skipped by ordinary Santa.
-                if op == "&&" || op == "||" {
-                    let (a, b) = (a.truth(self), b.truth(self));
-                    let r = self.fresh();
-                    let instr = if op == "&&" { "and" } else { "or" };
-                    writeln!(self.current.buf, "  %logical{r} = {instr} i1 {a}, {b}").unwrap();
-                    return Some(Boolean(format!("%logical{r}")));
-                }
                 let (a, b) = (a.number()?, b.number()?);
                 match op.as_str() {
                     "+" | "-" | "*" => Integer(self.checked(op, &a, &b, slow)),
@@ -375,10 +377,15 @@ impl Emitter<'_> {
         f: &Expr,
         fun: &str,
         args: &[Reg],
+        tail: bool,
     ) -> Option<(Reg, usize)> {
         let Kind::Name(name) = &f.kind else {
             return None;
         };
+        // A loop longer than the budget would exhaust it again on every step.
+        if tail && self.current.own.as_ref() == Some(name) {
+            return None;
+        }
         let id = *self.targets.get(name)?;
         if args.len() != self.analysis.signatures[&id].params.len() {
             return None;

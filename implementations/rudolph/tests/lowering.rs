@@ -53,3 +53,83 @@ fn compiled_regexes_never_share_match_state() {
         r#"[[nil, "b"], ["a", nil], ["", "", ""]]"#
     );
 }
+
+// Work done by a program compared with the general emitter, which never
+// speculates. Startup dominates the general run, so allow a large multiple.
+fn stays_near_the_general_emitter(source: &str, value: &str) {
+    use std::time::{Duration, Instant};
+    let measure = |general: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_santa"));
+        command.args(["-o", "json", "-e", source]);
+        if general {
+            command.env("SANTA_RUDOLPH_GENERAL", "1");
+        }
+        let start = Instant::now();
+        let out = command.output().unwrap();
+        let doc: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let got = if doc["code"].is_null() {
+            &doc["value"]
+        } else {
+            &doc["code"]
+        };
+        assert_eq!(got, value, "{source}");
+        start.elapsed()
+    };
+    let limit = measure(true) * 10 + Duration::from_secs(2);
+    let spent = measure(false);
+    assert!(spent < limit, "{spent:?} exceeds {limit:?}: {source}");
+}
+
+#[test]
+fn a_short_circuit_never_searches_the_skipped_branch() {
+    // Calls grow as 2^n and 3^n when both operands always run.
+    stays_near_the_general_emitter(
+        "let reach = |x, y, n| {
+           if x == n && y == n { 1 } else if x > n || y > n { 0 }
+           else if reach(x + 1, y, n) == 1 || reach(x, y + 1, n) == 1 { 1 } else { 0 } }
+         reach(0, 0, 60)",
+        "1",
+    );
+    stays_near_the_general_emitter(
+        "let f = |n| if n == 0 { 0 } else {
+           if f(n-1) == 0 || f(n-1) == 1 || f(n-1) == 2 { 0 } else { 1 } }
+         let g = |n| if n == 0 { 0 } else {
+           if g(n-1) == 1 && g(n-1) == 0 { 1 } else { 0 } }
+         f(40) + g(40)",
+        "0",
+    );
+}
+
+#[test]
+fn a_failed_guard_resumes_the_loop_where_it_stopped() {
+    // Restarting from the first iteration costs n^2 / 2 steps.
+    for (source, value) in [
+        (
+            "let go = |i, n, acc| if i > n { acc } else { go(i + 1, n, acc + i * i * i) }
+             go(1, 200000, 0)",
+            "400004000010000000000",
+        ),
+        (
+            "let go = |i, n| if i == n { 1 / 0 } else { go(i + 1, n) }; go(0, 200000)",
+            "ZeroDivision",
+        ),
+        (
+            "let gcd = |a, b| if b == 0 { a } else { gcd(b, a % b) }
+             let go = |n, acc| if n == 0 { acc }
+               else { go(n - 1, acc + if gcd(n, 5040) == 1 { 1 } else { 0 }) }
+             go(200000, 0)",
+            "45715",
+        ),
+    ] {
+        stays_near_the_general_emitter(source, value);
+    }
+    // State wider than a tagged word survives the hand-over.
+    let doc = run(
+        "let go = |i, x, y| if i == 0 { x } else { go(i - 1, y, x + 4611686018427387903) }
+        [go(1, 0, 4611686018427387903), go(5, 1, 2), go(6, 1, 2), go(4, 0.5, 1)]",
+    );
+    assert_eq!(
+        doc["value"],
+        "[4611686018427387903, 9223372036854775808, 13835058055282163710, 9223372036854776000.0]"
+    );
+}

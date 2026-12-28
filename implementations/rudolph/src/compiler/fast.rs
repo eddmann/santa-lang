@@ -1,6 +1,7 @@
 //! Guarded specializations for standalone executables. A failed type,
 //! overflow, or division guard re-enters the original generated code from
-//! its initial state. Only effect-free, closed integer expressions qualify.
+//! its initial state, or for a loop from the iteration that failed. Only
+//! effect-free, closed integer expressions qualify.
 use super::*;
 pub(super) struct Checkpoint {
     buf: usize,
@@ -207,9 +208,10 @@ impl Emitter<'_> {
         }
     }
     fn tail_loop(&mut self, name: &str, ps: &[Pattern], body: &Expr) -> Option<()> {
-        if ps.is_empty() {
+        if ps.is_empty() || !self.current.plan.register_params {
             return None;
         }
+        let unsuitable = self.fresh();
         let slow = self.fresh();
         let header = self.fresh();
         let mut vars = Vars::new();
@@ -221,7 +223,7 @@ impl Emitter<'_> {
             if n == name {
                 return None;
             }
-            init.push(self.parameter(n, p.start, slow));
+            init.push(self.parameter(n, p.start, unsuitable));
             let reg = format!("%loop{header}_{i}");
             registers.push(reg.clone());
             vars.insert(n.clone(), reg);
@@ -250,7 +252,33 @@ impl Emitter<'_> {
             writeln!(phis, "  {reg} = phi i64 {inputs}").unwrap();
         }
         self.current.buf.insert_str(point, &phis);
+        // Continue the ordinary body from the failed iteration. Starting over
+        // would make every later iteration run up to the same failure again.
         self.start(slow);
+        let states: Vec<_> = registers
+            .iter()
+            .enumerate()
+            .map(|(i, reg)| self.op("resume", 0, &[&i.to_string(), reg]))
+            .collect();
+        let resumed = self.current.block;
+        let ordinary = self.fresh();
+        self.current.buf.jump(ordinary);
+        self.start(unsuitable);
+        self.current.buf.jump(ordinary);
+        self.start(ordinary);
+        for (p, state) in ps.iter().zip(states) {
+            let Pat::Name(n) = &p.kind else {
+                unreachable!()
+            };
+            let initial = self.current.parameters[n].clone();
+            let word = self.fresh();
+            self.current
+                .buf
+                .phi(word, vec![(state, resumed), (initial, unsuitable)]);
+            self.current
+                .parameters
+                .insert(n.clone(), format!("%r{word}"));
+        }
         Some(())
     }
     fn tail_exit(&mut self, e: &Expr, vars: &Vars, lp: &mut Loop) -> Option<()> {

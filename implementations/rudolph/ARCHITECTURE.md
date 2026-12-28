@@ -91,8 +91,9 @@ Captured cells are read at application time. A successful scalar call
 needs no application region, stack entry or frame. It returns one tagged
 word. The zero sentinel here requests ordinary dispatch using the
 original arguments. These bodies cannot write, force a sequence or call
-user code. Speculative work, including a short-circuited operand, can
-therefore be discarded safely on overflow or a failed division guard.
+user code. Speculative work can therefore be discarded safely on overflow
+or a failed division guard. `&&` and `||` branch, so a skipped operand costs
+nothing even when it contains direct calls.
 General mode and library compilation omit these entries.
 
 ### Whole-program inference and direct calls
@@ -130,8 +131,11 @@ and different functions fail this check. The direct graph passes
 unboxed integers and a decreasing application budget. Internal edges
 need no call frame, heap argument vector or dispatch loop. Overflow,
 an unsuitable result or an exhausted budget returns the zero sentinel
-and resumes ordinary Santa with the original arguments. Only pure
-computations can run twice. The ordinary path owns errors, stack
+and resumes ordinary Santa with the original arguments. The budget is at
+most 512 nested calls, which also bounds the work an ordinary recursion
+repeats per level. A function never tries its own direct entry again from
+a tail call, because a loop longer than the budget would exhaust it on
+every step. Only pure computations can run twice. The ordinary path owns errors, stack
 traces and proper tail transfer.
 
 ### Temporary ownership
@@ -545,6 +549,9 @@ before falling back to the runtime on exceptional operands.
   rejects a parameter or local shadowing the function, mutable targets,
   unknown captures, and operations outside that subset. Known integer
   constants and simple arithmetic helpers can participate in the loop.
+  A guard that fails inside the loop writes the current arguments back to
+  the parameter registers through `resume`. The ordinary body continues from
+  that iteration and its next tail call can enter the loop again.
 * A finite syntax range followed by zero or more pure `map` and `filter`
   stages ending in `sum`, `count`, `size`, `find`, `fold`, `reduce` or `each` can run as one
   traversal. A fused `find` exits on the first hit. A fused `fold` needs an
@@ -571,8 +578,9 @@ Runtime guards verify dynamic inputs and the final tagged result. Intermediate
 arithmetic uses checked signed 64-bit operations. Division and remainder
 guard zero and the minimum-integer divided by minus one before correcting
 LLVM truncation to Santa floor division. Guard failure restarts only the
-pure region with its original arguments or range operands. No user effect
-can occur inside a speculative region. A late overflow can therefore cost
+pure region with its original arguments or range operands. A tail loop
+instead resumes at the failed iteration. No user effect can occur inside a
+speculative region. A late overflow in a fused traversal can therefore cost
 a second traversal. A captured effect, spread or unsupported expression
 prevents the corresponding specialization altogether.
 

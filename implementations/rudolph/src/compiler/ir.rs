@@ -33,6 +33,7 @@ impl Call {
                 | "leave"
                 | "literal"
                 | "parameter"
+                | "resume"
                 | "keep"
                 | "local"
                 | "read_local"

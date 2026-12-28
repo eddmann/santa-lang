@@ -856,6 +856,11 @@ runtime! {
         if let Some(word)=f.induction {return Ok(word)}
         Ok(Frame::immediate(&f.regs[a]).unwrap_or(FIRST+a))
     }
+    st_resume(f,s,a,word,c){
+        // A native loop stopped here. Parameter registers take its state.
+        f.regs[a]=int(word as i64);
+        Ok(Frame::immediate(&f.regs[a]).unwrap_or(FIRST+a))
+    }
     st_fuse(f,s,at,producer,a,b,sink,tail){
         let at=at as Site;
         let args=f.short_args(a,b);
