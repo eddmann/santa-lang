@@ -394,6 +394,7 @@ public final class Values {
         private static final Vec INITIAL = Vec.of(new Object[8]);
         private final Vec rows, buckets;
         private final int offset;
+        private int cachedHash; // Zero means unknown.
 
         public Dict() { this(Vec.EMPTY, INITIAL, 0); }
 
@@ -465,6 +466,7 @@ public final class Values {
         @Override public boolean equals(Object other) {
             if (this == other) return true;
             if (!(other instanceof Dict d) || size() != d.size()) return false;
+            if (cachedHash != 0 && d.cachedHash != 0 && cachedHash != d.cachedHash) return false;
             for (int i = 0; i < size(); i++) {
                 Vec pair = row(i);
                 int j = d.find(pair.get(0));
@@ -474,9 +476,10 @@ public final class Values {
         }
 
         @Override public int hashCode() {
-            int hash = 0;
-            for (Object pair : rows) hash += pair.hashCode();
-            return hash;
+            int hash = cachedHash;
+            if (hash != 0) return hash;
+            for (Object pair : rows) hash += mix(pair.hashCode());
+            return cachedHash = hash;
         }
     }
 
@@ -502,6 +505,14 @@ public final class Values {
         }
 
         @Override public int hashCode() { return entries.hashCode(); }
+    }
+
+    // Integers hash to themselves. A sum without this step gives all Sets
+    // of the same size and total one hash.
+    static int mix(int hash) {
+        hash = (hash ^ hash >>> 16) * 0x85EBCA6B;
+        hash = (hash ^ hash >>> 13) * 0xC2B2AE35;
+        return hash ^ hash >>> 16;
     }
 
     public static void checkHash(Object value) {
@@ -631,6 +642,14 @@ public final class Values {
         throw new Fault("Type");
     }
 
+    static BigInteger multiply(BigInteger x, BigInteger y, int at) {
+        try {
+            return x.multiply(y);
+        } catch (ArithmeticException tooLarge) {
+            throw new Fault("Resource", at);
+        }
+    }
+
     public static Object negate(Object x) {
         if (x instanceof BigInteger i) return i.negate();
         if (x instanceof Double d) return decimal(-d);
@@ -720,12 +739,23 @@ public final class Values {
     }
 
     // Plain ASCII has exactly one grapheme per code unit except for CRLF.
-    private static boolean simple(String text) {
-        for (int i = 0; i < text.length(); i++) {
+    private static boolean simple(String text) { return simple(text, 0, text.length()); }
+
+    private static boolean simple(String text, int from, int to) {
+        for (int i = from; i < to; i++) {
             char ch = text.charAt(i);
             if (ch > 127 || ch == '\r') return false;
         }
         return true;
+    }
+
+    // Many short texts, such as the rows of a grid, are never read twice in
+    // a row. Between an end and a unit's neighbour, plain text is countable.
+    private static Object simpleUnit(String text, int index) {
+        int n = text.length(), at = index < 0 ? index + n : index;
+        boolean plain = index < 0 ? simple(text, Math.max(0, at - 1), n) : simple(text, 0, (int) Math.min(n, at + 2L));
+        if (!plain) return null;
+        return at < 0 || at >= n ? NIL : text.substring(at, at + 1);
     }
 
     private static TextIndex cached(String text) {
@@ -892,6 +922,10 @@ public final class Values {
         if (xs instanceof String s) {
             TextIndex index = cached(s);
             if (index != null) return index.get(key);
+            if (key instanceof BigInteger i && i.bitLength() <= 31) {
+                Object unit = simpleUnit(s, i.intValue());
+                if (unit != null) return unit;
+            }
             BreakIterator it = boundaries(s);
             if (key instanceof Range r) {
                 int from = offset(it, s.length(), r.start, false);

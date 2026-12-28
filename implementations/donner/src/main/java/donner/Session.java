@@ -16,19 +16,25 @@ public final class Session {
     private final Map<Fn, Map<Values.Vec, Object>> tables = new WeakHashMap<>();
 
     // Pure text metadata is local to this runner branch. One-off accesses
-    // do not pay for an index or evict a frequently used input.
-    private String candidate;
-    private Values.TextIndex indexed;
+    // do not pay for an index or evict a frequently used input. Several slots
+    // let a loop compare or merge texts.
+    static final int TEXTS = 4;
+    private final String[] candidates = new String[TEXTS];
+    private final Values.TextIndex[] indexed = new Values.TextIndex[TEXTS];
+    private int nextCandidate, nextIndex;
 
     Values.TextIndex index(String text) {
         if (text.length() < 32 || text.length() > (1 << 20)) return null;
-        if (indexed != null && indexed.text == text) return indexed;
-        if (candidate != text) {
-            candidate = text;
-            return null;
+        for (var index : indexed) if (index != null && index.text == text) return index;
+        for (int i = 0; i < TEXTS; i++) {
+            if (candidates[i] != text) continue;
+            candidates[i] = null;
+            var index = new Values.TextIndex(text);
+            indexed[nextIndex++ % TEXTS] = index;
+            return index;
         }
-        candidate = null;
-        return indexed = new Values.TextIndex(text);
+        candidates[nextCandidate++ % TEXTS] = text;
+        return null;
     }
 
     Session(Program program, Scope scope) {

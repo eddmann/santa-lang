@@ -34,10 +34,25 @@ final class TextIndexTest {
             }
         }
 
+        // Single reads that need no index, including just before CRLF and accents.
+        for (String text : new String[] {"", "a", "ab\r\ncd", "ae\u0301b", "ab\u0301", "\r\n", "x\ny", "\u0600ab"}) {
+            var index = new TextIndex(text);
+            for (int i = -9; i < 9; i++) same(text, index, BigInteger.valueOf(i));
+        }
+
         Session a = Program.compile("0").start(Map.of());
         String input = "xyz".repeat(30);
         if (a.index(input) != null || a.index(input) == null || a.fork().index(input) != null)
             throw new AssertionError("Index lifetime must be limited to repeated branch-local lookups");
+        String other = "zyx".repeat(30);
+        a = a.fork();
+        a.index(input);
+        a.index(other);
+        for (int i = 0; i < 40; i++) {
+            a.index("one-off read ".repeat(4) + i);
+            if (a.index(input) == null || a.index(other) == null)
+                throw new AssertionError("Alternating between two texts loses their indexes");
+        }
         var large = "x".repeat((1 << 20) + 1);
         if (a.index(large) != null || a.index(large) != null)
             throw new AssertionError("Oversized input retained");
