@@ -41,6 +41,8 @@ for choosing a host and running the fixtures.
    so an earlier closure keeps its view. `reserve` walks a body backwards
    and records the nearest future declaration for each name. A captured
    fallback allows mutual recursion while an early call still fails.
+   A match arm keeps the reservations of the Body around it, so a lambda
+   in a guard also finds a later function.
 5. **Matching.** `matcher` returns bindings on success and nil on an optional
    mismatch. Required contexts distinguish Type from Pattern. A lazy cursor
    remembers the prefix observed by earlier arms at the same structural

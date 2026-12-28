@@ -28,7 +28,13 @@ let frame = |initial, inherited, in_library| {
   let advance = |later| { future = later }
   let capture = || [visible, inherited + future, in_library]
   let resolve = |name| visible[name] ?? inherited[name]
-  let child = |additions| frame(visible + additions, inherited, in_library)
+  // A guard is still inside the enclosing Body, so its lambdas keep that
+  // Body's later functions. A nested Body replaces them before each item.
+  let child = |additions| {
+    let inner = frame(visible + additions, inherited, in_library)
+    inner["advance"](future)
+    inner
+  }
   #{install, advance, capture, resolve, child}
 }
 

@@ -160,4 +160,14 @@ let stop = |x| {
 
 check("break across return", breakable(|| stop(12) + 1), 12)
 
+// A guard is not a nested Body. Its lambda finds the function below.
+let mut kept = nil
+
+match 1 {
+  _ if (kept = || below(20)) { nil }
+}
+
+let below = |n| n * 2
+check("guard capture", kept(), 40)
+
 failures
