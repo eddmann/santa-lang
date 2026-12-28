@@ -144,10 +144,17 @@ The HTTP implementation uses no shell evaluation. A successful cache
 write uses a temporary file and a hard link in the same directory, so a
 filesystem without hard links may leave the input uncached.
 
-Integer arithmetic and range indices use arbitrary precision. The runtime
-is subject to available memory, OCaml string and array sizes, native
-indices for materialized collections, and stack space for nested syntax
-and non-tail recursion. Lazy traversal and tail recursion can still run
+Integer arithmetic and range indices use arbitrary precision. A product or
+left shift beyond 268,435,456 bits raises `Resource`. The CLI gives the
+interpreter 64 MiB of stack, which holds about 200,000 simple nested calls,
+fewer when calls pass through library callbacks. Exhausting it with runaway
+recursion, deeply nested values or nested syntax also raises `Resource`.
+Text diagnostics then show both ends of the stack, structured results all
+of it. Apart from that the runtime is subject to available memory, OCaml
+string and array sizes and native indices for materialized collections. It
+sets no heap limit of its own. When the system refuses memory during a
+collection, OCaml aborts the process. Lazy traversal and tail recursion can
+still run
 indefinitely. Regex searches allow 1,024 nested groups and ten million
 repetition transitions per search. Exceeding these explicit regex limits
 raises Resource. The implementation adds no language extensions, REPL or

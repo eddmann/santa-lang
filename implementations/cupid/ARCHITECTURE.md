@@ -27,7 +27,9 @@ distinguishes visible names from possible later declarations and keeps
 only free names. Small functions whose arguments need no locations read
 them directly from argument slots. Captures, possible shadowing and
 destructuring retain ordinary binding semantics. Tail calls use a trampoline with explicit dynamic
-break handlers and pending memo writes. Partials, compositions, operators,
+break handlers and pending memo writes. The trampoline and the operators also
+turn an exhausted OCaml stack or a refused allocation into `Resource`, located
+at the call or operator that was running. Partials, compositions, operators,
 memo wrappers and closures share the same supply rules. Library callbacks
 with exactly the required arguments and no stored slots enter the trampoline
 directly. Holes, partials and variadic extras still use the full supply pass.

@@ -7,7 +7,7 @@ out=${2:-_build/verification}
 mkdir -p "$out"
 suite=$spec/conformance/run.py
 rev=$(git rev-parse HEAD 2>/dev/null || echo "local source")
-limits='OCaml process memory, stack for nested syntax and non-tail calls, native collection sizes. Regex max depth 1024, 10000000 repeat transitions per search. curl timeout 30s per hop.'
+limits='OCaml process memory, 64 MiB stack for nested syntax and non-tail calls, 2^28-bit products and shifts, native collection sizes. Regex max depth 1024, 10000000 repeat transitions per search. curl timeout 30s per hop.'
 common=(--jobs "${JOBS:-4}" --timeout 40 --implementation-revision "$rev" --limits "$limits" --library-mode optimized)
 cmp stdlib/standard.santa "$spec/stdlib/standard.santa"
 make check

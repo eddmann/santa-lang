@@ -270,8 +270,7 @@ let run apply ctx p name args =
   | "bit_not",[Int a] -> Some(Int(Z.lognot a))
   | "bit_shift_right",[Int a;Int n] when Z.sign n>=0 ->
       Some(Int(Z.shift_right a (clipped (Z.of_int (Z.numbits a)) n)))
-  | "bit_shift_left",[Int a;Int n] when Z.sign n>=0 && Z.leq n (Z.of_int 1048576) ->
-      Some(Int(Z.shift_left a (Z.to_int n)))
+  | "bit_shift_left",[Int a;Int n] when Z.sign n>=0 -> Some(Int(shift_left ctx p a n))
   | "into",[target;xs] -> Some(into apply ctx p target xs)
   | "sum",[Interval(a,Some b,c)] -> Some(Int(range_sum a b c))
   | "sum",[xs] -> Some(sum apply ctx p xs)

@@ -294,7 +294,9 @@ let parse ?file ?(module_key=unavailable) source =
         loop (x::acc))
     in loop []
   in
-  let program=body "eof" in
+  let program=
+    try body "eof" with Stack_overflow ->
+      raise (Static ("Resource",pos (),"Source is nested too deeply")) in
   Array.iter (fun t ->
     if t.kind="decimal" && not (Float.is_finite (float_of_string t.data)) then
       raise (Static("Numeric",t.pos,"Decimal literal outside binary64 range"))) tokens;

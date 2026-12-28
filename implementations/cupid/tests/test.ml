@@ -694,7 +694,42 @@ let loop_costs () =
     [small, last]
   |src} {|[69900, "x"]|}
 
+let resources () =
+  let settings=Gc.get () in
+  Gc.set {settings with stack_limit=1024*1024};
+  (* The first frame is wherever the stack ran out. *)
+  let runaway source=match eval source with
+    | exception Value.Error("Resource",p,_,(name,q)::frames) ->
+        assert (p=q && p.line=1 && name<>"<top-level>");
+        assert (List.length frames>5000);
+        assert (fst (List.nth frames (List.length frames-1))="<top-level>")
+    | _ -> failwith (source^" should exhaust the stack") in
+  runaway "let f = |n| 1 + f(n + 1); f(0)";
+  runaway "let f = |n| sum(map(|x| f(x + 1), [n])); f(0)";
+  runaway "let f = memoize(|n| 1 + f(n + 1)); f(0)";
+  runaway "let f = |n| breakable(|| 1 + f(n)); f(0)";
+  check "let f = |n| if n == 0 { 0 } else { 1 + f(n - 1) }; f(10000)" "10000";
+  check "let f = |n| if n == 0 { 0 } else { 1 + fold(0, |_, x| f(x), [n - 1]) }; f(5000)" "5000";
+  let deep n=Printf.sprintf "fold(nil, |t, x| [x, t], 0..%d)" n in
+  reject (Printf.sprintf "let a=%s; let b=%s; a == b" (deep 1000000) (deep 1000000)) "Resource";
+  reject (String.make 1000000 '('^"1") "Resource";
+  Gc.set settings;
+  let at source line column=match eval source with
+    | exception Value.Error("Resource",p,_,_) when (p.line,p.column)=(line,column) -> ()
+    | _ -> failwith (Printf.sprintf "%s should give Resource at %d:%d" source line column) in
+  at "1\n[1, 2] * 5000000000000000000000" 2 8;
+  at "1\nbit_shift_left(1, 1000000000000000000000000000000)" 2 1;
+  at "let mut n=3; 0..40 |> each |_| { n = n * n }" 1 40;
+  at {|"ab" * 1000000000000000|} 1 6;
+  check "bit_shift_left(0, 1000000000000000000000000000000)" "0";
+  check "bit_shift_right(bit_shift_left(-3, 3000000), 3000000)" "-3";
+  check {|["abc" * 5, "" * 100000000000000000000, "ab" * 0, "é" * 1]|}
+    {|["abcabcabcabcabc", "", "", "é"]|};
+  growth "display of nested Lists"
+    (fun n -> Printf.sprintf {|size("" + %s)|} (deep n)) 5000
+
 let () =
+  resources ();
   loop_costs ();
   boundaries ();
   section_errors ();

@@ -131,6 +131,7 @@ and ready pending tail ctx p f args =
   | Protect body -> dispatch (Handler::pending) tail ctx p body []
   | exception Tail(ctx,p,fn,args) -> dispatch pending true ctx p fn args
   | exception Break_value(v,origin,site) -> handle ctx.store pending v origin site
+  | exception (Stack_overflow | Out_of_memory | Z.Overflow) -> resource ctx p
 and step tail ctx p (f:callable) args =
   match f.target,args with
   | Module force,_ -> Done (force ctx)

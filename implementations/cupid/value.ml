@@ -182,11 +182,16 @@ let require_int ctx p = function Int n -> n | _ -> error ctx p "Type"
 let require_string ctx p = function Str s -> s | _ -> error ctx p "Type"
 let require_fn ctx p = function Fn f -> f | _ -> error ctx p "Type"
 
-let rec key ctx p = function
+(* Host limits surface as exceptions. Report them where the work began, with
+   the Santa frames that led there. *)
+let resource ctx p = error ctx p "Resource"
+
+let rec project ctx p = function
   | Nil -> KNil | Bool b -> KBool b | Int n -> KInt n | Dec d -> KDec d
-  | Str s -> KStr s | Seq xs -> KList (List.map (key ctx p) (V.to_list xs))
+  | Str s -> KStr s | Seq xs -> KList (List.map (project ctx p) (V.to_list xs))
   | Members t -> KSet (List.map fst (Keys.bindings t.index))
   | _ -> error ctx p "Hash"
+let key ctx p x = try project ctx p x with Stack_overflow -> resource ctx p
 
 let empty = {index=Keys.empty;entries=Order.empty;next=0;count=0}
 let insert t k x v =
@@ -260,8 +265,7 @@ let decimal_string d =
     else String.sub s 0 k^"."^String.sub s k (-e) in
   if d<0. then "-"^unsigned else unsigned
 
-let quoted s =
-  let b=Buffer.create (String.length s+2) in
+let add_quoted b s =
   Buffer.add_char b '"';
   String.iter (function
     | '"' -> Buffer.add_string b "\\\""
@@ -272,17 +276,31 @@ let quoted s =
     | '\b' -> Buffer.add_string b "\\b"
     | '\012' -> Buffer.add_string b "\\f"
     | c -> Buffer.add_char b c) s;
-  Buffer.add_char b '"'; Buffer.contents b
-let rec display = function
-  | Nil -> "nil" | Bool b -> string_of_bool b | Int i -> Z.to_string i
-  | Dec d -> decimal_string d | Str s -> quoted s
-  | Interval(a,b,c) ->
-      Z.to_string a^(if c then "..=" else "..")^Option.fold ~none:"" ~some:Z.to_string b
-  | Fn _ -> "<Function>" | Stream _ -> "<LazySequence>"
-  | Seq xs -> "["^String.concat ", " (List.map display (V.to_list xs))^"]"
-  | Members t -> "{"^String.concat ", " (List.map (fun (_,(k,_)) -> display k) (Order.bindings t.entries))^"}"
-  | Dictionary t -> "#{"^String.concat ", " (List.map (fun (_,(k,v)) ->
-      display k^": "^display v) (Order.bindings t.entries))^"}"
+  Buffer.add_char b '"'
+
+(* One buffer serves all levels. Joining the text of each level would copy
+   the innermost items once per enclosing collection. *)
+let rec add_display b x =
+  let add=Buffer.add_string b in
+  let items opening iter show =
+    let first=ref true in
+    add opening;
+    iter (fun x -> if !first then first:=false else add ", "; show x) in
+  match x with
+  | Nil -> add "nil" | Bool x -> add (string_of_bool x) | Int i -> add (Z.to_string i)
+  | Dec d -> add (decimal_string d) | Str s -> add_quoted b s
+  | Interval(lo,hi,c) ->
+      add (Z.to_string lo); add (if c then "..=" else "..");
+      Option.iter (fun hi -> add (Z.to_string hi)) hi
+  | Fn _ -> add "<Function>" | Stream _ -> add "<LazySequence>"
+  | Seq xs -> items "[" (fun f -> V.iter f xs) (add_display b); add "]"
+  | Members t ->
+      items "{" (fun f -> Order.iter (fun _ (k,_) -> f k) t.entries) (add_display b); add "}"
+  | Dictionary t ->
+      items "#{" (fun f -> Order.iter (fun _ kv -> f kv) t.entries)
+        (fun (k,v) -> add_display b k; add ": "; add_display b v);
+      add "}"
+let display x = let b=Buffer.create 80 in add_display b x; Buffer.contents b
 let text = function Str s -> s | x -> display x
 
 let finite ctx p x =
@@ -301,8 +319,34 @@ let repeat ctx p append zero xs n =
     if Z.equal n Z.one then acc else loop acc (append power power) (Z.shift_right n 1)
   in loop zero xs n
 
+(* GMP aborts the process when it cannot allocate, so bound the operations
+   that can demand an arbitrarily large result. *)
+let max_bits = 1 lsl 28
+let multiply ctx p a b =
+  if not (Z.fits_int a && Z.fits_int b) && Z.numbits a+Z.numbits b>max_bits then resource ctx p;
+  Z.mul a b
+let shift_left ctx p a n =
+  if Z.sign a=0 then a
+  else if Z.gt n (Z.of_int (max_bits-Z.numbits a)) then resource ctx p
+  else Z.shift_left a (Z.to_int n)
+
+(* Allocate the result at once. Doubling would fill most of the memory before
+   an oversized request could fail. *)
+let repeat_text ctx p s n =
+  if Z.sign n<0 then error ctx p "Domain";
+  let size=String.length s in
+  if Z.gt (Z.mul (Z.of_int size) n) (Z.of_int Sys.max_string_length) then resource ctx p;
+  if size=0 then "" else
+  let total=size*Z.to_int n in
+  let out=Bytes.create total in
+  let rec fill known =
+    if known<total then (
+      Bytes.blit out 0 out known (min known (total-known)); fill (2*known)) in
+  if total>0 then (Bytes.blit_string s 0 out 0 size; fill size);
+  Bytes.unsafe_to_string out
+
 let operator ctx p op a b =
-  match op,a,b with
+  try match op,a,b with
   | "==",_,_ -> Bool(equal a b)
   | "!=",_,_ -> Bool(not (equal a b))
   | "<",_,_ -> Bool(order ctx p a b < 0)
@@ -315,18 +359,14 @@ let operator ctx p op a b =
   | "+", Dictionary a,Dictionary b -> Dictionary(merge ctx p a b)
   | "-", Members a,Members b -> Members(Keys.fold (fun k _ a -> remove a k) b.index a)
   | "*", Seq xs, Int n when V.length xs=1 && Z.geq n (Z.of_int 32) ->
-      if not (Z.fits_int n) then error ctx p "Resource";
+      if not (Z.fits_int n) then resource ctx p;
       Seq(V.make (Z.to_int n) (V.get xs 0))
   | "*", Seq xs, Int n -> Seq(repeat ctx p V.append V.empty xs n)
-  | "*", Str s, Int n ->
-      if Z.sign n<0 then error ctx p "Domain";
-      if Z.gt (Z.mul (Z.of_int (String.length s)) n) (Z.of_int Sys.max_string_length)
-      then error ctx p "Resource";
-      Str(repeat ctx p (^) "" s n)
+  | "*", Str s, Int n -> Str(repeat_text ctx p s n)
   | ("/"|"%"),Int _,Int b when Z.equal b Z.zero -> error ctx p "ZeroDivision"
   | "+",Int a,Int b -> Int(Z.add a b)
   | "-",Int a,Int b -> Int(Z.sub a b)
-  | "*",Int a,Int b -> Int(Z.mul a b)
+  | "*",Int a,Int b -> Int(multiply ctx p a b)
   | "/",Int a,Int b -> Int(Z.fdiv a b)
   | "%",Int a,Int b -> Int(Z.sub a (Z.mul b (Z.fdiv a b)))
   | ("+"|"-"|"*"|"/"),(Int _|Dec _),(Int _|Dec _) ->
@@ -334,3 +374,4 @@ let operator ctx p op a b =
       let x=as_float ctx p a in let y=as_float ctx p b in
       decimal ctx p (match op with "+" -> x+.y | "-" -> x-.y | "*" -> x*.y | _ -> x/.y)
   | _ -> error ctx p "Type"
+  with Stack_overflow | Out_of_memory -> resource ctx p

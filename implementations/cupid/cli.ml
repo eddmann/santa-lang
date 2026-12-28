@@ -87,6 +87,9 @@ let bootstrap adapter ctx =
        | None -> Eval.bootstrap ctx Standard.source)
   | `Main | `Mock -> Eval.bootstrap ctx Standard.source
 
+(* Text diagnostics show this many frames at each end of a deep stack. *)
+let shown=20
+
 (* JSON and JSON Lines share one set of field builders. Flush the latter
    synchronously at each semantic transition, including console writes. *)
 let run adapter opt now =
@@ -120,7 +123,12 @@ let run adapter opt now =
     (match opt.format with
      | Text ->
          Printf.eprintf "%s at %s: %s\n" code (site location) message;
-         List.iter (fun (n,p) -> Printf.eprintf "  in %s at %s\n" n (site p)) stack
+         let depth=List.length stack in
+         List.iteri (fun i (n,p) ->
+           if depth<=2*shown || i<shown || i>=depth-shown then
+             Printf.eprintf "  in %s at %s\n" n (site p)
+           else if i=shown then
+             Printf.eprintf "  ... %d more frames\n" (depth-2*shown)) stack
      | Lines when !started -> patch [status "" "error";add "/error" (obj fields)]
      | _ -> output (obj (("type",str "error")::fields)));
     2 in
@@ -187,7 +195,7 @@ let run adapter opt now =
   with
   | Syntax.Static(code,p,m) -> failure code p m []
   | Error(code,p,m,stack) -> failure code p m stack
-  | Out_of_memory | Stack_overflow | Z.Overflow ->
+  | Out_of_memory | Stack_overflow ->
       failure "Resource" Syntax.origin "Storage or recursion limit exceeded"
         (if !started then frames ctx Syntax.origin else [])
 
@@ -204,8 +212,14 @@ let tinsel args =
       (Unix.error_message err);
     2
 
+(* Eight million words hold about 200,000 nested calls. Each minor collection
+   scans the whole stack, so the default of 1 GiB would take many minutes to
+   exhaust. *)
+let stack_limit = 8*1024*1024
+
 let main adapter =
   let now=clock () in
+  Gc.set {(Gc.get ()) with stack_limit};
   try
     match List.tl (Array.to_list Sys.argv) with
     | (("fmt"|"check")::_ as args) when adapter=`Main -> tinsel args
