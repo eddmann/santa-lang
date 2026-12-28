@@ -145,11 +145,11 @@ impl Plan<'_> {
                 Some(i) => &mut parts[i],
                 None => &mut input,
             };
-            if attr.is_some() || part.is_none() && &*name != "input" {
+            if part.is_none() && &*name != "input" {
                 self.reject(invalid);
                 continue;
             }
-            if slot.is_some() || part.is_some_and(|i| !top && !self.exists[i]) {
+            if attr.is_some() || slot.is_some() || part.is_some_and(|i| !top && !self.exists[i]) {
                 self.reject(invalid);
             }
             *slot = Some(self.code(&vec![suite]));

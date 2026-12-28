@@ -273,6 +273,8 @@ fn the_earliest_section_violation_wins() {
         ("let f = || { part_one: 1 }\nbad: 1", (1, 14)),
         ("part_one: 1\npart_one: 2\ntest: 3", (2, 1)),
         ("test: { let x = { foo: 1 }; part_one: 1 }", (1, 19)),
+        // The attribute is wrong, but the expectation is there.
+        ("part_one: 1; test: { @slow part_one: 1 }", (1, 22)),
     ] {
         reject_at(source, "Section", at);
     }
