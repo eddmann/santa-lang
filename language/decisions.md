@@ -294,7 +294,7 @@ Cases: `runner.testfail`, `runner.testslow`, `runner.scope`, `runner.testmiss`, 
 
 **An error ends the program (§12).** There is nothing to catch, so a wrong assumption cannot turn into a wrong answer. Where a miss is expected, functions return nil and `??` supplies a fallback.
 
-**The whole program is checked before it runs (§§2, 3.3).** That includes imported files and code that would never be reached. A typing mistake in part two shows up before part one has spent a minute. When there are several mistakes, the earliest one is reported.
+**The whole program is parsed before it runs (§§2, 3.3).** That includes imported files and code that would never be reached. A missing bracket in part two shows up before part one has spent a minute. When there are several syntax errors, the earliest one is reported. A misspelled name is an error only when the program reaches it, because a function can use names defined later. `santa check` finds it sooner.
 
 **A diagnostic points at the source you wrote (§11.3).** It gives the line, column and calls that led there, and the file when that is an imported one. Problems inside the library are reported at your call. Loading a file is part of evaluating the import and adds no call of its own.
 
