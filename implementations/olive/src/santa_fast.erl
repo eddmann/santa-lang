@@ -124,6 +124,8 @@ run(<<"scan">>,[Seed,{fn,_,_,_}=F,Xs],P)
 %% A step per skipped value would be wasted on a range.
 run(<<"skip">>,[N,{range,A,absent,_}],P) when is_integer(N),N>=0 ->
     cursor({replay,{range,A+N,absent,false}},P);
+run(<<"skip">>=Op,[N,{lazy,_,{native,{replay,Range},_}}],P) when is_integer(N),N>=0 ->
+    run(Op,[N,Range],P);
 run(<<"skip">>,[N,{range,A,B,Inc}=Xs],_) when is_integer(N),N>=0,is_integer(B) ->
     Size=abs(B-A)+inc(Inc),
     if N=:=0 -> Xs;

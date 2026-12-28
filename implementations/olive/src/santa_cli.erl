@@ -154,6 +154,9 @@ load(O,#{cwd:=Cwd,mode:=Mode,stdin:=Input}) ->
     {S,Base}=case O of
         #{eval:=Source} -> {Source,Cwd};
         #{path:=Path} ->
+            %% filename:absname/2 would drop a trailing slash.
+            binary:longest_common_suffix([Path,<<"/">>])=:=0 orelse
+                usage(<<"Cannot read source file">>),
             Full=filename:absname(Path,Cwd),
             {{file,Full,read_file(Full)},filename:dirname(Full)};
         _ -> {Input(),Cwd}

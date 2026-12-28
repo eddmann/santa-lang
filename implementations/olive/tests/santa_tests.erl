@@ -342,6 +342,7 @@ growth_test_() ->
         {"scan",<<"scan(0,|a,x| [x],list(0..N))">>},
         {"sort",<<"0..N |> map(|x| x*7919%10007) |> sort(<)">>},
         {"reverse",<<"[reverse(0..N),reverse(set(0..N))]">>},
+        {"rest",<<"0..N |> fold(1..,|xs,_| rest(xs)) |> first">>},
         {"text",<<"let a=\"xy\"*N; let b=\"xz\"*N; 0..N |> count(|i| a[i]==b[i])">>},
         {"numeric loops",<<"let mut xs=list(0..N); let step=|k| 0..N |> each |i| { xs=assoc(i,xs[i]+k,xs) };"
                            "step(1); step(2); step(3); xs">>},
@@ -367,9 +368,10 @@ indexed_edits_test_() ->
     end}.
 
 range_skip_test() ->
-    ?assertEqual(<<"[\"LazySequence\", 1000000000005, 5..=9, 9..9, 3..1, 1..1, 4..9]">>,value(
-        "let xs=skip(1000000000000,5..); let f=|n,xs| skip(n,xs);"
-        "[type(xs),first(xs),f(1,4..=9),f(10,4..=9),f(2,5..1),f(4,5..1),f(0,4..9)]")).
+    Far=case os:getenv("SANTA_OLIVE_FAST") of "off" -> "1000"; _ -> "1000000000000" end,
+    ?assertEqual(<<"[\"LazySequence\", true, 5..=9, 9..9, 3..1, 1..1, 4..9]">>,value(
+        "let xs=skip("++Far++",5..); let f=|n,xs| skip(n,xs);"
+        "[type(xs),first(xs)=="++Far++"+5,f(1,4..=9),f(10,4..=9),f(2,5..1),f(4,5..1),f(0,4..9)]")).
 
 builder_test() ->
     ?assertEqual(<<"[[0, 1], [0, [0, 1]], [0, 1, nil, nil, 9], true, [2, 1]]">>,

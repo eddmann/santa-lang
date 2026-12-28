@@ -4,7 +4,7 @@ Olive borrows Erlang's compiler. Its front end translates Santa expressions into
 
 The generated module exports `plan/0`, a function taking no arguments. Calling it gives the Runner a setup function, puzzle parts and tests. Our script has only setup. A puzzle could instead run setup once, snapshot its bindings and evaluate each part from that starting point. The plan keeps those decisions separate from compilation.
 
-@source src/santa_compile.erl|compile(Module,Source,Mode) ->|7
+@source src/santa_compile.erl|compile(Module,Source,Mode) ->|8
 
 ## Find the two pipes
 
@@ -98,7 +98,7 @@ Olive can compile a second version of this callback. It checks the library bindi
 
 ## Count the list cells you copy
 
-Ordinary Santa Lists use Erlang linked lists. Prepending a head can reuse the entire tail. Appending a single item with `Xs ++ [X]` copies the left side. Repeating that operation on a growing List can make the total work quadratic. Olive's eager transform instead prepends results to an accumulator and reverses it once at the end.
+Ordinary Santa Lists use Erlang linked lists. Prepending a head can reuse the entire tail. Appending a single item with `Xs ++ [X]` copies the left side, and repeating that on a growing List makes the total work quadratic. Olive therefore moves a List of at least 128 values into a persistent tree at its first append. Its eager transform needs no index. It prepends results to an accumulator and reverses it once at the end.
 
 For a small script, starting the VM and compiling a module can dominate the run. In `implementations/olive`, save the example as `double.santa` and try the commands below. Running the compiled file again avoids compilation. Each invocation of `santa-run` still starts a VM.
 

@@ -16,6 +16,11 @@ printf '6 * 7' > "$tmp/a:b.santa"
 "$tmp/bin/santac" "$tmp/a:b.santa" "$tmp/out.beam"
 test "$("$tmp/bin/santa-run" "$tmp/out.beam")" = 42
 
+# A trailing slash asks for a directory.
+status ./santa "$tmp/a:b.santa/" > "$tmp/out" 2> "$tmp/err"
+test "$code" = 1
+test ! -s "$tmp/out"
+
 # A colon does not make a file name a URL.
 (cd "$tmp" && test "$(bin/santa -e 'read("a:b.santa")')" = '"6 * 7"')
 
