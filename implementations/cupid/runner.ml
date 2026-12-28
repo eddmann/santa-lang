@@ -100,6 +100,14 @@ let normalize path =
     | name -> name::parts in
   "/" ^ String.concat "/" (List.rev (List.fold_left step [] (String.split_on_char '/' path)))
 
+(* The shortest path between two normalized ones, for diagnostics. *)
+let relative directory path =
+  let rec strip a b = match a,b with
+    | x::xs,y::ys when x=y -> strip xs ys
+    | _ -> List.map (fun _ -> "..") a @ b in
+  let parts path=List.filter ((<>) "") (String.split_on_char '/' path) in
+  String.concat "/" (strip (parts directory) (parts path))
+
 let read_module path = In_channel.with_open_bin path In_channel.input_all
 
 let link ~core ?entry ?(read_module=read_module) source =
@@ -107,7 +115,8 @@ let link ~core ?entry ?(read_module=read_module) source =
   (* Parsing may retry a brace as a block. Record each edge once, by
      source position, and defer all link errors until the unit validates.
      Lambda capture analysis needs the final, unspellable binding name. *)
-  let parse_unit parent check text =
+  let entry=Option.map normalize entry in
+  let parse_unit ?file parent check text =
     let edges=Hashtbl.create 4 in
     let module_key site path =
       let file=match parent with
@@ -116,7 +125,7 @@ let link ~core ?entry ?(read_module=read_module) source =
       let key="$module:"^file in
       Hashtbl.replace edges site (path,file,key);
       key in
-    let unit=check (Parser.parse ~module_key text) in
+    let unit=check (Parser.parse ?file ~module_key text) in
     unit,List.sort compare (List.of_seq (Hashtbl.to_seq edges)) in
   let rec resolve (site,(path,file,key)) =
     let reject why=raise (Static("Import",site,why^": "^path)) in
@@ -132,19 +141,20 @@ let link ~core ?entry ?(read_module=read_module) source =
         Hashtbl.add modules file false;
         let text=try read_module file
           with Sys_error _ -> reject "Cannot read module" in
-        let body,edges=parse_unit (Some file)
+        let shown=Option.map (fun entry ->
+          relative (Filename.dirname entry) file) entry in
+        let body,edges=parse_unit ?file:shown (Some file)
           (fun body -> List.iter no_sections body; body) text in
         List.iter resolve edges;
         Hashtbl.replace modules file true;
         ordered := (key,body)::!ordered in
-  let entry=Option.map normalize entry in
   Option.iter (fun file -> Hashtbl.add modules file false) entry;
   let program,edges=parse_unit entry (validate ~core) source in
   List.iter resolve edges;
-  let instantiate ctx standard =
+  let instantiate standard =
     let bind env (key,body) =
       let cache=Eval.cell false None in
-      let force ()=match read_cell cache with
+      let force ctx=match read_cell cache with
         | Some value -> value
         | None ->
             let value,_=Eval.setup ctx env body in
@@ -158,4 +168,4 @@ let core ?entry ?(optimized=true) ~standard source =
   let program,modules=link ~core:true ?entry source in
   let store={read=(fun _ -> None);emit=ignore;log=None} in
   let ctx={store;current="<top-level>";callers=[];library=None} in
-  fst (execute ctx (modules ctx (Eval.bootstrap ~optimized ctx standard)) program.global)
+  fst (execute ctx (modules (Eval.bootstrap ~optimized ctx standard)) program.global)

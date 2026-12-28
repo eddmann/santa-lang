@@ -1,4 +1,5 @@
-type pos = {line:int; column:int}
+(* [file] names an imported source relative to the entry's directory. *)
+type pos = {line:int; column:int; file:string option}
 type literal = LNil | LBool of bool | LInt of Z.t | LDec of float | LStr of string
 type pattern = { at:pos; pat:pat }
 and pat =
@@ -26,7 +27,7 @@ and node =
 and item = bool * expr
 
 exception Static of string * pos * string
-let origin = {line=1;column=1}
+let origin = {line=1;column=1;file=None}
 
 let rec pattern_names acc pat = match pat.pat with
   | Bind n | Rest (Some n) -> n::acc

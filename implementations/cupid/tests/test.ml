@@ -44,6 +44,38 @@ let section_errors () =
   at "let f = || { part_one: 1 }\nbad: 1" 1 14;
   at "part_one: 1\npart_one: 2\ntest: 3" 2 1
 
+(* Files exist only in this table. The entry is /work/a/main.santa. *)
+let imports () =
+  let modules=[
+    "/work/a/lib/fail.santa", "let f = |x| x / 0\nf(1)";
+    "/work/a/lib/syntax.santa", "1 +";
+    "/work/b/deep.santa", {|import "./absent.santa"|};
+    "/work/a/lib/export.santa", "|x| 1 / x"] in
+  let read_module path=match List.assoc_opt path modules with
+    | Some text -> text | None -> raise (Sys_error path) in
+  let run source =
+    let store={Value.read=(fun _ -> None);emit=ignore;log=None} in
+    let ctx={Value.store;current="<top-level>";callers=[];library=None} in
+    let program,modules=Runner.link ~core:true ~entry:"/work/a/main.santa" ~read_module source in
+    let env=modules (Eval.bootstrap ctx Standard.source) in
+    fst (Runner.execute ctx env program.global) in
+  let show (p:Syntax.pos) =
+    Printf.sprintf "%s:%d:%d" (Option.value ~default:"" p.file) p.line p.column in
+  let expect source want =
+    let got=match run source with
+      | value -> Value.display value
+      | exception Syntax.Static(code,p,_) -> code^" "^show p
+      | exception Value.Error(code,p,_,stack) ->
+          String.concat " " (code::show p::List.map (fun (n,p) -> n^"="^show p) stack) in
+    if got<>want then failwith (Printf.sprintf "%S should give %s, got %s" source want got) in
+  expect "let g = || import \"./lib/fail.santa\"\nlet h = || { g(); 1 }\nh()"
+    "ZeroDivision lib/fail.santa:1:15 f=lib/fail.santa:1:15 g=lib/fail.santa:2:1 h=:2:14 <top-level>=:3:1";
+  expect "let f = import \"./lib/export.santa\"\nf(0)"
+    "ZeroDivision lib/export.santa:1:7 <lambda>=lib/export.santa:1:7 <top-level>=:2:1";
+  expect "import \"./lib/syntax.santa\"" "Syntax lib/syntax.santa:1:4";
+  expect "import \"../b/deep.santa\"" "Import ../b/deep.santa:1:1";
+  expect "import \"./absent.santa\"" "Import :1:1"
+
 let binding_errors () =
   (* The inner pattern selects both the error class and its position. *)
   let reject_at src code column =
@@ -592,6 +624,7 @@ let numeric_loops () =
 let () =
   boundaries ();
   section_errors ();
+  imports ();
   binding_errors ();
   numeric_loops ();
   specializations ();

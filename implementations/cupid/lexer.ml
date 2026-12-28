@@ -9,7 +9,7 @@ let reserved = ["import";"let";"mut";"if";"else";"match";"return";"break";"true"
 
 (* Coordinates for each byte at the start of a scalar. Decode the entire
    buffer first so decoding failures take priority over tokenization. *)
-let coordinates s start =
+let coordinates ?file s start =
   let n = String.length s in
   let table = Array.make (n+1) origin in
   let rec loop i p =
@@ -19,14 +19,14 @@ let coordinates s start =
       if not (Uchar.utf_decode_is_valid d) then syntax p "Invalid UTF-8";
       let next = match s.[i] with
         | '\n' when i > start && s.[i-1] = '\r' -> p
-        | '\r' | '\n' -> {line=p.line+1;column=1}
+        | '\r' | '\n' -> {p with line=p.line+1;column=1}
         | _ -> {p with column=p.column+1}
       in loop (i + Uchar.utf_decode_length d) next)
-  in loop start origin; table
+  in loop start {origin with file}; table
 
-let lex s =
+let lex ?file s =
   let start = if String.starts_with ~prefix:"\xef\xbb\xbf" s then 3 else 0 in
-  let n = String.length s and pos = coordinates s start in
+  let n = String.length s and pos = coordinates ?file s start in
   let get i = if i<n then s.[i] else '\000' in
   let ident i = match get i with
     | '_' -> true | '?' -> get (i+1) <> '?' | c -> letter c || digit c in

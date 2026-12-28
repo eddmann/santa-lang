@@ -26,7 +26,7 @@ let () =
           | None -> raise (Sys_error "Missing fixture") in
         let program, modules =
           Runner.link ~core:true ~entry:"case.santa" ~read_module source in
-        let value, _ = Runner.execute ctx (modules ctx env) program.global in
+        let value, _ = Runner.execute ctx (modules env) program.global in
         "value", display value
       with
       | Syntax.Static (code, _, _) | Error (code, _, _, _) -> "error", code

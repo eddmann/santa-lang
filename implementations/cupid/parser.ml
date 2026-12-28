@@ -11,8 +11,8 @@ let make loc node = {start=loc;loc;node}
 let int s = Z.of_string_base 10 s
 
 let unavailable p path = raise (Static ("Import",p,"No resolver for "^path))
-let parse ?(module_key=unavailable) source =
-  let tokens = lex source and i = ref 0 in
+let parse ?file ?(module_key=unavailable) source =
+  let tokens = lex ?file source and i = ref 0 in
   let peek () = tokens.(!i) in
   let kind () = (peek ()).kind and pos () = (peek ()).pos in
   let next () = tokens.(min (!i+1) (Array.length tokens-1)) in

@@ -40,7 +40,10 @@ finishes parsing and validating the entire file before following its imports
 in source order, depth first. An edge back to an active file signals a cycle. The resulting thunk
 evaluates the module body in a child of the library scope. Caching its result
 in the store keeps captured cells and module initialization in the same
-Runner snapshot. A cached nil is a completed initialization.
+Runner snapshot. A cached nil is a completed initialization. The body runs
+in the context of the importing function, so an error during initialization
+keeps that function's frame and its callers. Each position in an imported
+source carries the path shown in diagnostics.
 
 ## Storage and library calls
 

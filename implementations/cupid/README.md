@@ -14,6 +14,11 @@ checks its dependencies and evaluates its body on first use. Run the
 entry file by path to enable resolution. Every file inherits the shared
 library automatically.
 
+An error inside an imported file names it, as in `Type at lib/grid.santa:4:9`.
+Structured results put the same path in the `file` field of the location and
+of each frame. It is relative to the entry file's directory and absent for
+the entry itself.
+
 ## Build and run
 
 Run these commands from `implementations/cupid/`. Use OCaml 5, Dune 3.6 or newer, Zarith with GMP, Yojson and Make. The

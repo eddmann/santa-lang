@@ -71,7 +71,11 @@ let operation op path data = obj ["op",str op;"path",str path;"value",data]
 let replace = operation "replace"
 let add = operation "add"
 let status path state = replace (path^"/status") (str state)
-let coords (p:Syntax.pos) = ["line",`Int p.line;"column",`Int p.column]
+let coords (p:Syntax.pos) =
+  ["line",`Int p.line;"column",`Int p.column]
+  @Option.fold ~none:[] ~some:(fun file -> ["file",str file]) p.file
+let site (p:Syntax.pos) =
+  Printf.sprintf "%s%d:%d" (Option.fold ~none:"" ~some:(fun f -> f^":") p.file) p.line p.column
 
 (* The Core adapter can explicitly request an ordinary source bootstrap.
    Production runs never consult the conformance library override. *)
@@ -115,9 +119,8 @@ let run adapter opt now =
                 "location",obj (coords location);"stack",`List(List.map frame stack)] in
     (match opt.format with
      | Text ->
-         Printf.eprintf "%s at %d:%d: %s\n" code location.line location.column message;
-         List.iter (fun (n,(p:Syntax.pos)) ->
-           Printf.eprintf "  in %s at %d:%d\n" n p.line p.column) stack
+         Printf.eprintf "%s at %s: %s\n" code (site location) message;
+         List.iter (fun (n,p) -> Printf.eprintf "  in %s at %s\n" n (site p)) stack
      | Lines when !started -> patch [status "" "error";add "/error" (obj fields)]
      | _ -> output (obj (("type",str "error")::fields)));
     2 in
@@ -128,7 +131,7 @@ let run adapter opt now =
     let program,modules=link ~core ?entry source in
     let std=bootstrap adapter ctx in
     let environment () =
-      let scope=modules ctx std in
+      let scope=modules std in
       if core then scope else Services.externals scope in
     if opt.tests then (
       let total=List.length program.tests in

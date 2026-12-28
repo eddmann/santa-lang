@@ -133,7 +133,7 @@ and ready pending tail ctx p f args =
   | exception Break_value(v,origin,site) -> handle ctx.store pending v origin site
 and step tail ctx p (f:callable) args =
   match f.target,args with
-  | Module force,_ -> Done (force ())
+  | Module force,_ -> Done (force ctx)
   | Primitive "breakable",_ -> Protect (List.hd args)
   | Primitive n,_ -> Done (Services.invoke apply ctx p n args)
   | Compose(a,b),_ ->

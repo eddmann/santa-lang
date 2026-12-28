@@ -49,7 +49,7 @@ and callable = {
   target:target; minimum:int; maximum:int option; slots:value option list
 }
 and target =
-  | Module of (unit -> value)
+  | Module of (context -> value)
   | Primitive of string
   | User of closure
   | Compose of value * value
@@ -64,19 +64,18 @@ and cell = {
   writable:bool; builtin:bool; mutable contents:value option; mutable delayed:value Lazy.t option; mutable saved_in:epoch
 }
 and env = cell Names.t
-
-type store = {
+and context = {
+  store:store; current:string; callers:frame list; library:library_site option
+}
+and store = {
   emit:string -> unit;
   read:string -> string option;
   mutable log: journal
 }
-type frame = string * pos
+and frame = string * pos
 (* A delayed contract belongs to the constructor. A user callback's
    caller is the consumer, even through multiple nested stream stages. *)
-type library_site = {anchor:pos; caller:pos}
-type context = {
-  store:store; current:string; callers:frame list; library:library_site option
-}
+and library_site = {anchor:pos; caller:pos}
 let at ctx p = match ctx.library with None -> p | Some site -> site.anchor
 let caller ctx p = match ctx.library with None -> p | Some site -> site.caller
 let enter_library ctx p = match ctx.library with
