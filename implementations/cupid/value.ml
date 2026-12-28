@@ -37,6 +37,7 @@ and cursor = {
   step:producer; ended:bool; saved:value V.t; site:pos
 }
 and producer =
+  | Text of string * int
   | Unfold of value * value
   | Select of string * value * value
   | Flatten of value * value * value

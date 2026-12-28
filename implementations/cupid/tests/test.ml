@@ -13,6 +13,19 @@ let reject source code =
     when actual = code -> ()
   | _ -> failwith (Printf.sprintf "%S should fail with %s" source code)
 
+(* Quadratic work costs sixteen times as much at four times the size. The
+   allowance hides noise, while each workload takes seconds if it regresses. *)
+let cpu f =
+  let start=Sys.time () in
+  ignore (Sys.opaque_identity (f ()));
+  Sys.time () -. start
+let growth name source n =
+  let cost n=cpu (fun () -> eval (source n)) in
+  let small=cost n in
+  let large=cost (4*n) in
+  if large>10. *. small +. 0.5 then
+    failwith (Printf.sprintf "%s took %.2fs, then %.2fs for four times the size" name small large)
+
 let static_at ?(core=true) src code line column =
   match Runner.validate ~core (Parser.parse src) with
   | exception Syntax.Static (actual,p,_)
@@ -389,16 +402,42 @@ let local_calls () =
   isolated store (fun () -> assert (call ()="[4, 1, 1]"));
   assert (call ()="[4, 1, 1]")
 
-let grapheme_cache () =
+let graphemes () =
   let open Value in
-  List.iter (fun s ->
+  let agree s =
     let units=Unicode.units s in
     let offsets=Traversal.segments s in
     assert (Traversal.unit_count s offsets=List.length units);
     List.iteri (fun i x ->
       assert (Traversal.substring s offsets i (i+1)=Str x)) units;
-    assert (Traversal.segments s == offsets))
-    [String.make 120 'a';String.make 80 'b'^"á\r\n🇺🇸👩‍🚀"]
+    assert (Traversal.segments s == offsets);
+    let store={read=(fun _ -> None);emit=ignore;log=None} in
+    let ctx={store;current="<top-level>";callers=[];library=None} in
+    let rec pull acc xs=match Traversal.probe Eval.apply ctx Syntax.origin xs with
+      | None -> List.rev acc | Some(x,rest) -> pull (x::acc) rest in
+    let lazily=Traversal.(stream ctx Syntax.origin (Skip(Z.zero,Str s))) in
+    let want=List.map (fun x -> Str x) units in
+    assert (pull [] lazily=want);
+    assert (pull [] (Str s)=want) in
+  List.iter agree
+    ["";String.make 120 'a';String.make 300 'b'^"á\r\n🇺🇸👩‍🚀";String.make 2000 'c'];
+  (* Place the one exceptional scalar at each offset within a word. *)
+  for i=0 to 17 do
+    List.iter (fun x -> agree (String.make i 'a'^x^String.make (17-i) 'b'))
+      ["\r\n";"\r";"é";"\127";"\012"]
+  done;
+  let random=Random.State.make [|15;1|] in
+  let scalars=[|"a";"\r";"\n";"é";"\u{301}";"🇺";"🇸";"👩";"\u{200D}";"🚀";"각";"ᄀ";"ᅡ";"क";"्"|] in
+  for _=1 to 400 do
+    agree (String.concat "" (List.init (Random.State.int random 40)
+      (fun _ -> scalars.(Random.State.int random (Array.length scalars)))))
+  done;
+  let compared text n=Printf.sprintf
+    {|let a="%s" * %d; let b=a+"!"; 0..%d |> count(|i| a[i] == b[i])|} text (n/10) n in
+  growth "alternating between two Strings" (compared "abcdefghij") 10000;
+  growth "alternating between two accented Strings" (compared "abcdéfghij") 4000;
+  growth "zipping a String" (fun n ->
+    Printf.sprintf {|size(zip("abcdefghij" * %d, 0..))|} (n/10)) 20000
 
 let borrowed_pages () =
   let open Value in
@@ -621,19 +660,6 @@ let numeric_loops () =
     assert (read_cell c=Some(integer 4)));
   assert (read_cell c=Some(integer 2))
 
-(* Quadratic work costs sixteen times as much at four times the size. The
-   allowance hides noise, while each workload takes seconds if it regresses. *)
-let cpu f =
-  let start=Sys.time () in
-  ignore (Sys.opaque_identity (f ()));
-  Sys.time () -. start
-let growth name source n =
-  let cost n=cpu (fun () -> eval (source n)) in
-  let small=cost n in
-  let large=cost (4*n) in
-  if large>10. *. small +. 0.5 then
-    failwith (Printf.sprintf "%s took %.2fs, then %.2fs for four times the size" name small large)
-
 let loop_costs () =
   let p=Printf.sprintf in
   growth "tail loop reading a Dictionary" (fun n -> p {|
@@ -678,7 +704,7 @@ let () =
   specializations ();
   undo_log ();
   local_calls ();
-  grapheme_cache ();
+  graphemes ();
   sequences ();
   list_size ();
   vectors ();

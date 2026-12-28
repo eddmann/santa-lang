@@ -7,6 +7,11 @@ let range_item a b i = match b with
 let drop_front v = V.slice v 1 (V.length v)
 
 let stream ctx p step = Stream {step;ended=false;saved=V.empty;site=at ctx p}
+(* A producer holds a String as an offset into the original text. Dropping
+   the first grapheme would copy the rest for each item. *)
+let text_input site = function
+  | Str s -> Stream {step=Text(s,0);ended=false;saved=V.empty;site}
+  | xs -> xs
 
 let select ctx p kind item v =
   match kind,v with
@@ -29,9 +34,8 @@ let rec probe apply ctx p xs =
   | Str "" -> None
   | Seq v -> Some(V.get v 0,Seq(drop_front v))
   | Str s ->
-      let x=List.hd (Unicode.units ~first_only:true s) in
-      let n=String.length x in
-      Some(Str x,Str(String.sub s n (String.length s-n)))
+      let n=Unicode.next s 0 in
+      Some(Str(String.sub s 0 n),Str(String.sub s n (String.length s-n)))
   | Members t | Dictionary t ->
       (match Order.min_binding_opt t.entries with
        | None -> None
@@ -52,9 +56,13 @@ let rec probe apply ctx p xs =
       else if s.ended then None else (
         let local=enter_stream ctx p s.site in
         let yield x step = Some(x,Stream{s with step}) in
-        let pull xs = probe apply local s.site xs in
+        let pull xs = probe apply local s.site (text_input s.site xs) in
         let call f x = apply local s.site f [x] in
         match s.step with
+        | Text(s,i) ->
+            if i=String.length s then None else
+            let j=Unicode.next s i in
+            yield (Str(String.sub s i (j-i))) (Text(s,j))
         | Unfold(f,state) ->
             (match call f state with
              | Nil -> None
@@ -133,6 +141,8 @@ let rec iter apply ctx p f xs =
         let visit=iter apply local s.site in
         let call fn x=apply local s.site fn [x] in
         match s.step with
+        | Text(s,start) ->
+            Unicode.iter_units ~start s (fun i n -> f (Str(String.sub s i n)))
         | Unfold(fn,seed) ->
             let rec next state = match call fn state with
               | Nil -> ()
@@ -187,23 +197,49 @@ let bounds len a b c =
 let slice v a b c =
   let lo,hi=bounds (V.length v) a b c in V.slice v lo hi
 
-(* A single per-domain UTF-8 offset index. Small temporary slices do not
-   displace their parent. At most 256 KiB of text and 256k offsets survive
-   a call. ASCII with no CRLF needs no offset array. *)
-let previous = Domain.DLS.new_key (fun () -> ref ("",None))
+(* Text without CRLF or non-ASCII scalars has one byte per grapheme. Test
+   eight bytes at a time. Subtracting ones finds a zero byte, here a CR. *)
+let single_bytes s =
+  let open Int64 in
+  let n=String.length s in
+  let rec bytes i = i=n || (s.[i]<'\128' && s.[i]<>'\r' && bytes (i+1)) in
+  let rec words i =
+    if i+8>n then bytes i else
+    let w=String.get_int64_ne s i in
+    let r=logxor w 0x0d0d0d0d0d0d0d0dL in
+    let cr=logand (sub r 0x0101010101010101L) (lognot r) in
+    logand (logor w cr) 0x8080808080808080L=0L && words (i+8) in
+  words 0
+
+(* Offsets of recently indexed Strings, by physical identity. Eight entries
+   let a comparison alternate between Strings, whatever their size. An
+   ephemeron drops its index together with the String. *)
+type recent = {
+  entries:(string,int array option) Ephemeron.K1.t array;
+  mutable last:int
+}
+let recent = Domain.DLS.new_key (fun () ->
+  {entries=Array.init 8 (fun _ -> Ephemeron.K1.make "" None);last=0})
 let segments s =
-  let cache=Domain.DLS.get previous in
-  let key,offsets= !cache in
-  if key==s then offsets else
-  let offsets =
-    if String.for_all (fun ch -> ch<'\128' && ch<>'\r') s then None
-    else
-      let units=Unicode.units s in
-      let v=Array.make (List.length units+1) 0 in
-      List.iteri (fun i x -> v.(i+1)<-v.(i)+String.length x) units;
-      Some v in
-  if String.length s>=64 && String.length s<=262144 then cache:=(s,offsets);
-  offsets
+  if String.length s<256 && single_bytes s then None else
+  let cache=Domain.DLS.get recent in
+  let slots=Array.length cache.entries in
+  let rec find n =
+    let i=(cache.last+n) mod slots in
+    match Ephemeron.K1.query cache.entries.(i) s with
+    | Some offsets -> cache.last<-i; offsets
+    | None when n+1<slots -> find (n+1)
+    | None ->
+        let offsets=
+          if single_bytes s then None
+          else (
+            let v=Array.make (String.length s+1) 0 and n=ref 0 in
+            Unicode.iter_units s (fun i len -> incr n; v.(!n)<-i+len);
+            Some (Array.sub v 0 (!n+1))) in
+        let i=(cache.last+1) mod slots in
+        cache.entries.(i)<-Ephemeron.K1.make s offsets; cache.last<-i;
+        offsets in
+  find 0
 let unit_count s = function None -> String.length s | Some v -> Array.length v-1
 let substring s offsets lo hi =
   let idx i=match offsets with None -> i | Some v -> v.(i) in

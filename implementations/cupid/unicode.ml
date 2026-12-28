@@ -19,7 +19,7 @@ let decode s i =
 
 (* UAX #29 extended grapheme cluster boundaries. State describes exactly the
    suffix relevant to GB9c (Indic), GB11 (emoji) and GB12/13 (RI parity). *)
-let iter_units ?(first_only=false) s emit =
+let iter_units ?(start=0) ?(first_only=false) s emit =
   let n = String.length s in
   let control x = x >= 1 && x <= 3 in
   let rec loop i first prev indic emoji odd =
@@ -49,16 +49,22 @@ let iter_units ?(first_only=false) s emit =
         else if emoji = 1 && cur = 5 then 2 else 0
       in
       let first =
-        if i = 0 || join then first
+        if i = start || join then first
         else (emit first (i-first); i)
       in
-      if not first_only || first = 0 then
+      if not first_only || first = start then
         loop next first cur indic emoji (cur = 6 && not odd)
-  in loop 0 0 0 0 0 false
+  in loop start start 0 0 0 false
 
-let units ?(first_only=false) s =
+(* The end of the grapheme that starts at byte [start]. *)
+let next s start =
+  let stop=ref start in
+  iter_units ~start ~first_only:true s (fun i n -> stop:=i+n);
+  !stop
+
+let units s =
   let acc=ref [] in
-  iter_units ~first_only s (fun i n -> acc:=String.sub s i n :: !acc);
+  iter_units s (fun i n -> acc:=String.sub s i n :: !acc);
   List.rev !acc
 
 (* SpecialCasing's only locale-independent conditional rule is Final_Sigma. *)

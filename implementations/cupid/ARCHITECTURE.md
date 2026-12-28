@@ -144,8 +144,11 @@ stops immediately after forwarding its last item. Partial observations
 retain the cursor protocol. Zip still probes left-to-right because a
 shorter input may end in the middle of a row.
 
-A per-domain cache retains at most one String of 256 KiB or less and its
-grapheme boundary offsets for repeated lookups and slices. [pattern.ml](pattern.ml) records probes
+A producer holds a String input as a byte offset into the original text.
+Lookups and slices need grapheme offsets, except in text that has one byte
+per grapheme. A per-domain cache keeps the offsets of the last eight indexed
+Strings without extending the life of the Strings themselves.
+[pattern.ml](pattern.ml) records probes
 by structural path and saves a fixed prefix for each captured lazy tail.
 Concrete List patterns use their existing vector as the cache, retaining
 child views for any nested lazy subjects. The matcher returns the first subpattern that failed. Mandatory bindings
