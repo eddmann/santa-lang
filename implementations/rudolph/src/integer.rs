@@ -16,6 +16,10 @@ enum Repr {
 }
 use Repr::*;
 
+/// Widest result of a multiplication or a left shift. Repeated squaring would
+/// otherwise exhaust memory within a few steps.
+const MAX_BITS: u64 = 1 << 25;
+
 impl Integer {
     fn compact(x: BigInt) -> Self {
         match x.to_i64() {
@@ -53,6 +57,17 @@ impl Integer {
             Word(n) => (64 - n.unsigned_abs().leading_zeros()) as u64,
             Wide(n) => n.bits(),
         }
+    }
+    /// None when the result could exceed `MAX_BITS`.
+    pub fn product(&self, y: &Self) -> Option<Self> {
+        (self.bits() + y.bits() <= MAX_BITS).then(|| self * y)
+    }
+    pub fn shifted(&self, distance: &Self) -> Option<Self> {
+        if self.is_zero() {
+            return Some(Self::zero());
+        }
+        let distance = distance.to_usize()?;
+        (self.bits().checked_add(distance as u64)? <= MAX_BITS).then(|| self << distance)
     }
     pub fn to_i64(&self) -> Option<i64> {
         match self.0 {

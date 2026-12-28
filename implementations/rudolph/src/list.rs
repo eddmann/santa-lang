@@ -3,6 +3,7 @@
 //! exactly the same Santa List, including arbitrary-precision integers.
 use super::*;
 use im_rc::Vector;
+use nested::{Held, Reach};
 use std::ops::Range;
 
 const WIDTH: usize = 128;
@@ -26,7 +27,7 @@ fn decode(i: i32) -> V {
 }
 
 #[derive(Clone)]
-enum Page {
+pub(super) enum Page {
     Integers([i32; WIDTH]),
     Pairs(Box<[[i32; 2]; WIDTH]>),
     // Identical values share a page until the first edit. This includes
@@ -73,9 +74,14 @@ impl Page {
 // escapes, materialize its persistent spine at most once; all of its
 // descendants share those pages. Never copy the full array per edit.
 type Spine = Vector<Rc<Page>>;
-enum Storage {
+pub(super) enum Storage {
     Paged(Spine, usize),
     Dense(Vec<i32>, std::cell::OnceCell<Spine>),
+}
+impl Default for Storage {
+    fn default() -> Self {
+        Self::Paged(Spine::new(), 0)
+    }
 }
 impl Storage {
     fn spine(&self) -> &Spine {
@@ -173,9 +179,19 @@ pub(super) struct Pages {
     len: usize,
     // Conservative: only writes of non-packed values can add references.
     mixed: bool,
+    reach: Reach,
+}
+impl Drop for Pages {
+    fn drop(&mut self) {
+        // Other pages hold plain words.
+        if self.mixed {
+            nested::release(std::mem::take(&mut self.data));
+        }
+    }
 }
 impl Pages {
     fn uniform(value: V, len: usize) -> Self {
+        let reach = Reach::of([&value]);
         let page = Rc::new(if let Some(word) = encode(&value) {
             Page::Integers([word; WIDTH])
         } else if let Some(pair) = Items::coordinates(&value) {
@@ -189,6 +205,7 @@ impl Pages {
             start: 0,
             len,
             mixed,
+            reach,
         }
     }
     // A read-only scan can borrow a dense slice even with other owners or
@@ -227,6 +244,7 @@ impl Pages {
             start: 0,
             len,
             mixed: false,
+            reach: Reach::default(),
         })
     }
     // Grant an exclusive, contiguous edit window only when the traversal
@@ -280,7 +298,7 @@ impl Pages {
         }
         true
     }
-    fn equal(&self, other: &Self) -> bool {
+    fn same(&self, other: &Self, mut same: impl FnMut(&V, &V) -> bool) -> bool {
         if self.len != other.len {
             return false;
         }
@@ -297,7 +315,7 @@ impl Pages {
             } else {
                 // Pair, repeated and widened pages retain value equality.
                 let n = (self.len - i).min(WIDTH - a % WIDTH).min(WIDTH - b % WIDTH);
-                if (0..n).any(|j| self.data.get(a + j) != other.data.get(b + j)) {
+                if !(0..n).all(|j| same(&self.data.get(a + j), &other.data.get(b + j))) {
                     return false;
                 }
                 n
@@ -308,6 +326,7 @@ impl Pages {
     }
     fn set(&mut self, i: usize, x: V) {
         let at = i + self.start;
+        self.reach.join(&x);
         let page = Rc::make_mut(&mut self.data.edit()[at / WIDTH]);
         page.write(at % WIDTH, x);
         self.mixed |= matches!(page, Page::Values(_));
@@ -317,8 +336,8 @@ impl Pages {
 #[derive(Clone)]
 pub(super) enum Items {
     Words([i32; SHORT], usize),
-    Small(Rc<Vec<V>>),
-    Plain(Vector<V>),
+    Small(Rc<Held<Vec<V>>>),
+    Plain(Rc<Held<Vector<V>>>),
     Packed(Rc<Pages>),
 }
 impl FromIterator<V> for Items {
@@ -330,18 +349,35 @@ impl FromIterator<V> for Items {
         out
     }
 }
-impl PartialEq for Items {
-    fn eq(&self, b: &Self) -> bool {
+impl Items {
+    /// Compare element by element with a caller-supplied equality.
+    pub fn same(&self, b: &Self, mut same: impl FnMut(&V, &V) -> bool) -> bool {
+        if self.len() != b.len() {
+            return false;
+        }
         match (self, b) {
-            (Self::Words(a, n), Self::Words(b, m)) => n == m && a[..*n] == b[..*m],
-            (Self::Small(a), Self::Small(b)) => a == b,
-            (Self::Plain(a), Self::Plain(b)) => a == b,
-            (Self::Packed(a), Self::Packed(b)) => Rc::ptr_eq(a, b) || a.equal(b),
-            _ => self.len() == b.len() && self.iter().eq(b.iter()),
+            (Self::Words(a, n), Self::Words(b, _)) => a[..*n] == b[..*n],
+            (Self::Small(a), Self::Small(b)) => {
+                Rc::ptr_eq(a, b) || a.iter().zip(b.iter()).all(|(x, y)| same(x, y))
+            }
+            (Self::Plain(a), Self::Plain(b)) => {
+                Rc::ptr_eq(a, b) || a.iter().zip(b.iter()).all(|(x, y)| same(x, y))
+            }
+            (Self::Packed(a), Self::Packed(b)) => Rc::ptr_eq(a, b) || a.same(b, same),
+            _ => self.iter().zip(b.iter()).all(|(x, y)| same(&x, &y)),
         }
     }
-}
-impl Items {
+    pub fn plain(items: Vector<V>) -> Self {
+        Self::Plain(Rc::new(Held::new(items)))
+    }
+    pub fn reach(&self) -> Reach {
+        match self {
+            Self::Words(..) => Reach::default(),
+            Self::Small(xs) => xs.reach(),
+            Self::Plain(xs) => xs.reach(),
+            Self::Packed(p) => p.reach,
+        }
+    }
     pub fn pair([x, y]: [i32; 2]) -> Self {
         let mut words = [NIL; SHORT];
         words[..2].copy_from_slice(&[x, y]);
@@ -446,9 +482,9 @@ impl Items {
     }
     pub fn into_args(self) -> Vec<V> {
         match self {
-            Self::Small(xs) => Rc::unwrap_or_clone(xs),
+            Self::Small(xs) => Rc::unwrap_or_clone(xs).take(),
             Self::Words(..) => self.iter().collect(),
-            Self::Plain(xs) => xs.into_iter().collect(),
+            Self::Plain(xs) => Rc::unwrap_or_clone(xs).take().into_iter().collect(),
             Self::Packed(_) => self.iter().collect(),
         }
     }
@@ -494,13 +530,13 @@ impl Items {
                 } else {
                     let mut v: Vec<_> = buf[..*n].iter().copied().map(decode).collect();
                     v[i] = x;
-                    *self = Self::Small(Rc::new(v));
+                    *self = Self::Small(Rc::new(Held::new(v)));
                 }
             }
-            Self::Small(xs) => Rc::make_mut(xs)[i] = x,
-            Self::Plain(xs) => {
+            Self::Small(xs) => Rc::make_mut(xs).insert(x, |xs, x| xs[i] = x),
+            Self::Plain(xs) => Rc::make_mut(xs).insert(x, |xs, x| {
                 xs.set(i, x);
-            }
+            }),
             Self::Packed(p) => Rc::make_mut(p).set(i, x),
         }
     }
@@ -514,18 +550,18 @@ impl Items {
                     let mut v = Vec::with_capacity((*n + 1).max(2));
                     v.extend(buf[..*n].iter().copied().map(decode));
                     v.push(x);
-                    *self = Self::Small(Rc::new(v));
+                    *self = Self::Small(Rc::new(Held::new(v)));
                 }
             }
-            Self::Small(xs) if xs.len() < SHORT => Rc::make_mut(xs).push(x),
+            Self::Small(xs) if xs.len() < SHORT => Rc::make_mut(xs).insert(x, Vec::push),
             Self::Words(..) | Self::Small(_) => {
                 let old = std::mem::replace(self, Self::empty());
                 let mut xs: Vector<V> = old.into_args().into_iter().collect();
                 xs.push_back(x);
-                *self = Self::Plain(xs);
+                *self = Self::plain(xs);
             }
             Self::Plain(xs) => {
-                xs.push_back(x);
+                Rc::make_mut(xs).insert(x, Vector::push_back);
                 if xs.len() == WIDTH {
                     let page = if Items::coordinates(&xs[0]).is_some() {
                         let mut page = Box::new([[0; 2]; WIDTH]);
@@ -549,6 +585,7 @@ impl Items {
                         start: 0,
                         len: WIDTH,
                         mixed: false,
+                        reach: Reach::default(),
                     }));
                 }
             }
@@ -595,8 +632,8 @@ impl Items {
                 *n -= 1;
                 Some(first)
             }
-            Self::Small(xs) => (!xs.is_empty()).then(|| Rc::make_mut(xs).remove(0)),
-            Self::Plain(xs) => xs.pop_front(),
+            Self::Small(xs) => (!xs.is_empty()).then(|| Rc::make_mut(xs).shrink().remove(0)),
+            Self::Plain(xs) => Rc::make_mut(xs).shrink().pop_front(),
             Self::Packed(p) => {
                 let p = Rc::make_mut(p);
                 if p.len == 0 {
@@ -623,15 +660,15 @@ impl Items {
         match self {
             Self::Small(_) | Self::Words(..) => unreachable!(),
             Self::Plain(xs) => {
-                let mut out = if r.start == 0 {
-                    xs.clone()
-                } else {
-                    xs.skip(r.start)
-                };
-                if out.len() > r.len() {
-                    out.truncate(r.len());
+                let mut out = (**xs).clone();
+                let items = out.shrink();
+                if r.start != 0 {
+                    *items = items.skip(r.start);
                 }
-                Self::Plain(out)
+                if items.len() > r.len() {
+                    items.truncate(r.len());
+                }
+                Self::Plain(Rc::new(out))
             }
             Self::Packed(p) => {
                 let at = p.start + r.start;
@@ -650,6 +687,7 @@ impl Items {
                     start,
                     len: r.len(),
                     mixed: p.mixed,
+                    reach: p.reach,
                 }))
             }
         }
@@ -711,6 +749,7 @@ impl Items {
             start: 0,
             len,
             mixed: false,
+            reach: Reach::default(),
         })))
     }
 }

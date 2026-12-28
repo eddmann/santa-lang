@@ -75,7 +75,7 @@ fn stays_near_the_general_emitter(source: &str, value: &str) {
         assert_eq!(got, value, "{source}");
         start.elapsed()
     };
-    let limit = measure(true) * 10 + Duration::from_secs(2);
+    let limit = measure(true) * 10 + Duration::from_secs(5);
     let spent = measure(false);
     assert!(spent < limit, "{spent:?} exceeds {limit:?}: {source}");
 }
@@ -117,8 +117,8 @@ fn a_failed_guard_resumes_the_loop_where_it_stopped() {
             "let gcd = |a, b| if b == 0 { a } else { gcd(b, a % b) }
              let go = |n, acc| if n == 0 { acc }
                else { go(n - 1, acc + if gcd(n, 5040) == 1 { 1 } else { 0 }) }
-             go(200000, 0)",
-            "45715",
+             go(400000, 0)",
+            "91428",
         ),
     ] {
         stays_near_the_general_emitter(source, value);

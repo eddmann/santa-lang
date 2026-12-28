@@ -1,6 +1,7 @@
 //! Language values are persistent. Function and stream identity uses Rc
 //! identity, shared even when Runner branches copy the location store.
 use super::*;
+use nested::Reach;
 use std::cmp::Ordering;
 
 #[derive(Clone)]
@@ -21,19 +22,7 @@ pub enum V {
 use V::*;
 impl PartialEq for V {
     fn eq(&self, b: &Self) -> bool {
-        match (self, b) {
-            (Nil, Nil) | (Hole, Hole) => true,
-            (Bool(a), Bool(b)) => a == b,
-            (Int(a), Int(b)) => a == b,
-            (Dec(a), Dec(b)) => a == b,
-            (Str(a), Str(b)) => **a == **b,
-            (List(a), List(b)) => a == b,
-            (Set(a), Set(b)) | (Dict(a), Dict(b)) => Rc::ptr_eq(a, b) || a == b,
-            (Range(x, y, z), Range(a, b, c)) => x == a && y == b && z == c,
-            (Fun(a), Fun(b)) => Rc::ptr_eq(a, b),
-            (Lazy(a), Lazy(b)) => Rc::ptr_eq(a, b),
-            _ => false,
-        }
+        nested::equal(self, b)
     }
 }
 pub fn string(s: impl Into<Rc<str>>) -> V {
@@ -60,8 +49,8 @@ pub fn literal(l: &Literal) -> V {
         Literal::Decimal(v) => Dec(*v),
     }
 }
-fn quote(s: &str) -> String {
-    let mut out = String::from("\"");
+fn quote(s: &str, out: &mut String) {
+    out.push('"');
     for c in s.chars() {
         match c {
             '"' => out.push_str("\\\""),
@@ -75,7 +64,6 @@ fn quote(s: &str) -> String {
         }
     }
     out.push('"');
-    out
 }
 fn fixed(x: f64) -> String {
     let mut buf = ryu::Buffer::new();
@@ -100,38 +88,25 @@ fn fixed(x: f64) -> String {
 }
 impl V {
     pub fn show(&self) -> String {
+        nested::show(self)
+    }
+    pub(super) fn show_scalar(&self, out: &mut String) {
+        use std::fmt::Write;
         match self {
-            Nil => "nil".into(),
-            Bool(x) => x.to_string(),
-            Int(x) => x.to_string(),
-            Dec(x) => fixed(*x),
-            Str(x) => quote(x),
-            List(xs) => format!(
-                "[{}]",
-                xs.iter().map(|x| x.show()).collect::<Vec<_>>().join(", ")
-            ),
-            Set(xs) => format!(
-                "{{{}}}",
-                xs.iter()
-                    .map(|(k, _)| k.show())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-            Dict(xs) => format!(
-                "#{{{}}}",
-                xs.iter()
-                    .map(|(k, v)| format!("{}: {}", k.show(), v.show()))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-            Range(a, b, c) => format!(
-                "{a}..{}{}",
-                if *c { "=" } else { "" },
-                b.as_ref().map(ToString::to_string).unwrap_or_default()
-            ),
-            Lazy(_) => "<LazySequence>".into(),
-            Fun(_) => "<Function>".into(),
-            Hole => unreachable!(),
+            Nil => out.push_str("nil"),
+            Bool(x) => write!(out, "{x}").unwrap(),
+            Int(x) => write!(out, "{x}").unwrap(),
+            Dec(x) => out.push_str(&fixed(*x)),
+            Str(x) => quote(x, out),
+            Range(a, b, c) => {
+                write!(out, "{a}..{}", if *c { "=" } else { "" }).unwrap();
+                if let Some(b) = b {
+                    write!(out, "{b}").unwrap();
+                }
+            }
+            Lazy(_) => out.push_str("<LazySequence>"),
+            Fun(_) => out.push_str("<Function>"),
+            List(_) | Set(_) | Dict(_) | Hole => unreachable!(),
         }
     }
     pub fn text(&self) -> String {
@@ -171,22 +146,20 @@ impl V {
             _ => true,
         }
     }
-    pub fn may_trace(&self) -> bool {
+    pub fn reach(&self) -> Reach {
         match self {
-            Fun(_) | Lazy(_) => true,
-            Dict(d) => d.may_trace,
-            List(xs) => !xs.packed_only(),
-            _ => false,
+            List(xs) => xs.reach(),
+            Set(xs) | Dict(xs) => xs.reach,
+            Fun(f) => f.reach,
+            Lazy(s) => s.reach(),
+            _ => Reach::default(),
         }
     }
     pub fn hashable(&self) -> R<()> {
         match self {
-            Nil | Bool(_) | Int(_) | Dec(_) | Str(_) | Set(_) => Ok(()),
+            Nil | Bool(_) | Int(_) | Dec(_) | Str(_) => Ok(()),
             List(v) if v.packed_only() => Ok(()),
-            List(Items::Small(xs)) => xs.iter().try_for_each(V::hashable),
-            List(Items::Plain(xs)) => xs.iter().try_for_each(V::hashable),
-            List(v) => v.iter().try_for_each(|x| x.hashable()),
-            _ => fail("Hash"),
+            _ => nested::hashable(self),
         }
     }
     pub fn string(&self) -> R<&str> {
@@ -309,7 +282,7 @@ pub fn binary(op: &str, a: &V, b: &V) -> R<V> {
             return Ok(Int(match op {
                 "+" => x + y,
                 "-" => x - y,
-                "*" => x * y,
+                "*" => x.product(y).ok_or(Flow::Code("Resource"))?,
                 "/" => x.div_floor(y),
                 "%" => x.mod_floor(y),
                 _ => return fail("Type"),
@@ -326,6 +299,10 @@ pub fn binary(op: &str, a: &V, b: &V) -> R<V> {
     }
     match (op, a, b) {
         ("+", Str(x), Str(y)) => {
+            // Doubling a String would otherwise exhaust memory in a few steps.
+            if x.len() + y.len() > 1 << 30 {
+                return fail("Resource");
+            }
             let mut result = String::with_capacity(x.len() + y.len());
             result.push_str(x);
             result.push_str(y);

@@ -1,6 +1,7 @@
 //! Uniform saturation, proper tail transfers, and the thirteen public services.
 use super::*;
 use crate::value::{int, list, string};
+use nested::Reach;
 use V::*;
 
 /// Active applications, library callbacks included. One user call can hold up
@@ -12,6 +13,12 @@ pub struct Callable {
     pub min: usize,
     pub max: usize,
     pub(super) target: Target,
+    pub(super) reach: Reach,
+}
+impl Drop for Callable {
+    fn drop(&mut self) {
+        nested::release(std::mem::replace(&mut self.target, Target::Builtin("")));
+    }
 }
 pub enum Target {
     Builtin(&'static str),
@@ -29,8 +36,51 @@ pub enum Target {
     Compose(V, V),
     Memo(usize, V),
 }
+impl Slot {
+    fn join(&self, reach: &mut Reach) {
+        match self {
+            Self::Cell(id, _) => reach.handle = reach.handle.max(*id),
+            Self::Value(v) | Self::Service(v) => reach.join(v),
+        }
+    }
+}
+impl Target {
+    fn reach(&self) -> Reach {
+        let mut out = Reach::default();
+        match self {
+            Self::Builtin(_) => (),
+            Self::Closure {
+                env,
+                forward,
+                slots,
+                ..
+            } => {
+                let slots = slots.iter().flat_map(|s| s.iter()).flatten();
+                for slot in env.values().chain(forward.values()).chain(slots) {
+                    slot.join(&mut out);
+                }
+            }
+            Self::Partial(f, slots) => {
+                out = Reach::of(slots);
+                out.join(f);
+            }
+            Self::Compose(a, b) => out = Reach::of([a, b]),
+            Self::Memo(id, f) => {
+                out.handle = *id;
+                out.join(f);
+            }
+        }
+        out
+    }
+}
 pub fn callable(min: usize, max: usize, target: Target) -> V {
-    Fun(Rc::new(Callable { min, max, target }))
+    let reach = target.reach();
+    Fun(Rc::new(Callable {
+        min,
+        max,
+        target,
+        reach,
+    }))
 }
 pub fn services(externals: bool) -> Env {
     let mut env = HashMap::new();
@@ -188,10 +238,50 @@ impl Context {
         self.depth -= 1;
         result
     }
-    fn dispatch(&mut self, mut fun: V, mut args: Vec<V>, at: &mut Site, base: usize) -> R<V> {
+    fn dispatch(&mut self, fun: V, args: Vec<V>, at: &mut Site, base: usize) -> R<V> {
         let mut pending = Vec::new();
+        let mut handler = None;
+        let result = match self.transfer(fun, args, at, base, &mut pending, &mut handler) {
+            Err(Flow::Break(v, site)) => {
+                let Some(outside) = handler else {
+                    return Err(Flow::Break(v, site));
+                };
+                // Memo calls inside the handler did not complete.
+                pending.truncate(outside);
+                v
+            }
+            result => result?,
+        };
+        for (k, key) in pending.into_iter().rev() {
+            // Keys are recursively hashable. Only the result can expose
+            // a new handle to an older table. Avoid visiting every previous
+            // entry at region exit when this write names no newer handle.
+            if result.reach().handle > k {
+                self.gc.write(k);
+            }
+            self.store
+                .memo
+                .entry(k)
+                .or_default()
+                .insert(key, result.clone());
+        }
+        Ok(result)
+    }
+    /// Run a chain of tail calls. `pending` lists the memo entries awaiting its
+    /// result. `handler` is their number when the last `breakable` was entered.
+    /// Every call after that one belongs to it, and an earlier `breakable`
+    /// would only pass its result on.
+    fn transfer(
+        &mut self,
+        mut fun: V,
+        mut args: Vec<V>,
+        at: &mut Site,
+        base: usize,
+        pending: &mut Vec<(usize, V)>,
+        handler: &mut Option<usize>,
+    ) -> R<V> {
         let caller = self.caller_site;
-        let result = loop {
+        loop {
             let f = fun.fun()?.clone();
             if let Target::Partial(target, slots) = &f.target {
                 let mut filled = slots.clone();
@@ -218,7 +308,11 @@ impl Context {
             }
             let h = args.iter().filter(|x| matches!(x, Hole)).count();
             if h != 0 {
-                break callable(h, f.max - args.len() + h, Target::Partial(fun, args));
+                return Ok(callable(
+                    h,
+                    f.max - args.len() + h,
+                    Target::Partial(fun, args),
+                ));
             }
             match &f.target {
                 Target::Partial(..) => unreachable!(),
@@ -231,12 +325,16 @@ impl Context {
                     let key = list(args.iter().cloned());
                     key.hashable()?;
                     if let Some(v) = self.store.memo.get(k).and_then(|m| m.get(&key)) {
-                        break v.clone();
+                        return Ok(v.clone());
                     }
                     pending.push((*k, key));
                     fun = target.clone();
                 }
-                Target::Builtin(n) => break self.builtin(n, &args, *at)?,
+                Target::Builtin("breakable") => {
+                    *handler = Some(pending.len());
+                    fun = args.pop().unwrap();
+                }
+                Target::Builtin(n) => return self.builtin(n, &args, *at),
                 Target::Closure {
                     module,
                     id,
@@ -251,7 +349,7 @@ impl Context {
                     // libraries. Only canonical closures are eligible.
                     if module.specialize_library && *origin == 0 {
                         if let Some(v) = self.standard_fast(name, &mut args, *at)? {
-                            break v;
+                            return Ok(v);
                         }
                     }
                     if !module.data.library {
@@ -265,13 +363,13 @@ impl Context {
                     frame.slots = slots.clone();
                     frame.parameters(*id, args)?;
                     match frame.run(*id) {
-                        Ok(v) | Err(Flow::Return(v, _)) => break v,
+                        Ok(v) | Err(Flow::Return(v, _)) => return Ok(v),
                         Err(Flow::Tail(next, xs, site)) => {
                             if !module.data.library {
                                 self.caller_site = site;
                             }
                             if self.gc.due() {
-                                self.gc.tail(&mut self.store, &next, &xs, &pending);
+                                self.gc.tail(&mut self.store, &next, &xs, pending);
                             }
                             fun = next;
                             args = xs;
@@ -281,21 +379,7 @@ impl Context {
                     }
                 }
             }
-        };
-        for (k, key) in pending.into_iter().rev() {
-            // Keys are recursively hashable. Only the result can expose
-            // a new handle to an older table. Avoid tracing every previous
-            // entry at region exit when this write contains no references.
-            if result.may_trace() {
-                self.gc.write(k);
-            }
-            self.store
-                .memo
-                .entry(k)
-                .or_default()
-                .insert(key, result.clone());
         }
-        Ok(result)
     }
     fn builtin(&mut self, n: &str, args: &[V], site: Site) -> R<V> {
         if n == "puts" {
@@ -331,10 +415,6 @@ impl Context {
                 Ok(callable(f.min, f.max, Target::Memo(id, a.clone())))
             }
             "uncons" => Ok(self.probe(a)?.map(|(x, xs)| list([x, xs])).unwrap_or(Nil)),
-            "breakable" => match self.apply(a.clone(), vec![], site) {
-                Err(Flow::Break(v, _)) => Ok(v),
-                r => r,
-            },
             "unfold" => {
                 args[1].fun()?;
                 Ok(Lazy(Rc::new(Stream {

@@ -335,8 +335,7 @@ cover aliases, overflow, snapshots, descending ranges and partial commits.
   converts just the affected page to general values. Equal Lists hash the
   same across representations. Equality compares contiguous runs of packed
   integers directly, even for slices starting at different offsets.
-  The collector skips pure integer pages and visits exposed values on
-  widened pages, including slices.
+  The collector visits exposed values on widened pages, including slices.
 * Repeating a single List element at least 128 times shares one page
   across the directory. Integers, nil and coordinate pairs use their
   packed representations. Other values occupy one repeated-value slot.
@@ -384,9 +383,17 @@ cover aliases, overflow, snapshots, descending ranges and partial commits.
   operand before updating the cell. Captured copies, snapshots and older
   values still share immutable data. Re-entrant writes that replaced the
   input, shadowed functions and other cases take normal dispatch.
-* Dictionaries track whether any value could hold a handle. A write to an
-  integer table can then skip tracing every entry. The flag stays set
-  conservatively if a potential reference was later replaced.
+* Every List node, Set, Dictionary and function records two bounds as it is
+  built. One is the newest location or memo table that it can name, which the
+  [collector](#reclaiming-captures-and-memo-tables) uses to skip older data.
+  The other is the nesting of Sets, which hash lookups compare recursively.
+  Both stay conservative if the item responsible is later replaced.
+* [Nested values](src/nested.rs) can be deeper than any native stack, such as
+  a list of `[head, tail]` pairs. Equality recurses for 32 levels and then
+  moves deeper pairs to a work list. Display keeps an explicit stack of open
+  containers. The destructor of a container detaches its contents and, below
+  32 active destructors, leaves them for the outermost one. Hashing ignores
+  what lies below 1,024 levels of Lists, so equal keys still hash alike.
 * The optimized library buffers text for `join`, `replace` and String
   reversal, and uses signed word operations with a BigInt fallback. Sorting
   alternates between two arrays while calling the comparator in Santa’s
@@ -514,10 +521,18 @@ when applicable. It follows references through closures, lazy state,
 containers, partials and memo entries, including cycles. The enclosing
 application inherits surviving handles. Handle numbers never repeat.
 
+Every container and closure records the newest handle it can name. The trace
+passes over a value whose handles all predate the region, without looking
+inside. A helper with one local cell therefore costs the same whatever the size
+of the Lists, Dictionaries and memo tables it updates. A container that does
+name a new handle is scanned completely once per region that sees it.
+
 The tail dispatcher also collects between activations, starting after
 256 initialized handles and adapting the interval to the surviving graph.
 The next target, arguments and pending memo completions are additional
-roots at this point. Collection never inspects raw Rust or LLVM stacks.
+roots at this point. A `breakable` in tail position is a transfer as well. The
+chain only remembers how many memo entries were pending at the latest one,
+since those begun inside it have no result if a Break ends it. Collection never inspects raw Rust or LLVM stacks.
 
 For local testing, set `SANTA_RUDOLPH_GC_STRESS=1` to collect at every tail
 transfer with eligible handles. `SANTA_RUDOLPH_GC_STATS=1` prints the final

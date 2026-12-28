@@ -123,13 +123,9 @@ impl StreamStep {
                     unreachable!()
                 };
                 let mut row = Items::empty();
-                for column in columns.iter_mut() {
-                    let Some(x) = ctx.pull(column)? else {
-                        return Ok(None);
-                    };
-                    row.push_back(x);
-                }
-                Ok(Some(List(row)))
+                let complete = Rc::make_mut(columns)
+                    .advance(|column| Ok(ctx.pull(column)?.map(|x| row.push_back(x))))?;
+                Ok(complete.map(|()| List(row)))
             }
             Self::Iterate(f, started) => {
                 if *started {
@@ -571,13 +567,7 @@ impl Context {
                 }
             }
             ("bit_shift_left", [Int(a), Int(n)]) if !n.is_negative() => {
-                if a.is_zero() {
-                    int(0)
-                } else if let Some(k) = n.to_usize().filter(|k| *k <= 16_777_216) {
-                    Int(a << k)
-                } else {
-                    return Ok(None);
-                }
+                Int(a.shifted(n).ok_or(Flow::Code("Resource"))?)
             }
             ("id", [x]) => x.clone(),
             ("number?", [x]) => Bool(x.numeric()),
@@ -787,7 +777,7 @@ impl Context {
             }
             ("zip", columns) if columns.iter().all(sequence) => {
                 // Keep columns mutable behind a persistent seed even for short rows.
-                let seed = List(Items::Plain(columns.iter().cloned().collect()));
+                let seed = List(Items::plain(columns.iter().cloned().collect()));
                 let s = stream(seed, StreamStep::Zip, site);
                 if columns.iter().any(lazy) {
                     s

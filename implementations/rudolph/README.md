@@ -210,7 +210,8 @@ uses a 64 MiB thread stack and limits active non-tail applications to 4,096,
 counting library callbacks. A user call can hold up to three of them, for example
 through `sort`, which leaves at least 1,024 nested user calls.
 Proper tail transfers reuse the dispatcher. Repetition with `*` permits up
-to 16,777,216 output bytes or list elements. Repeating a single packable
+to 16,777,216 output bytes or list elements, and joining two Strings with `+` up
+to 1 GiB. A product or left shift can have at most 33,554,432 bits. Repeating a single packable
 integer or nil in a List supports up to 33,554,432 elements. All single-element
 repetitions of 128 elements or more share a uniform page until an update
 needs a distinct page. Repeated integer writes can switch a uniquely
@@ -225,8 +226,10 @@ until that caller exits or reaches a tail collection. Changed older
 locations and tables are conservative roots for the entire call. A reachable
 memo table keeps all its entries. String slices retain the backing string
 and its grapheme table.
-Hashing a composite key still visits its elements. Very large programs, deep
-data and expensive source-level traversals can be costly.
+Hashing a composite key still visits its elements, down to 1,024 levels of
+nested Lists. Data can nest as deeply as memory allows for equality, display
+and release. Only a Set inside Sets is limited, to 1,000 levels. Very large
+programs and expensive source-level traversals can be costly.
 
 ## Verification
 

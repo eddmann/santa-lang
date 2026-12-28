@@ -8,11 +8,15 @@
 //! writes even in children which allocate nothing. A surviving handle is
 //! promoted into the enclosing region, which may collect it in turn.
 //!
+//! Every container records the newest handle it can name. A trace skips any
+//! value whose handles all predate the region, so its cost follows what the
+//! region created and not the size of the program's state.
+//!
 //! Tail transfers discard the entire old activation. At this extra safe
 //! point the next target, arguments and pending memo completions are roots.
 //! Numeric handles are never reused, even when restoring Runner snapshots.
 use super::*;
-use std::collections::HashSet;
+use std::{collections::HashSet, hash::BuildHasherDefault};
 
 #[derive(Default)]
 pub(super) struct Region {
@@ -20,7 +24,7 @@ pub(super) struct Region {
     start: usize,
     // Two mutable loop variables fit without allocating a journal.
     inline: [Option<usize>; 2],
-    written: Vec<usize>,
+    written: HashSet<usize, BuildHasherDefault<HandleHash>>,
     budget: usize,
 }
 
@@ -72,8 +76,8 @@ impl Collector {
         }
         if let Some(slot) = r.inline.iter_mut().find(|v| v.is_none()) {
             *slot = Some(id);
-        } else if !r.written.contains(&id) {
-            r.written.push(id);
+        } else {
+            r.written.insert(id);
         }
     }
     pub fn due(&self) -> bool {
@@ -171,9 +175,9 @@ impl<'a> Trace<'a> {
         }
     }
     fn push(&mut self, v: &'a V) {
-        // Sets, dictionary keys and memo keys are recursively hashable,
-        // hence contain neither closures nor lazy sequences.
-        if v.may_trace() {
+        // Values are persistent, so one that names no handle from this region
+        // cannot lead to any. Large older data costs a single comparison.
+        if v.reach().handle > self.floor {
             self.work.push(v);
         }
     }
@@ -215,7 +219,7 @@ impl<'a> Trace<'a> {
                         items.visit_refs(|x| self.push(x));
                     }
                 }
-                V::Dict(d) if d.may_trace && self.seen.insert(Rc::as_ptr(d).cast()) => {
+                V::Dict(d) if self.seen.insert(Rc::as_ptr(d).cast()) => {
                     for (_, x) in d.iter() {
                         self.push(x);
                     }

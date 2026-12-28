@@ -145,7 +145,7 @@ impl Probe {
                 .skip(i)
                 .map(|p| p.subject.clone())
                 .collect();
-            prefix.extend(tail.prefix);
+            prefix.extend(std::mem::take(&mut tail.prefix));
             tail.prefix = prefix;
             // End may already have been observed by an earlier arm.
             tail.ended |= self.end;

@@ -22,6 +22,7 @@ mod http;
 mod list;
 mod llvm;
 mod native;
+mod nested;
 use list::Items;
 pub mod parse;
 mod pattern;

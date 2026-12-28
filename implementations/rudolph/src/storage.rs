@@ -80,7 +80,7 @@ impl Deref for Text {
 // The ordered spine owns the original keys. Homogeneous indexes can
 // compare native words directly, without allocating a second copy of a key.
 #[derive(Clone, Default)]
-enum Index {
+pub(super) enum Index {
     #[default]
     Empty,
     Integers(im_rc::HashMap<i64, usize>),
@@ -156,7 +156,7 @@ impl Index {
 const SHORT: usize = 6;
 type Pair = (V, V);
 #[derive(Clone, Default)]
-enum Entries {
+pub(super) enum Entries {
     #[default]
     Empty,
     One(Pair),
@@ -171,8 +171,12 @@ enum Entries {
 #[derive(Clone, Default)]
 pub struct Ordered {
     entries: Entries,
-    // Sticky on replacement, to allow conservative tracing of mixed maps.
-    pub(super) may_trace: bool,
+    pub(super) reach: nested::Reach,
+}
+impl Drop for Ordered {
+    fn drop(&mut self) {
+        nested::release(std::mem::take(&mut self.entries));
+    }
 }
 impl Ordered {
     pub fn len(&self) -> usize {
@@ -221,7 +225,7 @@ impl Ordered {
     }
     pub fn put(&mut self, key: V, value: V) {
         if let Some(i) = self.position(&key) {
-            self.may_trace |= value.may_trace();
+            self.reach.join(&value);
             // Equal Set keys may be ordered differently. Retain the first.
             let entry = match &mut self.entries {
                 Entries::Empty => unreachable!(),
@@ -236,7 +240,8 @@ impl Ordered {
     }
     // Caller has proved this key is absent.
     pub(super) fn append(&mut self, key: V, value: V) {
-        self.may_trace |= value.may_trace();
+        self.reach.join(&value);
+        self.reach.sets = self.reach.sets.max(key.reach().sets + 1);
         match &mut self.entries {
             Entries::Empty => self.entries = Entries::One((key, value)),
             Entries::One(v) => {
@@ -324,11 +329,6 @@ impl FromIterator<(V, V)> for Ordered {
         out
     }
 }
-impl PartialEq for Ordered {
-    fn eq(&self, other: &Self) -> bool {
-        self.len() == other.len() && self.iter().all(|(k, v)| other.get(k) == Some(v))
-    }
-}
 
 // Only validated keys enter the index. Hashing never inspects an unhashable
 // descendant. Decimal zeros and order-independent Set equality need care.
@@ -353,11 +353,11 @@ impl Hash for V {
                     words[..xs.len()].hash(state);
                 } else {
                     state.write_u8(0);
-                    match xs {
+                    nested::hash_items(|| match xs {
                         Items::Small(buf) => buf.iter().for_each(|x| x.hash(state)),
                         Items::Plain(buf) => buf.iter().for_each(|x| x.hash(state)),
                         _ => xs.iter().for_each(|x| x.hash(state)),
-                    }
+                    })
                 }
             }
             Set(xs) => {
