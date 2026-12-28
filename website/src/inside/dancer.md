@@ -82,7 +82,7 @@ In source mode, Dancer bypasses library shortcuts even for an identical file. It
 
 ## Refuse an unsafe shortcut
 
-The six-number example never enters Dancer's specialised indexed loop. That path starts with `each` or `fold` on a finite range of at least 1,024 items. It checks the range length, call depth, callback instructions and captured values before trying a more compact representation.
+The six-number example never enters Dancer's specialised indexed loop. That path starts with `each` or `fold` on a finite range of at least 64 items. It checks the range length, call depth, callback instructions and captured values before trying a more compact representation.
 
 For an eligible loop the VM can work privately on integer data and publish the result after success. A failed bound or arithmetic check sends the calculation back through ordinary execution. Repeating a callback that already printed a line would be observable, so the specialised plan excludes arbitrary calls and I/O.
 
