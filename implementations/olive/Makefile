@@ -25,6 +25,7 @@ ebin/santa_tests.beam: tests/santa_tests.erl ebin/.runtime
 test: all ebin/santa_tests.beam
 	$(ERL) -noshell -noinput -pa ebin -eval 'case eunit:test(santa_tests,[verbose]) of ok -> halt(0); _ -> halt(1) end.'
 	sh tests/santac.sh
+	sh tests/cli.sh
 
 ebin/santa_bridge.beam: tools/santa_bridge.erl | ebin
 	$(ERLC) +deterministic -Werror -o ebin $<

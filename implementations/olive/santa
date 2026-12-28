@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
-dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+self=$(readlink -f -- "$0" 2>/dev/null) || self=$0
+dir=$(CDPATH='' cd -- "$(dirname -- "$self")" && pwd)
 case ${1-} in
     fmt|check)
         if [ -f "$dir/tinsel" ] && [ -x "$dir/tinsel" ]; then

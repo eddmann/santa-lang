@@ -8,13 +8,9 @@ read(Path) ->
         case Path of
             <<"aoc://",Spec/binary>> -> puzzle(Spec);
             _ ->
-                case uri_string:parse(Path) of
-                    #{scheme:=Scheme} ->
-                        case string:lowercase(Scheme) of
-                            <<"http">> -> http(Path,5);
-                            <<"https">> -> http(Path,5);
-                            _ -> nil
-                        end;
+                case string:lowercase(hd(binary:split(Path,<<":">>))) of
+                    Scheme when byte_size(Scheme)<byte_size(Path),
+                                (Scheme=:= <<"http">> orelse Scheme=:= <<"https">>) -> http(Path,5);
                     _ -> local(Path)
                 end
         end

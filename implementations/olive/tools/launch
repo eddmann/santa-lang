@@ -12,4 +12,7 @@ export SANTA_OLIVE_CWD
 entry=$1
 shift
 cd -- "$ebin"
+# santa_limit ends a runaway program. If the VM fails even so, a dump of its
+# memory in ebin helps nobody.
+export ERL_CRASH_DUMP_BYTES=0
 exec erl +fnu +S 1:1 +A 1 +SDcpu 1 +SDio 1 -noshell -noinput -pa "$ebin" -s santa_cli boot "$entry" -extra "$@"
