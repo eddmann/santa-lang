@@ -36,7 +36,33 @@ pub(super) struct Signature {
     pub params: Vec<Shape>,
     pub result: Shape,
 }
-type Scope = BTreeMap<std::string::String, Shape>;
+// One table with an undo log. Copying it for each nested scope would make the
+// analysis quadratic in the number of top-level functions.
+#[derive(Default)]
+struct Scope {
+    names: BTreeMap<std::string::String, Shape>,
+    undo: Vec<(std::string::String, Option<Shape>)>,
+}
+impl Scope {
+    fn insert(&mut self, name: std::string::String, v: Shape) {
+        let old = self.names.insert(name.clone(), v);
+        self.undo.push((name, old));
+    }
+    fn get(&self, name: &str) -> Shape {
+        self.names.get(name).copied().unwrap_or(Dynamic)
+    }
+    fn mark(&self) -> usize {
+        self.undo.len()
+    }
+    fn leave(&mut self, mark: usize) {
+        for (name, old) in self.undo.drain(mark..).rev() {
+            match old {
+                Some(v) => self.names.insert(name, v),
+                None => self.names.remove(&name),
+            };
+        }
+    }
+}
 #[derive(Default)]
 pub(super) struct Analysis {
     pub functions: BTreeMap<std::string::String, usize>,
@@ -46,7 +72,7 @@ pub(super) struct Analysis {
 impl Analysis {
     pub fn infer(ast: &[Expr], repeated: &BTreeSet<std::string::String>) -> Self {
         let mut a = Self::default();
-        let mut globals = Scope::new();
+        let mut env = Scope::default();
         for e in ast {
             let Kind::Let(false, p, x) = &e.kind else {
                 continue;
@@ -65,20 +91,23 @@ impl Analysis {
                     result: Bottom,
                 },
             );
-            globals.insert(n.clone(), Function(p.start));
+            env.insert(n.clone(), Function(p.start));
         }
         // Bidirectional flow through call arguments, results and recursive
         // edges. The cap limits compiler time on adversarially long chains.
         for _ in 0..(a.functions.len() * 3 + 3).min(64) {
             let old = a.signatures.clone();
-            let mut env = globals.clone();
+            let globals = env.mark();
             a.shapes.clear();
             for e in ast.iter().filter(|e| !matches!(e.kind, Kind::Section(..))) {
                 a.visit(e, &mut env);
             }
             for e in ast.iter().filter(|e| matches!(e.kind, Kind::Section(..))) {
-                a.visit(e, &mut env.clone());
+                let mark = env.mark();
+                a.visit(e, &mut env);
+                env.leave(mark);
             }
+            env.leave(globals);
             if a.signatures == old {
                 break;
             }
@@ -152,16 +181,17 @@ impl Analysis {
                 Literal::Nil => Nil,
                 Literal::Str(_) => String,
             },
-            K::Name(n) => scope.get(n).copied().unwrap_or(Dynamic),
+            K::Name(n) => scope.get(n),
             K::Let(m, p, x) => {
                 let v = if let (Some(sig), K::Lambda(ps, body)) =
                     (self.signatures.get(&p.start), &x.kind)
                 {
-                    let mut local = scope.clone();
+                    let mark = scope.mark();
                     for (p, t) in ps.iter().zip(&sig.params) {
-                        Self::bind(&mut local, p, *t)
+                        Self::bind(scope, p, *t)
                     }
-                    let output = self.visit(body, &mut local);
+                    let output = self.visit(body, scope);
+                    scope.leave(mark);
                     let s = self.signatures.get_mut(&p.start).unwrap();
                     s.result = s.result.join(output);
                     Function(p.start)
@@ -172,19 +202,21 @@ impl Analysis {
                 v
             }
             K::Lambda(ps, b) => {
-                let mut local = scope.clone();
+                let mark = scope.mark();
                 for p in ps {
-                    Self::bind(&mut local, p, Dynamic)
+                    Self::bind(scope, p, Dynamic)
                 }
-                self.visit(b, &mut local);
+                self.visit(b, scope);
+                scope.leave(mark);
                 Dynamic
             }
             K::Block(items) => {
-                let mut local = scope.clone();
+                let mark = scope.mark();
                 let mut result = Nil;
                 for item in items {
-                    result = self.visit(item, &mut local)
+                    result = self.visit(item, scope)
                 }
+                scope.leave(mark);
                 result
             }
             K::Call(f, args) => {
@@ -246,7 +278,7 @@ impl Analysis {
             K::Backtick(n, _, x, y) => {
                 let a = self.visit(x, scope);
                 let b = self.visit(y, scope);
-                self.apply(scope.get(n).copied().unwrap_or(Dynamic), &[a, b])
+                self.apply(scope.get(n), &[a, b])
             }
             K::Range(x, y, _) => {
                 self.visit(x, scope);
@@ -257,25 +289,27 @@ impl Analysis {
             }
             K::If(p, x, y, n) => {
                 let a = self.visit(x, scope);
-                let mut local = scope.clone();
+                let mark = scope.mark();
                 if let Some(p) = p {
-                    Self::bind(&mut local, p, a)
+                    Self::bind(scope, p, a)
                 }
-                self.visit(y, &mut local).join(
-                    n.as_ref()
-                        .map_or(Nil, |x| self.visit(x, &mut scope.clone())),
-                )
+                let mut result = self.visit(y, scope);
+                scope.leave(mark);
+                result = result.join(n.as_ref().map_or(Nil, |x| self.visit(x, scope)));
+                scope.leave(mark);
+                result
             }
             K::Match(x, arms) => {
                 let value = self.visit(x, scope);
                 let mut result = Bottom;
                 for arm in arms {
-                    let mut local = scope.clone();
-                    Self::bind(&mut local, &arm.pattern, value);
+                    let mark = scope.mark();
+                    Self::bind(scope, &arm.pattern, value);
                     if let Some(g) = &arm.guard {
-                        self.visit(g, &mut local);
+                        self.visit(g, scope);
                     }
-                    result = result.join(self.visit(&arm.body, &mut local));
+                    result = result.join(self.visit(&arm.body, scope));
+                    scope.leave(mark);
                 }
                 result
             }

@@ -686,7 +686,7 @@ impl<'s> Parser<'s> {
             let guard = if self.eat("if") {
                 Some(self.expr(Context {
                     before_block: true,
-                    ..BODY
+                    ..NESTED
                 })?)
             } else {
                 None

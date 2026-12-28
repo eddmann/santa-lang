@@ -92,13 +92,11 @@ fn ranges_and_precedence() {
 }
 
 #[test]
-fn subjects_and_guards_end_at_a_line_break() {
+fn a_subject_ends_at_a_line_break() {
     for (source, at) in [
         ("if 1\n== 1 { 2 }", 5),
         ("match f\n(1) { _ { 1 } }", 8),
         ("if let x = 1\n+ 1 { 2 }", 13),
-        ("match 1 { x if x\n== 1 { 2 } }", 17),
-        ("(match 1 { x if x\n== 1 { 2 } })", 18),
         ("map |x| if x |> _ > 1 { 1 }", 13),
     ] {
         let err = parse(source).unwrap_err();
@@ -108,7 +106,9 @@ fn subjects_and_guards_end_at_a_line_break() {
         "if 1\n|> id { 2 }",
         "if 1\n{ 2 }",
         "(if 1\n== 1 { 2 })",
-        "match 1 { x if (x\n== 1)\n{ 2 } }",
+        // A guard lies within the braces of its match.
+        "match 1 { x if x == 1\n&& true { 2 } }",
+        "match 1 { x if x\n== 1\n{ 2 } }",
         "match 1 { x if x ==\n1 { 2 } }",
     ] {
         parse(source).unwrap();

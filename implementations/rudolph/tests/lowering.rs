@@ -133,3 +133,22 @@ fn a_failed_guard_resumes_the_loop_where_it_stopped() {
         "[4611686018427387903, 9223372036854775808, 13835058055282163710, 9223372036854776000.0]"
     );
 }
+
+#[test]
+fn analysis_scales_with_the_number_of_functions() {
+    use std::time::{Duration, Instant};
+    let mut source = String::from("let f0 = |x| x + 1\n");
+    for i in 1..1200 {
+        let previous = i - 1;
+        source += &format!(
+            "let f{i} = |x| {{ let y = f{previous}(x) * 2; if y > 5 {{ y - {i} }} else {{ y }} }}\n"
+        );
+    }
+    let start = Instant::now();
+    compiler::compile(&source, false, true).unwrap();
+    let limit = start.elapsed() * 20 + Duration::from_secs(5);
+    let start = Instant::now();
+    compiler::standalone(&source).unwrap();
+    let spent = start.elapsed();
+    assert!(spent < limit, "{spent:?} exceeds {limit:?}");
+}
