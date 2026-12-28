@@ -51,3 +51,13 @@ pub struct Report {
     pub diagnostics: Vec<Finding>,
     pub types: Vec<Finding>,
 }
+
+/// Decode source bytes, locating the first invalid one.
+pub fn decode(bytes: &[u8]) -> Result<&str> {
+    std::str::from_utf8(bytes).map_err(|err| {
+        let prefix = std::str::from_utf8(&bytes[..err.valid_up_to()])
+            .unwrap()
+            .trim_start_matches('\u{feff}');
+        Error::at(prefix, prefix.len(), "invalid UTF-8")
+    })
+}

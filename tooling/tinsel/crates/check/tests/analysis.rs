@@ -30,9 +30,26 @@ fn scope_and_sections() {
         "let f=|x| match x {Integer(i) {i+2} _ {nil}}; f(false)",
         "if let Integer(x) = false { x+2 }",
         "if false { missing }",
+        "part_one: input + 1; test: { input: 2; part_one: 3 }",
     ] {
         assert!(codes(src).is_empty(), "{src}")
     }
+}
+
+#[test]
+fn section_locations_and_order() {
+    let at = |src: &str| {
+        let found = check(src, false).diagnostics;
+        (found[0].code, found[0].line, found[0].column)
+    };
+    assert_eq!(
+        at("part_one: 1\n@slow test: { input: 2 }"),
+        ("Section", 2, 7)
+    );
+    assert_eq!(at("if true { @slow test: {} }"), ("Section", 1, 17));
+    // The entry's own sections are validated before its imports (§3.3).
+    let src = "import \"./absent.santa\"\npart_one: 1\npart_one: 2";
+    assert_eq!(at(src), ("Section", 3, 1));
 }
 
 #[test]
@@ -80,6 +97,101 @@ fn match_arms_see_only_values_they_accept() {
     }
     // if let binds missing positions to nil, unlike match.
     assert_eq!(codes("if let [a,b]=[1] {a+b}"), ["Type"]);
+}
+
+#[test]
+fn conditions_narrow_what_they_test() {
+    // CHECKING.md's own example, guarded in every way the language offers.
+    for src in [
+        "[10, 5, 7] |> chunk(2) |> map(|[a, b]| if b == nil { a } else { a + b })",
+        "[10, 5, 7] |> chunk(2) |> map(|[a, b]| if b != nil { a + b } else { a })",
+        "[10, 5, 7] |> chunk(2) |> map(|[a, b]| match b { nil { a } n { a + n } })",
+        "[10, 5, 7] |> chunk(2) |> map(|[a, b]| match a { _ if b == nil { a } _ { a + b } })",
+        "[10, 5, 7] |> chunk(2) |> map(|[a, b]| { if b == nil { return a }; a + b })",
+        "[10, 5, 7] |> chunk(2) |> map(|[a, b]| { b ?? { return a; }; a + b })",
+        "[10, 5, 7] |> chunk(2) |> map(|[a, b]| { b != nil || { return a; }; a + b })",
+        "[10, 5, 7] |> chunk(2) |> map(|[a, b]| if let x = b { a + x } else { a })",
+        "[10, 5, 7] |> chunk(2) |> map(|[a, b]| if !(b == nil) { a + b } else { a })",
+        "[10, 5, 7] |> chunk(2) |> map(|[a, b]| a + (b ?? 0))",
+    ] {
+        assert_eq!(codes(src), Vec::<&str>::new(), "{src}")
+    }
+    // Shapes and tags select a side, and an early exit leaves only the other.
+    for src in [
+        r#"let #{a, b} = #{"a": 1}; if b == nil { a } else { a + b }"#,
+        "let [a, b] = [1]; if b != nil && b > 2 { a } else { 0 }",
+        "let [a, b] = [1]; if b == nil || b > 2 { a } else { 0 }",
+        r#"let f = |x| if number?(x) { x + 1 } else { size(x) }; [f(3), f("ab")]"#,
+        r#"let f = |x| if type(x) == "Integer" { x + 1 } else { size(x) }; [f(3), f("ab")]"#,
+        r#"let f = |x| if x |> type != "Integer" { size(x) } else { x + 1 }; [f(3), f("ab")]"#,
+        r#"let f = |x| match type(x) { "Integer" { x + 1 } _ { size(x) } }; [f(3), f("ab")]"#,
+        r#"let f = |x| if let Integer(n) = x { n } else { size(x) }; [f(3), f("ab")]"#,
+        "let f = |x| { if x == nil { return 0 }; x + 1 }; [f(nil), f(2)]",
+        "let xs = [1]; if size(xs) > 1 { xs[1] + 1 } else { 0 }",
+        r#"let p = #{"x": 1}; if includes?(p, "y") { p["y"] + 1 } else { 0 }"#,
+        r#"let f = |x| if collection?(x) { size(x) } else { x + 1 }; [f(3), f("ab")]"#,
+        r#"let f = |x| if !iterable?(x) { x + 1 } else { size(x) }; [f(3), f("ab")]"#,
+        r#"let f = |x| match x { n if number?(n) { n + 1 } s { size(s) } }; [f(3), f("ab")]"#,
+        "let f = |xs| match xs { [] { 0 } [x, ..r] { x } n { n + 1 } }; list(f([2]) .. 4)",
+        "let f = |x| if x { 10 / x } else { 0 }; [f(0), f(2)]",
+        "let f = |x| if x == true { 1 } else { x + 1 }; [f(true), f(2)]",
+        "true && (let y = 5); y + 1",
+    ] {
+        assert_eq!(codes(src), Vec::<&str>::new(), "{src}")
+    }
+    // The side that runs is still checked, with what the condition says.
+    for src in [
+        "let f = |x| if x == nil { x + 1 } else { 0 }; f(nil)",
+        "let [a, b] = [1]; if b == nil { a + b } else { 0 }",
+        "let [a, b] = [1]; if b == nil || a { a + b } else { 0 }",
+        "let f = |x| { if x == nil { return 1 }; x + nil }; f(2)",
+        r#"let f = |x| if type(x) == "String" { x - 1 } else { x }; f("a")"#,
+        "let f = |x| if number?(x) { x } else { x + 1 }; f([])",
+        "let f = |x| match x { n if n == nil { n + 1 } _ { 0 } }; f(nil)",
+        "let f = |x, y| { x || { return 0; }; x + y }; f(1, nil)",
+        "let f = |x| match x { [] { 0 } [-1] { 1 } [y] { y + 1 } }; f([nil])",
+    ] {
+        assert_eq!(codes(src), ["Type"], "{src}")
+    }
+    assert_eq!(
+        codes("let f = |x| if x { 1 } else { 10 / x }; f(0)"),
+        ["ZeroDivision"]
+    );
+}
+
+#[test]
+fn facts_do_not_outlive_their_condition() {
+    // Each of these would be wrong if a fact leaked out of its branch, or if
+    // only one of the operands that can end a chain were considered.
+    for src in [
+        "let f = |x| { if x == nil { 0 }; x ?? 1 }; f(2) + 1",
+        "let f = |x, y| if x == nil && y == nil { 0 } else { (x ?? 0) + (y ?? 0) }; [f(nil, 1), f(1, nil)]",
+        "let f = |x, y| if x == nil || y == nil { 0 } else { x + y }; [f(nil, 1), f(1, 2)]",
+        "let f = |x| { let g = || { return 1 }; g(); x + 1 }; f(1)",
+        "let mut x = nil; let set = || { x = 1 }; if x == nil { set(); x + 1 } else { 0 }",
+        "let f = |x| match x { [y] if y == nil { 0 } [y] { y + 1 } }; [f([nil]), f([1])]",
+    ] {
+        assert_eq!(codes(src), Vec::<&str>::new(), "{src}")
+    }
+}
+
+#[test]
+fn library_results_keep_only_true_evidence() {
+    for src in [
+        "chunk(abs(-2), [1, 2, 3])",
+        r#""ab" * abs(-2)"#,
+        "if abs(-1) == 1 { 5 } else { nil + 1 }",
+        // A list holds a dictionary's entries, not its values.
+        r##"let sizes = #{"a": [1], "b": [1, 2]} |> map(size) |> list; let [name, n] = first(sizes); n + 1"##,
+        r#"let best = "a: xx" |> lines |> map(split(": ")) |> dict |> map(size) |> list |> first; best[0]"#,
+        // Assignment can replace a mutable function before it is called.
+        "let g = || f(1, 2); let mut f = |x| x; f = |a, b| a + b; g()",
+        "let g = || f + 1; let mut f = |x| x; f = 3; g()",
+    ] {
+        assert_eq!(codes(src), Vec::<&str>::new(), "{src}")
+    }
+    let r = check(r##"#{"a": [1]} |> map(size) |> list"##, true);
+    assert_eq!(r.types[1].message, "list  List<List>");
 }
 
 #[test]
@@ -311,4 +423,51 @@ fn module_resolution_and_isolation() {
         let report = project(r#"let secret = 42; import "./lib.santa""#, lib);
         assert_eq!(report["diagnostics"][0]["code"], "Name");
     }
+}
+
+/// The best of a few runs, so that a busy machine does not look like growth.
+fn cost(mut run: impl FnMut()) -> f64 {
+    let time = || {
+        let start = std::time::Instant::now();
+        run();
+        start.elapsed().as_secs_f64()
+    };
+    std::iter::repeat_with(time)
+        .take(3)
+        .fold(f64::MAX, f64::min)
+}
+
+#[test]
+fn closures_share_their_environment() {
+    let checked = |n: usize| {
+        let src: String = (0..n)
+            .map(|i| format!("let f{i} = |x| x + {i}\n"))
+            .collect();
+        cost(|| assert!(codes(&src).is_empty()))
+    };
+    // Copying every visible name into each closure took some 60 times as long
+    // and over a gigabyte for the larger program.
+    let (small, large) = (checked(500), checked(4000));
+    assert!(large < 24. * small + 0.05, "{small} then {large}");
+}
+
+#[test]
+fn imports_in_functions_are_analyzed_once() {
+    let checked = |depth: usize| {
+        let mut files = serde_json::Map::new();
+        for i in 0..depth {
+            let next = format!("import \"./m{}.santa\"", i + 1);
+            let text = format!("let a = || {next}\nlet b = || {next}\n[a, b]");
+            files.insert(format!("m{i}.santa"), text.into());
+        }
+        files.insert(format!("m{depth}.santa"), "missing".into());
+        let input = serde_json::json!({"entry": "m0.santa", "files": files}).to_string();
+        cost(|| {
+            let report = tinsel_check::check_files(input.as_bytes(), true).unwrap();
+            // The finding survives although only the first path computes it.
+            assert_eq!(report["diagnostics"][0]["code"], "Name", "{report}");
+        })
+    };
+    let (small, large) = (checked(9), checked(18));
+    assert!(large < 40. * small + 0.1, "{small} then {large}");
 }

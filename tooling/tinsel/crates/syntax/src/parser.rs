@@ -71,6 +71,9 @@ struct Context {
     trailing: bool,
 }
 pub const COALESCE: u8 = 1;
+pub const OR: u8 = 2;
+pub const AND: u8 = 3;
+pub const EQUALITY: u8 = 4;
 pub const PIPE: u8 = 6;
 pub const COMPOSE: u8 = 7;
 const INTERVAL: u8 = 8;
@@ -78,9 +81,9 @@ const MAX_DEPTH: usize = 384;
 fn prec(op: &str) -> u8 {
     match op {
         "??" => COALESCE,
-        "||" => 2,
-        "&&" => 3,
-        "==" | "!=" => 4,
+        "||" => OR,
+        "&&" => AND,
+        "==" | "!=" => EQUALITY,
         "<" | ">" | "<=" | ">=" => 5,
         "|>" => PIPE,
         ">>" => COMPOSE,

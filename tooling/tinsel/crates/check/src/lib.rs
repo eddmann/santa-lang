@@ -2,9 +2,18 @@
 mod modules;
 use serde_json::json;
 use std::{io, path::Path};
+use tinsel_diagnostics::Error;
 pub use tinsel_diagnostics::{Finding, Report};
 
-fn parse_error(e: &tinsel_diagnostics::Error) -> &'static str {
+fn syntax(e: Error) -> Finding {
+    Finding {
+        line: e.line,
+        column: e.column,
+        code: parse_error(&e),
+        message: e.message,
+    }
+}
+fn parse_error(e: &Error) -> &'static str {
     if e.message.starts_with("decimal literal") {
         "Numeric"
     } else {
@@ -31,6 +40,23 @@ pub fn check_with(
         diagnostics: vec![error],
         types: vec![],
     })
+}
+
+/// Check a file as read from disk. Invalid UTF-8 is a Syntax error (§2) at the
+/// first byte that cannot be decoded.
+pub fn check_bytes(
+    bytes: &[u8],
+    origin: Option<&Path>,
+    read: &dyn Fn(&Path) -> io::Result<String>,
+    report_types: bool,
+) -> Report {
+    match tinsel_diagnostics::decode(bytes) {
+        Ok(source) => check_with(source, origin, read, report_types),
+        Err(e) => Report {
+            diagnostics: vec![syntax(e)],
+            types: vec![],
+        },
+    }
 }
 
 /// Accept a JSON virtual project and return the same file record as check_source.

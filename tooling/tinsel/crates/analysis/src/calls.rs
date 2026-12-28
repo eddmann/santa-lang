@@ -53,23 +53,22 @@ impl<'a> Analyzer<'a> {
         result
     }
     pub(super) fn operator(&mut self, op: &str, a: &Ty<'a>, b: &Ty<'a>, at: usize) -> Ty<'a> {
-        if matches!(op, "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||") {
+        if matches!(op, "==" | "!=") {
+            return a
+                .equals(b)
+                .map_or(ty(BOOL), |same| boolean(same == (op == "==")));
+        }
+        if matches!(op, "<" | "<=" | ">" | ">=") {
             if let (Some(x), Some(y)) = (a.int(), b.int()) {
                 let value = match op {
-                    "==" => x == y,
-                    "!=" => x != y,
                     ">" => x > y,
                     "<" => x < y,
                     ">=" => x >= y,
-                    "<=" => x <= y,
-                    "&&" => x != 0 && y != 0,
-                    _ => x != 0 || y != 0,
+                    _ => x <= y,
                 };
-                return detail(BOOL, Detail::Boolean(value));
+                return boolean(value);
             }
-            if matches!(op, "<" | ">" | "<=" | ">=")
-                && !(a.0 & NUM != 0 && b.0 & NUM != 0 || a.0 & b.0 & STR != 0)
-            {
+            if !(a.0 & NUM != 0 && b.0 & NUM != 0 || a.0 & b.0 & STR != 0) {
                 self.issue(at, "Type", "ordering requires two numbers or two strings");
             }
             return ty(BOOL);
@@ -180,7 +179,23 @@ impl<'a> Analyzer<'a> {
         self.validate_collection(name, args, at);
         let lazy = xs.0 & !STREAM == 0;
         let eager = xs.0 & STREAM == 0;
+        if let Some(tags) = predicate(name) {
+            return match (first.0 & tags, first.0 & !tags) {
+                (0, _) => boolean(false),
+                (_, 0) => boolean(true),
+                _ => result,
+            };
+        }
         match name {
+            "type" => sole(first.0).map_or(result, |name| detail(STR, Detail::Text(name))),
+            "includes?" | "excludes?" => first
+                .contains(xs)
+                .map_or(result, |found| boolean(found == (name == "includes?"))),
+            "size" => match xs.1.as_deref() {
+                Some(Detail::Items(items)) => detail(INT, Detail::Int(items.len() as i64)),
+                Some(Detail::Fields { keys }) => detail(INT, Detail::Int(keys.len() as i64)),
+                _ => result,
+            },
             "id" | "memoize" => first.clone(),
             "into" => ty(first.0 & (STR | LIST | SET | DICT)),
             "get" => self.get(first, xs, at),
@@ -195,7 +210,7 @@ impl<'a> Analyzer<'a> {
                 if let Some(items) = self.demand(xs, 64, at) {
                     return detail(out, Detail::Items(items));
                 }
-                element(out, xs.item())
+                element(out, xs.entry())
             }
             "first" | "second" => {
                 let count = if name == "first" { 1 } else { 2 };
@@ -246,7 +261,10 @@ impl<'a> Analyzer<'a> {
                 }
                 element(out, element(LIST, xs.item()))
             }
-            "abs" => first.narrow(NUM),
+            "abs" => match first.int().and_then(i64::checked_abs) {
+                Some(i) => detail(INT, Detail::Int(i)),
+                None => ty(first.0 & NUM),
+            },
             _ => result,
         }
     }

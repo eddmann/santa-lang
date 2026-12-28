@@ -2,7 +2,7 @@
 pub mod lexer;
 pub mod parser;
 pub use lexer::{Class, Token};
-pub use parser::{Kind, Node, COMPOSE, PIPE};
+pub use parser::{Kind, Node, AND, COALESCE, COMPOSE, EQUALITY, OR, PIPE};
 use tinsel_diagnostics::{Error, Result};
 
 /// Parse without executing or expanding placeholders. Offsets refer to src.

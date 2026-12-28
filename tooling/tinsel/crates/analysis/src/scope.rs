@@ -1,0 +1,124 @@
+//! Lexical environments. Every closure keeps the one it was created in and
+//! every branch refines its own, so copies share structure: a copy is free and
+//! an insertion replaces only the path to one name in a balanced tree.
+use super::*;
+
+#[derive(Clone)]
+pub(super) struct BindingInfo<'a> {
+    pub value: Ty<'a>,
+    pub mutable: bool,
+    /// The Body that will declare this function further down. Only lambdas
+    /// created directly in that Body can refer to it before then.
+    pub future: Option<usize>,
+}
+#[derive(Clone, Default)]
+pub(super) struct Env<'a> {
+    names: Tree<'a>,
+    /// The innermost Body, unless a lambda has been entered since.
+    body: Option<usize>,
+    /// Enclosing Bodies whose later declarations are out of reach.
+    outer: Vec<usize>,
+}
+impl<'a> Env<'a> {
+    pub fn get(&self, name: &str) -> Option<&BindingInfo<'a>> {
+        self.names.get(name).filter(|b| {
+            b.future
+                .is_none_or(|id| self.body != Some(id) && !self.outer.contains(&id))
+        })
+    }
+    /// A function this Body has yet to declare.
+    pub fn reserved(&self, name: &str) -> Option<&BindingInfo<'a>> {
+        self.names
+            .get(name)
+            .filter(|b| b.future.is_some() && b.future == self.body)
+    }
+    pub fn insert(&mut self, name: &'a str, info: BindingInfo<'a>) {
+        self.names.insert(name, info)
+    }
+    pub fn enter(&mut self, id: usize) {
+        self.outer.extend(self.body.replace(id))
+    }
+    pub fn capture(&self) -> Self {
+        Self {
+            body: None,
+            ..self.clone()
+        }
+    }
+}
+
+/// A persistent treap. Ranks come from the names, so the shape is repeatable.
+#[derive(Clone, Default)]
+struct Tree<'a>(Option<Rc<Entry<'a>>>);
+#[derive(Clone)]
+struct Entry<'a> {
+    name: &'a str,
+    rank: u64,
+    info: BindingInfo<'a>,
+    left: Tree<'a>,
+    right: Tree<'a>,
+}
+impl<'a> Tree<'a> {
+    fn get(&self, name: &str) -> Option<&BindingInfo<'a>> {
+        let mut tree = self;
+        while let Some(e) = &tree.0 {
+            tree = match name.cmp(e.name) {
+                Ordering::Equal => return Some(&e.info),
+                Ordering::Less => &e.left,
+                Ordering::Greater => &e.right,
+            }
+        }
+        None
+    }
+    fn rank(&self) -> u64 {
+        self.0.as_ref().map_or(0, |e| e.rank)
+    }
+    fn insert(&mut self, name: &'a str, info: BindingInfo<'a>) {
+        let Some(e) = self.0.as_mut().map(Rc::make_mut) else {
+            let mut hash = DefaultHasher::new();
+            name.hash(&mut hash);
+            self.0 = Some(Rc::new(Entry {
+                name,
+                rank: hash.finish(),
+                info,
+                left: Self::default(),
+                right: Self::default(),
+            }));
+            return;
+        };
+        // Insert below, then rotate a higher ranked child up.
+        let mut child = match name.cmp(e.name) {
+            Ordering::Equal => {
+                e.info = info;
+                return;
+            }
+            Ordering::Less => {
+                e.left.insert(name, info);
+                if e.left.rank() <= e.rank {
+                    return;
+                }
+                let mut child = std::mem::take(&mut e.left);
+                e.left = std::mem::take(&mut child.entry().right);
+                child
+            }
+            Ordering::Greater => {
+                e.right.insert(name, info);
+                if e.right.rank() <= e.rank {
+                    return;
+                }
+                let mut child = std::mem::take(&mut e.right);
+                e.right = std::mem::take(&mut child.entry().left);
+                child
+            }
+        };
+        let below = std::mem::take(self);
+        if name < below.0.as_ref().unwrap().name {
+            child.entry().right = below
+        } else {
+            child.entry().left = below
+        }
+        *self = child;
+    }
+    fn entry(&mut self) -> &mut Entry<'a> {
+        Rc::make_mut(self.0.as_mut().unwrap())
+    }
+}

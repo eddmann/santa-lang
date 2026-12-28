@@ -26,7 +26,7 @@ impl<'a> Analyzer<'a> {
         } else {
             (holes.len(), false)
         };
-        let captured = Rc::new(self.capture(env));
+        let captured = Rc::new(env.capture());
         if self.depth == 0 {
             // A body can be stored indefinitely or never called. Keep lexical
             // checks, but only diagnose runtime failures at a known invocation.
@@ -41,6 +41,13 @@ impl<'a> Analyzer<'a> {
         callable(min, rest, Target::Lambda(n, captured))
     }
     pub(super) fn lambda(&mut self, n: &'a Node, captured: &Env<'a>, args: &[Ty<'a>]) -> Ty<'a> {
+        // A return or break leaves this call, not the code around it.
+        let dead = std::mem::take(&mut self.dead);
+        let result = self.invoke(n, captured, args);
+        self.dead = dead;
+        result
+    }
+    fn invoke(&mut self, n: &'a Node, captured: &Env<'a>, args: &[Ty<'a>]) -> Ty<'a> {
         let mut env = captured.clone();
         if n.kind == Lambda {
             for (i, p) in n.kids[0].kids.iter().enumerate() {
@@ -75,12 +82,12 @@ impl<'a> Analyzer<'a> {
             result
         }
     }
-    fn declare(&mut self, n: &'a Node, env: &mut Env<'a>, required: bool) -> Ty<'a> {
+    fn declare(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
         let pat = &n.kids[0];
         let name = self.word(pat);
         if self.word(n) != "let" {
-            match env.get(name).filter(|b| !b.future) {
-                Some(b) if self.uninitialized(n.start, b) || b.mutable => {}
+            match env.get(name).cloned() {
+                Some(b) if self.uninitialized(n.start, &b) || b.mutable => {}
                 None if CATALOG.get(name).is_none()
                     && !(n.start < self.entry_end && matches!(name, "read" | "puts")) =>
                 {
@@ -98,10 +105,18 @@ impl<'a> Analyzer<'a> {
             }
             return self.region(last(n), env);
         }
+        let value = self.initializer(n, env);
         let mutable = self.tokens[n.start + 1].text == "mut";
+        self.bind(pat, value.clone(), env, mutable, Mode::Required);
+        value
+    }
+    /// A directly bound function can refer to itself (§6.1).
+    pub(super) fn initializer(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
+        let pat = &n.kids[0];
+        let name = self.word(pat);
         if pat.kind == Atom && name != "_" {
             if let Some((min, rest)) = self.signature(last(n), env) {
-                if let Some(b) = env.get(name).filter(|b| b.future) {
+                if let Some(b) = env.reserved(name) {
                     if let Some(Target::Forward(ready)) = b.value.function().map(|f| &f.target) {
                         ready.set(true)
                     }
@@ -109,8 +124,8 @@ impl<'a> Analyzer<'a> {
                 env.insert(
                     name,
                     BindingInfo {
-                        mutable,
-                        future: false,
+                        mutable: self.tokens[n.start + 1].text == "mut",
+                        future: None,
                         value: callable(
                             min,
                             rest,
@@ -120,86 +135,53 @@ impl<'a> Analyzer<'a> {
                 );
             }
         }
-        let value = self.region(last(n), env);
-        let mode = if required {
-            Mode::Required
-        } else {
-            Mode::Optional
-        };
-        self.bind(pat, value.clone(), env, mutable, mode);
-        value
+        self.region(last(n), env)
     }
-    fn refine(&self, n: &Node, env: &mut Env<'a>) {
-        let n = ungroup(n);
-        if n.kind != Call || n.kids[0].kind != Atom || n.kids[1].kids.len() != 1 {
-            return;
-        }
-        let predicate = self.word(n);
-        if env.contains_key(predicate) {
-            return;
-        }
-        let tags = match predicate {
-            "number?" => NUM,
-            "collection?" => LIST | STR | SET | DICT,
-            "sequence?" => SEQUENCE,
-            "iterable?" => ITER,
-            "positional?" => LIST | STREAM,
-            "lazy?" => STREAM,
-            _ => return,
-        };
-        self.narrow(&n.kids[1].kids[0], tags, env)
-    }
-    fn narrow(&self, n: &Node, tags: Tags, env: &mut Env<'a>) {
-        if n.kind == Atom {
-            if let Some(b) = env.get_mut(self.word(n)).filter(|b| !b.mutable) {
-                b.value = b.value.narrow(tags)
-            }
-        }
-    }
-    fn expr(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
+    pub(super) fn expr(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
         let w = self.word(n);
         let kids = &n.kids;
         match n.kind {
             Block | AmbiguousBlock => {
-                let mut local = env.clone();
                 // Only a lambda creation site can capture a later declaration
                 // in its own body. A nested block does not inherit reservations.
-                local.retain(|_, b| !b.future);
-                self.body(n, &mut local)
+                self.body(n, &mut env.clone())
             }
             Import => {
                 let Some(&id) = self.modules.targets.get(&n.start) else {
                     self.issue(n.start, "Import", "a file origin is required for imports");
                     return unknown();
                 };
-                if let Some(value) = self.values.get(&id) {
-                    return value.clone();
+                // A module runs once. A preview must not run it once per path
+                // to it either, so both keep its value and its findings.
+                let key = (id, self.preview);
+                if !self.imported.contains_key(&key) {
+                    let outer = std::mem::take(&mut self.diagnostics);
+                    let dead = std::mem::take(&mut self.dead);
+                    let value = self.body(&self.modules.files[id].root, &mut Env::default());
+                    self.dead = dead;
+                    let found = std::mem::replace(&mut self.diagnostics, outer);
+                    self.imported.insert(key, (value, found));
                 }
-                let value = self.body(&self.modules.files[id].root, &mut Env::new());
-                if !self.preview {
-                    self.values.insert(id, value.clone());
+                let (value, found) = &self.imported[&key];
+                for (at, message) in found {
+                    self.diagnostics
+                        .entry(*at)
+                        .or_insert_with(|| message.clone());
                 }
-                value
+                value.clone()
             }
-            Binding => self.declare(n, env, true),
-            Transfer => self.region(last(n), env),
+            Binding => self.declare(n, env),
+            Transfer => {
+                self.region(last(n), env);
+                self.dead = true;
+                unknown()
+            }
             Group => self.expr(&kids[0], env),
             Atom => match w {
-                "true" | "false" => detail(BOOL, Detail::Boolean(w == "true")),
-                "nil" => ty(NIL),
                 "_" => self.holes.get(&n.start).cloned().unwrap_or_else(unknown),
+                _ if self.literal(n) => self.known(n, env).unwrap(),
                 _ => match self.tokens[n.start].class {
                     Class::Name => self.lookup(n.start, env),
-                    Class::String if !w.contains('\\') => {
-                        detail(STR, Detail::Text(&w[1..w.len() - 1]))
-                    }
-                    Class::String => ty(STR),
-                    Class::Number if w.contains('.') => ty(DEC),
-                    Class::Number => w
-                        .replace('_', "")
-                        .parse()
-                        .map(|x| detail(INT, Detail::Int(x)))
-                        .unwrap_or(ty(INT)),
                     _ => callable(2, false, Target::Named(w)),
                 },
             },
@@ -250,7 +232,7 @@ impl<'a> Analyzer<'a> {
             Prefix => {
                 let v = self.expr(last(n), env);
                 if w == "!" {
-                    ty(BOOL)
+                    v.truth().map_or(ty(BOOL), |b| boolean(!b))
                 } else {
                     if v.0 & NUM == 0 {
                         self.issue(n.start, "Type", "negation requires a number")
@@ -261,6 +243,8 @@ impl<'a> Analyzer<'a> {
                         .unwrap_or_else(|| v.narrow(NUM))
                 }
             }
+            Binary(AND | OR) => self.logical(n, env),
+            Binary(COALESCE) => self.coalesce(n, env),
             Binary(level) => {
                 let mut lhs = if level == COMPOSE {
                     self.region(&kids[0], env)
@@ -270,21 +254,15 @@ impl<'a> Analyzer<'a> {
                 for pair in kids.windows(2) {
                     let at = pair[0].end;
                     let op = self.tokens[at].text;
-                    if op == "??" && lhs.0 & NIL == 0
-                        || op == "&&" && lhs.truth() == Some(false)
-                        || op == "||" && lhs.truth() == Some(true)
-                    {
-                        if op != "??" {
-                            lhs = ty(BOOL)
-                        }
-                        break;
-                    }
                     let stage = &pair[1];
                     let rhs = if matches!(level, PIPE | COMPOSE) {
                         self.region(stage, env)
                     } else {
                         self.expr(stage, env)
                     };
+                    if self.dead {
+                        return unknown();
+                    }
                     lhs = match op {
                         "|>" => self.apply(rhs, vec![Some(lhs)], stage.start),
                         ">>" => {
@@ -301,7 +279,10 @@ impl<'a> Analyzer<'a> {
                             let f = self.lookup(at + 1, env);
                             self.apply(f, vec![Some(lhs), Some(rhs)], at + 1)
                         }
-                        "??" => ty((lhs.0 & !NIL) | rhs.0),
+                        // Even an unknown value is equal to itself.
+                        "==" | "!=" if kids.len() == 2 && self.same(&kids[0], stage, env) => {
+                            boolean(op == "==")
+                        }
                         _ => self.operator(op, &lhs, &rhs, at),
                     };
                     if level == PIPE {
@@ -310,74 +291,8 @@ impl<'a> Analyzer<'a> {
                 }
                 lhs
             }
-            If => {
-                let mut yes = env.clone();
-                let cond = &kids[0];
-                let truth = if cond.kind == Binding && self.word(cond) == "let" {
-                    let v = self.declare(cond, &mut yes, false);
-                    let p = &cond.kids[0];
-                    if v.0 == NIL || p.kind == Tag && v.0 & tag(self.word(p)) == 0 {
-                        Some(false)
-                    } else if p.kind == Atom && v.0 & NIL == 0 {
-                        Some(true)
-                    } else {
-                        None
-                    }
-                } else {
-                    let v = self.region(cond, env);
-                    yes = env.clone();
-                    self.refine(cond, &mut yes);
-                    v.truth()
-                };
-                if truth == Some(true) {
-                    return self.region(&kids[1], &mut yes);
-                }
-                let no = kids
-                    .get(2)
-                    .map(|x| self.region(x, &mut env.clone()))
-                    .unwrap_or(ty(NIL));
-                if truth == Some(false) {
-                    return no;
-                }
-                let v = self.region(&kids[1], &mut yes);
-                ty(v.0 | no.0)
-            }
-            Match => {
-                // What earlier unguarded arms have left for this one.
-                let mut subject = self.region(&kids[0], env);
-                let mut tags = 0;
-                for arm in &kids[1..] {
-                    let pat = &arm.kids[0];
-                    let guarded = arm.kids.len() == 3;
-                    let verdict = self.verdict(pat, &subject);
-                    if verdict == Verdict::Never {
-                        continue;
-                    }
-                    let mut local = env.clone();
-                    let accepted = subject.narrow(subject.0 & self.accepts(pat));
-                    if accepted.0 != ANY {
-                        self.narrow(&kids[0], accepted.0, &mut local);
-                    }
-                    self.bind(pat, accepted, &mut local, false, Mode::Matching);
-                    if guarded {
-                        let guard = self.region(&arm.kids[1], &mut local);
-                        if guard.truth() == Some(false) {
-                            continue;
-                        }
-                        self.refine(&arm.kids[1], &mut local);
-                    }
-                    tags |= self.region(last(arm), &mut local).0;
-                    if guarded {
-                        continue;
-                    }
-                    let left = subject.0 & !self.covers(pat);
-                    if verdict == Verdict::Always || left == 0 {
-                        return ty(tags);
-                    }
-                    subject = subject.narrow(left);
-                }
-                ty(tags | NIL)
-            }
+            If => self.conditional(n, env),
+            Match => self.matching(n, env),
             _ => unknown(),
         }
     }
@@ -413,7 +328,7 @@ impl<'a> Analyzer<'a> {
         if n.kind == Trailing {
             slots.push(Some(self.region(last(n), env)))
         }
-        if exact {
+        if exact && !self.dead {
             self.apply(f, slots, n.start)
         } else {
             unknown()

@@ -1,6 +1,6 @@
 //! Resolve every import before analysis, including ones in skipped branches.
 //! The caller supplies either a native file reader or a virtual source map.
-use crate::{parse_error, Finding, Report};
+use crate::{parse_error, syntax, Finding, Report};
 use std::{
     collections::HashMap,
     path::{Component, Path, PathBuf},
@@ -125,12 +125,12 @@ pub(super) fn check(
     report_types: bool,
 ) -> Result<Report, Finding> {
     let src = source.strip_prefix('\u{feff}').unwrap_or(source);
-    let (mut tokens, root) = tinsel_syntax::parse(src).map_err(|e| Finding {
-        line: e.line,
-        column: e.column,
-        code: parse_error(&e),
-        message: e.message,
-    })?;
+    let (mut tokens, root) = tinsel_syntax::parse(src).map_err(syntax)?;
+    // The entry's own sections come before anything it imports (§3.3).
+    let sections = tinsel_analysis::check_sections(src, &tokens, &root);
+    if !sections.diagnostics.is_empty() {
+        return Ok(sections);
+    }
     let path = origin.and_then(normalize);
     let mut graph = Graph {
         seen: HashMap::new(),

@@ -54,6 +54,7 @@ pub fn display(t: Tags) -> String {
         ITER => "Iterable".into(),
         SEQUENCE => "Sequence".into(),
         NUM => "Number".into(),
+        _ if vague(t) => "Unknown".into(),
         _ => NAMES
             .iter()
             .enumerate()
@@ -61,6 +62,30 @@ pub fn display(t: Tags) -> String {
             .collect::<Vec<_>>()
             .join(" | "),
     }
+}
+/// Ruling out a few tags says nothing worth reporting.
+fn vague(t: Tags) -> bool {
+    t.count_ones() > ITER.count_ones()
+}
+/// The tag of a value known to have only one.
+pub fn sole(t: Tags) -> Option<&'static str> {
+    (t.count_ones() == 1).then(|| NAMES[t.trailing_zeros() as usize])
+}
+/// The tag a String spells, if any.
+pub fn spelled(s: &str) -> Tags {
+    NAMES.iter().position(|&n| n == s).map_or(0, |i| 1 << i)
+}
+/// The tags for which a library tag test holds.
+pub fn predicate(name: &str) -> Option<Tags> {
+    Some(match name {
+        "number?" => NUM,
+        "collection?" => LIST | STR | SET | DICT,
+        "sequence?" => SEQUENCE,
+        "iterable?" => ITER,
+        "positional?" => LIST | STREAM,
+        "lazy?" => STREAM,
+        _ => return None,
+    })
 }
 
 #[derive(Clone)]
@@ -152,7 +177,13 @@ pub fn union<'a>(xs: &[Ty<'a>]) -> Ty<'a> {
     }
     ty(tags)
 }
+pub fn boolean<'a>(b: bool) -> Ty<'a> {
+    detail(BOOL, Detail::Boolean(b))
+}
 impl<'a> Ty<'a> {
+    pub fn vague(&self) -> bool {
+        vague(self.0)
+    }
     pub fn narrow(&self, tags: Tags) -> Self {
         if self.0 & tags == self.0 {
             self.clone()
@@ -160,6 +191,98 @@ impl<'a> Ty<'a> {
             ty(self.0 & tags)
         } else {
             ty(tags)
+        }
+    }
+    /// The value once it is known to have one of these tags, if it can.
+    pub fn keep(&self, tags: Tags) -> Option<Self> {
+        (self.0 & tags != 0).then(|| self.narrow(tags))
+    }
+    /// The value once its truth is known, if it can have it.
+    pub fn assume(&self, truth: bool) -> Option<Self> {
+        if let Some(known) = self.truth() {
+            return (known == truth).then(|| self.clone());
+        }
+        let tags = self.0 & if truth { !NIL } else { !(STREAM | FUN) };
+        Some(match tags {
+            BOOL => boolean(truth),
+            INT if !truth => detail(INT, Detail::Int(0)),
+            STR if !truth => detail(STR, Detail::Text("")),
+            LIST if !truth => list(vec![]),
+            DICT if !truth => detail(
+                DICT,
+                Detail::Fields {
+                    keys: HashMap::new(),
+                },
+            ),
+            _ => self.narrow(tags),
+        })
+    }
+    /// The `==` of two values (§4.3), when their evidence decides it.
+    pub fn equals(&self, other: &Self) -> Option<bool> {
+        self.compare(other, &mut 256)
+    }
+    /// Membership as in `includes?`, which looks for a Dictionary's keys.
+    pub fn contains(&self, x: &Self) -> Option<bool> {
+        match self.1.as_deref()? {
+            Detail::Fields { keys } => match x.1.as_deref() {
+                Some(Detail::Text(name)) => Some(keys.contains_key(name)),
+                _ => (x.0 & STR == 0).then_some(false),
+            },
+            Detail::Items(items) => {
+                let mut result = Some(false);
+                for item in items {
+                    match item.equals(x) {
+                        Some(true) => return Some(true),
+                        Some(false) => {}
+                        None => result = None,
+                    }
+                }
+                result
+            }
+            _ => None,
+        }
+    }
+    fn compare(&self, other: &Self, fuel: &mut usize) -> Option<bool> {
+        *fuel = fuel.checked_sub(1)?;
+        if self.0 & other.0 == 0 {
+            return Some(false);
+        }
+        if self.0 | other.0 == NIL {
+            return Some(true);
+        }
+        match (self.1.as_deref()?, other.1.as_deref()?) {
+            (Detail::Int(a), Detail::Int(b)) => Some(a == b),
+            (Detail::Text(a), Detail::Text(b)) => Some(a == b),
+            (Detail::Boolean(a), Detail::Boolean(b)) => Some(a == b),
+            (Detail::Items(a), Detail::Items(b)) if self.0 | other.0 == LIST => {
+                if a.len() != b.len() {
+                    return Some(false);
+                }
+                let mut result = Some(true);
+                for (x, y) in a.iter().zip(b) {
+                    match x.compare(y, fuel) {
+                        Some(true) => {}
+                        Some(false) => return Some(false),
+                        None => result = None,
+                    }
+                }
+                result
+            }
+            (Detail::Fields { keys: a }, Detail::Fields { keys: b }) => {
+                if a.len() != b.len() {
+                    return Some(false);
+                }
+                let mut result = Some(true);
+                for (key, x) in a {
+                    match b.get(key).map_or(Some(false), |y| x.compare(y, fuel)) {
+                        Some(true) => {}
+                        Some(false) => return Some(false),
+                        None => result = None,
+                    }
+                }
+                result
+            }
+            _ => None,
         }
     }
     pub fn truth(&self) -> Option<bool> {
@@ -195,6 +318,17 @@ impl<'a> Ty<'a> {
             None
         }
     }
+    /// What a traversal in order yields (§8). Callbacks receive only the
+    /// value of a Dictionary entry, so `item` describes that instead.
+    pub fn entry(&self) -> Self {
+        if self.0 == DICT {
+            list(vec![unknown(), self.item()])
+        } else if self.0 & DICT != 0 {
+            unknown()
+        } else {
+            self.item()
+        }
+    }
     pub fn item(&self) -> Self {
         match self.1.as_deref() {
             Some(Detail::Items(v)) => union(v),
@@ -219,7 +353,7 @@ impl<'a> Ty<'a> {
         }
         if self.0 == LIST || self.0 == LAZY || self.0 == SET {
             let item = self.item();
-            if item.0 != ANY {
+            if !item.vague() {
                 return format!("{}<{}>", display(self.0), item.describe());
             }
         }

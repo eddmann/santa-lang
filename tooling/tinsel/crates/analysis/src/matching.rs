@@ -1,6 +1,6 @@
-//! What a match arm accepts (§6.2). Unlike a binding, a matching pattern
-//! requires every position and key to be present, so an arm can be ruled out
-//! before its guard or body is considered.
+//! What a pattern accepts (§6.2). A matching pattern requires every position
+//! and key to be present, so an arm can be ruled out before its guard or body
+//! is considered. An if let supplies nil for a missing one instead.
 use super::*;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -9,7 +9,7 @@ pub(super) enum Verdict {
     Maybe,
     Always,
 }
-use Verdict::*;
+use Verdict::{Always, Maybe, Never};
 
 fn all(verdicts: impl Iterator<Item = Verdict>) -> Verdict {
     let mut result = Always;
@@ -22,55 +22,108 @@ fn all(verdicts: impl Iterator<Item = Verdict>) -> Verdict {
     }
     result
 }
-
+/// The pattern within a Dictionary field.
+fn slot(x: &Node) -> &Node {
+    if x.kind == Entry {
+        last(x)
+    } else {
+        x
+    }
+}
 impl<'a> Analyzer<'a> {
-    fn literal(&self, p: &Node) -> bool {
-        p.kind == Atom && self.word(p) != "_" && self.tokens[p.start].class != Class::Name
+    /// A Rest shares its node kind with the minus sign of a literal.
+    pub(super) fn rest(&self, p: &Node) -> bool {
+        p.kind == Prefix && self.word(p) == ".."
+    }
+    /// The item that slot i of a list pattern takes from a List of this
+    /// length. Items after a Rest count from the end.
+    pub(super) fn position(&self, p: &Node, i: usize, len: usize) -> Option<usize> {
+        let rest = p.kids.iter().position(|x| self.rest(x));
+        match rest.filter(|&r| i > r) {
+            Some(r) => len.checked_sub(p.kids.len() - i).filter(|&j| j >= r),
+            None => Some(i),
+        }
+    }
+    pub(super) fn literal(&self, n: &Node) -> bool {
+        n.kind == Atom
+            && (matches!(self.word(n), "true" | "false" | "nil")
+                || matches!(self.tokens[n.start].class, Class::Number | Class::String))
+    }
+    /// The value of a literal or of an immutable variable.
+    pub(super) fn known(&self, n: &Node, env: &Env<'a>) -> Option<Ty<'a>> {
+        let n = ungroup(n);
+        let w = self.word(n);
+        if n.kind == Prefix && w == "-" && self.literal(&n.kids[0]) {
+            let v = self.known(&n.kids[0], env)?;
+            return Some(match v.int().and_then(i64::checked_neg) {
+                Some(i) => detail(INT, Detail::Int(i)),
+                None => v.narrow(NUM),
+            });
+        }
+        if !self.literal(n) {
+            return self.variable(n, env).map(|(_, v)| v);
+        }
+        Some(match w {
+            "true" | "false" => boolean(w == "true"),
+            "nil" => ty(NIL),
+            _ if self.tokens[n.start].class == Class::String => {
+                if w.contains('\\') {
+                    ty(STR)
+                } else {
+                    detail(STR, Detail::Text(&w[1..w.len() - 1]))
+                }
+            }
+            _ if w.contains('.') => ty(DEC),
+            _ => w
+                .replace('_', "")
+                .parse()
+                .map_or(ty(INT), |i| detail(INT, Detail::Int(i))),
+        })
+    }
+    /// The value of a literal pattern.
+    pub(super) fn constant(&self, p: &Node) -> Option<Ty<'a>> {
+        self.known(p, &Env::default())
     }
     /// The tags a pattern can accept. A name or wildcard accepts any value.
     pub(super) fn accepts(&self, p: &Node) -> Tags {
-        let w = self.word(p);
         match p.kind {
-            Tag => tag(w),
+            Tag => tag(self.word(p)),
             List => LIST | STREAM,
             Dictionary => DICT,
             Range => INT,
-            // The only prefix outside a list or dictionary is a minus sign.
-            Prefix if self.word(&p.kids[0]).contains('.') => DEC,
-            Prefix => INT,
-            _ if !matches!(w, "true" | "false" | "nil") && !self.literal(p) => ANY,
-            _ => match w {
-                "true" | "false" => BOOL,
-                "nil" => NIL,
-                _ if self.tokens[p.start].class == Class::String => STR,
-                _ if w.contains('.') => DEC,
-                _ => INT,
-            },
+            _ => self.constant(p).map_or(ANY, |v| v.0),
         }
     }
     /// The tags for which a pattern accepts every value, so that an unguarded
     /// arm leaves none of them for later arms.
-    pub(super) fn covers(&self, p: &Node) -> Tags {
-        let open = |n: &Node| n.kids.iter().all(|x| x.kind == Prefix);
+    pub(super) fn covers(&self, p: &Node, mode: Mode) -> Tags {
+        let matching = mode == Mode::Matching;
+        // Outside matching mode a name accepts the nil for a missing slot.
+        let open = || {
+            p.kids
+                .iter()
+                .all(|x| self.rest(x) || !matching && self.covers(slot(x), mode) == ANY)
+        };
         match p.kind {
-            Tag => self.accepts(p) & self.covers(&p.kids[0]),
-            List if !p.kids.is_empty() && open(p) => LIST | STREAM,
-            Dictionary if open(p) => DICT,
+            Tag => self.accepts(p) & self.covers(&p.kids[0], mode),
+            List if matching && p.kids.is_empty() => 0,
+            List if open() => LIST | STREAM,
+            Dictionary if open() => DICT,
             _ if matches!(self.accepts(p), ANY | NIL) => self.accepts(p),
             _ => 0,
         }
     }
-    pub(super) fn verdict(&self, p: &Node, v: &Ty<'a>) -> Verdict {
+    pub(super) fn verdict(&self, p: &Node, v: &Ty<'a>, mode: Mode) -> Verdict {
         let accepted = self.accepts(p);
         if v.0 & accepted == 0 {
             return Never;
         }
-        if v.0 & !self.covers(p) == 0 {
+        if v.0 & !self.covers(p, mode) == 0 {
             return Always;
         }
         let inner = match p.kind {
-            Tag => self.verdict(&p.kids[0], &v.narrow(accepted)),
-            List => self.positions(p, v),
+            Tag => self.verdict(&p.kids[0], &v.narrow(accepted), mode),
+            List => self.positions(p, v, mode),
             Dictionary => all(p.kids.iter().filter(|x| x.kind != Prefix).map(|x| {
                 let key = self.word(x);
                 let Some(Detail::Fields { keys }) = v.1.as_deref() else {
@@ -80,13 +133,17 @@ impl<'a> Analyzer<'a> {
                     return Maybe;
                 }
                 match keys.get(key.trim_matches('"')) {
-                    None => Never,
-                    Some(_) if x.kind == Atom => Always,
-                    Some(value) => self.verdict(last(x), value),
+                    None if mode == Mode::Matching => Never,
+                    None => self.verdict(slot(x), &ty(NIL), mode),
+                    Some(value) => self.verdict(slot(x), value, mode),
                 }
             })),
-            Atom => self.constant(self.word(p), v),
-            _ => Maybe,
+            Range => self.interval(p, v),
+            _ => match self.constant(p).and_then(|x| x.equals(v)) {
+                Some(true) => Always,
+                Some(false) => Never,
+                None => Maybe,
+            },
         };
         if inner == Always && v.0 & !accepted != 0 {
             Maybe
@@ -94,55 +151,109 @@ impl<'a> Analyzer<'a> {
             inner
         }
     }
-    fn constant(&self, w: &str, v: &Ty<'a>) -> Verdict {
-        let equal = match v.1.as_deref() {
-            Some(Detail::Boolean(b)) => (w == "true") == *b,
-            Some(Detail::Text(s)) if !w.contains('\\') => w[1..w.len() - 1] == **s,
-            Some(Detail::Int(i)) => match w.replace('_', "").parse::<i64>() {
-                Ok(n) => n == *i,
-                Err(_) => false,
-            },
-            _ => return Maybe,
+    /// An Integer lies within the bounds in either direction.
+    fn interval(&self, p: &Node, v: &Ty<'a>) -> Verdict {
+        let bound = |x| self.constant(x)?.int();
+        let (Some(i), Some(a)) = (v.int(), bound(&p.kids[0])) else {
+            return Maybe;
         };
-        if equal {
+        let inside = match p.kids.get(1).map(bound) {
+            None => i >= a,
+            Some(None) => return Maybe,
+            Some(Some(b)) if i == b => self.tokens[p.kids[0].end].text == "..=",
+            Some(Some(b)) if a <= b => (a..b).contains(&i),
+            Some(Some(b)) => b < i && i <= a,
+        };
+        if inside {
             Always
         } else {
             Never
         }
     }
-    fn positions(&self, p: &Node, v: &Ty<'a>) -> Verdict {
-        let rest = p.kids.iter().position(|x| x.kind == Prefix);
-        let slots = p.kids.len() - usize::from(rest.is_some());
-        if let Some(items) = v.items().filter(|_| v.0 == LIST) {
-            if items.len() < slots || rest.is_none() && items.len() != slots {
+    fn positions(&self, p: &Node, v: &Ty<'a>, mode: Mode) -> Verdict {
+        let matching = mode == Mode::Matching;
+        let children = || p.kids.iter().enumerate().filter(|(_, x)| !self.rest(x));
+        if let Some(items) = v.items().filter(|_| matches!(v.0, LIST | LAZY)) {
+            let slots = children().count();
+            if matching && (items.len() < slots || slots == p.kids.len() && items.len() != slots) {
                 return Never;
             }
-            return all(p.kids.iter().enumerate().filter_map(|(i, child)| {
-                let index = match rest {
-                    Some(r) if i == r => return None,
-                    Some(r) if i > r => items.len() - (p.kids.len() - i),
-                    _ => i,
-                };
-                Some(self.verdict(child, &items[index]))
+            return all(children().map(|(i, x)| {
+                match self.position(p, i, items.len()).and_then(|j| items.get(j)) {
+                    Some(item) => self.verdict(x, item, mode),
+                    None => self.verdict(x, &ty(NIL), mode),
+                }
             }));
         }
-        let item = v.item();
-        all(p
-            .kids
-            .iter()
-            .filter(|x| x.kind != Prefix)
-            .map(|x| self.verdict(x, &item)))
-        .at_most_maybe()
+        let mut item = v.item();
+        if !matching && v.0 != OPEN {
+            item = ty(item.0 | NIL)
+        }
+        let shape = all(children().map(|(_, x)| self.verdict(x, &item, mode)));
+        if matching && shape == Always {
+            Maybe // The length is unknown.
+        } else {
+            shape
+        }
     }
 }
 
-impl Verdict {
-    /// The shape itself is unknown, so the parts can only rule a match out.
-    fn at_most_maybe(self) -> Self {
-        if self == Never {
-            Never
+/// Values that several arms cover only between them, such as a match on [] and
+/// [x, ..rest], or on true and false.
+#[derive(Default)]
+pub(super) struct Cover {
+    lists: Lengths,
+    streams: Lengths,
+    booleans: [bool; 2],
+}
+#[derive(Default)]
+struct Lengths {
+    exact: HashSet<usize>,
+    from: Option<usize>,
+}
+impl Lengths {
+    fn add(&mut self, slots: usize, open: bool) {
+        if open {
+            self.from = Some(self.from.map_or(slots, |n| n.min(slots)))
         } else {
-            Maybe
+            self.exact.insert(slots);
+        }
+    }
+    fn full(&self) -> bool {
+        self.from
+            .is_some_and(|n| (0..n).all(|i| self.exact.contains(&i)))
+    }
+}
+impl Cover {
+    /// Count an unguarded arm and return the tags with nothing left.
+    pub fn add(&mut self, a: &Analyzer, p: &Node) -> Tags {
+        self.note(a, p, ANY);
+        let full = |tag, full| if full { tag } else { 0 };
+        full(LIST, self.lists.full())
+            | full(STREAM, self.streams.full())
+            | full(BOOL, self.booleans == [true; 2])
+    }
+    fn note(&mut self, a: &Analyzer, p: &Node, tags: Tags) {
+        match p.kind {
+            Tag => self.note(a, &p.kids[0], tags & a.accepts(p)),
+            List => {
+                let mut items = p.kids.iter().filter(|x| !a.rest(x));
+                if !items.all(|x| a.covers(x, Mode::Matching) == ANY) {
+                    return;
+                }
+                let open = p.kids.iter().any(|x| a.rest(x));
+                let slots = p.kids.len() - usize::from(open);
+                if tags & LIST != 0 {
+                    self.lists.add(slots, open)
+                }
+                if tags & STREAM == STREAM {
+                    self.streams.add(slots, open)
+                }
+            }
+            Atom if tags & BOOL != 0 && matches!(a.word(p), "true" | "false") => {
+                self.booleans[usize::from(a.word(p) == "true")] = true
+            }
+            _ => {}
         }
     }
 }

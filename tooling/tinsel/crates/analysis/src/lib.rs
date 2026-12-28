@@ -2,29 +2,28 @@
 mod calls;
 mod collections;
 mod expressions;
+mod flow;
 mod matching;
+mod scope;
 mod types;
-use matching::Verdict;
+use matching::{Cover, Verdict};
+use scope::{BindingInfo, Env};
 use serde_json::Value;
 use std::{
+    cmp::Ordering,
     collections::{BTreeMap, HashMap, HashSet},
+    hash::{DefaultHasher, Hash, Hasher},
     rc::Rc,
     sync::LazyLock,
 };
 use tinsel_diagnostics::{Finding, Report};
-use tinsel_syntax::{Class, Kind::*, Node, Token, COMPOSE, PIPE};
+use tinsel_syntax::{Class, Kind::*, Node, Token, AND, COALESCE, COMPOSE, EQUALITY, OR, PIPE};
 use types::*;
 
 static CATALOG: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../../../stdlib/catalog.json")).unwrap()
 });
 
-#[derive(Clone)]
-struct BindingInfo<'a> {
-    value: Ty<'a>,
-    mutable: bool,
-    future: bool,
-}
 /// How a pattern treats a value that does not fit it (§6.2).
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
@@ -35,7 +34,7 @@ enum Mode {
     /// match arms. Every slot is present.
     Matching,
 }
-type Env<'a> = HashMap<&'a str, BindingInfo<'a>>;
+type Diagnostics = BTreeMap<(usize, &'static str), String>;
 
 /// A dependency's syntax uses indexes in the shared token array. Its offsets
 /// stay local to the original file. The site belongs to the entry source.
@@ -54,10 +53,11 @@ pub struct Modules {
 
 struct Analyzer<'a> {
     modules: &'a Modules,
-    values: HashMap<usize, Ty<'a>>,
+    // The value and findings of each module, in a preview or an actual run.
+    imported: HashMap<(usize, bool), (Ty<'a>, Diagnostics)>,
     entry_end: usize,
     tokens: &'a [Token<'a>],
-    diagnostics: BTreeMap<(usize, &'static str), String>,
+    diagnostics: Diagnostics,
     hints: BTreeMap<usize, String>,
     report_types: bool,
     // A limit on specialization, independent of the cost of syntax/name checks.
@@ -65,6 +65,18 @@ struct Analyzer<'a> {
     depth: usize,
     preview: bool,
     holes: HashMap<usize, Ty<'a>>,
+    bodies: usize,
+    /// Control has left the current Body or branch by return or break.
+    dead: bool,
+}
+
+/// Section placement (§10.1). A program that fails here never gets as far as
+/// its imports, so callers check this before resolving them.
+pub fn check_sections(src: &str, tokens: &[Token<'_>], root: &Node) -> Report {
+    let modules = Modules::default();
+    let mut a = Analyzer::new(tokens, root, false, &modules);
+    a.validate(root);
+    a.report(src, root)
 }
 
 /// Analyze a parsed program. Source, tokens and root must come from the same parse.
@@ -79,58 +91,12 @@ pub fn analyze_modules(
     report_types: bool,
     modules: &Modules,
 ) -> Report {
-    let mut a = Analyzer {
-        modules,
-        values: HashMap::new(),
-        entry_end: root.end,
-        tokens,
-        diagnostics: BTreeMap::new(),
-        hints: BTreeMap::new(),
-        report_types,
-        budget: 2000,
-        depth: 0,
-        preview: false,
-        holes: HashMap::new(),
-    };
+    let mut a = Analyzer::new(tokens, root, report_types, modules);
     a.validate(root);
     if a.diagnostics.is_empty() {
-        a.body(root, &mut Env::new());
+        a.body(root, &mut Env::default());
     }
-    let mut starts = vec![0];
-    for (i, b) in src.bytes().enumerate() {
-        if b == b'\n' || b == b'\r' && src.as_bytes().get(i + 1) != Some(&b'\n') {
-            starts.push(i + 1)
-        }
-    }
-    let finding = |mut at: usize, code, mut message: String| {
-        if at > root.end {
-            let i = modules.files.partition_point(|file| file.root.start <= at);
-            let file = &modules.files[i - 1];
-            let point = tinsel_diagnostics::Error::at(&file.source, tokens[at].offset, message);
-            message = format!("{}:{point}", file.path);
-            at = file.site;
-        }
-        let offset = tokens[at].offset;
-        let line = starts.partition_point(|&i| i <= offset);
-        Finding {
-            line,
-            column: src[starts[line - 1]..offset].chars().count() + 1,
-            code,
-            message,
-        }
-    };
-    Report {
-        diagnostics: a
-            .diagnostics
-            .into_iter()
-            .map(|((i, c), m)| finding(i, c, m))
-            .collect(),
-        types: a
-            .hints
-            .into_iter()
-            .map(|(i, m)| finding(i, "Inferred", m))
-            .collect(),
-    }
+    a.report(src, root)
 }
 
 fn ungroup(mut n: &Node) -> &Node {
@@ -143,6 +109,61 @@ fn last(n: &Node) -> &Node {
     n.kids.last().unwrap()
 }
 impl<'a> Analyzer<'a> {
+    fn new(tokens: &'a [Token<'a>], root: &Node, report_types: bool, modules: &'a Modules) -> Self {
+        Analyzer {
+            modules,
+            imported: HashMap::new(),
+            entry_end: root.end,
+            tokens,
+            diagnostics: BTreeMap::new(),
+            hints: BTreeMap::new(),
+            report_types,
+            budget: 2000,
+            depth: 0,
+            preview: false,
+            holes: HashMap::new(),
+            bodies: 0,
+            dead: false,
+        }
+    }
+    fn report(self, src: &str, root: &Node) -> Report {
+        let mut starts = vec![0];
+        for (i, b) in src.bytes().enumerate() {
+            if b == b'\n' || b == b'\r' && src.as_bytes().get(i + 1) != Some(&b'\n') {
+                starts.push(i + 1)
+            }
+        }
+        let finding = |mut at: usize, code, mut message: String| {
+            if at > root.end {
+                let files = &self.modules.files;
+                let file = &files[files.partition_point(|file| file.root.start <= at) - 1];
+                let offset = self.tokens[at].offset;
+                let point = tinsel_diagnostics::Error::at(&file.source, offset, message);
+                message = format!("{}:{point}", file.path);
+                at = file.site;
+            }
+            let offset = self.tokens[at].offset;
+            let line = starts.partition_point(|&i| i <= offset);
+            Finding {
+                line,
+                column: src[starts[line - 1]..offset].chars().count() + 1,
+                code,
+                message,
+            }
+        };
+        Report {
+            diagnostics: self
+                .diagnostics
+                .into_iter()
+                .map(|((i, c), m)| finding(i, c, m))
+                .collect(),
+            types: self
+                .hints
+                .into_iter()
+                .map(|(i, m)| finding(i, "Inferred", m))
+                .collect(),
+        }
+    }
     fn word(&self, n: &Node) -> &'a str {
         self.tokens[n.start].text
     }
@@ -163,7 +184,7 @@ impl<'a> Analyzer<'a> {
                 let preview = std::mem::replace(&mut self.preview, true);
                 let out = self.apply(v.clone(), vec![Some(unknown()); f.remaining()], i);
                 self.preview = preview;
-                if self.diagnostics.is_empty() && out.0 != ANY {
+                if self.diagnostics.is_empty() && !out.vague() {
                     text.push_str(" → ");
                     text.push_str(&out.describe());
                 }
@@ -176,6 +197,12 @@ impl<'a> Analyzer<'a> {
     fn section(&self, n: &Node) -> &'a str {
         self.word(&n.kids[n.kids.len() - 2])
     }
+    /// The Suite of a section in this Body.
+    fn suite(&self, n: &'a Node, name: &str) -> Option<&'a Node> {
+        let mut kids = n.kids.iter();
+        kids.find(|x| x.kind == Section && self.section(x) == name)
+            .map(last)
+    }
     fn validate(&mut self, root: &Node) {
         let names: HashSet<_> = root
             .kids
@@ -183,12 +210,12 @@ impl<'a> Analyzer<'a> {
             .filter(|n| n.kind == Section)
             .map(|n| self.section(n))
             .collect();
-        self.sections(root, &names, false);
+        self.sections(root, &names, None);
     }
     fn nested(&mut self, n: &Node) {
         if n.kind == Section {
             self.issue(
-                n.start,
+                n.kids[n.kids.len() - 2].start,
                 "Section",
                 "section in an expression or nested block",
             );
@@ -198,7 +225,7 @@ impl<'a> Analyzer<'a> {
             self.nested(child)
         }
     }
-    fn sections(&mut self, n: &Node, names: &HashSet<&str>, test: bool) {
+    fn sections(&mut self, n: &Node, names: &HashSet<&str>, test: Option<usize>) {
         let mut seen = HashSet::new();
         for node in &n.kids {
             if node.kind != Section {
@@ -216,19 +243,22 @@ impl<'a> Analyzer<'a> {
                     if !seen.insert(name) {
                         self.issue(node.start, "Section", format!("duplicate {name} section"))
                     }
-                    if test && name != "input" && !names.contains(name) {
+                    if test.is_some() && name != "input" && !names.contains(name) {
                         self.issue(node.start, "Section", format!("no solution for {name}"))
                     }
                     self.nested(last(node))
                 }
-                "test" if !test && last(node).kind == Block => {
-                    self.sections(last(node), names, true)
+                "test" if test.is_none() && last(node).kind == Block => {
+                    let label = node.kids[node.kids.len() - 2].start;
+                    self.sections(last(node), names, Some(label))
                 }
                 _ => self.issue(node.start, "Section", format!("invalid {name} section")),
             }
         }
-        if test && !seen.contains("part_one") && !seen.contains("part_two") {
-            self.issue(n.start, "Section", "test needs at least one expectation")
+        if let Some(label) = test {
+            if !seen.contains("part_one") && !seen.contains("part_two") {
+                self.issue(label, "Section", "test needs at least one expectation")
+            }
         }
     }
 
@@ -250,8 +280,9 @@ impl<'a> Analyzer<'a> {
     }
     fn lookup(&mut self, i: usize, env: &Env<'a>) -> Ty<'a> {
         let name = self.tokens[i].text;
-        if let Some(b) = env.get(name).filter(|b| !b.future) {
-            if self.uninitialized(i, b) {
+        if let Some(b) = env.get(name) {
+            // A captured cell can change across an arbitrary callback.
+            if self.uninitialized(i, b) || b.mutable {
                 return unknown();
             }
             return b.value.clone();
@@ -272,13 +303,6 @@ impl<'a> Analyzer<'a> {
         };
         callable(min, variadic, Target::Named(name))
     }
-    fn capture(&self, env: &Env<'a>) -> Env<'a> {
-        let mut copy = env.clone();
-        for b in copy.values_mut() {
-            b.future = false
-        }
-        copy
-    }
     fn signature(&self, n: &Node, env: &Env<'a>) -> Option<(usize, bool)> {
         let n = ungroup(n);
         if n.kind == Lambda {
@@ -294,7 +318,7 @@ impl<'a> Analyzer<'a> {
         if matches!(n.kind, Call | Trailing)
             && ungroup(&n.kids[0]).kind == Atom
             && self.word(ungroup(&n.kids[0])) == "memoize"
-            && !env.contains_key("memoize")
+            && env.get("memoize").is_none()
             && (n.kind == Trailing || n.kids[1].kids.len() == 1)
         {
             let arg = if n.kind == Trailing {
@@ -311,6 +335,9 @@ impl<'a> Analyzer<'a> {
     fn body(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
         // Reserve only direct function declarations. Ordinary reads cannot see
         // these slots until initialized. Existing visible bindings win.
+        self.bodies += 1;
+        let id = self.bodies;
+        env.enter(id);
         let mut declared = HashSet::new();
         for x in &n.kids {
             if x.kind != Binding || self.word(x) != "let" || x.kids[0].kind != Atom {
@@ -318,7 +345,7 @@ impl<'a> Analyzer<'a> {
             }
             let key = self.word(&x.kids[0]);
             if !declared.insert(key)
-                || env.contains_key(key)
+                || env.get(key).is_some()
                 || CATALOG.get(key).is_some()
                 || key == "_"
                 || x.start < self.entry_end && matches!(key, "read" | "puts")
@@ -338,7 +365,7 @@ impl<'a> Analyzer<'a> {
                     BindingInfo {
                         value: callable(min, rest, Target::Forward(Rc::default())),
                         mutable: self.tokens[x.start + 1].text == "mut",
-                        future: true,
+                        future: Some(id),
                     },
                 );
             }
@@ -349,39 +376,52 @@ impl<'a> Analyzer<'a> {
                 continue;
             }
             result = self.region(x, env);
-            if x.kind == Transfer {
+            if self.dead {
+                result = unknown();
                 break;
             }
         }
+        let dead = self.dead;
         // Suites see the final ordinary environment, each with an independent frame.
         let mut parts = env.clone();
-        if let Some(input) = n
-            .kids
-            .iter()
-            .find(|x| x.kind == Section && self.section(x) == "input")
-        {
-            let v = self.region(last(input), &mut env.clone());
+        let input = match self.suite(n, "input") {
+            Some(x) => Some(self.section_value(x, env)),
+            // The parts can still depend on the fixture a test supplies.
+            None => n
+                .kids
+                .iter()
+                .filter(|x| x.kind == Section && self.section(x) == "test")
+                .any(|x| self.suite(last(x), "input").is_some())
+                .then(unknown),
+        };
+        if let Some(value) = input {
             parts.insert(
                 "input",
                 BindingInfo {
-                    value: v,
+                    value,
                     mutable: false,
-                    future: false,
+                    future: None,
                 },
             );
         }
         for x in n.kids.iter().filter(|x| x.kind == Section) {
             match self.section(x) {
                 "test" => {
+                    self.dead = false;
                     self.body(last(x), &mut env.clone());
                 }
                 "input" => {}
                 _ => {
-                    self.region(last(x), &mut parts.clone());
+                    self.section_value(last(x), &parts);
                 }
             }
         }
+        self.dead = dead;
         result
+    }
+    fn section_value(&mut self, suite: &'a Node, env: &Env<'a>) -> Ty<'a> {
+        self.dead = false;
+        self.region(suite, &mut env.clone())
     }
     /// Matching patterns are bound only once `verdict` admits the subject.
     fn bind(&mut self, p: &'a Node, v: Ty<'a>, env: &mut Env<'a>, mutable: bool, mode: Mode) {
@@ -406,7 +446,6 @@ impl<'a> Analyzer<'a> {
         }
         match p.kind {
             Atom if self.tokens[p.start].class == Class::Name => {
-                // A captured cell can change across an arbitrary callback.
                 let value = if mutable { unknown() } else { v };
                 self.hint(p.start, &value);
                 env.insert(
@@ -414,36 +453,25 @@ impl<'a> Analyzer<'a> {
                     BindingInfo {
                         value,
                         mutable,
-                        future: false,
+                        future: None,
                     },
                 );
             }
             Tag => self.bind(&p.kids[0], v.narrow(expected), env, mutable, mode),
             List => {
-                let rest = p.kids.iter().position(|x| x.kind == Prefix);
                 for (i, child) in p.kids.iter().enumerate() {
-                    if child.kind == Prefix {
+                    if self.rest(child) {
                         self.bind(&child.kids[0], ty(LIST | STREAM), env, mutable, mode);
                         continue;
                     }
                     let item = if let Some(items) = v.items() {
-                        let index = if let Some(r) = rest.filter(|&r| i > r) {
-                            items
-                                .len()
-                                .checked_sub(p.kids.len() - i)
-                                .filter(|&j| j >= r)
-                        } else {
-                            Some(i)
-                        };
-                        index
+                        self.position(p, i, items.len())
                             .and_then(|j| items.get(j))
                             .cloned()
                             .unwrap_or_else(|| {
                                 detail(NIL, Detail::Missing(self.word(child), items.len()))
                             })
-                    } else if v.0 == OPEN {
-                        ty(INT)
-                    } else if mode == Mode::Matching {
+                    } else if v.0 == OPEN || mode == Mode::Matching {
                         v.item()
                     } else {
                         ty(v.item().0 | NIL)
