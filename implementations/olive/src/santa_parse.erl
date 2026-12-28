@@ -14,11 +14,25 @@
 
 program(Source) ->
     Tokens=santa_scan:tokens(Source),
-    {Items,[]}=body(Tokens,eof,[]),
+    put(santa_parsed,#{}),
+    {Items,[]}=try body(Tokens,eof,[])
+               after erase(santa_parsed),erase(santa_names) end,
     case [P || {dec,P,overflow} <- Tokens] of
         [] -> Items;
         [P|_] -> throw({static,'Numeric',P})
     end.
+
+%% Telling a Set from a block, or a negated group from an argument list,
+%% takes a trial parse. Keep the outcome per opening delimiter, because a
+%% repeated trial at every level would double the work with each nesting.
+once(P,Parse) ->
+    Result=case get(santa_parsed) of
+        #{P:=Known} -> Known;
+        _ ->
+            New=try {ok,Parse()} catch throw:{static,'Syntax',At} -> {bad,At} end,
+            put(santa_parsed,(get(santa_parsed))#{P=>New}),New
+    end,
+    case Result of {ok,V} -> V; {bad,Q} -> bad(Q) end.
 
 bad([{_,P,_}|_]) -> bad(P);
 bad(P) -> throw({static,'Syntax',P}).
@@ -149,16 +163,17 @@ prefix([{'-',P,_}|T]=S,M) ->
 prefix(S,M) -> primary_postfix(S,M).
 
 %% Empty or comma-separated parentheses call a subtraction value.
-argument_tuple([{'(',_,_}|T]) ->
+argument_tuple([{'(',P,_}|T]) ->
     case skip(T) of
         [{')',_,_}|_] -> true;
         S ->
-            try expr(S,?INNER) of
+            try grouped(P,S) of
                 {_,[{',',_,_}|_]} -> true;
                 _ -> false
             catch throw:{static,'Syntax',_} -> true end
     end;
 argument_tuple(_) -> false.
+grouped(P,S) -> once(P,fun() -> expr(S,?INNER) end).
 unary(Op,P,T,M) ->
     {A,R}=prefix(skip(T),M),
     {{unary,P,Op,A},R}.
@@ -166,7 +181,7 @@ primary_postfix(S,M) ->
     {A,R}=primary(S,M),
     postfix(A,next(R,M),M,false).
 postfix(A,[{'(',_,_}|T],M,_) ->
-    {Args,R}=comma(T,')',fun(S)->member(S,arg,?INNER) end),
+    {Args,R}=comma(T,')',fun(S,_)->member(S,arg,?INNER) end),
     postfix({call,pos(A),A,Args},next(R,M),M,true);
 postfix(A,[{'[',P,_}|T],M,_) ->
     {Key,R}=region(T,?INNER),
@@ -191,24 +206,26 @@ primary([{import,P,_}|T],_) ->
 primary([{name,P,N}|R],_) -> {{var,P,N},R};
 primary([{'_',P,_}|R],_) -> {{placeholder,P},R};
 primary([{'(',P,_}|T],_) ->
-    {E,R}=expr(skip(T),?INNER),
+    {E,R}=grouped(P,skip(T)),
     {{group,P,E},need(')',R)};
 primary([{'[',P,_}|T],_) ->
-    {Items,R}=comma(T,']',fun(S)->member(S,list,?INNER) end),
+    {Items,R}=comma(T,']',fun(S,_)->member(S,list,?INNER) end),
     {{list,P,Items},R};
 primary([{'#{',P,_}|T],_) ->
-    {Entries,R}=comma(T,'}',fun entry/1),
+    {Entries,R}=comma(T,'}',fun(S,_)->entry(S) end),
     {{dict,P,Entries},R};
 primary([{'{',P,_}|T]=S,_) ->
     %% Keep Body boundaries during the first pass over a possible Set.
     %% If the contents have a statement separator retry as a block.
-    try comma(T,'}',fun(U)->member(U,set,#mode{}) end) of
-        {Items,R} -> {{set,P,Items},R}
-    catch throw:{static,'Syntax',SetError} ->
-        %% When both parses fail, retain the furthest offending token.
-        try block(S)
-        catch throw:{static,'Syntax',BlockError} -> bad(max(SetError,BlockError)) end
-    end;
+    once(P,fun() ->
+        try comma(T,'}',fun(U,_)->member(U,set,#mode{}) end) of
+            {Items,R} -> {{set,P,Items},R}
+        catch throw:{static,'Syntax',SetError} ->
+            %% When both parses fail, retain the furthest offending token.
+            try block(S)
+            catch throw:{static,'Syntax',BlockError} -> bad(max(SetError,BlockError)) end
+        end
+    end);
 primary([{'if',P,_}|T],M) ->
     C=M#mode{required=true},
     {Pat,Init,R}=case skip(T) of
@@ -238,11 +255,11 @@ primary([{K,_,_}|_]=S,M) when K=:='|';K=:='||' -> lambda(S,M);
 primary(S,_) -> bad(S).
 
 lambda([{K,P,_}|T],M) ->
+    put(santa_names,#{}),
     {Args,R}=case K of
         '||' -> {[],T};
-        '|' -> comma(T,'|',fun(U)->param(U,bind) end)
+        '|' -> comma(T,'|',fun(U,Before) -> rest_last(U,Before),param(U,bind) end)
     end,
-    rests(Args,last), distinct(names(Args)),
     {Body,W}=suite(skip(R),M),
     {{lambda,P,Args,Body},W}.
 
@@ -260,7 +277,7 @@ arms(S,A) ->
 comma(S,Close,F) -> comma(skip(S),Close,F,[]).
 comma([{Close,_,_}|R],Close,_,A) -> {lists:reverse(A),R};
 comma(S,Close,F,A) ->
-    {V,T}=F(S),
+    {V,T}=F(S,A),
     case skip(T) of
         [{Close,_,_}|R] -> {lists:reverse([V|A]),R};
         [{',',_,_}|R] -> comma(skip(R),Close,F,[V|A]);
@@ -314,12 +331,18 @@ holes({index,P,Q,E,K},A) ->
 holes(E,A) -> {E,A}.
 
 binding(S,M) ->
-    {Pat,R}=pattern(skip(S),M),
-    distinct(names(Pat)),
-    {Pat,R}.
+    put(santa_names,#{}),
+    pattern(skip(S),M).
+%% Validate names, keys and Rest where they occur. A later malformed token
+%% must not hide an earlier violation.
+unique(N,P) ->
+    Seen=get(santa_names),
+    case is_map_key(N,Seen) of true -> bad(P); false -> put(santa_names,Seen#{N=>true}) end.
+rest_last(S,[{rest,_,_}|_]) -> bad(S);
+rest_last(_,_) -> ok.
 param([{'..',P,_}|T],_) -> rest(P,skip(T));
 param(S,M) -> pattern(S,M).
-rest(P,[{name,Q,N}|R]) -> {{rest,P,{bind,Q,N}},R};
+rest(P,[{name,Q,N}|R]) -> unique(N,Q),{{rest,P,{bind,Q,N}},R};
 rest(P,[{'_',Q,_}|R]) -> {{rest,P,{wild,Q}},R};
 rest(_,R) -> bad(R).
 
@@ -335,19 +358,18 @@ pattern([{name,P,N}|R],M) ->
                     {V,U}=pattern(skip(T),M),
                     {{tag,P,N,V},need(')',U)}
             end;
-        _ -> {{bind,P,N},R}
+        _ -> unique(N,P),{{bind,P,N},R}
     end;
 pattern([{'_',P,_}|R],_) -> {{wild,P},R};
 pattern([{'[',P,_}|T],M) ->
-    {Parts,R}=comma(T,']',fun(S)->param(S,M) end),
-    rests(Parts,anywhere),
+    {Parts,R}=comma(T,']',fun(S,Previous)->listed(S,Previous,M) end),
     {Before,More}=lists:splitwith(fun(X)->element(1,X)=/=rest end,Parts),
     {Rest,After}=case More of [] -> {none,[]}; [{rest,_,V}|U] -> {V,U} end,
     {{bracket,P,Before,Rest,After},R};
 pattern([{'#{',P,_}|T],M) ->
-    {Parts,R}=comma(T,'}',fun(S)->field(S,M) end),
-    rests(Parts,last),
-    distinct([{K,Q} || {field,Q,K,_} <- Parts]),
+    {Parts,R}=comma(T,'}',fun(S,Previous) ->
+        rest_last(S,Previous),field(S,Previous,M)
+    end),
     Fields=[{K,V} || {field,_,K,V} <- Parts],
     Rest=case [V || {rest,_,V} <- Parts] of [] -> none; [X] -> X end,
     {{fields,P,Fields,Rest},R};
@@ -382,22 +404,21 @@ interval(P,V,T) ->
             {{interval,P,V,End,K=:='..='},R};
         _ -> {{lit,P,V},T}
     end.
-field([{'..',P,_}|T],_) -> rest(P,skip(T));
-field([{K,P,N}|T],M) when K=:=name;K=:=str ->
+listed([{'..',P,_}|_]=S,Previous,M) ->
+    case lists:keymember(rest,1,Previous) of true -> bad(P); false -> param(S,M) end;
+listed(S,_,M) -> pattern(S,M).
+
+field([{'..',P,_}|T],_,_) -> rest(P,skip(T));
+field([{K,P,N}|T],Previous,M) when K=:=name;K=:=str ->
+    case lists:keymember(N,3,Previous) of true -> bad(P); false -> ok end,
     case skip(T) of
         [{':',_,_}|U] ->
             {Pat,R}=pattern(skip(U),M),
             {{field,P,N,Pat},R};
-        U when K=:=name -> {{field,P,N,{bind,P,N}},U};
+        U when K=:=name -> unique(N,P),{{field,P,N,{bind,P,N}},U};
         U -> bad(U)
     end;
-field(S,_) -> bad(S).
-
-rests([],_) -> ok;
-rests([{rest,_,_},H|_],last) -> bad(pos(H));
-rests([{rest,_,_}|T],_) ->
-    case [P || {rest,P,_} <- T] of [] -> ok; [P|_] -> bad(P) end;
-rests([_|T],Where) -> rests(T,Where).
+field(S,_,_) -> bad(S).
 
 names({bind,P,N}) -> [{N,P}];
 names({rest,_,X}) -> names(X);
@@ -406,7 +427,3 @@ names({fields,_,Pairs,R}) -> names([V || {_,V} <- Pairs])++names(R);
 names({bracket,_,A,R,B}) -> names(A)++names(R)++names(B);
 names(L) when is_list(L) -> lists:flatmap(fun names/1,L);
 names(_) -> [].
-distinct(Names) -> distinct(Names,#{}).
-distinct([],_) -> ok;
-distinct([{N,P}|T],Seen) ->
-    case maps:is_key(N,Seen) of true -> bad(P); false -> distinct(T,Seen#{N=>true}) end.

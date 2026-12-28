@@ -82,6 +82,7 @@ digits(R,C,A) -> {A,R,C}.
 
 string([],L,C,_) -> bad({L,C});
 string([$"|R],L,C,A) -> {unicode:characters_to_binary(lists:reverse(A)),R,L,C+1};
+string([$\\],L,C,_) -> bad({L,C});
 string([$\\,X|R],L,C,A) ->
     Ch=case X of
         $" -> $"; $\\ -> $\\; $n -> $\n; $r -> $\r; $t -> $\t;

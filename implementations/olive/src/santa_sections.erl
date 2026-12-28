@@ -1,44 +1,48 @@
 %% Separate executable items and deferred suites. Every expression is
 %% visited even if a test will be skipped or an arm is unreachable.
 -module(santa_sections).
--export([plan/2]).
+-export([check/2,plan/1]).
+-define(PARTS,[<<"part_one">>,<<"part_two">>]).
 
-plan(Items,Mode) ->
-    Names = [N || {section,_,_,N,_} <- Items],
-    collect(Items,Mode,Names,[],#{},[]).
+%% Report the earliest violation in the file, whichever rule it breaks.
+check(Items,Mode) ->
+    case violations(Items,Mode,names(Items)) of
+        [] -> ok;
+        Found -> throw({static,'Section',lists:min(Found)})
+    end.
 
-collect([],_,_,Ord,Parts,Tests) ->
-    {lists:reverse(Ord),Parts,lists:reverse(Tests)};
-collect([{section,P,Attr,N,E}|Rest],Mode,Names,Ord,Parts,Tests) ->
-    case {Mode,N,Attr,E} of
-        {runner,<<"test">>,A,{block,_,Body}} when A=:=none;A=:=<<"slow">> ->
-            {Setup,Assertions,[]}=collect(Body,test,Names,[],#{},[]),
-            case maps:without([input],Assertions) of
-                X when map_size(X)=:=0 -> bad(P);
-                _ -> ok
-            end,
-            collect(Rest,Mode,Names,Ord,Parts,[{A=/=none,Setup,Assertions}|Tests]);
-        {M,Name,none,_} when M=:=runner;M=:=test ->
-            Key=case Name of
-                <<"part_one">> -> part_one;
-                <<"part_two">> -> part_two;
-                <<"input">> -> input;
-                _ -> bad(P)
-            end,
-            case maps:is_key(Key,Parts) orelse
-                 (M=:=test andalso Key=/=input andalso not lists:member(Name,Names)) of
-                true -> bad(P);
-                false -> reject_nested(E), collect(Rest,M,Names,Ord,Parts#{Key=>E},Tests)
-            end;
-        _ -> bad(P)
-    end;
-collect([E|Rest],Mode,Names,Ord,Parts,Tests) ->
-    reject_nested(E),
-    collect(Rest,Mode,Names,[E|Ord],Parts,Tests).
+names(Items) -> [N || {section,_,_,N,_} <- Items].
 
-reject_nested({section,P,_,_,_}) -> bad(P);
-reject_nested(T) when is_tuple(T) -> reject_nested(tuple_to_list(T));
-reject_nested(L) when is_list(L) -> lists:foreach(fun reject_nested/1,L);
-reject_nested(_) -> ok.
+violations(Items,Mode,Solutions) ->
+    {Found,_}=lists:mapfoldl(fun
+        ({section,P,Attr,N,E},Seen) ->
+            {section(P,Attr,N,E,Mode,Solutions,lists:member(N,Seen)),[N|Seen]};
+        (E,Seen) -> {nested(E),Seen}
+    end,[],Items),
+    lists:append(Found).
 
-bad(P) -> throw({static,'Section',P}).
+section(P,Attr,<<"test">>,{block,_,Body},runner,Solutions,_) when Attr=:=none;Attr=:= <<"slow">> ->
+    Missing=[P || [N || N <- names(Body),lists:member(N,?PARTS)]=:=[]],
+    Missing++violations(Body,test,Solutions);
+section(P,none,N,E,Mode,Solutions,Repeated) when Mode=:=runner;Mode=:=test ->
+    Known=N=:= <<"input">> orelse
+        (lists:member(N,?PARTS) andalso (Mode=:=runner orelse lists:member(N,Solutions))),
+    [P || Repeated orelse not Known]++nested(E);
+section(P,_,_,_,_,_,_) -> [P].
+
+nested({section,P,_,_,_}) -> [P];
+nested(T) when is_tuple(T) -> nested(tuple_to_list(T));
+nested(L) when is_list(L) -> lists:flatmap(fun nested/1,L);
+nested(_) -> [].
+
+%% Only for checked items.
+plan(Items) ->
+    {Setup,Parts}=split(Items),
+    Tests=[begin
+        {Helpers,Assertions}=split(Body),{Attr=/=none,Helpers,Assertions}
+    end || {section,_,Attr,<<"test">>,{block,_,Body}} <- Items],
+    {Setup,Parts,Tests}.
+
+split(Items) ->
+    {[E || E <- Items,element(1,E)=/=section],
+     maps:from_list([{binary_to_existing_atom(N),E} || {section,_,_,N,E} <- Items,N=/= <<"test">>])}.

@@ -29,8 +29,8 @@ build(In,Out) ->
     file:write_file(Out,compile(Module,Input,Mode)).
 
 forms(Module,Source,Mode) ->
-    {Items,Modules}=santa_imports:resolve(Source),
-    {Setup,Parts,Tests}=santa_sections:plan(Items,Mode),
+    {Items,Modules}=santa_imports:resolve(Source,Mode),
+    {Setup,Parts,Tests}=santa_sections:plan(Items),
     put(santa_library, Mode=:=library),
     %% A conformance override is ordinary Santa even when byte-identical.
     put(santa_canonical,Mode=:=library andalso Module=:=santa_standard andalso
@@ -286,7 +286,8 @@ expr({bin,_,P,'>>',A,B},_) ->
     rt(compose,[expr(A,false),expr(B,false),site(P)]);
 expr({bin,_,P,Op,A,B},_) ->
     value(op,[lit(Op),expr(A,false),expr(B,false),site(P)]);
-expr({call,P,Callee,Args},Tail) ->
+expr({call,First,Callee,Args},Tail) ->
+    P=case santa_parse:ungroup(Callee) of {operator,Q,_} -> Q; _ -> First end,
     rt(case Tail of true -> tail; false -> call end,
        [expr(Callee,false),elements(Args,arguments),site(P)]);
 expr({branch,_,none,Cond,Yes,No},Tail) ->

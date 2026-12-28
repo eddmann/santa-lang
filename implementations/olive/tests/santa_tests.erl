@@ -34,6 +34,53 @@ binding_errors_test() ->
     ?assertMatch({error,#{code:='Type'}},
                  santa:eval(<<"if let [x] = unfold(0, |_| 1 + []) { 1 } else { 2 }">>)).
 
+%% Position of a static or runtime error.
+at(S) ->
+    {error,#{code:=Code,location:=#{line:=L,column:=C}}}=santa:eval(S),{Code,L,C}.
+
+earliest_syntax_test() ->
+    [?assertEqual({S,{'Syntax',1,C}},{S,at(S)}) || {S,C} <- [
+        {<<"let [a,a,1] = 2">>,8},
+        {<<"let #{..d,x<=} = #{}">>,11},
+        {<<"let #{a: b, a: c, 1} = 3">>,13},
+        {<<"let [..a, ..b, 1] = 3">>,11},
+        {<<"|a, ..b, c, 1| 3">>,10},
+        {<<"|a, [b, a], 1| 3">>,9},
+        {<<"\"a\\">>,3}]].
+
+operator_site_test() ->
+    ?assertEqual({'Type',1,2},at(<<"(+)([1], 3)">>)),
+    ?assertEqual({'Type',1,3},at(<<"((+))([1], 3)">>)),
+    ?assertEqual({'Type',1,1},at(<<"(+)(1, 2)(3)">>)).
+
+shadowed_memoize_name_test() ->
+    Name=fun(S) ->
+        {error,#{stack:=[#{function:=F}|_]}}=santa:eval(S),F
+    end,
+    ?assertEqual(<<"<lambda>">>,Name(<<"let memoize=|f| f; let m=memoize(|n| 1/n); m(0)">>)),
+    ?assertEqual(<<"m">>,Name(<<"let m=memoize(|n| 1/n); m(0)">>)).
+
+%% A trial parse at each brace or negated group must not repeat the trials
+%% nested in it. Two passes per level would need 2^60 steps here.
+nested_trials_test_() ->
+    {timeout,60,fun() ->
+        N=60,
+        Blocks=iolist_to_binary([lists:duplicate(N,"{ let a = "),"1",lists:duplicate(N,"; a }")]),
+        ?assertMatch([_],santa_parse:program(<<"let r = ",Blocks/binary>>)),
+        Groups=iolist_to_binary([lists:duplicate(N,"-("),"1",lists:duplicate(N,")")]),
+        ?assertMatch([_],santa_parse:program(Groups))
+    end}.
+
+section_order_test() ->
+    Section=fun(S) ->
+        {error,#{code:='Section',location:=#{column:=C}}}=santa:compile(S,runner),C
+    end,
+    ?assertEqual(14,Section(<<"part_one: 1; test: { input: 1; input: 2 }">>)),
+    ?assertEqual(14,Section(<<"part_one: 1; test: { foo: 1 }">>)),
+    ?assertEqual(22,Section(<<"part_one: 1; test: { part_two: 1; part_two: 2 }">>)),
+    ?assertEqual(1,Section(<<"test: {}; part_one: 1; part_one: 2">>)),
+    ?assertEqual(39,Section(<<"import \"./absent.santa\"; part_one: 1; part_one: 2">>)).
+
 signed_zero_test() ->
     ?assertEqual(<<"true">>,value("match 0.0 { -0.0 { true } _ { false } }")).
 

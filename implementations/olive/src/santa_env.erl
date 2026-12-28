@@ -100,7 +100,11 @@ define(N,Mut,Pos,Callee,Make,P) ->
             V=case Callee of none -> F; _ -> santa_rt:call(Callee,[F],P) end,
             store(Ref,V);
         false ->
-            V=santa_rt:call(Callee,[Make()],P),
+            %% With memoize shadowed this is no function binding, so the
+            %% lambda does not take its name.
+            {fn,Id,Shape,Target}=Make(),
+            Anonymous={fn,Id,Shape,setelement(2,Target,<<"<lambda>">>)},
+            V=santa_rt:call(Callee,[Anonymous],P),
             extend(#{N=>V},Mut),V
     end.
 capture([],Added) -> {Added,#{}};

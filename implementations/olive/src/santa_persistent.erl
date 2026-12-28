@@ -44,7 +44,7 @@ prepare(Path,Previous,Only) ->
                 %% Resolve these before reusing any compiled code.
                 Input=case binary:match(Source,<<"import">>) of
                     nomatch -> Source;
-                    _ -> {resolved,santa_imports:resolve({file,Path,Source})}
+                    _ -> {resolved,santa_imports:resolve({file,Path,Source},runner)}
                 end,
                 Hit=Previous=:=Input,
                 case Hit of

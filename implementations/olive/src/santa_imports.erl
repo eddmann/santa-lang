@@ -1,16 +1,17 @@
 %% Resolve the complete graph before code generation. Only numeric indices
 %% survive in the compiled module, never paths or path-derived atoms.
 -module(santa_imports).
--export([resolve/1]).
+-export([resolve/2]).
 
-resolve({resolved,Program}) -> Program;
-resolve({file,Path,Source}) ->
+resolve({resolved,Program},_) -> Program;
+resolve({file,Path,Source},Mode) ->
     File=normalize(filename:absname(unicode:characters_to_binary(Path))),
-    resolve(File,Source);
-resolve(Source) -> resolve(none,Source).
+    resolve(File,Source,Mode);
+resolve(Source,Mode) -> resolve(none,Source,Mode).
 
-resolve(File,Source) ->
+resolve(File,Source,Mode) ->
     Items=santa_parse:program(Source),
+    santa_sections:check(Items,Mode),
     case binary:match(Source,<<"import">>) of
         nomatch -> {Items,[]};
         _ ->
@@ -38,7 +39,7 @@ dependency(File,P,{Seen,Modules}=State) ->
                 _ -> bad(P)
             end,
             Items=santa_parse:program(Source),
-            _=santa_sections:plan(Items,core),
+            santa_sections:check(Items,core),
             {Body,{Visited,Deps}}=visit(Items,File,{Seen#{File=>visiting},Modules}),
             Id=map_size(Seen),
             {Id,{Visited#{File:=Id},Deps#{Id=>Body}}}
