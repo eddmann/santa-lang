@@ -73,7 +73,7 @@ let integer? = |x| match x {
 // Read a pattern with the same cursor as the expression parser. Binding
 // validation runs once on the complete tree, including nested fields.
 let pattern_reader = |cursor, numeric| {
-  let #{current, peek, pop, error, accept, expect, series} = cursor
+  let #{current, peek, pop, pop_name, reject, error, accept, expect, series} = cursor
   let signed = || {
     let negative = accept("-")
     if !digit?(peek()) { error("expected number") }
@@ -100,9 +100,7 @@ let pattern_reader = |cursor, numeric| {
       match word {
         "_" { ["wild"] }
         ".." {
-          let name = pop()
-          if name != "_" && !identifier?(name) { error("expected rest name") }
-          ["rest", name]
+          ["rest", if accept("_") { "_" } else { pop_name("expected rest name") }]
         }
         "[" { located(["list", series("]", pattern)], anchor) }
         "#{" { located(["dictionary", series("}", field)], anchor) }
@@ -115,7 +113,7 @@ let pattern_reader = |cursor, numeric| {
             ["name", word]
           }
         }
-        _ { literal(anchor, numeric) ?? error("expected pattern") }
+        _ { literal(anchor, numeric) ?? reject(anchor, "expected pattern") }
       }
     }
   }
@@ -127,7 +125,7 @@ let pattern_reader = |cursor, numeric| {
       let anchor = current()
       let word = pop()
       let quoted = quoted?(word)
-      if !quoted && !identifier?(word) { error("expected field name") }
+      if !quoted && !identifier?(word) { reject(anchor, "expected field name") }
       let key = if quoted { unquote(anchor) } else { word }
       if quoted && peek() != ":" { error("expected field pattern") }
       let target = if accept(":") { pattern() } else { ["name", key] }

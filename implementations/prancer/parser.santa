@@ -17,7 +17,10 @@ let parse_unit = |sections, resolve, source| {
     ahead,
     peek,
     newline?,
+    before?,
     pop,
+    pop_name,
+    reject,
     error,
     accept,
     expect,
@@ -39,38 +42,42 @@ let parse_unit = |sections, resolve, source| {
 
   // A region owns its placeholders. Parentheses can group an expression
   // without introducing a new region.
-  let region = |delimited| lift(expr(1, delimited, false, false))
-  let before_block = |delimited| lift(expr(1, delimited, false, true))
+  let region = |delimited| lift(expr(0, delimited, false, false))
+  let before_block = |delimited, trailing| lift(expr(0, delimited, trailing, true))
   let block = || {
     expect("{")
     body("}", [])
   }
 
-  let conditional = |delimited| {
+  let conditional = |delimited, trailing| {
     let target = if accept("let") {
       let binding = checked(false)
       expect("=")
       binding
     }
-    let condition = before_block(delimited)
+    let condition = before_block(delimited, trailing)
     let yes = block()
     let no = if accept("else") {
-      if accept("if") { conditional(delimited) } else { block() }
+      if accept("if") { conditional(delimited, trailing) } else { block() }
     } else {
       ["value", nil]
     }
     ["if", target, condition, yes, no]
   }
 
-  let cases = |delimited| {
-    let subject = before_block(delimited)
+  let cases = |delimited, trailing| {
+    let subject = before_block(delimited, trailing)
     expect("{")
     let arms = |out| {
       if accept("}") {
         out
       } else {
         let target = checked(true)
-        let guard = if accept("if") { before_block(true) } else { ["value", true] }
+        let guard = if accept("if") {
+          before_block(true, false)
+        } else {
+          ["value", true]
+        }
         let branch = block()
         accept(",")
         arms(push([target, guard, branch], out))
@@ -85,7 +92,7 @@ let parse_unit = |sections, resolve, source| {
     let inner = if peek() == "{" {
       block()
     } else {
-      lift(expr(1, delimited, trailing, required))
+      lift(expr(0, delimited, trailing, required))
     }
     function_node(params, inner)
   }
@@ -105,9 +112,10 @@ let parse_unit = |sections, resolve, source| {
   let item = |delimited, argument| {
     let anchor = current()
     let spread = accept("..")
-    let node = expr(1, delimited, false, false)
+    let start = current()
+    let node = expr(0, delimited, false, false)
     if spread {
-      if node == ["hole"] { error("cannot spread a hole") }
+      if node == ["hole"] { reject(start, "cannot spread a hole") }
       located(["spread", lift(node)], anchor)
     } else if argument && node == ["hole"] {
       node
@@ -122,7 +130,7 @@ let parse_unit = |sections, resolve, source| {
     if accept("}") {
       ["set", []]
     } else if includes?({";", "break", "return", "@"}, peek()) ||
-      (identifier?(peek()) && ahead() == ":") {
+      (identifier?(peek()) && before?(":", false)) {
       body("}", [])
     } else {
       let first_item = item(false, false)
@@ -139,8 +147,26 @@ let parse_unit = |sections, resolve, source| {
     }
   }
 
+  // None of these tokens can begin an operand. After one, a minus is the
+  // operator itself and a range stays open.
+  let ends = {
+    "",
+    ")",
+    "]",
+    "}",
+    ";",
+    ",",
+    ":",
+    "|>",
+    ">>",
+    "??",
+    "&&",
+    "`",
+    "..",
+    "..=",
+  }
+
   // A primary starts an expression. The loop in expr extends it.
-  let ends = {"", ")", "]", "}", ";", ",", ":", "|>", ">>", "??"}
   let primary = |delimited, trailing, required| {
     let anchor = current()
     let word = pop()
@@ -153,15 +179,15 @@ let parse_unit = |sections, resolve, source| {
         resolve(unquote(token), anchor)
       }
       "(" {
-        let inner = expr(1, true, false, false)
+        let inner = expr(0, true, false, false)
         expect(")")
         inner
       }
       "[" { ["list", series("]", || item(true, false))] }
       "{" { braces() }
       "#{" { ["dictionary", series("}", entry)] }
-      "if" { conditional(delimited) }
-      "match" { cases(delimited) }
+      "if" { conditional(delimited, trailing) }
+      "match" { cases(delimited, trailing) }
       _ if word == "|" || word == "||" { lambda(word, delimited, trailing, required) }
       "!" { ["prefix", "!", expr(11, delimited, trailing, required)] }
       "-" if
@@ -171,17 +197,18 @@ let parse_unit = |sections, resolve, source| {
           !minus_call?() { located(["prefix", "-", expr(11, delimited, trailing, required)], anchor) }
       _ if operators[word] != nil { ["operator", word] }
       _ if identifier?(word) { located(["name", word], anchor) }
-      _ { literal(anchor, numeric) ?? error("expected expression") }
+      _ { literal(anchor, numeric) ?? reject(anchor, "expected expression") }
     }
   }
 
   // Stop when the next operator belongs to our caller. For a left-
   // associative operator, the right operand needs strictly higher power.
+  // Minimum 0 also admits let and assignment, which ?? cannot take.
   let expr = |minimum, delimited, trailing, required| {
     let start = current()
     let loop = |left, append| {
       let op = peek()
-      let precedence = power[op] ?? 0
+      let precedence = power[op] ?? -1
       let stop = !delimited && newline?() && excludes?({"|>", ">>", "??"}, op)
       if stop || precedence < minimum || (trailing && op == "|>") {
         left
@@ -205,8 +232,7 @@ let parse_unit = |sections, resolve, source| {
             }
           }
           "`" {
-            let name = pop()
-            if !identifier?(name) { error("expected infix name") }
+            let name = pop_name("expected infix name")
             expect("`")
             ["binary", ["infix", name], left, expr(11, delimited, trailing, required)]
           }
@@ -228,15 +254,15 @@ let parse_unit = |sections, resolve, source| {
         loop(located(node, anchor), op == "(")
       }
     }
-    if minimum == 1 && accept("let") {
+    if minimum == 0 && accept("let") {
       let writable = accept("mut")
       let target = checked(false)
       expect("=")
-      ["let", target, writable, lift(expr(1, delimited, trailing, required))]
-    } else if minimum == 1 && identifier?(peek()) && ahead() == "=" {
+      ["let", target, writable, lift(expr(0, delimited, trailing, required))]
+    } else if minimum == 0 && identifier?(peek()) && before?("=", delimited) {
       let name = pop()
       expect("=")
-      located(["assign", name, lift(expr(1, delimited, trailing, required))], start)
+      located(["assign", name, lift(expr(0, delimited, trailing, required))], start)
     } else {
       loop(primary(delimited, trailing, required), false)
     }
@@ -250,16 +276,14 @@ let parse_unit = |sections, resolve, source| {
       located(["return", region(false)], start)
     } else if accept("break") {
       located(["break", region(false)], start)
-    } else if peek() == "@" || (identifier?(peek()) && ahead() == ":") {
+    } else if peek() == "@" || (identifier?(peek()) && before?(":", false)) {
       section_location = section_location ?? current()
       let attribute = if accept("@") {
-        let attr = pop()
-        if !identifier?(attr) { error("invalid attribute") }
+        let attr = pop_name("invalid attribute")
         separators()
         attr
       }
-      let name = pop()
-      if !identifier?(name) { error("invalid section") }
+      let name = pop_name("invalid section")
       expect(":")
       let suite = if peek() == "{" { block() } else { region(false) }
       ["section", name, attribute, suite, [start[1], start[3]]]

@@ -21,8 +21,9 @@ for choosing a host and running the fixtures.
 1. **Scanning.** Each token carries a word, start and end lines, and a
    column. An empty final word marks the end. The lexer tracks Unicode
    scalar positions separately from the grapheme clusters exposed by
-   ordinary String indexing. The cursor owns lookahead and a checkpoint
-   for distinguishing a Set from a block.
+   ordinary String indexing. The cursor owns lookahead and knows where
+   lines break. The parser reads an undecided brace once: the separator
+   after its first item selects a Set or a block.
 2. **Parsing.** `pattern_reader` shares the cursor with `parse_unit`. The
    latter groups a primary and its continuations according to `power`.
    Try `./run --ast -e '2 + 3 * 4'`. The multiplication becomes the right

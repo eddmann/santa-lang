@@ -169,5 +169,7 @@ match 1 {
 
 let below = |n| n * 2
 check("guard capture", kept(), 40)
+check("bare minus", [- && true, size([-, -])], [true, 2])
+check("open range operand", 1.. && false, false)
 
 failures

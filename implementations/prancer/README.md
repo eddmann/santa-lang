@@ -113,7 +113,7 @@ santa fmt --check .
 santa check .
 ```
 
-[test](test) runs the 45 checks in [regression.santa](regression.santa)
+[test](test) runs the 47 checks in [regression.santa](regression.santa)
 in both library modes, compares eleven public fundamentals and algorithms
 against the host, and exercises failures, nested interpretation, Runner
 snapshots, exit codes and source tracing. [Host tests](test_diagnostics.py)

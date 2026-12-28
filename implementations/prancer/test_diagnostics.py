@@ -89,6 +89,26 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(doc["code"], "Syntax")
         self.assertEqual(doc["location"], {"line": 2, "column": 2})
 
+    def test_syntax_points(self):
+        for source, line, column in [
+            ("1 + )", 1, 5),
+            ("nil ?? let y = 3", 1, 8),
+            ("let mut x = 1\nx\n= 5", 3, 1),
+            ("1 `if` 2", 1, 4),
+            ("[1] |> map |x| if x |> id { 1 }", 1, 21),
+            ("f(.._)", 1, 5),
+            ('"ab', 1, 4),
+            ('"ab\\', 1, 4),
+            ('"a\\"', 1, 5),
+            ('"a\\q', 1, 3),
+            ('"x\ny', 2, 2),
+        ]:
+            with self.subTest(source=source):
+                self.entry.write_text(source)
+                error = self.adapter()
+                self.assertEqual(error["code"], "Syntax")
+                self.assertEqual(error["location"], {"line": line, "column": column})
+
     def test_guest_frames(self):
         self.library.write_text("let inner = |x| 1 / x\ninner")
         self.entry.write_text(
