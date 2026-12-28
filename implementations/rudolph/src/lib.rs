@@ -111,6 +111,7 @@ struct Store {
     memo: HandleTable<HashMap<V, V>>,
 }
 struct Context {
+    sources: Vec<(u64, String)>,
     standard: Env,
     module_cells: Vec<usize>,
     store: Store,
@@ -144,14 +145,29 @@ impl Context {
         };
         Rc::make_mut(env).insert(n, slot);
     }
+    /// Recover the file and its own line number from a linked site.
+    fn locate(&self, site: Site) -> (Site, Option<&str>) {
+        let line = site >> 32;
+        let n = self.sources.partition_point(|(above, _)| *above < line);
+        let Some((above, file)) = n.checked_sub(1).map(|i| &self.sources[i]) else {
+            return (site, None);
+        };
+        (site - (above << 32), Some(file))
+    }
+    fn frame(&self, function: &str, site: Site) -> Json {
+        let (site, file) = self.locate(site);
+        let mut frame = place(site, file);
+        frame["function"] = json!(function);
+        frame
+    }
     fn diagnostic(&self, code: &str, site: Site) -> Json {
         let mut at = site;
         let mut stack = Vec::new();
         for (name, caller) in self.stack.iter().rev() {
-            stack.push(json!({"function":name,"line":at>>32,"column":at as u32}));
+            stack.push(self.frame(name, at));
             at = *caller;
         }
-        stack.push(json!({"function":"<top-level>","line":at>>32,"column":at as u32}));
+        stack.push(self.frame("<top-level>", at));
         let msg = match code {
             "Type" => "incompatible value or non-callable target",
             "Arity" => "too many arguments",
@@ -168,7 +184,8 @@ impl Context {
             "Empty" => "empty input",
             _ => code,
         };
-        diagnostic(code, msg, site, stack)
+        let (site, file) = self.locate(site);
+        diagnostic(code, msg, site, file, stack)
     }
     fn anchor(&self, f: Flow, site: Site) -> Flow {
         match f {
@@ -177,6 +194,13 @@ impl Context {
         }
     }
 }
-fn diagnostic(code: &str, message: &str, site: Site, stack: Vec<Json>) -> Json {
-    json!({"type":"error","code":code,"message":message,"location":{"line":site>>32,"column":site as u32},"stack":stack})
+fn place(site: Site, file: Option<&str>) -> Json {
+    let mut place = json!({"line":site>>32,"column":site as u32});
+    if let Some(file) = file {
+        place["file"] = json!(file);
+    }
+    place
+}
+fn diagnostic(code: &str, message: &str, site: Site, file: Option<&str>, stack: Vec<Json>) -> Json {
+    json!({"type":"error","code":code,"message":message,"location":place(site,file),"stack":stack})
 }

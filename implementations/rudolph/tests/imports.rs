@@ -71,7 +71,7 @@ fn diagnostic_coordinates_are_local_to_the_faulting_file() {
     )
     .unwrap_err();
     assert_eq!(error.code, "Syntax");
-    assert_eq!(error.site, Some(3 << 32 | 5));
+    assert_eq!(error.site, Some((3 << 32 | 5, "b.santa".into())));
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn sections_checked_before_following_imports() {
     )
     .unwrap_err();
     assert_eq!(error.code, "Section");
-    assert_eq!(error.site, Some(1 << 32 | 24));
+    assert_eq!(error.site, Some((1 << 32 | 24, "lib.santa".into())));
     let err = compiler::compile_with_resolver(
         "part_one: 1\npart_one: 2\nimport \"./lib.santa\"",
         "case.santa".as_ref(),
@@ -149,5 +149,148 @@ fn outputs_are_distinct_new_files_even_through_aliases() {
     assert_eq!(
         Command::new(path.join("out")).output().unwrap().stdout,
         b"42\n"
+    );
+}
+
+fn program(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, text) in files {
+        let path = dir.path().join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    dir
+}
+fn outcome(folder: &std::path::Path, args: &[&str]) -> serde_json::Value {
+    let out = Command::new(env!("CARGO_BIN_EXE_santa"))
+        .current_dir(folder)
+        .args(["-o", "json"])
+        .args(args)
+        .output()
+        .unwrap();
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+#[test]
+fn one_file_is_one_module_from_any_directory() {
+    let dir = program(&[
+        (
+            "y/main.santa",
+            "let a = import \"./m.santa\"; let b = import \"../y/m.santa\"; [a(), b(), a == b]",
+        ),
+        ("y/m.santa", "let mut n = 0; || { n = n + 1; n }"),
+        ("y/self.santa", "part_one: 1; import \"../y/self.santa\""),
+    ]);
+    let inside = dir.path().join("y");
+    for (folder, prefix) in [(inside.as_path(), ""), (dir.path(), "y/")] {
+        let main = format!("{prefix}main.santa");
+        assert_eq!(outcome(folder, &[&main])["value"], "[1, 2, true]");
+        let doc = outcome(folder, &[&format!("{prefix}self.santa")]);
+        assert_eq!(doc["code"], "Import");
+        assert_eq!(doc["location"]["column"], 14);
+    }
+}
+
+#[test]
+fn errors_name_the_imported_file() {
+    use serde_json::json;
+    let at = |line: u32, column: u32| json!({"line": line, "column": column});
+    let within =
+        |file: &str, line: u32, column: u32| json!({"line": line, "column": column, "file": file});
+    let frame = |name: &str, mut place: serde_json::Value| {
+        place["function"] = json!(name);
+        place
+    };
+    let dir = program(&[
+        ("a/lib.santa", "\r\nlet half = |x|\n  1 / x\nhalf"),
+        ("x/m.santa", "import \"../a/lib.santa\""),
+        ("a/init.santa", "let f = |n| n / 0\n\nf(2)"),
+        ("a/raise.santa", "\n1 / 0"),
+        ("a/bad.santa", "\n1 +"),
+        ("a/section.santa", "\npart_one: 1"),
+        ("a/missing.santa", "\n  import \"./absent.santa\""),
+        (
+            "a/run.santa",
+            "let g = import \"../x/m.santa\"\nlet h = |v|\n 0 + g(v)\nh(0)",
+        ),
+        (
+            "a/start.santa",
+            "let g = |x| x + import \"./init.santa\"\ng(1)",
+        ),
+        (
+            "a/top.santa",
+            "let g = |x| x + import \"./raise.santa\"\ng(1)",
+        ),
+        ("a/static.santa", "import \"./bad.santa\""),
+        ("a/nested.santa", "import \"./section.santa\""),
+        ("a/link.santa", "import \"./missing.santa\""),
+        ("a/bytes.santa", "import \"../x/bytes.santa\""),
+    ]);
+    fs::write(dir.path().join("x/bytes.santa"), b"\n\xff").unwrap();
+    for (entry, code, location, stack) in [
+        (
+            "run",
+            "ZeroDivision",
+            within("lib.santa", 3, 5),
+            vec![
+                frame("half", within("lib.santa", 3, 5)),
+                frame("h", at(3, 6)),
+                frame("<top-level>", at(4, 1)),
+            ],
+        ),
+        (
+            "start",
+            "ZeroDivision",
+            within("init.santa", 1, 15),
+            vec![
+                frame("f", within("init.santa", 1, 15)),
+                frame("g", within("init.santa", 3, 1)),
+                frame("<top-level>", at(2, 1)),
+            ],
+        ),
+        (
+            "top",
+            "ZeroDivision",
+            within("raise.santa", 2, 3),
+            vec![
+                frame("g", within("raise.santa", 2, 3)),
+                frame("<top-level>", at(2, 1)),
+            ],
+        ),
+        ("static", "Syntax", within("bad.santa", 2, 4), vec![]),
+        ("nested", "Section", within("section.santa", 2, 1), vec![]),
+        ("link", "Import", within("missing.santa", 2, 3), vec![]),
+        ("bytes", "Syntax", within("../x/bytes.santa", 2, 1), vec![]),
+    ] {
+        let name = format!("{entry}.santa");
+        for (folder, path) in [
+            (dir.path().join("a"), name.clone()),
+            (dir.path().to_owned(), format!("a/{name}")),
+        ] {
+            let doc = outcome(&folder, &[&path]);
+            assert_eq!(doc["code"], code, "{entry}: {doc}");
+            assert_eq!(doc["location"], location, "{entry}");
+            assert_eq!(doc["stack"], json!(stack), "{entry}");
+        }
+        let text = Command::new(env!("CARGO_BIN_EXE_santa"))
+            .arg(dir.path().join("a").join(&name))
+            .output()
+            .unwrap();
+        let file = location["file"].as_str().unwrap();
+        assert!(String::from_utf8_lossy(&text.stderr).contains(file));
+    }
+    let doc = outcome(&dir.path().join("a"), &["--", "run.santa"]);
+    assert_eq!(doc["stack"][0]["file"], "lib.santa");
+    let binary = dir.path().join("standalone");
+    assert!(Command::new(env!("CARGO_BIN_EXE_santa"))
+        .arg("--compile")
+        .args([&binary, &dir.path().join("a/run.santa")])
+        .status()
+        .unwrap()
+        .success());
+    let out = Command::new(binary).args(["-o", "json"]).output().unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap()["location"],
+        within("lib.santa", 3, 5)
     );
 }

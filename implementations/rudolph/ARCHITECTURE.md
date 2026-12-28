@@ -43,7 +43,7 @@ weighted(6)  // 24
 
 ## Linked sources
 
-[The linker](src/compiler/imports.rs) checks dependencies depth first before optimizing the entry. It accepts chains of at most 256 dependencies. Each source has its own scope, file-local diagnostic positions and an independent emitter. The emitters share the compiled function and literal tables. A module body is a section-free top-level function in the resulting native object.
+[The linker](src/compiler/imports.rs) checks dependencies depth first before optimizing the entry. It accepts chains of at most 256 dependencies. Each source has its own scope and an independent emitter. Sites number the lines of all linked files consecutively, entry first, so a location in constant data or on the call stack also identifies its file. A table of first lines and paths relative to the entry turns it back into a file and a local line. The driver makes the entry path absolute first, which gives every spelling of a path one identity. The emitters share the compiled function and literal tables. A module body is a section-free top-level function in the resulting native object.
 
 The `st_import` operation looks up a reserved store location. On a miss it runs the body over the standard library and writes the final value through the collector's normal write barrier. An absent location is distinct from a stored nil. Runner snapshots therefore include initialized dependencies and their captured state.
 

@@ -86,8 +86,8 @@ pub enum Pat {
 pub struct ParseError {
     pub code: &'static str,
     pub at: usize,
-    /// File-local location when the error came from a dependency.
-    pub site: Option<u64>,
+    /// File-local location and relative path of a dependency with an error.
+    pub site: Option<(u64, String)>,
     pub message: String,
 }
 

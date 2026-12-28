@@ -31,6 +31,10 @@ pub fn site(source: &str, at: usize) -> Site {
 #[derive(Default, Serialize, Deserialize)]
 pub struct Data {
     pub library: bool,
+    /// Imported files as (lines before the first one, path), in that order.
+    /// Sites number the lines of all linked files consecutively, entry first.
+    #[serde(default)]
+    pub sources: Vec<(u64, String)>,
     pub literals: Vec<Literal>,
     pub names: Vec<String>,
     pub patterns: Vec<Pattern>,

@@ -33,21 +33,28 @@ pub fn complain(text: impl std::fmt::Display) {
 fn replace(path: &str, value: Json) -> Json {
     json!({"op":"replace","path":path,"value":value})
 }
+fn position(place: &Json) -> String {
+    let file = place["file"].as_str().map(|f| format!("{f}:"));
+    format!(
+        "{}{}:{}",
+        file.unwrap_or_default(),
+        place["line"],
+        place["column"]
+    )
+}
 pub fn report(err: &Json, format: &str) -> i32 {
     if format == "text" {
         complain(format_args!(
-            "{} at {}:{} — {}",
+            "{} at {} — {}",
             err["code"].as_str().unwrap(),
-            err["location"]["line"],
-            err["location"]["column"],
+            position(&err["location"]),
             err["message"].as_str().unwrap()
         ));
         for frame in err["stack"].as_array().unwrap() {
             complain(format_args!(
-                "  {} at {}:{}",
+                "  {} at {}",
                 frame["function"].as_str().unwrap(),
-                frame["line"],
-                frame["column"]
+                position(frame)
             ));
         }
     } else {
@@ -297,6 +304,7 @@ pub fn run(
     externals: bool,
 ) -> i32 {
     let mut ctx = Context {
+        sources: module.data.sources.clone(),
         standard: Env::default(),
         module_cells: vec![],
         regex: Default::default(),

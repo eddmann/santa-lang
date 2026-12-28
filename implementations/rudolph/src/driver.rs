@@ -382,7 +382,7 @@ fn execute(mode: Mode, start: Instant, native: Option<(usize, usize)>) -> D<i32>
             let n = e.valid_up_to();
             let pos = schema::site(std::str::from_utf8(&bytes[..n]).unwrap(), n);
             return Ok(runner::report(
-                &diagnostic("Syntax", "invalid UTF-8", pos, vec![]),
+                &diagnostic("Syntax", "invalid UTF-8", pos, None, vec![]),
                 &o.format,
             ));
         }
@@ -430,21 +430,23 @@ fn execute(mode: Mode, start: Instant, native: Option<(usize, usize)>) -> D<i32>
         dump: o.listing.is_some().then_some(&mut listing),
         ..Default::default()
     };
-    let generated = compiler::lower(source, options, o.file.as_deref(), &mut |path| {
+    // Without the working directory `../here/x.santa` and `x.santa` differ.
+    let entry = o.file.as_deref().map(std::path::absolute);
+    let entry = entry.transpose().map_err(err)?;
+    let generated = compiler::lower(source, options, entry.as_deref(), &mut |path| {
         fs::read(path).ok()
     });
     let ir = match generated {
         Ok(ir) => ir,
         Err(e) => {
+            let (site, file) = match &e.site {
+                Some((site, file)) => (*site, Some(file.as_str())),
+                None => (schema::site(source, e.at), None),
+            };
             return Ok(runner::report(
-                &diagnostic(
-                    e.code,
-                    &e.message,
-                    e.site.unwrap_or_else(|| schema::site(source, e.at)),
-                    vec![],
-                ),
+                &diagnostic(e.code, &e.message, site, file, vec![]),
                 &o.format,
-            ))
+            ));
         }
     };
     if emitting {

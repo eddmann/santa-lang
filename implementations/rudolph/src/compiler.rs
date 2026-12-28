@@ -104,7 +104,8 @@ pub(crate) fn lower(
         ..Default::default()
     };
     parameters::Plan::scan(&ast, &mut c, core || library)?;
-    imports::Linker::new(entry, source.len(), read).resolve(&mut c, entry, imports, 0)?;
+    imports::Linker::new(entry, source.len(), positions.count(), read)
+        .resolve(&mut c, entry, imports, 0)?;
     let first_entry_body = c.code.len();
     if optimize {
         c.optimized = true;
@@ -189,6 +190,8 @@ pub(crate) fn lower(
 #[derive(Default)]
 struct Positions {
     base: usize,
+    // Lines of the files linked earlier, which make a site identify its file.
+    above: usize,
     lines: Vec<usize>,
     extra: Vec<usize>,
 }
@@ -210,6 +213,9 @@ impl Positions {
         }
         out
     }
+    fn count(&self) -> usize {
+        self.lines.len() + 1
+    }
     fn site(&self, at: usize) -> Site {
         // Synthetic body, item and list instructions use offset zero in every file.
         let at = at.saturating_sub(self.base);
@@ -217,13 +223,14 @@ impl Positions {
         let start = if n == 0 { 0 } else { self.lines[n - 1] };
         let extra =
             self.extra.partition_point(|&p| p < at) - self.extra.partition_point(|&p| p < start);
-        ((n as u64 + 1) << 32) | ((at - start - extra + 1) as u64)
+        (((self.above + n) as u64 + 1) << 32) | ((at - start - extra + 1) as u64)
     }
 }
 impl Default for &Positions {
     fn default() -> Self {
         static EMPTY: Positions = Positions {
             base: 0,
+            above: 0,
             lines: Vec::new(),
             extra: Vec::new(),
         };
