@@ -101,6 +101,22 @@ pub fn analyze_modules(
     a.report(src, root)
 }
 
+/// What a Rest binds after `before` positions, with `after` more behind it.
+fn remainder<'a>(v: &Ty<'a>, before: usize, after: usize) -> Ty<'a> {
+    match v.items() {
+        Some(items) if v.0 == LIST => {
+            let end = items.len().saturating_sub(after);
+            list(items.get(before..end).unwrap_or_default().to_vec())
+        }
+        // Reading to the end for the later positions leaves a concrete List.
+        _ if after > 0 || v.0 == LIST => element(LIST, v.item()),
+        _ => v.narrow(LIST | STREAM),
+    }
+}
+/// Findings that hold whether or not the code runs.
+fn lexical(code: &str) -> bool {
+    matches!(code, "Name" | "Immutable" | "Import")
+}
 fn ungroup(mut n: &Node) -> &Node {
     while n.kind == Group {
         n = &n.kids[0]
@@ -171,6 +187,10 @@ impl<'a> Analyzer<'a> {
         self.tokens[n.start].text
     }
     fn issue(&mut self, i: usize, code: &'static str, msg: impl Into<String>) {
+        // What follows an early exit never runs, but its names are static.
+        if self.dead && !lexical(code) {
+            return;
+        }
         self.diagnostics
             .entry((i, code))
             .or_insert_with(|| msg.into());
@@ -464,7 +484,8 @@ impl<'a> Analyzer<'a> {
             List => {
                 for (i, child) in p.kids.iter().enumerate() {
                     if self.rest(child) {
-                        self.bind(&child.kids[0], ty(LIST | STREAM), env, mutable, mode);
+                        let rest = remainder(&v, i, p.kids.len() - i - 1);
+                        self.bind(&child.kids[0], rest, env, mutable, mode);
                         continue;
                     }
                     let item = if let Some(items) = v.items() {

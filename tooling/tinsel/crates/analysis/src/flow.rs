@@ -57,10 +57,10 @@ impl<'a> Analyzer<'a> {
             return fact(
                 name,
                 match detail {
-                    _ if equal && v.0 & value.0 == 0 => None,
-                    Some(Detail::Int(_) | Detail::Text(_) | Detail::Boolean(_)) if equal => {
-                        Some(value.clone())
-                    }
+                    _ if v.equals(value) == Some(!equal) => None,
+                    Some(
+                        Detail::Int(_) | Detail::Decimal(_) | Detail::Text(_) | Detail::Boolean(_),
+                    ) if equal => Some(value.clone()),
                     _ if equal => v.keep(value.0),
                     _ if value.0 == NIL => v.keep(!NIL),
                     Some(Detail::Boolean(b)) if v.0 == BOOL => v.assume(!b),

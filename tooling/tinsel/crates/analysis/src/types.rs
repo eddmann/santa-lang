@@ -92,6 +92,7 @@ pub fn predicate(name: &str) -> Option<Tags> {
 pub struct Ty<'a>(pub Tags, pub Option<Rc<Detail<'a>>>);
 pub enum Detail<'a> {
     Int(i64),
+    Decimal(f64),
     Text(&'a str),
     Fields { keys: HashMap<&'a str, Ty<'a>> },
     Boolean(bool),
@@ -156,7 +157,12 @@ pub fn union<'a>(xs: &[Ty<'a>]) -> Ty<'a> {
     if xs.is_empty() {
         return unknown();
     }
-    if xs.len() == 1 {
+    // Joining two branches that leave a value alone keeps all evidence.
+    let same = |x: &Ty| match (&x.1, &xs[0].1) {
+        (Some(a), Some(b)) => x.0 == xs[0].0 && Rc::ptr_eq(a, b),
+        _ => false,
+    };
+    if xs.len() == 1 || xs.iter().all(same) {
         return xs[0].clone();
     }
     // Keep one level of nested element information without expanding
@@ -252,6 +258,7 @@ impl<'a> Ty<'a> {
         }
         match (self.1.as_deref()?, other.1.as_deref()?) {
             (Detail::Int(a), Detail::Int(b)) => Some(a == b),
+            (Detail::Decimal(a), Detail::Decimal(b)) => Some(a == b),
             (Detail::Text(a), Detail::Text(b)) => Some(a == b),
             (Detail::Boolean(a), Detail::Boolean(b)) => Some(a == b),
             (Detail::Items(a), Detail::Items(b)) if self.0 | other.0 == LIST => {
@@ -291,10 +298,20 @@ impl<'a> Ty<'a> {
             Some(Detail::Text(s)) => Some(!s.is_empty()),
             Some(Detail::Fields { keys }) => Some(!keys.is_empty()),
             Some(Detail::Int(i)) => Some(*i != 0),
+            Some(Detail::Decimal(x)) => Some(*x != 0.),
             Some(Detail::Items(xs)) if self.0 == LIST => Some(!xs.is_empty()),
             _ if self.0 == NIL => Some(false),
             _ if self.0 & !(STREAM | FUN) == 0 => Some(true),
             _ => None,
+        }
+    }
+    pub fn negated(&self) -> Self {
+        match self.1.as_deref() {
+            Some(Detail::Int(i)) => i
+                .checked_neg()
+                .map_or(ty(INT), |i| detail(INT, Detail::Int(i))),
+            Some(Detail::Decimal(x)) => detail(DEC, Detail::Decimal(-x)),
+            _ => ty(if self.0 & NUM == 0 { NUM } else { self.0 & NUM }),
         }
     }
     pub fn int(&self) -> Option<i64> {

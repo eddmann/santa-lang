@@ -34,13 +34,15 @@ impl<'a> Analyzer<'a> {
             let old = std::mem::replace(&mut self.preview, true);
             self.lambda(n, &captured, &vec![unknown(); min]);
             self.preview = old;
-            self.diagnostics
-                .retain(|(_, code), _| matches!(*code, "Name" | "Immutable" | "Import"));
+            self.diagnostics.retain(|(_, code), _| lexical(code));
             self.diagnostics.extend(outer);
         }
         callable(min, rest, Target::Lambda(n, captured))
     }
     pub(super) fn lambda(&mut self, n: &'a Node, captured: &Env<'a>, args: &[Ty<'a>]) -> Ty<'a> {
+        if self.dead {
+            return unknown();
+        }
         // A return or break leaves this call, not the code around it.
         let dead = std::mem::take(&mut self.dead);
         let result = self.invoke(n, captured, args);
@@ -237,10 +239,7 @@ impl<'a> Analyzer<'a> {
                     if v.0 & NUM == 0 {
                         self.issue(n.start, "Type", "negation requires a number")
                     }
-                    v.int()
-                        .and_then(i64::checked_neg)
-                        .map(|i| detail(INT, Detail::Int(i)))
-                        .unwrap_or_else(|| v.narrow(NUM))
+                    v.negated()
                 }
             }
             Binary(AND | OR) => self.logical(n, env),

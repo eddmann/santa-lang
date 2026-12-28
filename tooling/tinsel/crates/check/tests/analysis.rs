@@ -95,6 +95,10 @@ fn match_arms_see_only_values_they_accept() {
     ] {
         assert_eq!(codes(src), ["Type"], "{src}")
     }
+    // A rest keeps the kind and the known items of a List.
+    assert!(codes("match [1,2,\"a\"] {[a,..r,z] {r[0]+1}}").is_empty());
+    assert_eq!(codes("match [1,\"a\"] {[a,..r] {r[0]-1}}"), ["Type"]);
+    assert_eq!(codes("let [a,..r]=[1]; r+1"), ["Type"]);
     // if let binds missing positions to nil, unlike match.
     assert_eq!(codes("if let [a,b]=[1] {a+b}"), ["Type"]);
 }
@@ -170,6 +174,10 @@ fn facts_do_not_outlive_their_condition() {
         "let f = |x| { let g = || { return 1 }; g(); x + 1 }; f(1)",
         "let mut x = nil; let set = || { x = 1 }; if x == nil { set(); x + 1 } else { 0 }",
         "let f = |x| match x { [y] if y == nil { 0 } [y] { y + 1 } }; [f([nil]), f([1])]",
+        "let f = |x| if x { x + 1 } else { size(x) }; [f(1.5), f([])]",
+        "let f = |x| if x != 1 && false { 0 } else { if x == 2 { 0 } else { x[0] } }; f(2)",
+        "let f = |x| [{ if x != nil { return x }; x }, x[0]]; f(0)",
+        "let f = |x| if x == nil || !number?(x) { match x { [y] { y + 1 } _ { 0 } } }; f([])",
     ] {
         assert_eq!(codes(src), Vec::<&str>::new(), "{src}")
     }

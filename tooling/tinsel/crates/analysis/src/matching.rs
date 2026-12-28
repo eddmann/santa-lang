@@ -55,10 +55,7 @@ impl<'a> Analyzer<'a> {
         let w = self.word(n);
         if n.kind == Prefix && w == "-" && self.literal(&n.kids[0]) {
             let v = self.known(&n.kids[0], env)?;
-            return Some(match v.int().and_then(i64::checked_neg) {
-                Some(i) => detail(INT, Detail::Int(i)),
-                None => v.narrow(NUM),
-            });
+            return Some(v.negated());
         }
         if !self.literal(n) {
             return self.variable(n, env).map(|(_, v)| v);
@@ -73,7 +70,10 @@ impl<'a> Analyzer<'a> {
                     detail(STR, Detail::Text(&w[1..w.len() - 1]))
                 }
             }
-            _ if w.contains('.') => ty(DEC),
+            _ if w.contains('.') => {
+                // The lexer has rejected a literal that is not finite.
+                detail(DEC, Detail::Decimal(w.replace('_', "").parse().unwrap()))
+            }
             _ => w
                 .replace('_', "")
                 .parse()
