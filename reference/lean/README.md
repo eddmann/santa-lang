@@ -129,7 +129,7 @@ value is nil. These equations refer
 to the same definitions that execute programs. The separate optimization
 models below state additional assumptions.
 
-[Operational.lean](Operational.lean) adds eleven machine-checked results.
+[Operational.lean](Operational.lean) adds sixteen machine-checked results.
 The statements quantify over the actual operations in the model. Follow
 the proofs alongside [the executable examples](witnesses.santa).
 
@@ -139,6 +139,8 @@ the proofs alongside [the executable examples](witnesses.santa).
 | Can another arm read the same input? | `cachedProbe` and `cachedEnd` preserve the store and cache on a hit or a request beyond a recorded end. `probeFailure` propagates a failing first pull unchanged. |
 | What remains after a partial call? | `remaining` counts old holes left unfilled plus newly supplied holes before padding. `excessArguments` rejects overflow before invocation even if some positions are holes. |
 | Which binding changes? | `shadow` proves a local name wins over existing and forward bindings. `readAfterWrite` describes the addressed cell, its write permission and every other cell. |
+| What is checked before what? | `composeOperands` runs the right operand of `>>` before either side must be a Function. `memberBeforeNext` rejects an unhashable item of a Set spread before asking for another. `rangeNeedsIntegers` gives Type for a Decimal endpoint without converting the Integer. |
+| Which `memoize` is special? | `memoizeInstalled` finds the standard binding at the location a declaration tests. `aliasNotStandard` rejects every location allocated later, even one holding the same function. |
 | Which additions can disappear? | `foldLiteralAdd` equates two literal Integer nodes with their folded result when both children can execute. `addZero` preserves the effects of the Integer left operand when the right returns Integer zero without changing the store. |
 
 The last two proofs give conditions a compiler must establish. They say

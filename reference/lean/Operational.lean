@@ -164,6 +164,52 @@ theorem addZero (go : Dispatch) (left right : Tree) (tailPos : Bool)
   change ((Except.ok (Value.int (x+0)) : Except Signal V), finish) = _
   rw [Int.add_zero]
 
+/-- Composition requests both operands before either type check, so a
+    failing right operand wins over a left value of any type. -/
+theorem composeOperands (go : Dispatch) (left right : Tree) (tailPos : Bool)
+    (start mid finish : Store) (x : V) (signal : Signal)
+    (lhs : (go (.eval left)).run.run start = (.ok x,mid))
+    (rhs : (go (.eval right)).run.run mid = (.error signal,finish)) :
+    (infixExpr go tailPos (.str ">>") left right).run.run start = (.error signal,finish) := by
+  change go (.eval left) start = (.ok x,mid) at lhs
+  change go (.eval right) mid = (.error signal,finish) at rhs
+  simp only [infixExpr, ExceptT.run, StateT.run, bind, ExceptT.bind, StateT.bind,
+    ExceptT.bindCont, ExceptT.mk, lhs, rhs]
+  rfl
+
+/-- A Set spread rejects an unhashable item with the store left by the pull
+    that produced it. No request for a later item takes place. -/
+theorem memberBeforeNext (go : Dispatch) (xs x tail : V) (start finish : Store)
+    (pulled : (go (.pull xs)).run.run start = (.ok (.list [x,tail]),finish))
+    (unhashable : hashable x = false) :
+    (collect go xs none true).run.run start = (.error (.error "Hash"),finish) := by
+  change go (.pull xs) start = (.ok (.list [x,tail]),finish) at pulled
+  simp only [collect, ExceptT.run, StateT.run, bind, ExceptT.bind, StateT.bind,
+    ExceptT.bindCont, ExceptT.mk, (show ((none : Option Nat) == some 0) = false from rfl),
+    Bool.false_eq_true, if_false, if_true, pure, StateT.pure, ExceptT.pure, pulled, checked,
+    unhashable]
+  rfl
+
+/-- A range operator tests its operands without converting them. The size
+    of the Integer cannot turn a Type error into a Numeric one. -/
+theorem rangeNeedsIntegers (x y : Int) :
+    binary ".." (.int x) (.dec y) = fail "Type" ∧
+    binary "..=" (.int x) (.dec y) = fail "Type" := ⟨rfl,rfl⟩
+
+/-- Installation puts memoize at the location that a declaration compares. -/
+theorem memoizeInstalled :
+    (match ((install *> lookup "memoize").run.run {}).1 with
+      | .ok (addr,_,_) => standard "memoize" addr
+      | _ => false) = true := by decide!
+
+/-- Every later location is a different binding, whatever value it holds. -/
+theorem aliasNotStandard (addr : Nat) (later : builtins.length ≤ addr) :
+    standard "memoize" addr = false := by
+  have position : builtins.findIdx (·.1 == "memoize") = 6 := by rfl
+  have size : builtins.length = 24 := by rfl
+  simp only [standard, position, beq_eq_false_iff_ne]
+  omega
+
 #print axioms cachedEnd
 #print axioms probeFailure
 #print axioms addZero
@@ -175,5 +221,10 @@ theorem addZero (go : Dispatch) (left right : Tree) (tailPos : Bool)
 #print axioms cachedProbe
 #print axioms unfoldEnd
 #print axioms excessArguments
+#print axioms composeOperands
+#print axioms memberBeforeNext
+#print axioms rangeNeedsIntegers
+#print axioms memoizeInstalled
+#print axioms aliasNotStandard
 
 end Santa.Model

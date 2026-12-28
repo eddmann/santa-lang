@@ -29,12 +29,22 @@ def compare_models(env, host):
         ("[-7 / 2, 7 % -3, 0.1 + 0.2]", "[-4, -2, 0.30000000000000004]"),
         ('size("é🇬🇧")', "2"),
         ('ints("3-4 +5")', "[3, -4, 5]"),
+        ('map(int, ["-", "+", "+-1", "-0"])', "[nil, nil, nil, 0]"),
         ((HERE/"witnesses.santa").read_text(), "true"),
+        # Both operands of >> come before either type check.
+        ("5 >> (1 / 0)", "ZeroDivision"),
+        # An alias named memoize is not the standard binding, so f has no self reference.
+        ("let m=memoize; let memoize=m; let f=memoize(|n| if n==0 {0} else {f(n-1)}); f(3)",
+         "Name"),
+        # A Set spread checks each member before it requests the next.
+        ("{..map(|x| if x==1 {1..} else {1/0}, 1..3)}", "Hash"),
+        # Ranges never convert an Integer, however large.
+        ("let big=10 |> repeat |> take(400) |> fold(1, *); big..2.5", "Type"),
     ]
     sources = [(model.ROOT / "stdlib/standard.santa").read_text()] + [s for s,_ in tests]
     trees = [model.parse(str(host.resolve()), s.encode()) for s in sources]
     for (_,answer), doc in zip(tests, model.stream(env, trees, 2048), strict=True):
-        if doc.get("value") != answer:
+        if doc.get("value", doc.get("error")) != answer:
             raise SystemExit(f"expected {answer}, got {doc}")
     # A dormant import still requires linking. An import-shaped string literal
     # is ordinary data and must reach the evaluator.

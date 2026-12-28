@@ -10,10 +10,17 @@ def services : List (String × Nat) := [
   ("breakable",1), ("memoize",1), ("split",2), ("upper",1), ("lower",1),
   ("regex_match",2), ("regex_match_all",2), ("md5",1)]
 
+def builtins := services ++ operators.map (fun op => (op,2))
+
 def install : M Unit := do
-  for (op,n) in services ++ operators.map (fun op => (op,2)) do
+  for (op,n) in builtins do
     let f ← newFn ⟨.primitive op,n,some n,[]⟩
     bindAt op (← cell (some f))
+
+/-- Installation fills an empty store in order, so a position in the table
+    is the location of that standard binding. An alias has another location. -/
+def standard (name : String) (addr : Nat) : Bool :=
+  addr == builtins.findIdx (·.1 == name)
 
 def restParam : V → Bool
   | .list [.str "rest",_] => true
@@ -62,7 +69,8 @@ def primitive (go : Dispatch) (name : String) (args : List V) : M V := do
   | "int",[.str s] =>
     let raw := Unicode.trim (← getStore).tables s
     let digits := if raw.startsWith "+" then raw.drop 1 else raw
-    if raw.startsWith "+-" then return .nil
+    -- toInt? accepts a sign without digits.
+    if raw.startsWith "+-" || raw == "-" then return .nil
     return (digits.toInt?.map Value.int).getD .nil
   | "split",[.str sep,.str s] =>
     let t := (← getStore).tables

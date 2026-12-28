@@ -30,9 +30,8 @@ def declare (go : Dispatch) (node : Tree) (reserved : Option Nat) : M V := do
     if direct init then
       let valid ← match init with
         | .list [.str "call",_,_] => do
-          let (_,_,v) ← lookup "memoize"
-          let target ← callable v
-          pure (match target.target with | .primitive "memoize" => true | _ => false)
+          let (addr,_,_) ← lookup "memoize"
+          pure (standard "memoize" addr)
         | _ => pure true
       if valid then
         let pos ← match reserved with
@@ -78,10 +77,8 @@ def items (go : Dispatch) (nodes : List Tree) (isSet := false) :
     | .list [.str "hole"] => args := none :: args
     | .list [.str "spread",inner] =>
       let xs ← go (.eval inner)
-      let .list values ← go (.collect xs none) | fail "Type"
-      for v in values do
-        if isSet then checked v
-        args := some v :: args
+      let .list values ← go (.collect xs none isSet) | fail "Type"
+      args := values.foldl (fun acc v => some v :: acc) args
     | _ =>
       let v ← go (.eval item)
       if isSet then checked v
@@ -96,8 +93,8 @@ def infixExpr (go : Dispatch) (tailPos : Bool) (op left right : Tree) : M V := d
   | .str "??" => if isNil x then enter go tailPos right else return x
   | .str "|>" => callFrom go tailPos (← go (.eval right)) [some x]
   | .str ">>" =>
-    let _ ← callable x
     let y ← go (.eval right)
+    let _ ← callable x
     let _ ← callable y
     wrapper x (.compose x y)
   | .list [.str "infix",name] =>
@@ -176,7 +173,7 @@ def step (go : Dispatch) : Dispatch
   | .tail node => eval go true node
   | .call f args => trampoline go 1000000 f args
   | .pull xs => pull go xs
-  | .collect xs n => collect go xs n
+  | .collect xs n members => collect go xs n members
 
 def run : Nat → Dispatch
   | 0 => fun _ => throw .exhausted

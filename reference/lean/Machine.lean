@@ -103,7 +103,7 @@ inductive Request where
   | tail (node : Tree)
   | call (callee : V) (args : List (Option V))
   | pull (xs : V)
-  | collect (xs : V) (quota : Option Nat)
+  | collect (xs : V) (quota : Option Nat) (members := false)
 
 abbrev Dispatch := Request → M V
 
@@ -136,7 +136,7 @@ def arith (op : String) (a b : V) : M V := do
       let q := if j < 0 then (-i) / (-j) else i / j
       return .int (if op == "/" then q else i - j*q)
     | _ => fail "Type"
-  if op == "%" || (numeric a).isNone || (numeric b).isNone then fail "Type"
+  if !["+","-","*","/"].contains op || (numeric a).isNone || (numeric b).isNone then fail "Type"
   if op == "/" && numeric b == some 0 then fail "ZeroDivision"
   let x ← promote a
   let y ← promote b
@@ -209,10 +209,13 @@ def pull (go : Dispatch) (xs : V) : M V := do
     | .replay (x :: rest) tail => return pair x (← newSeq (.replay rest tail))
   | _ => fail "Type"
 
-def collect (go : Dispatch) (xs : V) (quota : Option Nat) : M V := do
+/-- Request items in order. When they become Set members, check each one
+    before requesting the next. -/
+def collect (go : Dispatch) (xs : V) (quota : Option Nat) (members := false) : M V := do
   if quota == some 0 then return .list []
   let .list [x,tail] ← go (.pull xs) | return .list []
-  let .list more ← go (.collect tail (quota.map Nat.pred)) | fail "Type"
+  if members then checked x
+  let .list more ← go (.collect tail (quota.map Nat.pred) members) | fail "Type"
   return .list (x::more)
 
 def slice (xs : List V) (a : Int) (b : Option Int) (inclusive : Bool) : List V :=
