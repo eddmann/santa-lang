@@ -4,7 +4,10 @@ from pathlib import Path
 import signal
 import sys
 import tempfile
+import time
+from types import SimpleNamespace
 from unittest import TestCase, skipUnless
+from unittest.mock import patch
 
 import corpus
 
@@ -12,6 +15,9 @@ import corpus
 class Corpus(TestCase):
     expected = {"part_one": corpus.digest(b"42")}
     doc = {"status": "complete", "part_one": {"status": "complete", "value": "42"}}
+
+    def setUp(self):
+        self.started = time.monotonic()
 
     def test_validate_files(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -40,6 +46,7 @@ class Corpus(TestCase):
         self.assertEqual(check(extra, self.expected, 0, 1, 12), "wrong")
         self.assertEqual(check(self.doc, self.expected, -signal.SIGKILL, 1, 12), "error")
         self.assertEqual(check(None, self.expected, -signal.SIGKILL, 12, 12), "timeout")
+        self.assertEqual(check(None, self.expected, -signal.SIGXCPU, 11.2, 12), "timeout")
 
     def test_incomplete_trials_have_no_median(self):
         rows = [dict(status="ok", cpu=t, wall=t, rss_kib=t) for t in [1, 20, 3]]
@@ -47,20 +54,45 @@ class Corpus(TestCase):
         rows.append(dict(status="timeout"))
         self.assertEqual(corpus.summarize(rows), dict(passed=3, trials=4))
 
-    @skipUnless(sys.platform == "linux", "Linux timing")
-    def test_measure_cli(self):
+    def measure(self, script, budget=12, limit=None):
+        """Time a stand-in for the CLI, which receives -o json and the program path."""
         with tempfile.TemporaryDirectory() as folder:
+            launcher = corpus.build_launcher(folder)
             path = Path(folder) / "example.santa"
             path.write_text(json.dumps(self.doc))
-            # Using cat also works when the temporary directory is mounted noexec.
-            from unittest.mock import patch
-            popen = corpus.subprocess.Popen
+            engine = Path(folder) / "santa"
+            engine.write_text("#!/bin/sh\n" + script)
+            engine.chmod(0o755)
+            return corpus.measure(launcher, engine, path, self.expected, budget)
 
-            def cli(command, **kwargs):
-                self.assertEqual(command[1:3], ["-o", "json"])
-                return popen(["cat", command[-1]], **kwargs)
+    @skipUnless(sys.platform == "linux", "Linux timing")
+    def test_measure_cli(self):
+        row = self.measure('echo noise >&2; [ "$1 $2" = "-o json" ] && cat "$3"')
+        self.assertEqual((row["status"], row["exit_code"]), ("ok", 0))
+        self.assertGreater(row["rss_kib"], 0)
+        failed = self.measure("exit 3")
+        self.assertEqual((failed["status"], failed["exit_code"]), ("error", 3))
 
-            with patch.object(corpus.subprocess, "Popen", cli):
-                row = corpus.measure("santa", path, self.expected, 12)
-            self.assertEqual(row["status"], "ok")
-            self.assertGreater(row["rss_kib"], 0)
+    @skipUnless(sys.platform == "linux", "Linux memory accounting")
+    def test_peak_excludes_the_harness(self):
+        ballast = bytearray(b"x") * (64 << 20)
+        self.assertLess(self.measure('cat "$3"')["rss_kib"], len(ballast) >> 10)
+
+    @skipUnless(sys.platform == "linux", "Linux timing")
+    def test_limits_keep_the_peak(self):
+        spin = self.measure("while :; do :; done", budget=1)
+        self.assertEqual((spin["status"], spin["exit_code"]), ("timeout", -signal.SIGXCPU))
+        self.assertGreater(spin["cpu"], 0.4)
+        self.assertGreater(spin["rss_kib"], 0)
+        # A command that sleeps never meets the CPU limit, only the wall limit.
+        # Reach that limit after a second.
+        def hurried():
+            now = time.monotonic()
+            return now + 10000 * (now > start + 1)
+
+        start = time.monotonic()
+        with patch.object(corpus, "time", SimpleNamespace(monotonic=hurried, sleep=time.sleep)):
+            idle = self.measure("sleep 30")
+        self.assertLess(time.monotonic() - self.started, 20)
+        self.assertEqual(idle["status"], "wall")
+        self.assertGreater(idle["rss_kib"], 0)

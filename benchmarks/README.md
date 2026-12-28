@@ -74,7 +74,7 @@ batch sizes, and run without a batch to measure cold command latency.
 
 ## Measuring peak memory
 
-On Linux, pass `--rss` to collect peak resident memory in MiB alongside each timing. Use `--metric peak_mib` to compare median memory directly. This enables `--rss` and uses `--noise-mib` (default 8 MiB) with the usual relative threshold. Use the same launcher on both sides of a comparison. The optional measurement compiles [peak.c](peak.c) with `cc` once per suite invocation. It forks each program from a small process to avoid inheriting Python’s memory footprint. CPU and wall time include the launcher. RSS is the kernel high-water mark for a child, including the largest waited-for descendant, and excludes the sum of concurrent processes. Compilation has its own measurements.
+On Linux, pass `--rss` to collect peak resident memory in MiB alongside each timing. Use `--metric peak_mib` to compare median memory directly. This enables `--rss` and uses `--noise-mib` (default 8 MiB) with the usual relative threshold. Use the same launcher on both sides of a comparison. The optional measurement compiles [peak.c](peak.c) with `cc` once per suite invocation. It forks each program from a small process to avoid inheriting Python’s memory footprint. It reports the peak even if the program fails or reaches a limit. CPU and wall time include the launcher. RSS is the kernel high-water mark for a child, including the largest waited-for descendant, and excludes the sum of concurrent processes. Compilation has its own measurements.
 
 ```sh
 python3 benchmarks/run.py --case constant-fill --stress --repeat 1 \
@@ -203,9 +203,10 @@ starts a fresh CLI from the source directory on one CPU (select with
 `--cpu`). This includes startup and source compilation. The kernel CPU limit
 is per process, with a separate wall deadline of at least 90 seconds. Use
 launchers that exec their runtime. CPU includes waited-for children. Peak
-RSS is the Linux wait4 high-water mark in KiB, which can include the Python
-parent's initial footprint. Use the public suite's small C launcher for
-precise low-memory measurements. A wrong answer, failure or over-budget
+RSS is the Linux wait4 high-water mark in KiB. Like the public suite, the
+runner starts each program through [peak.c](peak.c), so it needs `cc` and
+records none of Python's own memory. Keep the host idle. A busy one changes
+CPU times as well as elapsed times. A wrong answer, failure or over-budget
 trial makes the command exit nonzero. Only fully passing groups get medians.
 The report contains measurements and digests, with no puzzle output.
 

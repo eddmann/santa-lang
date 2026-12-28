@@ -38,7 +38,9 @@ def validate(directory, cases):
 
 
 def classify(doc, expected, code, cpu, budget):
-    if code in (-signal.SIGXCPU, -signal.SIGKILL) and cpu >= budget - 0.1:
+    # Only the CPU limit sends SIGXCPU. Its clock can run ahead of rusage by
+    # several per cent on a busy virtual machine.
+    if code == -signal.SIGXCPU or code == -signal.SIGKILL and cpu >= budget - 0.1:
         return "timeout"
     if code or not isinstance(doc, dict) or doc.get("status") != "complete":
         return "error"
@@ -56,7 +58,13 @@ def classify(doc, expected, code, cpu, budget):
     return "over" if cpu > budget else "ok"
 
 
-def measure(binary, path, expected, budget):
+def build_launcher(folder):
+    launcher = Path(folder) / "peak"
+    subprocess.run(["cc", "-O2", Path(__file__).with_name("peak.c"), "-o", launcher], check=True)
+    return launcher
+
+
+def measure(launcher, binary, path, expected, budget):
     # The harness is single-threaded. Only the child inherits the CPU limit.
     def cap():
         resource.setrlimit(resource.RLIMIT_CPU, (budget, budget + 1))
@@ -65,13 +73,13 @@ def measure(binary, path, expected, budget):
     for key in ("SANTA_CLI_SESSION_TOKEN", "SANTA_CONFORMANCE_LIBRARY",
                 "SANTA_RUDOLPH_GENERAL", "SANTA_RUDOLPH_CACHE", "SANTA_DANCER_FAST", "SANTA_OLIVE_FAST"):
         env.pop(key, None)
-    with tempfile.TemporaryFile() as output:
+    with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
         start = time.monotonic()
-        with subprocess.Popen([binary, "-o", "json", path], cwd=path.parent,
-                              env=env, stdout=output, stderr=subprocess.DEVNULL,
+        with subprocess.Popen([launcher, binary, "-o", "json", path], cwd=path.parent,
+                              env=env, stdout=output, stderr=errors,
                               start_new_session=True, preexec_fn=cap) as proc:
-            # wait4 reports CPU and peak RSS for this specific child. Reap it
-            # ourselves so that Popen.wait cannot consume the usage record.
+            # wait4 reports CPU for the launcher and the engine it waited for. Reap
+            # it ourselves so that Popen.wait cannot consume the usage record.
             deadline = start + max(90, 6 * budget)
             expired = False
             try:
@@ -80,9 +88,14 @@ def measure(binary, path, expected, budget):
                     if pid:
                         break
                     if time.monotonic() >= deadline:
+                        # The launcher stops the engine and reports its peak.
                         expired = True
-                        os.killpg(proc.pid, signal.SIGKILL)
+                        os.kill(proc.pid, signal.SIGTERM)
                         _, status, usage = os.wait4(proc.pid, 0)
+                        try:
+                            os.killpg(proc.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass  # no helpers left behind
                         break
                     time.sleep(0.005)
                 proc.returncode = os.waitstatus_to_exitcode(status)
@@ -92,13 +105,18 @@ def measure(binary, path, expected, budget):
                 raise
         wall = time.monotonic() - start
         cpu = usage.ru_utime + usage.ru_stime
+        errors.seek(0)
+        try:
+            peak = int(errors.read().splitlines()[-1])
+        except (IndexError, ValueError):
+            peak = 0  # the launcher itself was killed, for example to reclaim memory
         output.seek(0)
         try:
             doc = json.load(output)
         except (ValueError, UnicodeError):
             doc = None
     result = "wall" if expired else classify(doc, expected, proc.returncode, cpu, budget)
-    return dict(status=result, cpu=cpu, wall=wall, rss_kib=usage.ru_maxrss,
+    return dict(status=result, cpu=cpu, wall=wall, rss_kib=peak,
                 exit_code=proc.returncode)
 
 
@@ -153,6 +171,11 @@ def main():
                   samples=[])
     groups = {case: {e: [] for e in binaries} for case in cases}
     rng = random.Random(args.seed)
+    folder = tempfile.TemporaryDirectory()
+    try:
+        launcher = build_launcher(folder.name)
+    except (OSError, subprocess.CalledProcessError) as error:
+        parser.error(f"cannot build the memory launcher: {error}")
     os.sched_setaffinity(0, [cpu])
     try:
         for trial in range(1, args.repeat + 1):
@@ -160,12 +183,13 @@ def main():
             rng.shuffle(jobs)
             for k, e in jobs:
                 entry = cases[k]
-                row = measure(binaries[e], root / entry["path"], entry["expected"], args.budget)
+                row = measure(launcher, binaries[e], root / entry["path"], entry["expected"], args.budget)
                 groups[k][e].append(row)
                 report["samples"].append(dict(case=k, engine=e, trial=trial, **row))
                 print(trial, k, e, row["status"], round(row["cpu"], 4), flush=True)
     finally:
         os.sched_setaffinity(0, allowed)
+        folder.cleanup()
     report["medians"] = {k: {e: summarize(rows) for e, rows in by_engine.items()}
                          for k, by_engine in groups.items()}
     args.report.write_text(json.dumps(report, indent=2) + "\n")
