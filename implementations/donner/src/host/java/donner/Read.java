@@ -7,7 +7,11 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 import static donner.Values.NIL;
 
@@ -20,7 +24,7 @@ final class Read {
     private final Transport transport;
 
     interface Transport {
-        HttpResponse<byte[]> get(URI target, String session) throws IOException, InterruptedException;
+        HttpResponse<byte[]> get(URI target, String session, Duration limit) throws IOException, InterruptedException;
     }
 
     private static class Web {
@@ -28,10 +32,22 @@ final class Read {
             .followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
-    static HttpResponse<byte[]> request(URI uri, String session) throws IOException, InterruptedException {
-        var builder = HttpRequest.newBuilder(uri).timeout(TIMEOUT).GET();
+    static HttpResponse<byte[]> request(URI uri, String session, Duration limit)
+            throws IOException, InterruptedException {
+        var builder = HttpRequest.newBuilder(uri).GET();
         if (session != null) builder.header("Cookie", "session=" + session);
-        return Web.CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
+        // The timeout of a request stops at the headers. Bound the body as well.
+        var response = Web.CLIENT.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
+        try {
+            return response.get(limit.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException slow) {
+            throw new IOException(slow);
+        } catch (ExecutionException failure) {
+            if (failure.getCause() instanceof OutOfMemoryError exhausted) throw exhausted;
+            throw new IOException(failure.getCause());
+        } finally {
+            response.cancel(true);
+        }
     }
 
     Read(Path directory, Transport transport) {
@@ -63,7 +79,8 @@ final class Read {
         Path cache = directory.resolve("aoc" + year + "_day" + day + ".input");
         if (!Files.notExists(cache) && !Files.isDirectory(cache)) return Files.readString(cache);
         String session = System.getenv("SANTA_CLI_SESSION_TOKEN");
-        if (session == null || session.isEmpty()) return NIL;
+        // A separator would add a second cookie.
+        if (session == null || !session.matches("[!-:<-~]+")) return NIL;
         URI url = URI.create("https://adventofcode.com/" + year + "/day/" + day + "/input");
         Object result = fetch(url, session);
         if (result instanceof String body) {
@@ -88,21 +105,45 @@ final class Read {
     }
 
     private Object fetch(URI uri, String session) throws IOException, InterruptedException {
+        long deadline = System.nanoTime() + TIMEOUT.toNanos();
         for (int hops = 0; hops <= 5; hops++) {
             if (uri.getHost() == null || !("https".equalsIgnoreCase(uri.getScheme()) ||
                                           "http".equalsIgnoreCase(uri.getScheme()))) return NIL;
-            var response = transport.get(uri, session);
+            var response = transport.get(uri, session, Duration.ofNanos(deadline - System.nanoTime()));
             int code = response.statusCode();
             if (code >= 200 && code < 300)
                 return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(response.body())).toString();
             if (session != null || !REDIRECT.contains(code)) return NIL;
             String location = response.headers().firstValue("Location").orElse("");
             if (location.isBlank()) return NIL;
-            // URI.resolve drops the final path component on query-only references.
-            uri = location.startsWith("?")
-                ? URI.create(uri.toString().split("[?#]", 2)[0] + location)
-                : uri.resolve(location);
+            uri = resolve(uri, URI.create(location));
         }
         return NIL;
+    }
+
+    // RFC 3986 §5.2. URI.resolve keeps a ".." above the root, merges adjacent
+    // slashes and drops the last path component before a query-only reference.
+    static URI resolve(URI base, URI target) {
+        if (target.isOpaque()) return target;
+        String path = target.getRawPath(), query = target.getRawQuery();
+        boolean absolute = target.getScheme() != null || target.getRawAuthority() != null;
+        if (!absolute && path.isEmpty()) {
+            path = base.getRawPath();
+            if (query == null) query = base.getRawQuery();
+        } else if (!absolute && !path.startsWith("/")) {
+            path = base.getRawPath().substring(0, base.getRawPath().lastIndexOf('/') + 1) + path;
+        }
+        if (!path.isEmpty() && !path.startsWith("/")) path = "/" + path;
+        var kept = new ArrayList<String>();
+        String last = "";
+        for (String part : path.split("/", -1)) {
+            if (part.equals("..") && kept.size() > 1) kept.removeLast();
+            else if (!part.equals(".") && !part.equals("..")) kept.add(part);
+            last = part;
+        }
+        if (last.equals(".") || last.equals("..")) kept.add("");
+        String scheme = target.getScheme() == null ? base.getScheme() : target.getScheme();
+        String authority = absolute ? target.getRawAuthority() : base.getRawAuthority();
+        return URI.create(scheme + "://" + authority + String.join("/", kept) + (query == null ? "" : "?" + query));
     }
 }
