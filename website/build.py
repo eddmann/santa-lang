@@ -29,7 +29,7 @@ REPO = "https://github.com/eddmann/santa-lang"
 REVISION = os.getenv("SANTA_SOURCE_REVISION") or os.getenv("GITHUB_SHA") or "main"
 if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", REVISION):
     raise ValueError("Choose a Santa commit, release tag or branch without slashes")
-SITE_URL = os.getenv("SANTA_SITE_URL", "https://eddmann.github.io/santa-lang").rstrip("/")
+SITE_URL = os.getenv("SANTA_SITE_URL", "https://eddmann.com/santa-lang").rstrip("/")
 if urlsplit(SITE_URL).scheme not in ("https", "http") or not urlsplit(SITE_URL).netloc:
     raise ValueError("SANTA_SITE_URL needs to be an absolute HTTP(S) URL")
 
@@ -563,6 +563,7 @@ def main():
     search.append(("Imports project", "Playground", "playground/#project=imports"))
     aliases = {
         "start/": "install installation setup build locally",
+        "start/#looking-for-santa-1-x": "old version v1 archive",
         "library/": "stdlib builtins",
         "learn/#share-code-between-files": "imports modules",
         "playground/#project=imports": "modules multi-file",

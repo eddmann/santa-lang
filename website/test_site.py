@@ -81,7 +81,7 @@ def links():
     assert (OUT / "social.png").read_bytes().startswith(b"\x89PNG")
     index = json.loads((OUT / "search.json").read_text())
     parsed[OUT / "index.html"].refs.extend(row[2] for row in index)
-    site = os.getenv("SANTA_SITE_URL", "https://eddmann.github.io/santa-lang").rstrip("/")
+    site = os.getenv("SANTA_SITE_URL", "https://eddmann.com/santa-lang").rstrip("/")
     mapped = {loc.text for loc in ET.parse(OUT / "sitemap.xml").findall(".//{*}loc")}
     assert len(mapped) == len(parsed) - 1
     for path, doc in parsed.items():

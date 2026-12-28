@@ -29,3 +29,7 @@ The first command prints `220`. The second runs one test. The [CLI specification
 ## Pick an engine
 
 Choose from [five independent engines and a hosted interpreter](../implementations/). To see how Santa works from the inside, [build Prancer in Santa](../inside/prancer/).
+
+## Looking for Santa 1.x?
+
+This site covers Santa 2.0, a new edition of the language with new implementations. Donner, Prancer and Tinsel are names that 1.x used for different programs. The final 1.x documentation is in the repository at the [`v1.x` tag]({{repo}}/tree/v1.x/docs).
