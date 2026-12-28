@@ -40,7 +40,8 @@ let boundaries () =
   check "1.. && 0" "false";
   static_at "map |x| if x |> _ > 1 { x }" "Syntax" 1 14;
   static_at "if 1\n(2) { 3 }" "Syntax" 2 1;
-  static_at "match 1 { a if a\n(2) { 3 } }" "Syntax" 2 1;
+  (* The match braces enclose a guard, so it continues across a line break. *)
+  check "match 1 { x if x == 1\n&& true { 2 } }" "2";
   check "(if size\n([1]) { 3 })" "3";
   static_at ~core:false "part_one\n: 42" "Syntax" 2 1;
   static_at {|"a\|} "Syntax" 1 3;
@@ -52,6 +53,7 @@ let section_errors () =
   let at src line column = static_at ~core:false src "Section" line column in
   at "part_one: 1; test: { foo: 2 }" 1 14;
   at "part_one: 1; test: { input: 1; input: 2 }" 1 14;
+  at "part_one: 1; test: { test: { part_one: 1 } }" 1 14;
   at "test: { part_one: 1; part_one: 2 }" 1 9;
   at "part_one: 1; test: { part_one: 1; foo: 2 }\nbad: 3" 1 35;
   at "let f = || { part_one: 1 }\nbad: 1" 1 14;

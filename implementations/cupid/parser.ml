@@ -254,7 +254,7 @@ let parse ?file ?(module_key=unavailable) source =
         let rec arms acc =
           if accept "}" then List.rev acc else
           let pat=pattern true in
-          let guard=if accept "if" then Some(region {statement with before_block=true}) else None in
+          let guard=if accept "if" then Some(region {inside with before_block=true}) else None in
           let arm=block () in ignore (accept ","); arms ((pat,guard,arm)::acc)
         in make p (Match(subject,arms []))
     | _ -> fail "Expected an expression"
