@@ -91,7 +91,7 @@ their identities. Console events persist across branches.
 | Module | Follow the program |
 | --- | --- |
 | [lexer](lexer.santa), [literals](literals.santa) | Scan strings, comments, names and operators. Count source columns in Unicode scalars. Round decimal fractions using integer arithmetic and binary64 scale factors. |
-| [cursor](cursor.santa), [bindings](bindings.santa), [parser](parser.santa), [expand](expand.santa) | Use binding powers for expressions and recursive descent for bodies and patterns. Validate bindings and expand free placeholders into lambdas. |
+| [cursor](cursor.santa), [bindings](bindings.santa), [parser](parser.santa), [expand](expand.santa) | Use binding powers for expressions and recursive descent for bodies and patterns. Check each pattern token as it is read and expand free placeholders into lambdas. |
 | [modules](modules.santa) | Resolve dependencies before the first evaluation. Save module values in cells that participate in Runner rollback. |
 | [patterns](patterns.santa) | Return a dictionary of bindings on success or `nil` on mismatch. Within a match, retain pulls and End by structural path. A captured tail keeps its own snapshot of the observed prefix. |
 | [calls](calls.santa) | Track minimum and maximum arity, fill holes in order and defer validation until saturation. Guest functions can move through host collections and callbacks. |
@@ -139,6 +139,14 @@ case. Runner selects the Runner-specific fixtures. The shared comparator
 checks each result. A timeout is inconclusive and fails the run. Reports
 identify the Git revision when available and include digests of the host
 executable, library, interpreter bundle, driver and fixture export.
+
+Values, error codes and error positions must all match. The one exception
+list is [positions.json](positions.json). It holds each case whose position
+Prancer gets wrong, the position it reports and the reason. Values and codes
+of these cases stay strict. A new difference fails, and so does an entry
+that is out of date. The summary line counts the listed cases. At present
+the list has one entry, a lazy `flat_map` whose callback returns a value
+that is not a collection.
 
 ### Embedding and diagnostics
 
@@ -198,8 +206,9 @@ back to disk. Keep source files unchanged during an invocation.
 - The adapter's trace adds a call boundary per guest frame. Use
   `--no-trace` for deep recursion or large workloads. Host primitive
   failures then fall back to a top-level frame at line 1, column 1.
-  Delayed library errors can still point to a consumer and some syntax
-  errors can differ in priority or location.
+  A malformed `unfold` step points to the `unfold` call. Other delayed
+  library errors can still point to a consumer. A file with several syntax
+  errors can report a later one first.
 - Ordinary tail recursion can reuse the host's tail-call support. Very
   deep calls with pending explicit-return handlers or memo writes can
   consume extra stack or memory. The parser uses local lookahead for

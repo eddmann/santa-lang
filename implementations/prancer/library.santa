@@ -1,9 +1,27 @@
-let #{native, memo_service} = import "./calls.santa"
+let #{native, shape_key, memo_service} = import "./calls.santa"
+let #{mark, here} = import "./diagnostics.santa"
 
 // Only these functions are reachable from a guest program. In particular,
 // the command-line driver's file reader is outside this environment.
 
-let library = #{"memoize": memo_service} +
+// Whichever consumer asks for an item, a malformed step is the fault of the
+// call that supplied it. Return to that position before the host objects.
+let blame_unfold = |seed, Function(step)| {
+  let origin = here()
+  let [_, limit] = step(shape_key)
+  unfold(seed) |state| {
+    if limit == 0 { mark(origin) }
+    let pair = step(state)
+    match pair {
+      nil { nil }
+      List([_, _]) { nil }
+      _ { mark(origin) }
+    }
+    pair
+  }
+}
+
+let library = #{"memoize": memo_service, "unfold": native(2, 2, blame_unfold)} +
   map(
     native(1, 1),
     #{
@@ -72,7 +90,6 @@ let library = #{"memoize": memo_service} +
       rotate,
       chunk,
       iterate,
-      unfold,
       combinations,
       vec_add,
       bit_and,

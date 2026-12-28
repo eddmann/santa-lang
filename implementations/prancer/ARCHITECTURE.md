@@ -27,8 +27,10 @@ for choosing a host and running the fixtures.
 2. **Parsing.** `pattern_reader` shares the cursor with `parse_unit`. The
    latter groups a primary and its continuations according to `power`.
    Try `./run --ast -e '2 + 3 * 4'`. The multiplication becomes the right
-   child of addition. `lift` turns expression placeholders into parameters,
-   leaving argument holes for the application machinery.
+   child of addition. The pattern reader rejects a repeated name or key, a
+   misplaced rest and an unknown tag at the token itself. `lift` turns
+   expression placeholders into parameters, leaving argument holes for the
+   application machinery.
 3. **Values and calls.** Nodes are ordinary Lists. `evaluate` matches the
    first element and binds its children. Simple arithmetic uses the
    operators table. For short-circuit expressions, the interpreter visits
@@ -80,6 +82,10 @@ a break. The [adapter](adapter.py) records the most recent caller site on
 each entry, so a native arithmetic failure can still report guest frames.
 The linker announces the entry first and then each file it compiles. A
 position in any other file carries that file's path from the entry's directory.
+A Set member and a dictionary key get an outer position for the hash check
+as well as the positions of the expression inside. When a lazy `unfold`
+step fails its contract, [library.santa](library.santa) returns to the
+position of the `unfold` call before the host raises the error.
 Closures remember whether their lexical frame belongs to the source
 library. When a lazy stream requests a callback, the callback adds a
 guest frame and the intervening library functions stay hidden.

@@ -80,7 +80,8 @@ let tokenize = |source| {
         }
         if continued && name?(previous) {
           if digit?(word) && includes?(word, ".") {
-            fail_at("Syntax", "invalid name", start, offset)
+            let [digits] = split(".", word)
+            fail_at("Syntax", "invalid name", start, offset + size(digits))
           }
           tokens = assoc(-1, [previous + word, start, line, tokens[-1][3]], tokens)
         } else {

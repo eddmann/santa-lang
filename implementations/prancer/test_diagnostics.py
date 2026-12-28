@@ -7,7 +7,28 @@ import tempfile
 import unittest
 
 
+import verify
+
 HERE = Path(__file__).resolve().parent
+
+
+class KnownPositions(unittest.TestCase):
+    def test_list_allows_one_exact_position(self):
+        case = {"id": "x", "source": "f(1)", "expect": {"error": "Type"}, "location": [1, 3]}
+        known = {"x": {"received": [1, 1]}}
+
+        def check(column, code="Type", known=known):
+            point = {"line": 1, "column": column}
+            doc = {"type": "error", "code": code, "message": code, "location": point,
+                   "stack": [{"function": "<top-level>", **point}]}
+            verify.compare(case, 2, json.dumps(doc), known)
+
+        check(1)
+        check(3, known={})
+        for bad in [dict(column=2), dict(column=3), dict(column=1, code="Name"),
+                    dict(column=1, known={})]:
+            with self.subTest(bad), self.assertRaises(ValueError):
+                check(**bad)
 
 
 class Diagnostics(unittest.TestCase):
@@ -97,6 +118,13 @@ class Diagnostics(unittest.TestCase):
             ("1 `if` 2", 1, 4),
             ("[1] |> map |x| if x |> id { 1 }", 1, 21),
             ("f(.._)", 1, 5),
+            ("size(..(_))", 1, 9),
+            ("let [a, a, 1] = 2", 1, 9),
+            ("let [x, 5] = 1", 1, 9),
+            ("let [..a, ..b] = 1", 1, 11),
+            ("let #{a: b, a: c} = 1", 1, 13),
+            ("|x, x| x", 1, 5),
+            ("match 1 { Number(n) { n } }", 1, 11),
             ('"ab', 1, 4),
             ('"ab\\', 1, 4),
             ('"a\\"', 1, 5),
@@ -108,6 +136,21 @@ class Diagnostics(unittest.TestCase):
                 error = self.adapter()
                 self.assertEqual(error["code"], "Syntax")
                 self.assertEqual(error["location"], {"line": line, "column": column})
+
+    def test_runtime_points(self):
+        for source, code, column in [
+            ("{1, (|x| x)}", "Hash", 5),
+            ("#{1: 2, id: 3}", "Hash", 9),
+            ("(+)([1], 3)", "Type", 2),
+            ("1 ` foo ` 2", "Name", 5),
+            ("first(unfold(0, |_| [1]))", "Pattern", 7),
+            ("first(unfold(0, || nil))", "Arity", 7),
+        ]:
+            with self.subTest(source=source):
+                self.entry.write_text(source)
+                error = self.adapter()
+                self.assertEqual(error["code"], code)
+                self.assertEqual(error["location"], {"line": 1, "column": column})
 
     def test_earliest_section_error(self):
         for source, column in [

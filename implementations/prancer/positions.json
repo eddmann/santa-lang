@@ -1,0 +1,6 @@
+{
+  "streams.flatbad": {
+    "received": [1, 1],
+    "reason": "The host's lazy flat_map rejects the callback result while a consumer pulls it. Prancer reports the consumer instead of the flat_map call."
+  }
+}

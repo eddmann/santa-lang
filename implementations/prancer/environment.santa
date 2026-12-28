@@ -66,8 +66,7 @@ let reserve = |items| {
       [assoc(name, slot, later), push([node, later, slot], out)]
     }
     ["let", target, .._] {
-      let names = bound_names(target, false, fail("Syntax"))
-      let blocked = fold(later, |d, name| assoc(name, nil, d), names)
+      let blocked = fold(later, |d, name| assoc(name, nil, d), bound_names(target))
       [blocked, push([node, later, nil], out)]
     }
     _ { [later, push([node, later, nil], out)] }

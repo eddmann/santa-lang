@@ -115,6 +115,7 @@ let isolated = |thunk| {
 
 #{
   hole,
+  shape_key,
   uninitialized,
   callable,
   native,

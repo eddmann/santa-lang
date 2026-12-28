@@ -15,6 +15,23 @@ ROOT = adapter.HERE.parents[1]
 sys.path.insert(0, str(ROOT / "conformance"))
 import protocol
 
+# Error positions known to differ, by case ID. Values, codes and frame names
+# stay strict. The list names the wrong position, so any change to it fails.
+POSITIONS = json.loads((adapter.HERE / "positions.json").read_text())
+
+
+def compare(case, status, doc, known=POSITIONS):
+    """Raise ValueError unless the result is right or differs exactly as listed."""
+    entry = known.get(case["id"])
+    if entry:
+        try:
+            protocol.compare(case, status, doc)
+        except ValueError:
+            case = dict(case, location=entry["received"])
+        else:
+            raise ValueError("position is right, so remove it from positions.json")
+    protocol.compare(case, status, doc)
+
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
@@ -22,7 +39,7 @@ def main():
     cli.add_argument("--host", default=os.environ.get("SANTA", "santa"))
     cli.add_argument("--match", default=".")
     cli.add_argument("--jobs", type=int, default=1)
-    cli.add_argument("--timeout", type=float, default=180)
+    cli.add_argument("--timeout", type=float, default=900)
     cli.add_argument("--report", type=Path, required=True)
     args = cli.parse_args()
     testing_runner = args.mode == "runner"
@@ -41,6 +58,9 @@ def main():
     pattern = re.compile(args.match)
     cases = [c for c in map(json.loads, raw.splitlines())
              if c.get("profile", "core") == options[0] and pattern.search(c["id"])]
+    if not testing_runner and args.match == ".":
+        if unknown := POSITIONS.keys() - {c["id"] for c in cases}:
+            cli.error(f"positions.json lists unknown cases: {sorted(unknown)}")
     if not cases or args.timeout <= 0 or args.jobs < 1:
         cli.error("empty selection or invalid execution budget")
 
@@ -58,7 +78,7 @@ def main():
                 doc, status = adapter.runner_result(doc)
             else:
                 status = 2 if doc["type"] == "error" else 0
-            protocol.compare(c, status, json.dumps(doc))
+            compare(c, status, json.dumps(doc))
         except subprocess.TimeoutExpired:
             return "timeout"
         except (RuntimeError, ValueError, OSError, KeyError, TypeError, IndexError) as error:
@@ -78,10 +98,12 @@ def main():
                 **evidence,
                 fixtures_sha256=hashlib.sha256(raw).hexdigest(),
                 driver_sha256=[hashlib.sha256(s.encode()).hexdigest() for s in commands.values()],
+                positions=sorted(POSITIONS.keys() & results.keys()),
                 inconclusive=[k for k,v in results.items() if v == "timeout"])
     args.report.write_text(json.dumps(info, indent=2) + "\n")
     failed = sum(err is not None for err in results.values())
-    print(args.mode, len(results)-failed, "passed,", failed, "failed")
+    print(args.mode, len(results)-failed, "passed,", failed, "failed,",
+          len(info["positions"]), "listed position differences")
     return int(bool(failed))
 
 

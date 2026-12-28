@@ -21,7 +21,7 @@ let set_source = |file| {
 let mark = |site| {
   if site {
     let [line, column, file] = site
-    current_site = [line, column]
+    current_site = site
     if trace_location != nil { trace_location(line, column) }
     if trace_frames != nil { trace_frames(["site", line, column, file]) }
   }
@@ -54,7 +54,13 @@ let trace_call = |name, invoke| {
 }
 
 let content = |node| if node[0] == "at" { node[2] } else { node }
-let fail = |kind, detail| fail_at(kind, detail, ..current_site)
+let site_of = |node| if node[0] == "at" { node[1] }
+let here = || current_site
+
+let fail = |kind, detail| {
+  let [line, column] = current_site
+  fail_at(kind, detail, line, column)
+}
 
 let set_diagnostics = |emit| { diagnostics = emit }
 let set_trace = |trace| { trace_location = trace }
@@ -72,6 +78,8 @@ let reset_site = || { current_site = [1, 1] }
   fail,
   fail_at,
   content,
+  site_of,
+  here,
   located,
   set_diagnostics,
   set_trace,

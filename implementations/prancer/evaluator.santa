@@ -1,4 +1,4 @@
-let #{mark, content, fail, trace_call} = import "./diagnostics.santa"
+let #{mark, content, site_of, fail, trace_call} = import "./diagnostics.santa"
 let #{operators} = import "./operators.santa"
 
 let #{uninitialized, memo_service, hole, adapt, compose, operator_values} =
@@ -101,7 +101,7 @@ let choose = |x, arms, env, probe, tail| {
 let evaluate = |tree, env| walk(tree, env, false)
 
 let walk = |tree, env, tail| {
-  let site = if tree[0] == "at" { tree[1] }
+  let site = site_of(tree)
   let node = content(tree)
   let anchor = |x| {
     mark(site)
@@ -112,11 +112,15 @@ let walk = |tree, env, tail| {
     let add = |xs, item| match content(item) {
       ["spread", inner] {
         let values = visit(inner)
-        if item[0] == "at" { mark(item[1]) }
+        mark(site_of(item))
         into(xs, values)
       }
       ["hole"] { push(hole, xs) }
-      _ { push(visit(item), xs) }
+      _ {
+        let value = visit(item)
+        mark(site_of(item))
+        push(value, xs)
+      }
     }
     let loop = |i, xs| {
       if i == size(items) { xs } else { loop(i + 1, add(xs, items[i])) }
@@ -125,6 +129,8 @@ let walk = |tree, env, tail| {
   }
 
   match node {
+    // The outer position belongs to a collection, the inner one to its item.
+    ["at", .._] { walk(node, env, tail) }
     ["value", x] { x }
     ["operator", op] { operator_values[op] }
     ["import", key] { read_name(env, key)() }
@@ -141,7 +147,12 @@ let walk = |tree, env, tail| {
       write(visit(rhs))
     }
     ["lambda", .._] { closure("<lambda>", node, env) }
-    ["call", callee, args] { dispatch(tail, visit(callee), anchor(collect([], args))) }
+    ["call", callee, args] {
+      let f = visit(callee)
+      let actual = anchor(collect([], args))
+      if content(callee)[0] == "operator" { mark(site_of(callee)) }
+      dispatch(tail, f, actual)
+    }
     ["index", xs, key] { visit(xs)[anchor(visit(key))] }
     ["list", items] { collect([], items) }
     ["set", items] { collect({}, items) }
@@ -152,6 +163,7 @@ let walk = |tree, env, tail| {
         } else {
           let [key, value] = entries[i]
           let k = visit(key)
+          mark(site_of(key))
           includes?(d, k)
           loop(i + 1, assoc(k, visit(value), d))
         }
@@ -188,7 +200,9 @@ let walk = |tree, env, tail| {
         ".." { a..anchor(visit(right)) }
         "..=" { a..=anchor(visit(right)) }
         ["infix", name] {
-          dispatch(tail, read_name(env, anchor(name)), [a, anchor(visit(right))])
+          mark(site_of(name))
+          let f = read_name(env, content(name))
+          dispatch(tail, f, [a, anchor(visit(right))])
         }
         _ { operators[op](a, anchor(visit(right))) }
       }

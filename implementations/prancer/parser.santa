@@ -4,7 +4,7 @@ let #{literal, number} = import "./literals.santa"
 let #{operators, power} = import "./operators.santa"
 let #{function_node, lift} = import "./expand.santa"
 let #{token_cursor} = import "./cursor.santa"
-let #{pattern_reader, bound_names} = import "./bindings.santa"
+let #{pattern_reader} = import "./bindings.santa"
 
 let parse_unit = |sections, resolve, source| {
   reset_site()
@@ -38,7 +38,7 @@ let parse_unit = |sections, resolve, source| {
     }
   }
 
-  let #{pattern, checked} = pattern_reader(cursor, numeric)
+  let #{checked, parameters} = pattern_reader(cursor, numeric)
 
   // A region owns its placeholders. Parentheses can group an expression
   // without introducing a new region.
@@ -87,8 +87,7 @@ let parse_unit = |sections, resolve, source| {
   }
 
   let lambda = |opening, delimited, trailing, required| {
-    let params = if opening == "||" { [] } else { series("|", pattern) }
-    bound_names(["params", params], false, error)
+    let params = if opening == "||" { [] } else { parameters() }
     let inner = if peek() == "{" {
       block()
     } else {
@@ -98,30 +97,38 @@ let parse_unit = |sections, resolve, source| {
   }
 
   let entry = || {
+    let anchor = current()
     if identifier?(peek()) && includes?({",", "}"}, ahead()) {
-      let anchor = current()
       let name = pop()
       [["value", name], located(["name", name], anchor)]
     } else {
-      let key = region(true)
+      let key = located(region(true), anchor)
       expect(":")
       [key, region(true)]
     }
   }
 
+  // Remember the last hole for a spread that contains nothing else.
+  let mut placeholder = nil
+
   let item = |delimited, argument| {
     let anchor = current()
     let spread = accept("..")
-    let start = current()
     let node = expr(0, delimited, false, false)
     if spread {
-      if node == ["hole"] { reject(start, "cannot spread a hole") }
+      if node == ["hole"] { reject(placeholder, "cannot spread a hole") }
       located(["spread", lift(node)], anchor)
     } else if argument && node == ["hole"] {
       node
     } else {
       lift(node)
     }
+  }
+
+  // A Set reports an unhashable member at its first token. A spread already
+  // has the position that requests its items.
+  let member = |node, anchor| {
+    if content(node)[0] == "spread" { node } else { located(node, anchor) }
   }
 
   // Set items follow body newline rules. Keep the first expression if
@@ -133,11 +140,16 @@ let parse_unit = |sections, resolve, source| {
       (identifier?(peek()) && before?(":", false)) {
       body("}", [])
     } else {
+      let anchor = current()
       let first_item = item(false, false)
       if accept(",") {
-        ["set", [first_item, ..series("}", || item(false, false))]]
+        let next = || {
+          let start = current()
+          member(item(false, false), start)
+        }
+        ["set", [member(first_item, anchor), ..series("}", next)]]
       } else if accept("}") {
-        ["set", [first_item]]
+        ["set", [member(first_item, anchor)]]
       } else {
         if content(first_item)[0] == "spread" || (peek() != ";" && !newline?()) {
           error("expected separator")
@@ -171,7 +183,10 @@ let parse_unit = |sections, resolve, source| {
     let anchor = current()
     let word = pop()
     match word {
-      "_" { ["hole"] }
+      "_" {
+        placeholder = anchor
+        ["hole"]
+      }
       "import" {
         if !quoted?(peek()) { error("expected import path") }
         let token = current()
@@ -195,7 +210,7 @@ let parse_unit = |sections, resolve, source| {
           (delimited || !newline?()) &&
           !(required && peek() == "{") &&
           !minus_call?() { located(["prefix", "-", expr(11, delimited, trailing, required)], anchor) }
-      _ if operators[word] != nil { ["operator", word] }
+      _ if operators[word] != nil { located(["operator", word], anchor) }
       _ if identifier?(word) { located(["name", word], anchor) }
       _ { literal(anchor, numeric) ?? reject(anchor, "expected expression") }
     }
@@ -232,7 +247,8 @@ let parse_unit = |sections, resolve, source| {
             }
           }
           "`" {
-            let name = pop_name("expected infix name")
+            let token = current()
+            let name = located(pop_name("expected infix name"), token)
             expect("`")
             ["binary", ["infix", name], left, expr(11, delimited, trailing, required)]
           }
