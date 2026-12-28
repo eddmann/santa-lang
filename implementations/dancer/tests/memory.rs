@@ -378,3 +378,19 @@ fn deep_values_need_no_native_stack() {
         assert_eq!(run["code"], "Resource", "{source}");
     }
 }
+
+// One slot per call must not trace a large table once per thousand calls.
+#[test]
+fn collections_wait_for_work_in_proportion_to_the_heap() {
+    let src = "
+        let grid = dict(map(|i| [[i, 0], [i, 0]], 0..100000))
+        let root = |n| { let go = |i| if i < 2 { i } else { go(i / 2) }; go(n) }
+        fold(0, |a, i| a + root(i), 0..50000) + size(grid)
+    ";
+    let (run, stats) = execute(src, true, "on");
+    assert_eq!(run["value"], "149999");
+    assert!(metric(&stats, "passes") <= 5, "{stats}");
+    // Without a large heap the slots are still reused.
+    let (_, stats) = execute(&src.replace("100000", "10"), true, "on");
+    assert!(metric(&stats, "peak_slots") < 3000, "{stats}");
+}

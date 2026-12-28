@@ -4,6 +4,7 @@
 use super::*;
 use std::{
     collections::{HashSet, VecDeque},
+    hash::{BuildHasherDefault, Hasher},
     ops::{Index, IndexMut},
 };
 
@@ -139,8 +140,9 @@ impl Store {
         let mut m = Marker {
             cells: vec![false; self.cells.slots.len()],
             memo: vec![false; self.memo.slots.len()],
-            seen: HashSet::new(),
+            seen: HashSet::default(),
             work: Vec::new(),
+            leaves: 0,
         };
         roots.trace(&mut m);
         self.imports.trace(&mut m);
@@ -217,7 +219,11 @@ impl Store {
         }
         self.cells.sweep(&m.cells);
         self.memo.sweep(&m.memo);
-        self.threshold = self.live().saturating_add(self.live().max(1024));
+        // A pass visits every reachable value, not just the slots. Wait for a
+        // proportional number of allocations, or a large table would be
+        // traced again and again for each thousand small closures.
+        let visits = m.seen.len() / 2 + m.leaves / 64;
+        self.threshold = self.live() + self.live().max(visits).max(1024);
     }
 }
 
@@ -229,8 +235,23 @@ enum Work {
 pub(crate) struct Marker {
     cells: Vec<bool>,
     memo: Vec<bool>,
-    seen: HashSet<*const ()>,
+    seen: HashSet<*const (), BuildHasherDefault<Address>>,
     work: Vec<Work>,
+    leaves: usize,
+}
+/// Addresses are distinct already. Only their aligned low bits need mixing.
+#[derive(Default)]
+struct Address(u64);
+impl Hasher for Address {
+    fn write(&mut self, _: &[u8]) {
+        unreachable!()
+    }
+    fn write_usize(&mut self, n: usize) {
+        self.0 = (n as u64 >> 3).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+    fn finish(&self) -> u64 {
+        self.0 ^ self.0 >> 32
+    }
 }
 /// Borrowed root tuples link suspended interpreters and their helper locals.
 /// They are traversed only during a collection. The value graph itself is
@@ -326,7 +347,10 @@ impl Trace for Value {
             List(v) => Rc::as_ptr(v).cast(),
             Dict(v) => Rc::as_ptr(v).cast(),
             // Set members, like dictionary keys, are recursively hashable.
-            _ => return,
+            _ => {
+                m.leaves += 1;
+                return;
+            }
         };
         if m.seen.insert(key) {
             m.work.push(Work::Node(self.clone()))
