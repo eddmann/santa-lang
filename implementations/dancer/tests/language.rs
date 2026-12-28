@@ -50,7 +50,7 @@ fn required_binding_reports_first_failing_subpattern() {
             .unwrap_err();
         assert_eq!(err.code, code, "{source}");
         assert_eq!(
-            err.pos.column,
+            err.pos.column as usize,
             source.find(failing).unwrap() + 1,
             "{source}"
         );
@@ -238,4 +238,207 @@ fn validate_sections_before_resolving_this_files_imports() {
     .err()
     .unwrap();
     assert_eq!((err.code, err.pos.line), ("Section", 2));
+}
+
+fn reject_at(source: &str, code: &str, at: (u32, u32)) {
+    let err = Program::compile(source.as_bytes(), false)
+        .err()
+        .unwrap_or_else(|| panic!("{source} should be rejected"));
+    assert_eq!(
+        (err.code, (err.pos.line, err.pos.column)),
+        (code, at),
+        "{source}"
+    );
+}
+#[test]
+fn the_earliest_section_violation_wins() {
+    for (source, at) in [
+        ("part_one: 1; test: { foo: 2 }", (1, 14)),
+        ("part_one: 1; test: { test: { part_one: 1 } }", (1, 14)),
+        ("part_one: 1; test: { input: 1; input: 2 }", (1, 14)),
+        ("test: { part_one: 1; part_one: 2 }", (1, 9)),
+        (
+            "part_one: 1; test: { part_one: 1; foo: 2 }\nbad: 3",
+            (1, 35),
+        ),
+        ("let f = || { part_one: 1 }\nbad: 1", (1, 14)),
+        ("part_one: 1\npart_one: 2\ntest: 3", (2, 1)),
+        ("test: { let x = { foo: 1 }; part_one: 1 }", (1, 19)),
+    ] {
+        reject_at(source, "Section", at);
+    }
+}
+#[test]
+fn syntax_errors_name_the_unexpected_token() {
+    for (source, column) in [
+        (r#"match 1 { #{"a"} { 1 } }"#, 16),
+        (r#"match 1 { -"a" { 1 } }"#, 12),
+        ("match 1 { -nil { 1 } }", 12),
+        (r#"let #{x: a, "z z"a: b} = 1"#, 18),
+        ("size(..(_))", 9),
+        ("\"a\\", 3),
+        ("map |x| if x |> _ > 1 { 1 }", 14),
+    ] {
+        reject_at(source, "Syntax", (1, column));
+    }
+    // A complete subject or condition ends at a line break. A guard lies
+    // within the braces of its match.
+    reject_at("match f\n(1) { _ { 1 } }", "Syntax", (2, 1));
+    check("(if size\n([1]) { 3 })", "3");
+    check("match 1 { x if x == 1\n&& true { 2 } }", "2");
+    check("1.. || true", "true");
+}
+#[test]
+fn parentheses_do_not_move_a_diagnostic() {
+    for (source, column) in [
+        ("(zz)", 2),
+        ("1 + (size(5))", 6),
+        ("(size)(5)", 1),
+        ("(+)([1], 3)", 2),
+        ("(1 + 2)(3)", 1),
+        ("let c = 1; if (c = 2) { 1 }", 16),
+        ("{1, (|x| x)}", 5),
+        ("#{(|x| x): 1}", 3),
+    ] {
+        let err = Core::compile(source.as_bytes())
+            .unwrap()
+            .eval()
+            .unwrap_err();
+        assert_eq!(err.pos.column, column, "{source}");
+    }
+}
+#[test]
+fn nested_braces_parse_once() {
+    // Each level is read as a Set first. Trying again below would take 2^60 steps.
+    let nest = |inner: &str| format!("{}{inner}{}", "{ let a = ".repeat(60), "; a }".repeat(60));
+    check(&nest("1"), "1");
+    reject_at(&nest("1 1"), "Syntax", (1, 603));
+}
+#[test]
+fn long_or_deep_source_is_a_resource_error() {
+    // The library runs on its caller's stack. The command line reserves 64 MiB.
+    let run = std::thread::Builder::new().stack_size(64 << 20);
+    run.spawn(long_or_deep_source).unwrap().join().unwrap();
+}
+fn long_or_deep_source() {
+    let long = 300_000;
+    for source in [
+        format!("1{}", " + 1".repeat(long)),
+        format!("id{}", "(1)".repeat(long)),
+        format!("id{}", "[1]".repeat(long)),
+        format!("id{}", " >> id".repeat(long)),
+        format!("nil{}", " ?? nil".repeat(long)),
+        format!("{}1", "let a = ".repeat(long)),
+        format!("if 0 {{ 1 }}{}", " else if 0 { 1 }".repeat(long)),
+        format!("|{}x{}| x", "[".repeat(long), "]".repeat(long)),
+        "(".repeat(long),
+        "{".repeat(long),
+    ] {
+        let err = Core::compile(source.as_bytes()).err().unwrap();
+        assert_eq!(err.code, "Resource", "{}", &source[..20]);
+    }
+    check(&format!("1{}", " + 1".repeat(1500)), "1501");
+}
+
+#[test]
+fn diagnostics_name_the_imported_file() {
+    let run = |entry: &str, files: &'static [(&str, &str)]| {
+        let source = files.iter().find(|f| f.0 == entry).unwrap().1;
+        Core::compile_with_resolver(source.as_bytes(), Some(entry.as_ref()), |path| {
+            let file = files.iter().find(|f| Some(f.0) == path.to_str())?;
+            Some(file.1.as_bytes().to_vec())
+        })
+        .and_then(|core| core.eval())
+        .unwrap_err()
+    };
+    let show = |e: santa_dancer::Error| {
+        let at = |p| match e.file(p) {
+            Some(file) => format!("{file}:{}:{}", p.line, p.column),
+            None => format!("{}:{}", p.line, p.column),
+        };
+        let frames: Vec<_> = e
+            .stack
+            .iter()
+            .map(|(n, p)| format!("{n} {}", at(*p)))
+            .collect();
+        format!("{} {} [{}]", e.code, at(e.pos), frames.join(", "))
+    };
+    // The top level of a module has no frame of its own.
+    let files = &[
+        ("app/main.santa", "let f = || import \"./lib/a.santa\"\nf()"),
+        ("app/lib/a.santa", "\nimport \"../../b.santa\"(0)"),
+        ("b.santa", "|x| 1 / x"),
+    ];
+    assert_eq!(
+        show(run("app/main.santa", files)),
+        "ZeroDivision ../b.santa:1:7 [<lambda> ../b.santa:1:7, f 1:12, <top-level> 2:1]"
+    );
+    let files = &[
+        ("main.santa", "\nlet f = || import \"./lib.santa\"\nf()"),
+        ("lib.santa", "let x = 1\nx / 0"),
+    ];
+    let error = run("main.santa", files);
+    assert!(error
+        .to_string()
+        .starts_with("ZeroDivision in lib.santa at line 2, column 3 "));
+    assert_eq!(
+        show(error),
+        "ZeroDivision lib.santa:2:3 [f lib.santa:2:3, <top-level> 3:1]"
+    );
+    // A static error, and an import that a dependency cannot resolve.
+    let files = &[
+        ("main.santa", "import \"./a.santa\""),
+        ("a.santa", "import \"./b.santa\""),
+        ("b.santa", "1 +"),
+    ];
+    assert_eq!(show(run("main.santa", files)), "Syntax b.santa:1:4 []");
+    assert_eq!(
+        show(run("main.santa", &files[..2])),
+        "Import a.santa:1:1 []"
+    );
+}
+
+#[test]
+fn a_tail_call_into_the_library_keeps_its_caller() {
+    for (source, frames) in [
+        (
+            "let f = |a| min(a, nil); f(1)",
+            vec![("f", 13), ("<top-level>", 26)],
+        ),
+        (
+            "let f = || { let r = breakable(|| upper({})); r }; f()",
+            vec![("<lambda>", 35), ("f", 22), ("<top-level>", 52)],
+        ),
+        (
+            "let f = |x| x(1); f(2)",
+            vec![("f", 13), ("<top-level>", 19)],
+        ),
+        (
+            "let f = |xs| map(|x| 1 / x, xs); f([0])",
+            vec![("<lambda>", 24), ("f", 14), ("<top-level>", 34)],
+        ),
+    ] {
+        for library in [STANDARD.to_vec(), [STANDARD, b"\n"].concat()] {
+            let err = Program::compile(source.as_bytes(), false)
+                .unwrap()
+                .run(
+                    &mut (),
+                    Config {
+                        optimized: true,
+                        ..Config::default()
+                    },
+                    &library,
+                )
+                .unwrap_err();
+            let stack: Vec<_> = err
+                .stack
+                .iter()
+                .map(|(name, p)| (&**name, p.column))
+                .collect();
+            // Running the library source may also eliminate a caller's frame.
+            if library == STANDARD || stack.len() == frames.len() {
+                assert_eq!(stack, frames, "{source}");
+            }
+        }
+    }
 }

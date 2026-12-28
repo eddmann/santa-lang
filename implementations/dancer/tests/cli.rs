@@ -84,3 +84,45 @@ fn core_source_bypasses_library_shortcuts_even_for_identical_bytes() {
         assert_eq!(shortcuts == 0, source, "{stats}");
     }
 }
+
+#[test]
+fn a_module_has_one_identity_from_any_directory() {
+    let root = std::env::temp_dir().join(format!("dancer-imports-{}", std::process::id()));
+    let folder = root.join("y");
+    std::fs::create_dir_all(&folder).unwrap();
+    let write = |name: &str, text: &str| std::fs::write(folder.join(name), text).unwrap();
+    write("m.santa", "let mut n = 0; || { n = n + 1; n }");
+    write(
+        "main.santa",
+        "let a = import \"./m.santa\"; let b = import \"../y/m.santa\"; [a(), b(), a == b]",
+    );
+    write("cycle.santa", "1; import \"../y/cycle.santa\"");
+    write("bad.santa", "let f = |x| 1 / x; f(0)");
+    write("use.santa", "import \"../y/bad.santa\"");
+    let run = |dir: &std::path::Path, args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_santa"))
+            .current_dir(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        (
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    assert_eq!(run(&folder, &["main.santa"]).0, "[1, 2, true]\n");
+    assert_eq!(run(&root, &["y/main.santa"]).0, "[1, 2, true]\n");
+    assert!(run(&folder, &["cycle.santa"])
+        .1
+        .starts_with("Import at line 1, column 4 "));
+    let text = run(&folder, &["use.santa"]).1;
+    assert!(text.contains("in bad.santa at line 1, column 15"), "{text}");
+    assert!(text.contains("in f at bad.santa:1:15"), "{text}");
+    assert!(text.contains("in <top-level> at 1:1"), "{text}");
+    let json: serde_json::Value =
+        serde_json::from_str(&run(&folder, &["-o", "json", "use.santa"]).0).unwrap();
+    assert_eq!(json["location"]["file"], "bad.santa");
+    assert_eq!(json["stack"][0]["file"], "bad.santa");
+    assert!(json["stack"][1].get("file").is_none());
+    std::fs::remove_dir_all(root).unwrap();
+}

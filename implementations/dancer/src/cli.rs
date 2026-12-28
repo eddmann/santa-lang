@@ -111,17 +111,20 @@ impl Options {
 }
 
 fn error(err: &Error) -> Json {
-    let frames: Vec<_> = err
-        .stack
-        .iter()
-        .map(|(name, pos)| {
-            json!({
-                "function":&**name,"line":pos.line,"column":pos.column
-            })
-        })
-        .collect();
+    let locate = |pos: &Pos| {
+        let mut at = json!({"line":pos.line,"column":pos.column});
+        if let Some(file) = err.file(*pos) {
+            at["file"] = json!(file);
+        }
+        at
+    };
+    let frames = err.stack.iter().map(|(name, pos)| {
+        let mut frame = locate(pos);
+        frame["function"] = json!(&**name);
+        frame
+    });
     json!({"code":err.code,"message":err.to_string(),
-        "location":{"line":err.pos.line,"column":err.pos.column},"stack":frames})
+        "location":locate(&err.pos),"stack":frames.collect::<Vec<_>>()})
 }
 fn line(obj: &Json) {
     let mut out = io::stdout().lock();
@@ -133,7 +136,8 @@ fn diagnostic(e: &Error, format: Format) {
     if format == Format::Text {
         eprintln!("{e}");
         for (n, p) in &e.stack {
-            eprintln!("  in {n} at {}:{}", p.line, p.column)
+            let file = e.file(*p).map_or(String::new(), |f| format!("{f}:"));
+            eprintln!("  in {n} at {file}{}:{}", p.line, p.column)
         }
     } else {
         let mut obj = error(e);
@@ -242,7 +246,8 @@ impl Host for Reporter<'_> {
             Event::EndPart(i, value, ms) => {
                 let part = PARTS[i];
                 if self.format == Format::Text {
-                    println!("Part {}  {value}", if i == 0 { "one" } else { "two" })
+                    let name = if i == 0 { "one" } else { "two" };
+                    println!("Part {name}  {value}")
                 }
                 self.replace(&format!("/{part}/value"), json!(value.to_string()));
                 self.replace(&format!("/{part}/duration_ms"), json!(ms));
@@ -322,6 +327,12 @@ fn invoke(entry: Entry, route: Route, start: Instant) -> u8 {
         }
         return 0;
     }
+    // An import may climb out of the directory and back in, which only an
+    // absolute entry can recognise as the same file.
+    let entry_path = opts
+        .path
+        .as_ref()
+        .map(|p| std::path::absolute(p).unwrap_or_else(|_| p.clone()));
     let source = match opts.source() {
         Ok(src) => src,
         Err(e) => {
@@ -330,7 +341,7 @@ fn invoke(entry: Entry, route: Route, start: Instant) -> u8 {
         }
     };
     if entry == Entry::Inspect {
-        match Core::compile_with_resolver(&source, opts.path.as_deref(), |p| fs::read(p).ok()) {
+        match Core::compile_with_resolver(&source, entry_path.as_deref(), |p| fs::read(p).ok()) {
             Ok(core) => {
                 print!("{}", core.disassemble());
                 return 0;
@@ -342,7 +353,7 @@ fn invoke(entry: Entry, route: Route, start: Instant) -> u8 {
         }
     }
     let core = entry == Entry::Core;
-    let program = match Program::compile_with_resolver(&source, core, opts.path.as_deref(), |p| {
+    let program = match Program::compile_with_resolver(&source, core, entry_path.as_deref(), |p| {
         fs::read(p).ok()
     }) {
         Ok(program) => program,

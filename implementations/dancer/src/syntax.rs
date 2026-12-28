@@ -39,11 +39,13 @@ impl Pattern {
     }
 }
 
+/// The last field is the height of the tree below.
 #[derive(Clone)]
-pub struct Expr(pub Pos, pub Node);
+pub struct Expr(pub Pos, pub Node, u32);
 pub type E = Box<Expr>;
-// Keep the spread operator separate from the operand's own diagnostic site.
-pub type Items = Vec<(Option<Pos>, E)>;
+// The spread operator, the first token of the operand and the operand itself.
+// A parenthesised operand starts before its own diagnostic site.
+pub type Items = Vec<(Option<Pos>, Pos, E)>;
 pub type Body = Vec<E>;
 pub type Arm = (Pattern, Option<E>, Body);
 
@@ -60,7 +62,7 @@ pub enum Node {
     Call(E, Items),
     Index(Pos, E, E),
     List(bool, Items),
-    Dict(Vec<(E, E)>),
+    Dict(Vec<(Pos, E, E)>),
     Lambda(Vec<Pattern>, Option<Name>, E),
     Let(bool, Pattern, E),
     Assign(Name, E),
@@ -70,9 +72,34 @@ pub enum Node {
     Transfer(bool, E),
     Section(Option<Name>, Name, E),
 }
+impl Node {
+    fn height(&self) -> u32 {
+        use Node::*;
+        let all = |body: &Body| body.iter().map(|e| e.2).max().unwrap_or(0);
+        let items = |xs: &Items| xs.iter().map(|x| x.2 .2).max().unwrap_or(0);
+        match self {
+            Import(_) | Constant(_) | Name(_) | Placeholder => 0,
+            Unary(_, _, x) | Open(_, x) | Lambda(_, _, x) | Let(_, _, x) | Assign(_, x) => x.2,
+            Transfer(_, x) | Section(_, _, x) => x.2,
+            Binary(_, _, a, b) | Backtick(_, _, _, a, b) | Index(_, a, b) => a.2.max(b.2),
+            Call(f, xs) => f.2.max(items(xs)),
+            List(_, xs) => items(xs),
+            Dict(xs) => xs.iter().map(|(_, k, v)| k.2.max(v.2)).max().unwrap_or(0),
+            Block(body) => all(body),
+            If(_, x, yes, no) => x.2.max(all(yes)).max(no.as_ref().map_or(0, |e| e.2)),
+            Match(x, arms) => arms.iter().fold(x.2, |n, (_, guard, body)| {
+                n.max(guard.as_ref().map_or(0, |g| g.2)).max(all(body))
+            }),
+        }
+    }
+}
 impl Expr {
     pub fn at(p: Pos, node: Node) -> E {
-        Box::new(Self(p, node))
+        let height = 1 + node.height();
+        Box::new(Self(p, node, height))
+    }
+    pub fn height(&self) -> u32 {
+        self.2
     }
     fn holes(&mut self, args: &mut Vec<Pattern>) {
         use Node::*;

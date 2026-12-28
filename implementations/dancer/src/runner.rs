@@ -27,6 +27,7 @@ pub const STANDARD: &[u8] = include_bytes!("../../../stdlib/standard.santa");
 
 pub struct Core {
     modules: Vec<Code>,
+    files: Files,
     code: Code,
 }
 impl Core {
@@ -40,9 +41,12 @@ impl Core {
         mut read: impl FnMut(&Path) -> Option<Vec<u8>>,
     ) -> Result<Self> {
         let mut linker = Linker::new(entry, &mut read);
+        let code = linker.link(source, |body, ids| compile(&body, false, ids));
+        let files = linker.files();
         Ok(Self {
-            code: linker.link(source, |body, ids| compile(&body, false, ids))?,
+            code: code.map_err(|e| e.within(&files))?,
             modules: linker.modules,
+            files,
         })
     }
     pub fn disassemble(&self) -> String {
@@ -63,6 +67,7 @@ impl Core {
         let mut env = standard(&mut vm, library)?;
         vm.install(&self.modules, &env);
         vm.run(&self.code, &mut env)
+            .map_err(|e| e.within(&self.files))
     }
 }
 
@@ -85,8 +90,76 @@ struct Test {
 }
 pub struct Program {
     modules: Vec<Code>,
+    files: Files,
     top: Suite,
     tests: Vec<Test>,
+}
+
+/// Collects sections. A test lacks an expectation only once all its items are
+/// known, yet it starts before them, so keep the violation that comes first.
+struct Plan<'a> {
+    exists: [bool; 2],
+    ids: &'a [usize],
+    tests: Vec<Test>,
+    first: Option<Error>,
+}
+impl Plan<'_> {
+    fn reject(&mut self, e: Error) {
+        if self.first.as_ref().is_none_or(|old| e.pos < old.pos) {
+            self.first = Some(e)
+        }
+    }
+    fn code(&mut self, body: &Body) -> Code {
+        compile(body, false, self.ids).unwrap_or_else(|e| {
+            self.reject(e);
+            compile(&vec![], false, &[]).unwrap()
+        })
+    }
+    fn suite(&mut self, items: Body, top: bool) -> Suite {
+        let mut input = None;
+        let mut parts = [None, None];
+        let mut body = vec![];
+        for item in items {
+            let invalid = Error::new("Section", item.0);
+            let Node::Section(attr, name, suite) = item.1 else {
+                body.push(item);
+                continue;
+            };
+            if top && &*name == "test" && attr.as_deref().is_none_or(|s| s == "slow") {
+                let Node::Block(children) = suite.1 else {
+                    self.reject(invalid);
+                    continue;
+                };
+                let fixture = self.suite(children, false);
+                if fixture.parts.iter().all(Option::is_none) {
+                    self.reject(invalid);
+                }
+                self.tests.push(Test {
+                    slow: attr.is_some(),
+                    fixture,
+                });
+                continue;
+            }
+            let part = PARTS.iter().position(|s| *s == &*name);
+            let slot = match part {
+                Some(i) => &mut parts[i],
+                None => &mut input,
+            };
+            if attr.is_some() || part.is_none() && &*name != "input" {
+                self.reject(invalid);
+                continue;
+            }
+            if slot.is_some() || part.is_some_and(|i| !top && !self.exists[i]) {
+                self.reject(invalid);
+            }
+            *slot = Some(self.code(&vec![suite]));
+        }
+        Suite {
+            setup: self.code(&body),
+            input,
+            parts,
+        }
+    }
 }
 pub struct Assertion {
     pub expected: Value,
@@ -118,7 +191,7 @@ impl Program {
         mut read: impl FnMut(&Path) -> Option<Vec<u8>>,
     ) -> Result<Self> {
         let mut linker = Linker::new(entry, &mut read);
-        let (top, tests) = linker.link(source, |items, ids| {
+        let linked = linker.link(source, |items, ids| {
             if core {
                 return Ok((
                     Suite {
@@ -134,71 +207,26 @@ impl Program {
                     .iter()
                     .any(|e| matches!(&e.1,Node::Section(_,n,_) if &**n==part))
             });
-            let mut tests = vec![];
-            let top = Self::register(items, Some(&mut tests), exists, ids)?;
+            let mut plan = Plan {
+                exists,
+                ids,
+                tests: vec![],
+                first: None,
+            };
+            let top = plan.suite(items, true);
+            let Plan { tests, first, .. } = plan;
+            if let Some(e) = first {
+                return Err(e);
+            }
             Ok((top, tests))
-        })?;
+        });
+        let files = linker.files();
+        let (top, tests) = linked.map_err(|e| e.within(&files))?;
         Ok(Self {
             top,
             tests,
             modules: linker.modules,
-        })
-    }
-    fn register(
-        items: Body,
-        mut tests: Option<&mut Vec<Test>>,
-        exists: [bool; 2],
-        ids: &[usize],
-    ) -> Result<Suite> {
-        let mut input = None;
-        let mut parts = [None, None];
-        let mut body = vec![];
-        for item in items {
-            let p = item.0;
-            let invalid = || Error::new("Section", p);
-            if let Node::Section(attr, n, suite) = item.1 {
-                if &*n == "test" {
-                    let target = tests.as_deref_mut().ok_or_else(invalid)?;
-                    if attr.as_deref().is_some_and(|s| s != "slow") {
-                        return Err(invalid());
-                    }
-                    let Node::Block(children) = suite.1 else {
-                        return Err(invalid());
-                    };
-                    let fixture = Self::register(children, None, exists, ids)?;
-                    if fixture.parts.iter().all(Option::is_none) {
-                        return Err(invalid());
-                    }
-                    target.push(Test {
-                        slow: attr.is_some(),
-                        fixture,
-                    });
-                    continue;
-                }
-                if attr.is_some() {
-                    return Err(invalid());
-                }
-                let slot = if &*n == "input" {
-                    &mut input
-                } else {
-                    let index = PARTS.iter().position(|s| *s == &*n).ok_or_else(invalid)?;
-                    if tests.is_none() && !exists[index] {
-                        return Err(invalid());
-                    }
-                    &mut parts[index]
-                };
-                if slot.is_some() {
-                    return Err(invalid());
-                }
-                *slot = Some(compile(&vec![suite], false, ids)?);
-            } else {
-                body.push(item)
-            }
-        }
-        Ok(Suite {
-            setup: compile(&body, false, ids)?,
-            input,
-            parts,
+            files,
         })
     }
     pub fn parts(&self) -> [bool; 2] {
@@ -210,6 +238,10 @@ impl Program {
             .map(|t| (t.slow, t.fixture.parts.each_ref().map(Option::is_some)))
     }
     pub fn run(&self, host: &mut dyn Host, config: Config, library: &[u8]) -> Result<bool> {
+        self.execute(host, config, library)
+            .map_err(|e| e.within(&self.files))
+    }
+    fn execute(&self, host: &mut dyn Host, config: Config, library: &[u8]) -> Result<bool> {
         let mut vm = Vm::new(host, config.optimized && library == STANDARD);
         let mut env = standard(&mut vm, library)?;
         vm.install(&self.modules, &env);

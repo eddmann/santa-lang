@@ -172,7 +172,7 @@ impl<'a> Compiler<'a> {
                 if matches!(&f.1,Node::Name(n) if &**n=="memoize")
                     && args.len() == 1
                     && args[0].0.is_none()
-                    && matches!(args[0].1 .1, Node::Lambda(..)) =>
+                    && matches!(args[0].2 .1, Node::Lambda(..)) =>
             {
                 true
             }
@@ -280,9 +280,8 @@ impl<'a> Compiler<'a> {
     }
     fn expr(&mut self, e: &Expr, d: Reg, tail: bool, candidate: Option<Rc<SelfRef>>) -> Result<()> {
         use Node::*;
-        let Expr(p, node) = e;
-        let p = *p;
-        match node {
+        let p = e.0;
+        match &e.1 {
             Import(slot) => {
                 let id = self.imports[*slot];
                 self.emit(p, Op::Import(d, id));
@@ -336,7 +335,7 @@ impl<'a> Compiler<'a> {
             Call(callee, items) => {
                 let f = self.value(callee)?;
                 let mut args = vec![];
-                for (spread, x) in items {
+                for (spread, _, x) in items {
                     if matches!(x.1, Placeholder) {
                         args.push(Arg::Hole)
                     } else {
@@ -359,18 +358,18 @@ impl<'a> Compiler<'a> {
             }
             List(set, items) => {
                 self.emit(p, Op::List(d, *set));
-                for (spread, x) in items {
+                for (spread, start, x) in items {
                     let r = self.value(x)?;
-                    self.emit(spread.unwrap_or(x.0), Op::Append(d, r, spread.is_some()));
+                    self.emit(spread.unwrap_or(*start), Op::Append(d, r, spread.is_some()));
                 }
             }
             Dict(entries) => {
                 self.emit(p, Op::Dict(d));
-                for (key, v) in entries {
+                for (start, key, v) in entries {
                     let k = self.value(key)?;
-                    self.emit(key.0, Op::Hash(k));
+                    self.emit(*start, Op::Hash(k));
                     let val = self.value(v)?;
-                    self.emit(key.0, Op::Put(d, k, val));
+                    self.emit(*start, Op::Put(d, k, val));
                 }
             }
             Lambda(..) => self.closure(e, d, None)?,
@@ -379,7 +378,7 @@ impl<'a> Compiler<'a> {
                     if let Call(callee, args) = &x.1 {
                         let f = self.value(callee)?;
                         let r = self.reg();
-                        self.closure(&args[0].1, r, Some(binding.clone()))?;
+                        self.closure(&args[0].2, r, Some(binding.clone()))?;
                         self.dispatch(x.0, d, f, vec![Arg::One(r)], false)
                     } else {
                         self.closure(x, d, Some(binding.clone()))?

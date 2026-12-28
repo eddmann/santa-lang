@@ -160,10 +160,10 @@ impl<'a> Lexer<'a> {
         }
     }
 }
-pub fn lex(bytes: &[u8]) -> Result<Vec<Token>> {
+pub fn lex(bytes: &[u8], file: u32) -> Result<Vec<Token>> {
     let mut lex = Lexer {
         rest: "",
-        pos: Pos::START,
+        pos: Pos::start(file),
         cr: false,
     };
     let decoded = std::str::from_utf8(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes));

@@ -672,6 +672,9 @@ impl<'a> Vm<'a> {
     ) -> Result<Value> {
         let mut writes: Vec<(MemoId, MemoKey)> = vec![];
         let mut boundary = None;
+        // The user function that left through the latest tail call. It is still
+        // responsible for a library call or an application that fails there.
+        let mut left = None;
         let answer = (|| -> Result<Value> {
             loop {
                 self.safepoint(&(roots, &writes, (&f, &args)));
@@ -811,12 +814,18 @@ impl<'a> Vm<'a> {
                         match result {
                             Ok(Exit::Done(v)) => return Ok(v),
                             Ok(Exit::Tail(next, params, site)) => {
+                                if !proto.library {
+                                    left = Some((name.clone(), site));
+                                }
                                 f = next;
                                 args = params;
                                 p = site;
                             }
                             Err(e) if proto.library => return Err(e),
-                            Err(e) => return Err(e.frame(name.clone(), site)),
+                            Err(e) => {
+                                left = None;
+                                return Err(e.frame(name.clone(), site));
+                            }
                         }
                     }
                 }
@@ -828,6 +837,8 @@ impl<'a> Vm<'a> {
                 if let (Some(i), Some(payload)) = (boundary, e.payload.as_ref()) {
                     writes.truncate(i);
                     payload.clone()
+                } else if let Some((name, site)) = left {
+                    return Err(e.frame(name, site));
                 } else {
                     return Err(e);
                 }

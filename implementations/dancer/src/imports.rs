@@ -24,12 +24,25 @@ fn normalize(path: &Path) -> PathBuf {
     out
 }
 
+// A diagnostic names a file by its path from the entry's directory.
+fn from_entry(base: &Path, path: &Path) -> String {
+    let (from, to): (Vec<_>, Vec<_>) = (base.components().collect(), path.components().collect());
+    let shared = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let up = from[shared..].iter().map(|_| "..".into());
+    let down = to[shared..].iter().map(|c| c.as_os_str().to_string_lossy());
+    up.chain(down).collect::<Vec<_>>().join("/")
+}
+
 pub(crate) struct Linker<'a> {
+    base: PathBuf,
     source: Option<PathBuf>,
+    // The file being linked, numbered as in the positions of its tokens.
+    file: u32,
     read: &'a mut dyn FnMut(&Path) -> Option<Vec<u8>>,
     seen: HashMap<PathBuf, Option<usize>>,
     depth: usize,
     pub modules: Vec<Rc<Proto>>,
+    files: Vec<Name>,
 }
 
 impl<'a> Linker<'a> {
@@ -39,13 +52,20 @@ impl<'a> Linker<'a> {
         if let Some(path) = &source {
             seen.insert(path.clone(), None);
         }
+        let base = source.as_deref().and_then(Path::parent);
         Self {
+            base: base.map(Path::to_owned).unwrap_or_default(),
             source,
+            file: 0,
             read,
             seen,
             depth: 0,
             modules: vec![],
+            files: vec![],
         }
+    }
+    pub fn files(&self) -> Files {
+        self.files.as_slice().into()
     }
 
     pub fn link<T>(
@@ -53,7 +73,7 @@ impl<'a> Linker<'a> {
         bytes: &[u8],
         emit: impl Fn(syntax::Body, &[usize]) -> Result<T>,
     ) -> Result<T> {
-        let parsed = parser::parse(bytes)?;
+        let parsed = parser::parse(bytes, self.file)?;
         // Section placement is checked by the emitter, including nested blocks
         // and test fixtures. Validate with dummy slots before touching another
         // file. Only a file containing both sections and imports needs this pass.
@@ -91,15 +111,13 @@ impl<'a> Linker<'a> {
         }
         let bytes = (self.read)(&path).ok_or_else(error)?;
         self.seen.insert(path.clone(), None);
+        self.files.push(from_entry(&self.base, &path).into());
+        let file = std::mem::replace(&mut self.file, self.files.len() as u32);
         let parent = self.source.replace(path.clone());
         self.depth += 1;
-        let result = self.link(&bytes, |body, ids| compile(&body, false, ids));
-        let code = result.map_err(|mut e| {
-            let detail = e.detail.as_deref().unwrap_or(e.code);
-            e.detail = Some(format!("{}: {}", path.display(), detail).into());
-            e
-        })?;
+        let code = self.link(&bytes, |body, ids| compile(&body, false, ids))?;
         self.source = parent;
+        self.file = file;
         self.depth -= 1;
         let id = self.modules.len();
         self.modules.push(code);

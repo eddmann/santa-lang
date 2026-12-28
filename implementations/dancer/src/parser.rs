@@ -1,5 +1,5 @@
 use super::{lexer::*, syntax::*, *};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, Default)]
 struct Mode {
@@ -40,14 +40,24 @@ fn syntax(p: Pos) -> Error {
     Error::new("Syntax", p)
 }
 
+/// Operands may enclose each other this deep.
+const MAX_NESTING: usize = 512;
+/// The longest chain of operators, suffixes, declarations or alternatives.
+/// Every later pass descends the syntax tree natively.
+const MAX_CHAIN: u32 = if cfg!(target_family = "wasm") {
+    1_000
+} else {
+    10_000
+};
+
 pub struct Parsed {
     pub body: Body,
     pub imports: Vec<(Pos, Name)>,
     pub has_sections: bool,
 }
 
-pub fn parse(bytes: &[u8]) -> Result<Parsed> {
-    let tokens = lex(bytes)?;
+pub fn parse(bytes: &[u8], file: u32) -> Result<Parsed> {
+    let tokens = lex(bytes, file)?;
     let mut parser = Parser {
         tokens,
         at: 0,
@@ -55,6 +65,8 @@ pub fn parse(bytes: &[u8]) -> Result<Parsed> {
         imports: vec![],
         has_sections: false,
         depth: 0,
+        links: 0,
+        not_sets: HashMap::new(),
     };
     let body = parser.body("")?;
     if let Some(pos) = parser.numeric {
@@ -74,6 +86,10 @@ struct Parser {
     at: usize,
     numeric: Option<Pos>,
     depth: usize,
+    links: u32,
+    // A brace that failed to parse as a Set, by the index of its first token.
+    // Backtracking meets it again and must not repeat the attempt.
+    not_sets: HashMap<usize, Error>,
 }
 impl Parser {
     fn now(&self) -> &Token {
@@ -189,18 +205,37 @@ impl Parser {
             let mutable = self.eat("mut");
             let pat = self.pat(false)?;
             self.need("=")?;
-            return Ok(Expr::at(p, Node::Let(mutable, pat, self.expr(m)?)));
+            let value = self.link(|s| s.expr(m))?;
+            return Ok(Expr::at(p, Node::Let(mutable, pat, value)));
         }
         if self.now().name() && self.followed("=", m) {
             let n = self.take();
             self.at += 1;
-            return Ok(Expr::at(p, Node::Assign(n, self.expr(m)?)));
+            let value = self.link(|s| s.expr(m))?;
+            return Ok(Expr::at(p, Node::Assign(n, value)));
         }
         self.binary(m, 1)
+    }
+    // Count a step that nests the syntax tree without nesting an operand.
+    fn link<T>(&mut self, parse: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        if self.links == MAX_CHAIN {
+            return Err(Error::new("Resource", self.pos()));
+        }
+        self.links += 1;
+        let result = parse(self);
+        self.links -= 1;
+        result
+    }
+    fn shallow(&self, e: E) -> Result<E> {
+        if e.height() > MAX_CHAIN {
+            return Err(Error::new("Resource", self.pos()));
+        }
+        Ok(e)
     }
     fn binary(&mut self, m: Mode, min: u8) -> Result<E> {
         let mut lhs = self.prefix(m)?;
         loop {
+            lhs = self.shallow(lhs)?;
             let prec = precedence(self.what());
             if prec < min
                 || (m.before_pipe && prec == 6)
@@ -223,8 +258,13 @@ impl Parser {
                 let rhs = self.binary(m, prec + 1)?;
                 lhs = Expr::at(start, Node::Backtick(p, q, n, lhs, rhs));
             } else {
-                let mut rhs = self.binary(m, prec + u8::from(prec != 1))?;
-                if prec == 7 {
+                let mut rhs = if prec == 1 {
+                    self.link(|s| s.binary(m, 1))?
+                } else {
+                    self.binary(m, prec + 1)?
+                };
+                // The operands of an earlier composition are already lifted.
+                if prec == 7 && !matches!(&lhs.1, Node::Binary(_, op, ..) if &**op == ">>") {
                     lhs = lhs.lift()
                 }
                 if matches!(prec, 6 | 7) {
@@ -269,10 +309,10 @@ impl Parser {
         false
     }
     fn prefix(&mut self, m: Mode) -> Result<E> {
-        self.depth += 1;
-        if self.depth > 512 {
+        if self.depth == MAX_NESTING {
             return Err(Error::new("Resource", self.pos()));
         }
+        self.depth += 1;
         let result = self.operand(m);
         self.depth -= 1;
         result
@@ -289,9 +329,8 @@ impl Parser {
         let mut x = match self.what() {
             "(" => {
                 self.at += 1;
-                let mut e = self.raw(NEST)?;
+                let e = self.raw(NEST)?;
                 self.need(")")?;
-                e.0 = p;
                 e
             }
             "[" => {
@@ -302,11 +341,16 @@ impl Parser {
                 self.at += 1;
                 let old = self.at;
                 let saved_imports = self.imports.len();
-                match self.items("}", false, LINE) {
+                let set = match self.not_sets.get(&old) {
+                    Some(e) => Err(e.clone()),
+                    None => self.items("}", false, LINE),
+                };
+                match set {
                     Ok(items) => Expr::at(p, Node::List(true, items)),
                     Err(set_error) => {
                         self.at = old;
                         self.imports.truncate(saved_imports);
+                        self.not_sets.insert(old, set_error.clone());
                         // When both parses fail, keep the error from the one
                         // that consumed the longest valid prefix.
                         let body = self.body("}").map_err(|block_error| {
@@ -328,13 +372,14 @@ impl Parser {
                     if self.now().name() && (self.followed(",", NEST) || self.followed("}", NEST)) {
                         let n = self.take();
                         entries.push((
+                            pos,
                             Expr::at(pos, Node::Constant(Value::string(&*n))),
                             Expr::at(pos, Node::Name(n)),
                         ));
                     } else {
                         let key = self.expr(NEST)?;
                         self.need(":")?;
-                        entries.push((key, self.expr(NEST)?));
+                        entries.push((pos, key, self.expr(NEST)?));
                     }
                     if !self.eat(",") {
                         self.need("}")?;
@@ -385,9 +430,16 @@ impl Parser {
         };
         let mut can_append = false;
         while !m.lines || !self.now().newline {
+            x = self.shallow(x)?;
             let q = self.pos();
+            // A direct call is located at its callee, and an operator at its
+            // own token even inside parentheses.
+            let site = match &x.1 {
+                Node::Name(n) if operator(n) => x.0,
+                _ => p,
+            };
             if self.eat("(") {
-                x = Expr::at(p, Node::Call(x, self.items(")", true, NEST)?));
+                x = Expr::at(site, Node::Call(x, self.items(")", true, NEST)?));
                 can_append = true;
             } else if self.eat("[") {
                 let key = self.expr(NEST)?;
@@ -401,12 +453,12 @@ impl Parser {
                 })?;
                 if let Node::Call(_, args) = &mut x.1 {
                     if can_append {
-                        args.push((None, f));
+                        args.push((None, q, f));
                         can_append = false;
                         continue;
                     }
                 }
-                x = Expr::at(p, Node::Call(x, vec![(None, f)]));
+                x = Expr::at(site, Node::Call(x, vec![(None, q, f)]));
                 can_append = false;
             } else {
                 break;
@@ -419,6 +471,7 @@ impl Parser {
         while !self.eat(end) {
             let start = self.pos();
             let spread = self.eat("..").then_some(start);
+            let start = self.pos();
             let mut x = self.raw(m)?;
             if matches!(x.1, Node::Placeholder) && spread.is_some() {
                 return Err(syntax(x.0));
@@ -426,7 +479,7 @@ impl Parser {
             if !call || !matches!(x.1, Node::Placeholder) {
                 x = x.lift()
             }
-            items.push((spread, x));
+            items.push((spread, start, x));
             if !self.eat(",") {
                 self.need(end)?;
                 break;
@@ -449,7 +502,7 @@ impl Parser {
         let no = if self.eat("else") {
             let q = self.pos();
             Some(if self.what() == "if" {
-                self.conditional(m)?
+                self.link(|s| s.conditional(m))?
             } else {
                 Expr::at(q, Node::Block(self.block()?))
             })
@@ -515,6 +568,9 @@ impl Parser {
         Ok((ps, rest))
     }
     fn pattern(&mut self, matching: bool, names: &mut HashSet<Name>) -> Result<Pattern> {
+        self.link(|s| s.subpattern(matching, names))
+    }
+    fn subpattern(&mut self, matching: bool, names: &mut HashSet<Name>) -> Result<Pattern> {
         let p = self.pos();
         let pat = if self.eat("_") {
             P::Wild
@@ -545,7 +601,10 @@ impl Parser {
                     let sub = if self.eat(":") {
                         self.pattern(matching, names)?
                     } else {
-                        if quoted || !names.insert(n.clone()) {
+                        if quoted {
+                            return Err(syntax(self.pos()));
+                        }
+                        if !names.insert(n.clone()) {
                             return Err(syntax(pos));
                         }
                         Pattern(pos, P::Name(n.clone()))
@@ -587,8 +646,9 @@ impl Parser {
             }
         } else if matching {
             let neg = self.eat("-");
+            let q = self.pos();
             if !self.now().literal() {
-                return Err(syntax(self.pos()));
+                return Err(syntax(q));
             }
             match self.literal()? {
                 Value::Int(x) => {
@@ -618,7 +678,7 @@ impl Parser {
                 }
                 Value::Dec(d) => P::Lit(Value::Dec(if neg { -d } else { d })),
                 v if !neg => P::Lit(v),
-                _ => return Err(syntax(p)),
+                _ => return Err(syntax(q)),
             }
         } else {
             return Err(syntax(p));
