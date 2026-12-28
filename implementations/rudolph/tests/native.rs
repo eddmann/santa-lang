@@ -712,3 +712,61 @@ fn delayed_callbacks_report_the_consumer_but_contracts_keep_their_origin() {
         }
     }
 }
+
+#[test]
+fn a_guard_lambda_sees_later_functions_of_its_body() {
+    for (src, value) in [
+        (
+            "let mut h = nil; match 1 { y if (h = || g(y)) { nil } }; let g = |y| y + 4; h()",
+            "5",
+        ),
+        (
+            "let f = |a| { let mut k = nil
+               match [a] { [b] if any?(|v| { k = || g(v + b); true }, [1]) { 0 } }
+               let g = |n| n * 10
+               k() }
+             f(1)",
+            "20",
+        ),
+        (
+            "let mut h = nil; match 1 { y if false {0} _ if (h = || g()) { nil } }; let g = || 6; h()",
+            "6",
+        ),
+    ] {
+        assert_eq!(run(src, &[], 0)["value"], value, "{src}");
+    }
+    // An arm's own block still hides the later items of the enclosing Body.
+    let src = "let mut h = nil; match 1 { _ { h = || g(); nil } }; let g = || 5; h()";
+    assert_eq!(run(src, &[], 2)["code"], "Name");
+}
+
+#[test]
+fn diagnostics_follow_evaluation_order_and_the_named_token() {
+    for (src, column) in [
+        ("fold(z, +, 1..q)", 6),
+        ("1..q |> fold(z, +)", 4),
+        ("fold(z, +, [1])", 6),
+        ("1 `foo` 2", 4),
+        ("1 ` foo ` 2", 5),
+    ] {
+        let doc = run(src, &[], 2);
+        assert_eq!(doc["code"], "Name", "{src}");
+        assert_eq!(doc["location"]["column"], column, "{src}");
+    }
+    let doc = run("let f = |a, b| 1 / b\n1 `f` 0", &[], 2);
+    assert_eq!(doc["stack"][1]["column"], 3);
+}
+
+#[test]
+fn a_hyphen_can_end_a_class_range() {
+    let src = r#"[regex_match_all("[+--A]", "ab+-,1"), regex_match_all("[ --a-c]", "x-a c"),
+        regex_match_all("[+--]", "a+-,"), regex_match_all("[a-]", "-ab")]"#;
+    assert_eq!(
+        run(src, &[], 0)["value"],
+        r#"[["+", "-", ","], ["-", "a", " ", "c"], ["+", "-", ","], ["-", "a"]]"#
+    );
+    assert_eq!(
+        run(r#"regex_match("[a-b-c]", "b")"#, &[], 2)["code"],
+        "Regex"
+    );
+}

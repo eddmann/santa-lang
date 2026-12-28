@@ -192,7 +192,7 @@ impl Plan {
                 self.assigned.insert(n.clone());
                 self.visit(x, nested);
             }
-            Binary(_, l, r) | Backtick(_, l, r) | Index(l, r) => {
+            Binary(_, l, r) | Backtick(_, _, l, r) | Index(l, r) => {
                 if let Backtick(n, ..) = &e.kind {
                     *self.reads.entry(n.clone()).or_default() += 1;
                     if nested {

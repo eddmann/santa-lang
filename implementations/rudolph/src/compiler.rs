@@ -944,9 +944,9 @@ impl Emitter<'_> {
                 }
                 self.operator(op, at, &a, &b)
             }
-            Kind::Backtick(n, l, r) => {
+            Kind::Backtick(n, name, l, r) => {
                 let a = self.expr(l, false);
-                let f = self.lookup(n, at);
+                let f = self.lookup(n, *name);
                 let b = self.expr(r, false);
                 self.short_call(at, &f, &a, &b, tail)
             }

@@ -31,7 +31,8 @@ pub struct Frame<'a> {
     forward: Env,
     pub(super) slots: Option<Rc<[Option<Slot>]>>,
     body: Body,
-    scopes: Vec<(Env, Body)>,
+    // A pattern scope adds names without opening a new lexical Body.
+    scopes: Vec<(Env, Option<Body>)>,
     reservation: Option<Reservation>,
     origin: Site,
     regs: Vec<V>,
@@ -337,7 +338,7 @@ impl<'a> Frame<'a> {
     }
     fn enter(&mut self) {
         self.scopes
-            .push((self.env.clone(), std::mem::take(&mut self.body)))
+            .push((self.env.clone(), Some(std::mem::take(&mut self.body))))
     }
     fn check(&mut self, pat: usize, value: V, mode: usize) -> R<bool> {
         let mut out = vec![];
@@ -354,7 +355,7 @@ impl<'a> Frame<'a> {
         )?;
         if success {
             if mode == 2 {
-                self.enter()
+                self.scopes.push((self.env.clone(), None))
             }
             self.install(out, mode == 1)
         }
@@ -620,7 +621,12 @@ runtime! {
         f.body.item=a;Ok(1)
     }
     st_enter(f,s,a,b,c){f.enter();Ok(1)}
-    st_leave(f,s,a,b,c){(f.env,f.body)=f.scopes.pop().unwrap();Ok(1)}
+    st_leave(f,s,a,b,c){
+        let (env,body)=f.scopes.pop().unwrap();
+        f.env=env;
+        if let Some(body)=body {f.body=body}
+        Ok(1)
+    }
     st_literal(f,s,a,b,c){Ok(f.reg(f.module.literals[a].clone()))}
     st_take(f,s,a,b,c){
         // A linear binding gets a temporary handle. Existing handles to
@@ -755,7 +761,7 @@ runtime! {
     st_matches(f,s,a,b,c){
         let mut out=vec![];
         let ok=f.probes[b-1].test(&f.module.data.patterns[a],Mode::Match(&f.module.data),f.ctx,&mut out)?;
-        if ok{f.enter();f.install(out,false)}
+        if ok{f.scopes.push((f.env.clone(),None));f.install(out,false)}
         Ok(2+ok as usize)
     }
     st_closure(f,s,a,b,c){

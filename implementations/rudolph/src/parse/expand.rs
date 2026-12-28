@@ -86,7 +86,7 @@ fn collect(expr: &mut Expr, params: &mut Vec<Pattern>) {
             collect(left, params);
             region(right);
         }
-        Binary(_, left, right) | Backtick(_, left, right) => {
+        Binary(_, left, right) | Backtick(_, _, left, right) => {
             collect(left, params);
             collect(right, params);
         }

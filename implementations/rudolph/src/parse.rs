@@ -28,7 +28,7 @@ pub enum Kind {
     Unary(String, Box<Expr>),
     Binary(String, Box<Expr>, Box<Expr>), // includes |>, >>, &&, ||, ??
     Range(Box<Expr>, Option<Box<Expr>>, bool), // inclusive
-    Backtick(String, Box<Expr>, Box<Expr>),
+    Backtick(String, usize, Box<Expr>, Box<Expr>), // name and its offset
     Index(Box<Expr>, Box<Expr>),
     Call(Box<Expr>, Vec<Arg>),
     Lambda(Vec<Pattern>, Box<Expr>),
@@ -447,7 +447,7 @@ impl<'s> Parser<'s> {
                     let open = op.raw == ".."
                         && (!starts_prefix(next)
                             || context.stops(next)
-                            || matches!(next.raw, "<" | "<=" | ">" | ">=" | "==" | "!="));
+                            || matches!(next.raw, "<" | "<=" | ">" | ">=" | "==" | "!=" | "||"));
                     let end = if open {
                         None
                     } else {
@@ -456,10 +456,15 @@ impl<'s> Parser<'s> {
                     Kind::Range(Box::new(left), end, op.raw == "..=")
                 }
                 "`" => {
-                    let name = self.name()?.raw.to_owned();
+                    let name = self.name()?;
                     self.require("`")?;
                     let right = self.nested(|p| p.binary(context, priority + 1))?;
-                    Kind::Backtick(name, Box::new(left), Box::new(right))
+                    Kind::Backtick(
+                        name.raw.to_owned(),
+                        name.start,
+                        Box::new(left),
+                        Box::new(right),
+                    )
                 }
                 _ => {
                     let right =
@@ -681,7 +686,7 @@ impl<'s> Parser<'s> {
             let guard = if self.eat("if") {
                 Some(self.expr(Context {
                     before_block: true,
-                    ..NESTED
+                    ..BODY
                 })?)
             } else {
                 None

@@ -57,7 +57,11 @@ fn repeated_callbacks_preserve_holes_captures_and_promotion() {
 fn effectful_range_loops_survive_llvm_cleanup() {
     // InstCombine can need more than one iteration on these bodies. Its textual
     // pass checks for a fixed point by default and aborts the process.
-    for body in ["t + 2 * (i % 7)", "t + (i % 7) * 2 + i", "(t + i * 3) % 1009"] {
+    for body in [
+        "t + 2 * (i % 7)",
+        "t + (i % 7) * 2 + i",
+        "(t + i * 3) % 1009",
+    ] {
         compare(&format!(
             "let mut t = 0; 1..=100 |> each |i| {{ t = {body} }}; t"
         ));

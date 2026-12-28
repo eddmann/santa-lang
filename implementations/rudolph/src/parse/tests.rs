@@ -92,6 +92,40 @@ fn ranges_and_precedence() {
 }
 
 #[test]
+fn subjects_and_guards_end_at_a_line_break() {
+    for (source, at) in [
+        ("if 1\n== 1 { 2 }", 5),
+        ("match f\n(1) { _ { 1 } }", 8),
+        ("if let x = 1\n+ 1 { 2 }", 13),
+        ("match 1 { x if x\n== 1 { 2 } }", 17),
+        ("(match 1 { x if x\n== 1 { 2 } })", 18),
+        ("map |x| if x |> _ > 1 { 1 }", 13),
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!((err.code, err.at), ("Syntax", at), "{source}");
+    }
+    for source in [
+        "if 1\n|> id { 2 }",
+        "if 1\n{ 2 }",
+        "(if 1\n== 1 { 2 })",
+        "match 1 { x if (x\n== 1)\n{ 2 } }",
+        "match 1 { x if x ==\n1 { 2 } }",
+    ] {
+        parse(source).unwrap();
+    }
+}
+
+#[test]
+fn logical_operators_follow_an_open_range() {
+    for source in ["1.. || true", "1.. && true"] {
+        let Kind::Binary(_, left, _) = one(source).kind else {
+            panic!("{source}")
+        };
+        assert!(matches!(left.kind, Kind::Range(_, None, false)));
+    }
+}
+
+#[test]
 fn minus_and_postfix() {
     for s in ["-()", "-(_, 2)", "(-)(a,b)", "-(x,)"] {
         assert!(matches!(one(s).kind, Kind::Call(..)), "{s}");

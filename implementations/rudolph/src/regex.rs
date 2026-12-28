@@ -214,10 +214,12 @@ impl Reader {
         })
     }
 
-    fn member(&mut self, first: bool) -> R<Member> {
+    // A hyphen stands for itself at either end of a class or as the end of
+    // a range, whose own hyphen has already been consumed.
+    fn member(&mut self, hyphen: bool) -> R<Member> {
         match self.take()? {
             '\\' => self.escape(),
-            '-' if !first && self.peek() != Some(']') => fail("Regex"),
+            '-' if !hyphen && self.peek() != Some(']') => fail("Regex"),
             c => Ok(Member::Char(c)),
         }
     }
@@ -229,7 +231,7 @@ impl Reader {
             let item = self.member(members.is_empty())?;
             if self.peek() == Some('-') && self.chars.get(self.i + 1) != Some(&']') {
                 self.i += 1;
-                let end = self.member(false)?;
+                let end = self.member(true)?;
                 match (item, end) {
                     (Member::Char(a), Member::Char(b)) if a <= b => {
                         members.push(Member::Range(a, b))

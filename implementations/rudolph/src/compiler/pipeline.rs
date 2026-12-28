@@ -246,6 +246,13 @@ impl Emitter<'_> {
         let before_scan = self.current.block;
         let entry = self.fresh();
         let source_word = format!("%input{entry}");
+        let seed = |c: &mut Self| match terminal {
+            Stage::Fold(seed, _) => c.input(seed, slow),
+            Stage::Find(_) | Stage::Each(_) => Some("1".into()), // tagged nil
+            _ => Some("0".into()),
+        };
+        // A nested call reads its seed before the bounds of its last argument.
+        let early = (!first_operand(e, range)).then(|| seed(self));
         let (first, last, inclusive) = if list {
             self.start(entry);
             let len = self.op("scan", range.at, &[&source_word, "0", "0"]);
@@ -256,11 +263,7 @@ impl Emitter<'_> {
             };
             (self.input(lo, slow)?, self.input(hi, slow)?, *inc)
         };
-        let seed = match terminal {
-            Stage::Fold(seed, _) => self.input(seed, slow)?,
-            Stage::Find(_) | Stage::Each(_) => "1".into(), // tagged nil
-            _ => "0".into(),
-        };
+        let seed = early.unwrap_or_else(|| seed(self))?;
         let mut found = None;
         let mut flags = vec![];
         let origin = self.current.block;

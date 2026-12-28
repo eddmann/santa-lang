@@ -243,7 +243,7 @@ impl Analysis {
                     Dynamic
                 }
             }
-            K::Backtick(n, x, y) => {
+            K::Backtick(n, _, x, y) => {
                 let a = self.visit(x, scope);
                 let b = self.visit(y, scope);
                 self.apply(scope.get(n).copied().unwrap_or(Dynamic), &[a, b])
