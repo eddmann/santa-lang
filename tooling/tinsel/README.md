@@ -45,6 +45,8 @@ skip symlinks and visit regular `.santa` files in sorted order. An explicit file
 can have any extension. Status 0 means success, 1 means differences in
 check or diff mode or findings in static analysis, and 2 indicates an error.
 Invalid files remain untouched. Directory runs continue after formatting errors.
+`--write` keeps a file's owner and permission bits. It reports and leaves alone
+read-only files and files with other hard links, which replacing would detach.
 
 Preview the standard library with `tinsel fmt --diff stdlib/standard.santa`.
 Even whitespace changes its digest. Follow the [library change procedure](../../CONTRIBUTING.md)
@@ -74,8 +76,9 @@ node tooling/tinsel/tests/parity.mjs /path/to/solutions
 python3 tooling/tinsel/tests/corpus.py --cupid --solutions /path/to/solutions
 ```
 
-`make check-tinsel` runs workspace tests, checks canonical examples, library and
-source fixtures, and checks Core programs with expected values. `make check-tools`
+`make check-tinsel` runs workspace tests, including a comparison with Rudolph's
+parser on random programs, checks canonical examples, library and source
+fixtures, and compares static findings with every conformance result. `make check-tools`
 adds production CLI tests. Select one with `IMPL=cupid` or leave it unset for all five.
 The Node 18+ test compares all five launchers and standalone Tinsel against
 WebAssembly, including diagnostics, inferred types, verified bytes and a second

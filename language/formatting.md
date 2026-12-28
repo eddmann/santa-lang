@@ -444,8 +444,9 @@ top-level sections and nested test fields.
 - For an existing block put `{` after one space on the label line. Use
   §9 for its contents. Never insert or remove the braces of a Suite.
 - Always expand a nonempty `test` block. An empty one is `{}` (§9). Group
-  simple fields on consecutive lines. Preserve one intentional internal blank line between groups, including
-  test-local helpers. Keep the original field and section order.
+  simple fields on consecutive lines. Preserve one intentional internal
+  blank line between groups, including test-local helpers. Keep the original
+  field and section order.
 - An attribute occupies its own line immediately above the section at the
   same indentation. Keep attached comments in source order. In the standard
   Runner, only `@slow` on `test` is valid.

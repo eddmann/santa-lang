@@ -28,7 +28,9 @@ stdin. Use `-e SOURCE` for an inline program, and `--` before paths that
 start with a dash. The checker never writes to the files it checks.
 
 * Exit 0 means no diagnostics were found. Exit 1 means there are findings.
-  Exit 2 means the invocation, tool lookup or input failed.
+  Exit 2 means the invocation, tool lookup, input or output failed. A file
+  that is not UTF-8 is a `Syntax` finding. One that cannot be read is named on
+  stderr and left out of the report, while the others are still checked.
 * Text output sends diagnostics to stderr and types and totals to stdout.
   Locations are one-based lines and Unicode scalar columns.
 * `--json` or `-o json` writes one object with counts `checked` and
@@ -46,7 +48,7 @@ dependencies of that file, including imports inside skipped branches.
 It parses each dependency in isolation. A diagnostic inside a dependency
 points to the import and includes the dependency's path and location.
 An inline or stdin source has no origin, so imports produce an `Import`
-diagnostic.
+diagnostic. The entry's own sections are validated before its imports.
 
 For example, if `math.santa` ends with `#{double}`, checking
 `let #{double: twice} = import "./math.santa"` can infer the type of
@@ -66,6 +68,16 @@ Computed keys can leave the dictionary shape unknown.
 
 The final group is `[7]`. Destructuring assigns nil to the missing length.
 The diagnostic points to `+`, where the Integer and Nil cannot be added.
+Any test of the missing value settles it.
+
+```santa
+[10, 5, 7]
+  |> chunk(2)
+  |> map(|[start, len]| if len == nil { start } else { start + len })
+```
+
+So do `len ?? 0`, `if let n = len`, a match arm for `nil`, a guard and an
+early `return`.
 
 ```santa
 let parse = lines >> map(ints >> join("") >> int)
@@ -91,13 +103,23 @@ frames for inputs, solutions and tests. It resolves local names before
 consulting [the generated library catalog](../../stdlib/catalog.json).
 Patterns narrow possible tags, and a known short list carries a type for
 each position. A match arm is checked only against values it can accept, after
-earlier arms have removed the types they always handle. Calls fill holes before checking types or domains.
+earlier arms have removed the types they always handle.
+
+A condition narrows the immutable variables it tests, differently for each
+[side](crates/analysis/src/flow.rs). It can compare with a literal, compare
+`type(x)` with a tag, call a library predicate such as `number?`, or test plain
+truth, and combine these with `!`, `&&` and `||`. The facts apply to later
+operands, to the branch or arm that is taken and, if the other branch returns,
+to the code that follows. A side that cannot happen is not checked. Calls fill holes before checking types or domains.
 [Call rules](crates/analysis/src/calls.rs) specialize closures and propagate facts through
 composition. [Collection rules](crates/analysis/src/collections.rs) handle key restrictions,
 shapes and literal dictionary fields.
 
 The checker is advisory. It can flag an invalid operation on a branch
-that a particular run never takes. It deliberately leaves many results
+that a particular run never takes, when the condition involves something it
+does not track, such as whether a Set is empty. A part is checked even if no
+test asserts it. `input` has an unknown type if only a test supplies one.
+The checker deliberately leaves many results
 unknown, including mutable values, dynamic spreads, arbitrary producer
 behaviour, deep recursion and some early exits. Exact list shapes are
 tracked up to 64 items. Function specialization stops at depth 10 and
@@ -113,7 +135,9 @@ remain authoritative.
 Run `make check-tools IMPL=dancer` or omit the selector to exercise all
 five CLI adapters. This builds the selected engines and the helper, tests
 positive and negative examples, checks the shared library and examples,
-and scans all Core fixtures with an expected value. To test a separate
+and compares its findings with the expected results of all conformance
+fixtures. A program that succeeds, on its own or in the Runner, must have none.
+One that cannot start must have the expected code. To test a separate
 puzzle checkout, pass its source directories directly.
 
 ```sh

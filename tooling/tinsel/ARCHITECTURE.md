@@ -71,8 +71,22 @@ it receives.
 Each file has a separate interval in the analysis token array. Byte offsets
 remain local to the file. This lets an imported function retain its syntax
 and lexical environment when a caller in another file supplies arguments.
-The analyzer keeps the inferred final type of each module and uses the same
-Dictionary field inference for local and imported values.
+The analyzer keeps the inferred final type and findings of each module, and
+uses the same Dictionary field inference for local and imported values.
+
+## Scopes and branches
+
+Analysis copies an environment for every closure and every branch.
+[scope.rs](crates/analysis/src/scope.rs) keeps one in a persistent balanced tree, so
+a copy shares everything and a binding replaces one path. Memory grows with the
+source, not with the square of the number of functions. A binding that a Body
+declares later is visible only to closures created in that Body.
+
+[flow.rs](crates/analysis/src/flow.rs) splits each condition into the facts for its
+two sides. A side without facts cannot happen, so its branch is skipped. For
+the side on which several operands could have decided `&&` or `||`, only what
+they agree on is kept. A `return` or `break` marks control as gone until the
+branch or function ends.
 
 ## Choosing breaks
 
@@ -94,6 +108,12 @@ using these slots to restore comments and copy string bytes verbatim.
 Separators inside expression-position blocks get special treatment.
 For example, removing the semicolon from `{ 1; }` would produce a Set.
 
+Separators move to the end of the preceding item. A blank line on either side
+of one therefore belongs to the next item, and one next to an operator to the
+line that the operator or its operand starts. Any other blank line has no place
+in a broken layout and must not cause one. Of two comments around a comma, only
+the first can stay at the end of the line.
+
 ## Refusing an unsafe replacement
 
 [lib.rs](crates/fmt/src/lib.rs) reparses every proposed result, including print and
@@ -102,13 +122,17 @@ token intervals numbered by non-separator tokens. This permits a trailing
 comma or statement separator to change only when item boundaries and all
 other structure survive. It compares token spellings, then checks each
 comment's anchor, placement and normalised content. A second rendering
-must match the candidate byte for byte.
+must match the candidate byte for byte. A refusal points at the source token
+where the results part.
 
-These checks share Tinsel's parser. To catch an error common to both parses,
-[tests/corpus.py](tests/corpus.py) can also compile a small
-[Cupid adapter](tests/compare.ml) and compare the independent OCaml trees
-before and after layout. It removes source positions recursively and keeps
-the remaining data, including captured names and argument order.
+These checks share Tinsel's parser. Two independent ones catch an error common
+to both parses. [engines.rs](crates/fmt/tests/engines.rs) includes Rudolph's parser
+in the ordinary tests. Over the conformance sources and random programs in
+awkward layouts, both must accept the same ones, and the formatted text must
+have the same tree. [tests/corpus.py](tests/corpus.py) can also compile a small
+[Cupid adapter](tests/compare.ml) and compare the OCaml trees before and after
+layout. Both ignore source positions and keep the remaining data, including
+captured names and argument order.
 
 ## Host boundary
 
@@ -119,7 +143,12 @@ The worst-case diff takes quadratic time in the line counts. Other modes
 do not compute a diff.
 
 Write mode creates a temporary file beside the original, writes verified
-bytes, preserves permissions, syncs and closes it, then checks that the
-original still matches the bytes read. A same-directory rename commits
+bytes, preserves the owner and permissions, syncs and closes it, then checks
+that the original still matches the bytes read. A same-directory rename commits
 the replacement. This gives per-file atomicity. It provides no directory
-transaction or locking against concurrent editors.
+transaction or locking against concurrent editors. A rename needs no permission
+on the file itself and would detach other hard links, so write mode refuses a
+file it could not write to, one with several links and one whose owner it
+cannot preserve. Access control lists and extended attributes are not copied.
+
+A failure to write stdout ends the run with status 2 and one line on stderr.
