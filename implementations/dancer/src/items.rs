@@ -1,14 +1,13 @@
 //! Interchangeable persistent List representations. Never use a tree
 //! merge for concatenation. im-rc 15.1 can panic after many small merges.
-use super::Value::{self, *};
+use super::{
+    value::discard,
+    Value::{self, *},
+};
 use im_rc::{OrdMap, Vector};
 use num_bigint::BigInt;
 use num_traits::ToPrimitive;
-use std::{
-    hash::{Hash, Hasher},
-    ops::Index,
-    rc::Rc,
-};
+use std::{ops::Index, rc::Rc};
 
 // The persistent vector switches to a full tree node after just a few
 // values. Keep short lists (records, key tuples, zip rows) contiguous.
@@ -505,6 +504,30 @@ impl Items {
             }
         }
     }
+    /// Whether both lists have equal items, according to the caller.
+    pub(crate) fn matches<'a>(
+        &'a self,
+        other: &'a Self,
+        mut same: impl FnMut(&'a Value, &'a Value) -> bool,
+    ) -> bool {
+        match (self, other) {
+            (Self::Bytes(a, _), Self::Bytes(b, _)) => a == b,
+            (Self::General(a), Self::General(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same(x, y))
+            }
+            // Lists with a common base can only differ in their edits.
+            (Self::Filled(n, x, a), Self::Filled(m, y, b)) if same_scalar(x, y) => {
+                let mut rest = b.iter(*m);
+                n == m
+                    && a.iter(*n)
+                        .all(|(i, x)| rest.next().is_some_and(|(j, y)| i == j && same(x, y)))
+                    && rest.next().is_none()
+            }
+            _ => {
+                self.len() == other.len() && self.iter().zip(other.iter()).all(|(x, y)| same(x, y))
+            }
+        }
+    }
     pub fn skip(&self, a: usize) -> Self {
         self.slice(a, self.len())
     }
@@ -518,24 +541,27 @@ impl Index<usize> for Items {
         self.get(i).unwrap()
     }
 }
-impl PartialEq for Items {
-    fn eq(&self, b: &Self) -> bool {
-        match (self, b) {
-            (Self::Small(a), Self::Small(b)) => a == b,
-            (Self::General(a), Self::General(b)) => a == b,
-            (Self::Bytes(a, _), Self::Bytes(b, _)) => a == b,
-            (Self::Filled(n, x, a), Self::Filled(m, y, b)) if same_scalar(x, y) => {
-                n == m && a.iter(*n).eq(b.iter(*n))
+impl Drop for Items {
+    fn drop(&mut self) {
+        let shallow = |x: &Value| !matches!(x, List(_) | Dict(_) | Lazy(_) | Func(_));
+        let node = |xs| List(Rc::new(xs));
+        match self {
+            Self::Small(xs) if !xs.iter().all(shallow) => {
+                discard(std::mem::take(xs), |xs| node(Self::Small(xs)))
             }
-            _ => self.len() == b.len() && self.iter().eq(b.iter()),
+            Self::General(xs) => discard(std::mem::take(xs), |xs| node(Self::General(xs))),
+            Self::Filled(_, x, edits) if !(shallow(x) && edits.map.is_empty()) => {
+                discard((std::mem::take(x), std::mem::take(edits)), |(x, edits)| {
+                    node(Self::Filled(0, x, edits))
+                })
+            }
+            Self::Packed { edits, .. } if !edits.map.is_empty() => {
+                discard(std::mem::take(edits), |edits| {
+                    node(Self::Filled(0, Nil, edits))
+                })
+            }
+            _ => (),
         }
-    }
-}
-impl Eq for Items {}
-impl Hash for Items {
-    fn hash<H: Hasher>(&self, h: &mut H) {
-        self.len().hash(h);
-        self.iter().for_each(|v| v.hash(h))
     }
 }
 
@@ -629,9 +655,11 @@ mod tests {
             for (i, (items, model)) in versions.iter().enumerate() {
                 assert!(items.iter().eq(model.iter()), "round {round}, version {i}");
                 let plain: Items = model.iter().cloned().collect();
-                assert!(*items == plain && plain == *items);
+                let [items_value, plain] = [items.clone(), plain].map(|xs| List(Rc::new(xs)));
+                assert!(items_value == plain && plain == items_value);
                 for (other, content) in &versions {
-                    assert_eq!(items == other, model == content);
+                    let other = List(Rc::new(other.clone()));
+                    assert_eq!(items_value == other, model == content);
                 }
                 let sum = model.iter().try_fold(BigInt::default(), |acc, x| match x {
                     Int(i) => Some(acc + i),

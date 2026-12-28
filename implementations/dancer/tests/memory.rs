@@ -320,3 +320,61 @@ fn scalar_branches_replay_no_effects_and_recheck_inputs() {
     assert!(metric(&log, "quick_calls") >= 72, "{log}");
     assert_eq!(execute(src, false, "off").0["value"], out["value"]);
 }
+
+// Longer than the native stack could follow one level per call.
+#[test]
+fn deep_values_need_no_native_stack() {
+    for (source, expected) in [
+        ("fold([], |a, i| [a, i], 0..N) |> size", "2"),
+        (
+            "let f = || fold(nil, |t, x| [x, t], 0..N); f() == f()",
+            "true",
+        ),
+        (
+            "let f = |n| fold(nil, |t, x| [x, t], 0..n); f(N) == [0, 1, f(N)]",
+            "false",
+        ),
+        (
+            "let f = |t| fold(t, |t, x| #{\"next\": t}, 0..20000); [f(1) == f(1), f(1) == f(2)]",
+            "[true, false]",
+        ),
+        ("size(\"\" + fold([], |t, _| [t], 0..N))", "2000002"),
+        ("size({fold([], |t, x| [x, t], 0..N)})", "1"),
+        (
+            "let f = memoize(size); f(fold([], |t, x| [x, t], 0..N))",
+            "2",
+        ),
+        (
+            "let f = fold(id, |f, _| || f, 0..N); type(f)",
+            "\"Function\"",
+        ),
+        (
+            "let f = fold(id, |f, _| f >> id, 0..N); type(f)",
+            "\"Function\"",
+        ),
+        (
+            "let s = fold(1.., |s, _| map(id, s), 0..N); type(s)",
+            "\"LazySequence\"",
+        ),
+        (
+            "let s = fold([0] * 2000, |s, _| [0] * 2000 |> assoc(3, s), 0..2000); size(s)",
+            "2000",
+        ),
+        (
+            "let set = fold({}, |s, _| ({s}), 0..150); {set} == {set}",
+            "true",
+        ),
+    ] {
+        let source = source.replace('N', "1000000");
+        let run = execute(&source, true, "on").0;
+        assert_eq!(run["value"], expected, "{source}: {run}");
+    }
+    for source in [
+        "fold({}, |s, _| ({s}), 0..1000)",
+        "fold(id, |f, _| f >> id, 0..100000)(1)",
+        "fold(1.., |s, _| map(id, s), 0..100000) |> first",
+    ] {
+        let run = execute(source, true, "on").0;
+        assert_eq!(run["code"], "Resource", "{source}");
+    }
+}

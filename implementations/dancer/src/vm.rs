@@ -142,6 +142,15 @@ enum Target {
     Compose(Value, Value),
     Memo(MemoId, Value),
 }
+impl Drop for Function {
+    fn drop(&mut self) {
+        let limits = self.limits;
+        let target = std::mem::replace(&mut self.target, Target::Service(""));
+        if !matches!(target, Target::Service(_)) {
+            discard(target, |target| Self::create(limits, target));
+        }
+    }
+}
 impl Function {
     fn create(limits: Limits, target: Target) -> Value {
         Func(Rc::new(Self { limits, target }))

@@ -5,6 +5,7 @@ use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{FromPrimitive, Signed, ToPrimitive, Zero};
 use std::{
+    cell::{Cell, RefCell},
     cmp::Ordering,
     fmt,
     hash::{Hash, Hasher},
@@ -76,12 +77,16 @@ impl Table {
         }
     }
 }
-impl PartialEq for Table {
-    fn eq(&self, b: &Self) -> bool {
-        if self.base.is_none() && b.base.is_none() {
-            self.data == b.data
-        } else {
-            self.order.len() == b.order.len() && self.order.iter().all(|k| self.get(k) == b.get(k))
+impl Drop for Table {
+    fn drop(&mut self) {
+        if !self.data.is_empty() {
+            discard(std::mem::take(&mut self.data), |data| {
+                Dict(Rc::new(Table {
+                    data,
+                    order: Vector::new(),
+                    base: None,
+                }))
+            });
         }
     }
 }
@@ -219,15 +224,31 @@ impl Value {
             Err(Error::new("Type", p))
         }
     }
-    pub fn check_hash(&self, p: Pos) -> Result<()> {
-        match self {
-            List(v) => {
-                for x in v.iter() {
-                    x.check_hash(p)?
+    pub fn check_hash<'a>(&'a self, p: Pos) -> Result<()> {
+        let mut todo = Vec::new();
+        let mut deepest = 0;
+        let mut next = Some((self, 0usize));
+        while let Some((value, sets)) = next {
+            let mut check = |x: &'a Self, sets: usize| {
+                match x {
+                    List(_) | Set(_) => todo.push((x, sets)),
+                    Func(_) | Dict(_) | Lazy(_) | Range(_) => return Err(Error::new("Hash", p)),
+                    _ => (),
                 }
+                Ok(())
+            };
+            match value {
+                List(v) => v.iter().try_for_each(|x| check(x, sets))?,
+                Set(t) => {
+                    deepest = deepest.max(sets);
+                    t.order.iter().try_for_each(|x| check(x, sets + 1))?
+                }
+                x => check(x, sets)?,
             }
-            Func(_) | Dict(_) | Lazy(_) | Range(_) => return Err(Error::new("Hash", p)),
-            _ => (),
+            next = todo.pop();
+        }
+        if deepest > MAX_SETS {
+            return Err(Error::new("Resource", p));
         }
         Ok(())
     }
@@ -396,16 +417,53 @@ fn decimal(d: f64, p: Pos) -> Result<Value> {
         Ok(Dec(if d == 0. { 0. } else { d }))
     }
 }
+// Programs build chains a million values deep, such as the parent links of a
+// search. Traverse them with an explicit list of pending work.
 impl PartialEq for Value {
     fn eq(&self, r: &Self) -> bool {
+        let mut todo = Vec::new();
+        let mut next = Some((self, r));
+        while let Some((a, b)) = next {
+            if !a.equal(b, &mut todo) {
+                return false;
+            }
+            next = todo.pop();
+        }
+        true
+    }
+}
+impl Eq for Value {}
+impl Value {
+    fn equal<'a>(&'a self, r: &'a Self, todo: &mut Vec<(&'a Self, &'a Self)>) -> bool {
+        // Leave nested collections for later and settle everything else now.
+        let mut same = |x: &'a Self, y: &'a Self| match (x, y) {
+            (List(_), List(_)) | (Dict(_), Dict(_)) => {
+                todo.push((x, y));
+                true
+            }
+            _ => x == y,
+        };
         match (self, r) {
             (Nil, Nil) => true,
             (Bool(a), Bool(b)) => a == b,
             (Int(a), Int(b)) => a == b,
             (Dec(a), Dec(b)) => a == b,
             (Str(a), Str(b)) => **a == **b,
-            (List(a), List(b)) => a == b,
-            (Set(a), Set(b)) | (Dict(a), Dict(b)) => a == b,
+            (List(a), List(b)) => Rc::ptr_eq(a, b) || a.matches(b, same),
+            (Set(a), Set(b)) => {
+                Rc::ptr_eq(a, b)
+                    || a.order.len() == b.order.len() && a.order.iter().all(|k| b.contains(k))
+            }
+            (Dict(a), Dict(b)) => {
+                Rc::ptr_eq(a, b)
+                    || a.order.len() == b.order.len()
+                        && a.order
+                            .iter()
+                            .all(|k| match (a.data.get(k), b.data.get(k)) {
+                                (Some(x), Some(y)) => same(x, y),
+                                _ => b.get(k).is_some_and(|y| a.get(k) == Some(y)),
+                            })
+            }
             (Range(a), Range(b)) => a == b,
             (Lazy(a), Lazy(b)) => Rc::ptr_eq(a, b),
             (Func(a), Func(b)) => Rc::ptr_eq(a, b),
@@ -413,35 +471,102 @@ impl PartialEq for Value {
         }
     }
 }
-impl Eq for Value {}
 impl Hash for Value {
     fn hash<H: Hasher>(&self, h: &mut H) {
-        std::mem::discriminant(self).hash(h);
-        match self {
-            Bool(b) => b.hash(h),
-            Int(i) => i.hash(h),
-            Dec(d) => {
-                if *d == 0. {
-                    0u64.hash(h)
-                } else {
-                    d.to_bits().hash(h)
+        let mut outer = Vec::new();
+        let mut value = self;
+        loop {
+            std::mem::discriminant(value).hash(h);
+            match value {
+                Bool(b) => b.hash(h),
+                Int(i) => i.hash(h),
+                Dec(d) => {
+                    if *d == 0. {
+                        0u64.hash(h)
+                    } else {
+                        d.to_bits().hash(h)
+                    }
                 }
-            }
-            Str(s) => s.hash(h),
-            List(xs) => xs.hash(h),
-            Set(t) => {
-                let mut total = 0;
-                for v in &t.order {
-                    let mut item = std::collections::hash_map::DefaultHasher::new();
-                    v.hash(&mut item);
-                    total ^= item.finish()
+                Str(s) => s.hash(h),
+                List(xs) => {
+                    xs.len().hash(h);
+                    outer.push((xs, 0));
                 }
-                total.hash(h)
+                // The nesting of sets has a limit, because looking up a
+                // member of a member is a native call of the hash trie.
+                Set(t) => {
+                    let mut total = 0;
+                    for v in &t.order {
+                        let mut item = std::collections::hash_map::DefaultHasher::new();
+                        v.hash(&mut item);
+                        total ^= item.finish()
+                    }
+                    total.hash(h)
+                }
+                _ => (),
             }
-            _ => (),
+            loop {
+                let Some((xs, i)) = outer.last_mut() else {
+                    return;
+                };
+                if let Some(x) = xs.get(*i) {
+                    *i += 1;
+                    value = x;
+                    break;
+                }
+                outer.pop();
+            }
         }
     }
 }
+
+const MAX_SETS: usize = 200;
+
+thread_local! {
+    static DROPPING: Cell<usize> = const { Cell::new(0) };
+    static LATER: RefCell<Vec<Value>> = const { RefCell::new(Vec::new()) };
+}
+/// Releases what a node owns. The compiler would release a chain of nodes
+/// recursively, so a deep one leaves its tail for the outermost call.
+pub(crate) fn discard<T>(content: T, node: impl FnOnce(T) -> Value) {
+    let depth = DROPPING.get();
+    if depth == 64 {
+        LATER.with_borrow_mut(|later| later.push(node(content)));
+        return;
+    }
+    DROPPING.set(depth + 1);
+    drop(content);
+    if depth == 0 {
+        while let Some(rest) = LATER.with_borrow_mut(Vec::pop) {
+            drop(rest);
+        }
+    }
+    DROPPING.set(depth);
+}
+impl Drop for Stream {
+    fn drop(&mut self) {
+        match self {
+            Self::Pipeline(source, op, p) => {
+                let (p, op) = (*p, std::mem::replace(op, Pipeline::Cycle(0)));
+                discard((std::mem::take(source), op), |(source, op)| {
+                    Lazy(Rc::new(Self::Pipeline(source, op, p)))
+                })
+            }
+            Self::Unfold(state, step, p) => {
+                let p = *p;
+                discard((std::mem::take(state), std::mem::take(step)), |(a, b)| {
+                    Lazy(Rc::new(Self::Unfold(a, b, p)))
+                })
+            }
+            Self::Replay(items, tail) => {
+                discard((std::mem::take(items), tail.take()), |(items, tail)| {
+                    Lazy(Rc::new(Self::Replay(items, tail)))
+                })
+            }
+        }
+    }
+}
+
 fn decimal_text(d: f64) -> String {
     if d == 0. {
         return "0.0".into();
@@ -473,6 +598,48 @@ fn decimal_text(d: f64) -> String {
 }
 impl fmt::Display for Value {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        self.open(f)?;
+        let mut outer = vec![];
+        if self.has_items() {
+            outer.push((self.clone(), 0));
+        }
+        while let Some((node, at)) = outer.last_mut() {
+            let i = *at;
+            *at += 1;
+            let entry;
+            let mut before = if i == 0 { "" } else { ", " };
+            let item = match node {
+                List(xs) => xs.get(i),
+                Set(t) => t.order.get(i),
+                Dict(t) if i % 2 == 0 => t.order.get(i / 2),
+                Dict(t) => {
+                    before = ": ";
+                    entry = t.get(&t.order[i / 2]);
+                    entry.as_ref()
+                }
+                _ => unreachable!(),
+            };
+            if let Some(x) = item {
+                f.write_str(before)?;
+                x.open(f)?;
+                if x.has_items() {
+                    let x = x.clone();
+                    outer.push((x, 0));
+                }
+            } else {
+                f.write_str(if matches!(node, List(_)) { "]" } else { "}" })?;
+                outer.pop();
+            }
+        }
+        Ok(())
+    }
+}
+impl Value {
+    fn has_items(&self) -> bool {
+        matches!(self, List(_) | Set(_) | Dict(_))
+    }
+    // The whole of a scalar, or the opening bracket of a collection.
+    fn open(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Nil => f.write_str("nil"),
             Bool(b) => write!(f, "{b}"),
@@ -509,34 +676,9 @@ impl fmt::Display for Value {
             }
             Lazy(_) => f.write_str("<LazySequence>"),
             Func(_) => f.write_str("<Function>"),
-            List(v) => {
-                f.write_str("[")?;
-                for (i, k) in v.iter().enumerate() {
-                    if i > 0 {
-                        f.write_str(", ")?
-                    }
-                    write!(f, "{k}")?
-                }
-                f.write_str("]")
-            }
-            _ => {
-                let (left, items, right) = match self {
-                    Set(t) => ("{", &t.order, "}"),
-                    Dict(t) => ("#{", &t.order, "}"),
-                    _ => unreachable!(),
-                };
-                f.write_str(left)?;
-                for (i, k) in items.iter().enumerate() {
-                    if i > 0 {
-                        f.write_str(", ")?
-                    }
-                    write!(f, "{k}")?;
-                    if let Dict(t) = self {
-                        write!(f, ": {}", t.get(k).unwrap())?
-                    }
-                }
-                f.write_str(right)
-            }
+            List(_) => f.write_str("["),
+            Set(_) => f.write_str("{"),
+            Dict(_) => f.write_str("#{"),
         }
     }
 }
