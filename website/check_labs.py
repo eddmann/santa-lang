@@ -1,7 +1,8 @@
-"""After make build, compare the Inside Santa exercises on all five engines."""
+"""After make build, compare the Inside Santa exercises on all five engines or those named."""
 
 import json
 import subprocess
+import sys
 
 from inside import exercises
 from pathlib import Path
@@ -11,7 +12,8 @@ impl = HERE.parent / "implementations"
 labs, overrides = exercises()
 labs.extend({"slug": slug, **lab} for topics in overrides.values() for slug, lab in topics.items())
 engines = json.loads((impl / "engines.json").read_text())
-for key, engine in engines.items():
+for key in sys.argv[1:] or engines:
+    engine = engines[key]
     binary = impl / key / engine["binary"]
     for lab in labs:
         for name, src, expected in lab["samples"]:
