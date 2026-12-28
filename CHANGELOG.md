@@ -9,6 +9,7 @@
 - Type patterns work in function parameters, bindings and matches. Failed required tags raise `Type` and structural mismatches raise `Pattern`.
 - [File imports](language/specification.md#33-file-imports) return a single value and share the standard library. The word `import` is reserved. Each file is parsed before its dependencies are visited in source order.
 - The [standard library](stdlib/standard.santa) defines 71 functions in Santa on top of 13 public engine services. Both `join` and `chunk` accept any Sequence.
+- Every CLI supports at least 1,024 nested user function calls, including calls made through library callbacks.
 
 ### Implementations
 

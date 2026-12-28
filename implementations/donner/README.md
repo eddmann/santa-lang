@@ -51,7 +51,8 @@ Java decodes file names with the character set of the locale. The `santa`
 launcher selects UTF-8 itself. For a packaged JAR that reads files with
 non-ASCII names, set a UTF-8 locale such as `LC_ALL=C.UTF-8`.
 
-The HotSpot launcher uses a 4 MiB stack, a 16 MiB initial heap, a 1200 MiB
+Programs run on a thread with a 64 MiB stack, including in a packaged JAR.
+The HotSpot launcher uses a 16 MiB initial heap, a 1200 MiB
 maximum heap, serial GC and first-tier compilation for short scripts. To use your JVM’s own compiler and
 memory policy, run `java -jar implementations/donner/build/donner.jar FILE`.
 Tinsel is available through the shell launcher.

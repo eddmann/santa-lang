@@ -210,6 +210,37 @@ def files():
     yield cli("files.readDirectory", 'read(".")', {"value": "nil"}, isolated=True)
 
 
+def recursion():
+    """§12 promises 1,024 nested calls, whatever library code lies between them."""
+    for key, body, value in [
+        ("direct", "1 + f(n - 1)", 1023),
+        ("map", "1 + ([n - 1] |> map(f) |> sum)", 1023),
+        ("fold", "fold(1, |a, x| a + f(x), [n - 1])", 1023),
+        ("range", "fold(0, |a, x| a + if x == 0 { 1 + f(n - 1) } else { 0 }, 0..70)", 1023),
+        ("breakable", "1 + breakable(|| 0 + f(n - 1))", 1023),
+        ("update", '1 + update("k", |_| f(n - 1), #{})["k"]', 1023),
+        ("find", "1 + find_map(|x| f(x), [n - 1])", 1023),
+        ("sort", "1 + (sort(|a, b| { let x = f(n - 1); x - x - 1 }, [n - 1, 0]) |> size) - 2", 1),
+    ]:
+        yield cli(
+            "recursion." + key,
+            f"let f = |n| if n == 0 {{ 0 }} else {{ {body} }}; f(1023)",
+            {"value": str(value)},
+        )
+    yield cli(
+        "recursion.memo",
+        "let f = memoize(|n| if n < 2 { n } else { f(n - 1) + f(n - 2) }); f(1023) % 1000007",
+        {"value": str(fibonacci(1023) % 1000007)},
+    )
+
+
+def fibonacci(n):
+    a, b = 0, 1
+    for _ in range(n):
+        a, b = b, a + b
+    return a
+
+
 def reports():
     for fmt in ("json", "jsonl"):
 
@@ -469,6 +500,7 @@ test: { input: 5; part_two: 5 }""",
 def cases():
     yield from invocation()
     yield from files()
+    yield from recursion()
     yield from reports()
     yield from transport()
     for mode in ("file", "stdin"):

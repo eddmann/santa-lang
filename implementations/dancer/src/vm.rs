@@ -17,6 +17,16 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use Value::*;
 
+/// Active applications, library callbacks included. One user call can hold up
+/// to three (sort calls a merge, which calls the comparator), so this keeps
+/// the 1,024 nested user calls that §12 requires. Browsers give a page a small
+/// native stack that it cannot enlarge.
+pub(crate) const MAX_CALLS: usize = if cfg!(target_family = "wasm") {
+    512
+} else {
+    4096
+};
+
 pub trait Host {
     fn event(&mut self, _: runner::Event) {}
     fn puts(&mut self, _: String) {}
@@ -517,7 +527,7 @@ impl<'a> Vm<'a> {
                 Op::Call(d, f, args) => {
                     let callee = std::mem::take(&mut r[*f]);
                     let mut slots = arguments(args, r);
-                    if self.fast && !self.stress && self.depth < 512 && slots.len() == 3 {
+                    if self.fast && !self.stress && self.depth < MAX_CALLS && slots.len() == 3 {
                         if let Some((_, Op::Store(slot, src))) = code.code.get(pc) {
                             if src == d {
                                 let id = frame.cells[slot];
@@ -629,7 +639,7 @@ impl<'a> Vm<'a> {
         p: Pos,
         roots: &dyn Trace,
     ) -> Result<Value> {
-        if self.depth >= 512 {
+        if self.depth >= MAX_CALLS {
             return Err(Error::new("Resource", p));
         }
         self.depth += 1;

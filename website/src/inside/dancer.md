@@ -94,4 +94,4 @@ A register machine still pays for calling a function. A normal call needs a targ
 
 The VM checks the depth of nested calls and reports a resource error at its limit. Another important cost is how often callbacks run at all. In the exercise, changing a range to a concrete List increases the number of calls from three to one hundred while leaving the requested prefix unchanged.
 
-@source src/vm.rs|if self.depth >= 512|7
+@source src/vm.rs|if self.depth >= MAX_CALLS|7

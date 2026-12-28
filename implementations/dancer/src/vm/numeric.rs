@@ -438,7 +438,7 @@ impl Plan {
                     Step::Skip
                 }
                 Op::Clear(_) => Step::Skip,
-                Op::Closure(d, index, None, _) if vm.depth < 500 => {
+                Op::Closure(d, index, None, _) if vm.depth < MAX_CALLS - 12 => {
                     let (id, _) = resolve(lookup_table(&proto.nested[*index])?, &names, &mut regs)?;
                     if !matches!(regs[id], Map(..)) || fold == Some(id) {
                         return None;
@@ -670,7 +670,7 @@ impl Vm<'_> {
         f: &Value,
         initial: Option<&Value>,
     ) -> Option<Value> {
-        if self.stress || self.depth >= 510 {
+        if self.stress || self.depth >= MAX_CALLS - 2 {
             return None;
         }
         let Range(range) = src else { return None };

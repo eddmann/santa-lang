@@ -435,7 +435,7 @@ impl<'a> Frame<'a> {
             matches!(f,Fun(call) if matches!(&call.target,
                 Target::Closure{module,name,origin:0,..} if module.specialize_library && name.as_ref()=="assoc"))
         }
-        if self.ctx.depth < 512 {
+        if self.ctx.depth < MAX_CALLS {
             let partial = match &fun {
                 Fun(f) => match &f.target {
                     Target::Partial(target, slots) => Some((target, slots.as_slice())),
@@ -554,7 +554,7 @@ runtime! {
         Ok(words.as_mut_ptr() as usize)
     }
     st_edit_guard(f,s,xs,assoc,c){
-        if f.induction.is_none() || f.ctx.depth>=512{return Ok(1)}
+        if f.induction.is_none() || f.ctx.depth>=MAX_CALLS{return Ok(1)}
         if !matches!(f.capture_value(assoc).and_then(fusion::standard),Some("assoc")){return Ok(1)}
         match f.captured(xs){
             Ok(Slot::Cell(id,true)) if matches!(f.ctx.store.cells.get(id),Some(List(Items::Packed(_))))=>Ok(id+1),
@@ -703,7 +703,7 @@ runtime! {
         let source=f.argument(source);
         let mut source=Some(source);
         if let (Some(i),Some(x))=(integer_word(key),if value==1 {Some(None)} else {integer_word(value).map(Some)}) {
-            if i>=0 && f.ctx.depth<512 && fusion::standard(&fun)==Some("assoc") {
+            if i>=0 && f.ctx.depth<MAX_CALLS && fusion::standard(&fun)==Some("assoc") {
                 if let (Some(List(Items::Packed(a))),Some(List(Items::Packed(b))))=
                     (source.as_ref(),f.ctx.store.cells.get_mut(&slot)){
                     if Rc::ptr_eq(a,b) {
@@ -770,8 +770,9 @@ runtime! {
         if (FIRST..(1usize<<63)).contains(&a) {
             if let Fun(fun)=&f.regs[a-FIRST] {
                 if let Target::Closure{module,id,..}=&fun.target {
-                    if Rc::ptr_eq(module,&f.module) && module.data.functions[*id].direct==Some(b) && f.ctx.depth<512 {
-                        return Ok(513-f.ctx.depth)
+                    if Rc::ptr_eq(module,&f.module) && module.data.functions[*id].direct==Some(b) && f.ctx.depth<MAX_CALLS {
+                        // Zero fuel abandons the attempt, so keep the speculation short.
+                        return Ok((MAX_CALLS-f.ctx.depth).min(512)+1)
                     }
                 }
             }

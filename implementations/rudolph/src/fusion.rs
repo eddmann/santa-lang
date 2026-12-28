@@ -96,7 +96,7 @@ impl Context {
     // None means the guard failed before the first effect. The parent
     // application region must keep escaping handles from the selected value.
     pub(super) fn fused(&mut self, fun: &V, args: &[V], sink: &V, at: Site) -> Option<R<V>> {
-        if self.depth >= 512 {
+        if self.depth >= MAX_CALLS {
             return None;
         }
         let (target, f, xs) = match (&fun.fun().ok()?.target, args) {

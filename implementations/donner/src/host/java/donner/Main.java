@@ -110,8 +110,10 @@ public final class Main {
         // System.out follows the locale and replaces what it cannot encode.
         var out = new PrintStream(System.out, true, UTF_8);
         var err = new PrintStream(System.err, true, UTF_8);
-        System.exit(invoke(args, System.in, out, err, Path.of("").toAbsolutePath(),
-            false, Read::request));
+        // A packaged JAR has no launcher to pass -Xss, and the default stack is
+        // too small for the nested calls that §12 of the specification requires.
+        new Thread(null, () -> System.exit(invoke(args, System.in, out, err,
+            Path.of("").toAbsolutePath(), false, Read::request)), "santa", 64L << 20).start();
     }
 
     static int invoke(String[] args, InputStream in, PrintStream out, PrintStream err, Path cwd,

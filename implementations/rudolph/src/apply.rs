@@ -3,6 +3,11 @@ use super::*;
 use crate::value::{int, list, string};
 use V::*;
 
+/// Active applications, library callbacks included. One user call can hold up
+/// to three (sort calls a merge, which calls the comparator), so this keeps
+/// the 1,024 nested user calls that §12 requires.
+pub(super) const MAX_CALLS: usize = 4096;
+
 pub struct Callable {
     pub min: usize,
     pub max: usize,
@@ -80,7 +85,7 @@ impl Context {
         self.invoke(&fun, args, site)
     }
     pub(super) fn invoke<const N: usize>(&mut self, fun: &V, mut args: [V; N], site: Site) -> R<V> {
-        if self.depth >= 512 {
+        if self.depth >= MAX_CALLS {
             return Err(self.anchor(Flow::Code("Resource"), site));
         }
         if let Fun(f) = fun {
@@ -163,7 +168,7 @@ impl Context {
         self.apply(fun.clone(), Vec::from(args), site)
     }
     pub fn apply(&mut self, fun: V, args: Vec<V>, site: Site) -> R<V> {
-        if self.depth >= 512 {
+        if self.depth >= MAX_CALLS {
             return Err(self.anchor(Flow::Code("Resource"), site));
         }
         if let Some(result) = self.specialized(&fun, &args) {

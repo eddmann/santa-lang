@@ -166,7 +166,7 @@ This strict comparison fails while multi-file evaluation remains outside the mod
 | `make check-spec` | Validate grammar, catalog, fixtures and harnesses with Python alone |
 | `make test IMPL=dancer` | Check the suite, run native tests and verify the shared examples |
 | `make smoke IMPL=dancer` | Check all library successes, a syntax case, Runner, CLI, Core API and mock transport |
-| `make conformance IMPL=dancer` | Run all 4,683 automated cases and write reports to `build/conformance/` |
+| `make conformance IMPL=dancer` | Run all 4,692 automated cases and write reports to `build/conformance/` |
 | `make compare-core IMPL=all` | Check the source library and optimised execution against the same 3,818 Core cases per engine |
 | `make benchmark IMPL=dancer OPTIONS="--suite stdlib --rss"` | Measure micro, stdlib or aoc workloads under `build/benchmark/` |
 | `make spec` | Export the [implementer packet](language/README.md#distribution) |

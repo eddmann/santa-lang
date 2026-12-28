@@ -195,7 +195,7 @@ impl Context {
         if tail.ended {
             return Ok(None);
         }
-        if self.depth >= 512 {
+        if self.depth >= MAX_CALLS {
             return Err(self.anchor(Flow::Code("Resource"), tail.site));
         }
         self.depth += 1;
@@ -325,7 +325,7 @@ impl Context {
         let mut i = start.to_i64()?;
         let last = end.to_i64()?;
         let fits = |x| (-(1i64 << 62)..(1i64 << 62)).contains(&x);
-        if !fits(i) || !fits(last) || self.depth >= 512 {
+        if !fits(i) || !fits(last) || self.depth >= MAX_CALLS {
             return None;
         }
         let Fun(fun) = f else { return None };

@@ -41,7 +41,7 @@ impl Vm<'_> {
     ) -> Result<Option<(Value, Value)>> {
         // The ordinary path consumes an application frame for each unfold.
         // Preserve a depth limit for deeply nested native pipelines as well.
-        if self.depth >= 512 {
+        if self.depth >= MAX_CALLS {
             return Err(Error::new("Resource", p));
         }
         self.depth += 1;

@@ -569,8 +569,9 @@ fn coordinate_storage_widens_without_changing_live_keys_or_snapshots() {
 
 #[test]
 fn direct_recursion_respects_depth_and_forward_lookup() {
-    let src = "let depth=|n| if n==0 {0} else {1+depth(n-1)}; depth(550)";
-    assert_eq!(run(src, &[], 2)["code"], "Resource");
+    let depth = "let depth=|n| if n==0 {0} else {1+depth(n-1)}; depth";
+    assert_eq!(run(&format!("{depth}(1023)"), &[], 0)["value"], "1023");
+    assert_eq!(run(&format!("{depth}(5000)"), &[], 2)["code"], "Resource");
     let src = "let first_fn=|x| later(x); first_fn(1); let later=|n| n+1";
     assert_eq!(run(src, &[], 2)["code"], "Name");
 }
