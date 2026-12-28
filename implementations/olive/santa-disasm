@@ -1,4 +1,4 @@
 #!/bin/sh
 set -eu
 dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-exec erl +S 1:1 +A 1 +SDcpu 1 +SDio 1 -noshell -noinput -pa "$dir/ebin" -s santa inspect_main -extra "$@"
+exec "$dir/tools/launch" inspect "$@"

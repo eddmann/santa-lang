@@ -13,4 +13,4 @@ case ${1-} in
         exit 2
         ;;
 esac
-exec erl +S 1:1 +A 1 +SDcpu 1 +SDio 1 -noshell -noinput -pa "$dir/ebin" -s santa_cli main runner -extra "$@"
+exec "$dir/tools/launch" runner "$@"

@@ -107,7 +107,10 @@ public final class Main {
     }
 
     public static void main(String[] args) {
-        System.exit(invoke(args, System.in, System.out, System.err, Path.of("").toAbsolutePath(),
+        // System.out follows the locale and replaces what it cannot encode.
+        var out = new PrintStream(System.out, true, UTF_8);
+        var err = new PrintStream(System.err, true, UTF_8);
+        System.exit(invoke(args, System.in, out, err, Path.of("").toAbsolutePath(),
             false, Read::request));
     }
 

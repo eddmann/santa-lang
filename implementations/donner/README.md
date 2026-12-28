@@ -47,6 +47,9 @@ Distribute it only if sharing that source is appropriate. It requires Java 25,
 accepts Runner flags such as `-t` and `-o json` and has a fixed program.
 Relative reads use the working directory for a packaged program, stdin or
 inline code. Source files use their own directory. Ship input files separately.
+Java decodes file names with the character set of the locale. The `santa`
+launcher selects UTF-8 itself. For a packaged JAR that reads files with
+non-ASCII names, set a UTF-8 locale such as `LC_ALL=C.UTF-8`.
 
 The HotSpot launcher uses a 4 MiB stack, a 16 MiB initial heap, a 1200 MiB
 maximum heap, serial GC and first-tier compilation for short scripts. To use your JVM’s own compiler and

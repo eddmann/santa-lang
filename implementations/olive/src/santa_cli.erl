@@ -1,10 +1,33 @@
 %% The same entry point serves the CLI, precompiled programs and the
 %% conformance bridge. Input and output callbacks keep byte streams exact.
 -module(santa_cli).
--export([main/1,invoke/2,write/2,json/1]).
+-export([boot/1,main/1,invoke/2,write/2,json/1]).
 
 -define(NAME,<<"Olive">>).
 -define(VERSION,<<"2.0.0">>).
+
+%% tools/launch boots in ebin so that no module comes from the user's directory.
+%% Drop "." before going back, or later lookups would search there again.
+boot([Mode]) ->
+    code:del_path("."),
+    case os:getenv("SANTA_OLIVE_CWD") of
+        false -> ok;
+        Cwd ->
+            os:unsetenv("SANTA_OLIVE_CWD"),
+            case file:set_cwd(Cwd) of
+                ok -> ok;
+                _ -> fail(<<"santa: cannot use the current directory\n">>)
+            end
+    end,
+    %% Arguments that are not UTF-8 decode to an error tuple.
+    lists:all(fun io_lib:char_list/1,init:get_plain_arguments()) orelse
+        fail(<<"santa: arguments must be valid UTF-8\n">>),
+    case Mode of
+        compile -> santa:compile_main();
+        inspect -> santa:inspect_main();
+        _ -> main([Mode])
+    end.
+fail(Message) -> file:write(standard_error,Message),halt(1).
 
 main([Mode]) ->
     Start=erlang:monotonic_time(millisecond),

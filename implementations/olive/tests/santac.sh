@@ -15,6 +15,31 @@ cp "$tmp/existing.beam" "$tmp/expected"
 test "$(./santa-run "$tmp/new.beam")" = 42
 cp "$tmp/new.beam" "$tmp/compiled"
 
+# Erlang must not load modules from the directory a user runs Santa in. A decoy
+# on the module path prints its name, and maps is one that booting needs.
+mkdir "$tmp/decoys"
+for module in maps standard_error compile json beam_disasm santa_host; do
+    printf -- '-module(%s).\n-export([x/0]).\n-on_load(x/0).\nx() -> erlang:display(decoy),ok.\n' "$module" \
+        > "$tmp/$module.erl"
+    erlc -o "$tmp/decoys" "$tmp/$module.erl"
+done
+here=$PWD
+(
+    cd "$tmp/decoys"
+    printf 'read("note.txt")\n' > local.santa
+    printf 'here' > note.txt
+    test "$("$here/santa" -e '6 * 7' 2>&1)" = 42
+    test "$("$here/santa" local.santa 2>&1)" = '"here"'
+    test "$("$here/santac" local.santa local.beam 2>&1)" = ''
+    test "$("$here/santa-run" local.beam 2>&1)" = '"here"'
+    case $("$here/santa-disasm" local.beam 2>&1) in *decoy*) exit 1;; esac
+)
+code=0
+./santa -e "$(printf '"\377"')" >"$tmp/output" 2>"$tmp/error" || code=$?
+test "$code" = 1
+test ! -s "$tmp/output"
+grep -q 'valid UTF-8' "$tmp/error"
+
 # A puzzle input that cannot be saved in full must not reach the next run.
 # Writes past 64 KiB fail here as they would on a full disk.
 mkdir "$tmp/puzzle"

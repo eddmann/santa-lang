@@ -50,7 +50,7 @@ def payloads(engine, binary):
         modules = sorted((folder / "ebin").glob("*.beam"))
         if not modules:
             raise ValueError("Missing Olive modules")
-        paths += [folder / "_build/bridge", *modules]
+        paths += [folder / "tools/launch", folder / "_build/bridge", *modules]
     else:
         paths += [binary.with_name("santa-core"),
                   binary.with_name("santa-mock" if engine == "cupid" else "santa-transport")]
@@ -170,6 +170,36 @@ def examples(binary):
         print("Passed", name)
 
 
+def launcher(binary):
+    """Run the shipped command outside a UTF-8 locale, as in a container or cron.
+
+    The conformance suite reaches Donner and Olive through a warm process, so
+    this is the only check of how their launchers treat text.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder).resolve()
+        (folder / "é🎅.txt").write_text("→é", encoding="utf8")
+        source = '[size("é🎅"), "é🎅", read("é🎅.txt")]'
+        expected = '[2, "é🎅", "→é"]'
+        (folder / "naïve.santa").write_text(source, encoding="utf8")
+        for name in ("C", "en_US.ISO-8859-1", "missing.UTF-8"):
+            env = {k: v for k, v in os.environ.items() if k != "LANG" and not k.startswith("LC_")}
+            env["LC_ALL"] = name
+            for args, stdin in (
+                (["-e", source], b""),
+                (["naïve.santa"], b""),
+                ([], source.encode()),
+            ):
+                output = subprocess.run(
+                    [binary, "-o", "json", *args], cwd=folder, env=env, input=stdin,
+                    stdout=subprocess.PIPE, check=True,
+                ).stdout
+                value = json.loads(output.decode("utf8"))["value"]
+                if value != expected:
+                    raise SystemExit(f"{binary} {args} with LC_ALL={name}: expected {expected}, got {value}")
+    print("Passed launcher locale checks")
+
+
 def partial_cache(engine, binary):
     """A puzzle input that cannot be saved in full must not reach the next run."""
     if engine == "olive":
@@ -264,6 +294,7 @@ def main():
             )
             if version["reindeer"] != ENGINES[engine]["name"]:
                 raise SystemExit(f"{binary} reported the wrong implementation: {version}")
+            launcher(binary)
             partial_cache(engine, binary)
         if args.action in ("smoke", "conformance", "compare-core"):
             verify(engine, binary, output, args.action)
