@@ -1,7 +1,12 @@
-"""Every Core example with an expected value should pass static checking."""
+"""Compare static findings with what the conformance suite says about each program.
+
+A program with a successful result, on its own or through the Runner, must have
+no findings. One that cannot start must be reported with the expected code.
+"""
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -9,39 +14,63 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[3]
 TARGET = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "tooling/tinsel/target"))
 checker = TARGET / "release/tinsel"
+SUCCESS = {"value", "parts", "tests"}
+# These fail before anything runs, so a missing finding is a false negative.
+STATIC = {"Syntax", "Section", "Import", "Immutable"}
+# Runner fixtures put these in a section to prove that a mode never runs it. The
+# checker does not know the mode, so reporting them is correct.
+TRIPWIRE = re.compile(r"/ ?0|absent")
+
+
+def tripwire(case, finding):
+    line = case["source"].splitlines()[finding["line"] - 1]
+    return case.get("profile", "core") != "core" and TRIPWIRE.match(line, finding["column"] - 1)
+
+
+def fixture(case, folder):
+    """Write a program with its modules and return its path."""
+    path = folder / "case.santa"
+    for name, body in case.get("files", {}).items():
+        file = folder / name
+        file.parent.mkdir(exist_ok=True, parents=True)
+        data = body.encode() if isinstance(body, str) else bytes.fromhex(body["hex"])
+        file.write_bytes(data)
+    path.write_text(case["source"], encoding="utf8", newline="")
+    return path
+
+
 rows = subprocess.check_output(
-    [sys.executable, ROOT / "conformance/run.py", "--profile", "core", "--dump"],
-    text=True,
+    [sys.executable, ROOT / "conformance/run.py", "--profile", "cli", "--dump"], text=True
 )
 with tempfile.TemporaryDirectory() as tmp:
-    inputs = {}
-    # Check each imported program as one entry, leaving its dependency
-    # sources to the resolver. Unused modules can contain runtime failures.
-    projects = []
-    flat = Path(tmp) / "flat"
-    flat.mkdir()
-    for line in rows.splitlines():
+    cases = {}
+    for index, line in enumerate(rows.splitlines()):
         case = json.loads(line)
-        if "value" in case["expect"]:
-            path = flat / f"{len(inputs)}.santa"
-            if "files" in case:
-                folder = Path(tmp) / case["id"]
-                folder.mkdir()
-                for name, text in case["files"].items():
-                    dependency = folder / name
-                    dependency.parent.mkdir(exist_ok=True, parents=True)
-                    dependency.write_text(text, encoding="utf8")
-                path = folder / "case.santa"
-                projects.append(path)
-            inputs[path] = case["id"]
-            path.write_text(case["source"], encoding="utf8")
-    result = subprocess.run([checker, "check", "--json", flat, *projects], capture_output=True, text=True)
+        expected = case["expect"].get("error")
+        # A decoding fixture replaces its source, and Core rejects sections
+        # that a Runner accepts.
+        if case.get("invalid_utf8") or case.get("core_only"):
+            continue
+        if SUCCESS & case["expect"].keys() or expected in STATIC:
+            folder = Path(tmp) / str(index)
+            folder.mkdir()
+            cases[fixture(case, folder)] = case
+    result = subprocess.run(
+        [checker, "check", "--json", "--", *cases], capture_output=True, text=True
+    )
     if result.returncode not in (0, 1):
         raise SystemExit(result.stderr)
     data = json.loads(result.stdout)
-    assert data["checked"] == len(inputs) > 0
+    assert data["checked"] == len(cases) > 0
+    failures = successes = 0
     for row in data["files"]:
-        if row["diagnostics"]:
-            print(inputs[Path(row["path"])], row["diagnostics"], file=sys.stderr)
-    print(f"{len(inputs)} Core value examples, {data['diagnostics']} diagnostics")
-    raise SystemExit(result.returncode)
+        case = cases[Path(row["path"])]
+        findings = [f for f in row["diagnostics"] if not tripwire(case, f)]
+        codes = [f["code"] for f in findings]
+        expected = case["expect"].get("error")
+        successes += expected is None
+        if codes if expected is None else expected not in codes:
+            failures += 1
+            print(case["id"], expected, findings, case["source"], file=sys.stderr)
+    print(f"{successes} successful and {len(cases) - successes} rejected programs, {failures} disagreements")
+    raise SystemExit(bool(failures))

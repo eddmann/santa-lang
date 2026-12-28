@@ -8,3 +8,8 @@ license.workspace = true
 [dependencies]
 tinsel-syntax.workspace = true
 tinsel-diagnostics.workspace = true
+
+[dev-dependencies]
+# For the engine parser that tests/engines.rs compares with.
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
