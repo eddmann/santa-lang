@@ -12,7 +12,8 @@
 .tree-poster b { color:#ff8a98; }
 .tree-poster:hover span:last-child { background:#2c415f; }
 .syllabus { max-width:830px; margin:12px auto 84px; }
-.syllabus p a { color:var(--accent); font-weight:700; text-decoration:underline; text-underline-offset:4px; }
+.syllabus p a { color:var(--accent); font-weight:700; }
+.syllabus p a:hover { color:var(--ink); }
 .syllabus h2 { margin:48px 0 18px; font:700 32px/1.15 var(--head); letter-spacing:-.045em; }
 .syllabus section { margin-bottom:34px; }
 .syllabus section a { display:grid; grid-template-columns:3ch 1fr auto; gap:18px; align-items:start; border-top:1px solid var(--line); padding:20px 0; }
@@ -39,7 +40,7 @@
 .lesson button,.model div a { font-weight:700; font-size:14px; }
 .lesson button { cursor:pointer; gap:6px; }
 .lesson button:disabled { cursor:default; opacity:.78; }
-.lesson button:enabled:hover { text-decoration:underline; text-underline-offset:4px; }
+.lesson button:enabled:hover { opacity:.78; }
 .model output:not([hidden]) { display:block; padding:14px 18px; font:500 15px/1.6 var(--mono); white-space:pre-wrap; }
 .workbench { background:var(--paper); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
 .file-row label { font:600 13px/1.5 var(--mono); }

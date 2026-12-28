@@ -111,7 +111,7 @@
   font-weight: 700;
 }
 .program-out a:hover {
-  text-decoration: underline;
+  color: white;
 }
 .program-out a svg {
   width: 16px;
@@ -924,9 +924,10 @@
 }
 .inside-home .trace-link { text-align: right; font-size: 14px; }
 .trace-link a { color: var(--accent); font-weight: 700; }
-.trace-link a:hover { text-decoration: underline; }
+.trace-link a:hover { color: var(--ink); }
 .lesson-jumps { font-size: .9375rem; margin: 14px 0 24px; color: var(--copy); }
-.lesson-jumps a, .exercise p a { color: var(--accent); font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.lesson-jumps a, .exercise p a { color: var(--accent); font-weight: 750; }
+.lesson-jumps a:hover, .exercise p a:hover { color: var(--ink); }
 
 /* Reference projects */
 .reference-paths {

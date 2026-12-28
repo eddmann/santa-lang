@@ -238,7 +238,7 @@ nav a:hover,
   color: var(--ink);
 }
 .pitch p a:hover {
-  text-decoration: underline;
+  color: var(--accent);
 }
 .buttons {
   gap: 16px;
@@ -613,8 +613,9 @@ article ol {
 article a:not(.engine-list a) {
   color: var(--accent);
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+}
+article a:not(.engine-list a):hover {
+  color: var(--ink);
 }
 article li {
   margin: 0.55em 0;
@@ -1331,7 +1332,7 @@ article .drawing a[href] {
   font: 600 13px var(--mono);
   text-decoration: none;
 }
-article .drawing a:hover { text-decoration: underline; }
+article .drawing a[href]:hover { color: var(--ink); }
 .drawing a svg { width: 15px; }
 .gallery {
   display: grid;
@@ -1435,7 +1436,9 @@ article .puzzles a[href] { grid-template-columns: 90px 1fr 24px; }
 /* The hero canvas and the bundled scene share a 640 × 116 pixel grid. */
 #pine { width: 100%; height: 100%; image-rendering: pixelated; }
 .hero-links { margin-top: 21px; color: var(--copy); font-size: .94rem; font-weight: 650; }
-.hero-links a:hover, .missing a { color: var(--accent); text-decoration: underline; }
+.hero-links a:hover, .missing a { color: var(--accent); }
+.missing a { font-weight: 700; }
+.missing a:hover { color: var(--ink); }
 .hero-links a:first-child { margin-right: 6px; }
 .hero-links a:last-child { margin-left: 6px; }
 [data-theme=dark] .brand img { filter: drop-shadow(0 0 1px #bcdefe); }
@@ -1459,7 +1462,7 @@ article .puzzles a[href] { grid-template-columns: 90px 1fr 24px; }
 article .gallery details pre:not(.source pre) { text-align: left; padding: 12px; font-size: .8rem; margin: 10px 0 0; }
 article .draw-santa .sketch pre:not(.source pre) { font-size: 12px; line-height: .92; }
 article .counts { font-size: 1.15rem; }
-article [data-definition] a.call { color: #93d9ff; text-decoration: underline dotted; }
+article [data-definition] a.call { color: #93d9ff; }
 article [data-definition] a.call:hover { color: white; }
 article a.permalink[href] { font: 500 .62em var(--mono); text-decoration: none; margin-left: 10px; color: var(--copy); }
 article a.permalink[href]:hover { color: var(--accent); }
@@ -1485,7 +1488,7 @@ article a.permalink[href]:hover { color: var(--accent); }
 }
 [data-analysis] button:hover, [data-analysis] button:focus-visible { background: #263950; }
 [data-diagnostics] button { color: #ff96a5; }
-[data-analysis] button span { min-width: 6ch; color: #93d9ff; text-decoration: underline; }
+[data-analysis] button span { min-width: 6ch; color: #93d9ff; }
 [data-bytecode-help] { font: 500 .84rem var(--mono); padding: 16px 22px; color: #d9e7f5; border-top: 1px solid #36455c; }
 article [data-bytecode-help] a[href] { color: #93d9ff; }
 .editor.disassembly .readout { width: 100%; }
