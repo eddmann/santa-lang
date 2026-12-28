@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 
 const binary = readFileSync(new URL("public/dancer.wasm", import.meta.url));
-const { instance: { exports: vm } } = await WebAssembly.instantiate(binary);
+const { instance: { exports: vm } } = await WebAssembly.instantiate(binary, { santa: { print() {} } });
 const results = {};
 for (const [name, source] of Object.entries(JSON.parse(readFileSync(0, "utf8")))) {
   const bytes = new TextEncoder().encode(source);

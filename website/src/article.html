@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block main %}
 <div class="wrap docs">
-<aside><nav aria-label="Documentation">
+<aside aria-label="Site sections"><nav aria-label="Documentation">
 {% for name,links in sidebar %}
 <h3>{{name}}</h3>
 {% if name=="Inside Santa" %}<a href="{{root}}inside/">Interactive guide</a>{% endif %}
@@ -60,6 +60,6 @@
 {% if page=='implementations' %}{% include 'list.html' %}{% endif %}
 {% if next %}<a class="next" href="{{root}}{{next[0]}}/">{{next[1]}} {{icon('arrow')}}</a>{% endif %}
 </article>
-{% if toc and page not in ('examples', 'tinsel', 'benchmarks', 'implementations') %}<aside class="outline"><nav aria-label="Contents"><h3>On this page</h3>{% for href,label in toc %}<a href="#{{href}}">{{label}}</a>{% endfor %}</nav></aside>{% endif %}
+{% if toc and page not in ('examples', 'tinsel', 'benchmarks', 'implementations') %}<aside class="outline" aria-label="Page outline"><nav aria-label="Contents"><h3>On this page</h3>{% for href,label in toc %}<a href="#{{href}}">{{label}}</a>{% endfor %}</nav></aside>{% endif %}
 </div>
 {% endblock %}

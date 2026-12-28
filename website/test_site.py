@@ -731,7 +731,7 @@ def browser_test(url):
                 cases.append(((HERE.parent / "examples" / rel).read_text(), answer))
         failed = page.evaluate(
             """async sources => {
-          const {instance:{exports:vm}}=await WebAssembly.instantiate(await (await fetch(document.body.dataset.root+'dancer.wasm')).arrayBuffer());
+          const {instance:{exports:vm}}=await WebAssembly.instantiate(await (await fetch(document.body.dataset.root+'dancer.wasm')).arrayBuffer(),{santa:{print(){}}});
           const failed=[];
           for(const [src, expected] of sources){
             const bytes=new TextEncoder().encode(src), p=vm.alloc(bytes.length);
