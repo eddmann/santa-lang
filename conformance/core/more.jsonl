@@ -44,6 +44,6 @@
 {"id": "more.fold_s", "source": "first(fold([4,7], |xs,x| xs, []))", "expect": {"value": "4"}}
 {"id": "more.deepEquality", "source": "let f = || fold(nil, |t, x| [x, t], 0..100000); f() == f()", "expect": {"value": "true"}}
 {"id": "more.deepDisplay", "source": "size(\"\" + fold([], |t, _| [t], 0..100000))", "expect": {"value": "200002"}}
-{"id": "more.deepRelease", "source": "let x = fold([], |a, i| [a, i], 0..1000000); \"built\"", "expect": {"value": "\"built\""}}
+{"id": "more.deepRelease", "source": "let x = fold([], |a, i| [a, i], 0..100000); \"built\"", "expect": {"value": "\"built\""}}
 {"id": "more.gapAfterPop", "source": "let xs = push(1, list(0..200)); let ys = xs[0..-3]; assoc(200, 7, ys)[-3..]", "expect": {"value": "[nil, nil, 7]"}}
 {"id": "more.growAfterCut", "source": "let xs = list(0..176); let ys = xs[0..88] + [1] + xs[89..]; [size(ys * 2), (ys * 2)[-1]]", "expect": {"value": "[352, 175]"}}

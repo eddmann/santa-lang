@@ -39,7 +39,7 @@ def main():
     cli.add_argument("--host", default=os.environ.get("SANTA", "santa"))
     cli.add_argument("--match", default=".")
     cli.add_argument("--jobs", type=int, default=1)
-    cli.add_argument("--timeout", type=float, default=900)
+    cli.add_argument("--timeout", type=float, default=180)
     cli.add_argument("--report", type=Path, required=True)
     args = cli.parse_args()
     testing_runner = args.mode == "runner"
