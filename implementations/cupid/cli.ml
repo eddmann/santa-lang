@@ -90,6 +90,9 @@ let bootstrap adapter ctx =
 (* Text diagnostics show this many frames at each end of a deep stack. *)
 let shown=20
 
+(* Structured output keeps the innermost frames of a deep stack (§11.3). *)
+let kept=4096
+
 (* JSON and JSON Lines share one set of field builders. Flush the latter
    synchronously at each semantic transition, including console writes. *)
 let run adapter opt now =
@@ -118,12 +121,14 @@ let run adapter opt now =
     | Text -> () in
   let failure code location message stack =
     let frame (n,p)=obj (("function",str n)::coords p) in
+    let depth=List.length stack in
+    let frames=if depth<=kept+1 then stack
+      else List.filteri (fun i _ -> i<kept || i=depth-1) stack in
     let fields=["code",str code;"message",str message;
-                "location",obj (coords location);"stack",`List(List.map frame stack)] in
+                "location",obj (coords location);"stack",`List(List.map frame frames)] in
     (match opt.format with
      | Text ->
          Printf.eprintf "%s at %s: %s\n" code (site location) message;
-         let depth=List.length stack in
          List.iteri (fun i (n,p) ->
            if depth<=2*shown || i<shown || i>=depth-shown then
              Printf.eprintf "  in %s at %s\n" n (site p)
