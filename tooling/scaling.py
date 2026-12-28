@@ -30,14 +30,21 @@ WORKLOADS = {
     "pairs": ("let xs = fold([0] * N, |xs, i| assoc(i, i, xs), 0..N); zip(xs, rest(xs)) |> count(|[a, b]| a < b)", 5000),
     "sparse": ("let xs = fold([0] * N, |xs, i| assoc(i * 3, i + 1, xs), 0..(N / 4)); zip(xs, rest(xs)) |> count(|[a, b]| a < b)", 5000),
     "growing": ("let mut xs = [0]; 0..N |> each |i| { xs = assoc(i * 4, i, xs) }; size(xs)", 5000),
+    "stack": ("let go = |s, n| if n == 0 { size(s) } else { go(s[0..-1] + [n, n], n - 1) }; go([1, 2], N)", 8000),
+    "deque": ("let go = |s, n| if n == 0 { size(s) } else { go([n, ..s, n], n - 1) }; go([1, 2], N)", 8000),
+    "prepend": ("size(fold([], |xs, x| [x] + xs, 0..N))", 20000),
+    "update": ("let mut xs = list(0..N); 0..N |> each |i| { xs = update(i, |x| [x], xs) }; size(xs)", 8000),
     "table": ("let mut dp = [1] + [0] * N; [1, 5, 10] |> each |c| { c..=N |> each |i| { dp = assoc(i, dp[i] + dp[i - c], dp) } }; dp[-1] > 0", 5000),
     # Reading a large collection from a small loop
     "lookup": ("let d = 0..N |> map(|i| [i, (i * 7 + 3) % N]) |> dict; let run = |state, n| { let [pos, acc] = state; if n == 0 { return acc }; run([d[pos], acc + pos], n - 1) }; run([0, 0], N)", 5000),
     "rows": ("let d = dict(map(|i| [i, i], 0..N)); map(|y| fold(0, |a, x| a + (d[y + x] ?? 0), 0..70), 0..(N / 50)) |> list |> sum", 10000),
     "nested": ("let xs = list(0..N); let mut n = 0; 0..(N / 100) |> each |y| { 0..70 |> each |x| { n = n + xs[y * 100 + x] } }; n", 20000),
+    "ends": ("let xs = list(0..N); 0..N |> map(|i| xs[i] + xs[-1 - i]) |> sum", 8000),
+    "rewrites": ("let mut d = dict(map(|x| [x, x], list(0..N))); 0..(N / 4) |> each |r| { 0..40 |> each |j| { d = assoc(j, r, d) } }; sum(d)", 5000),
     # State held in closures while large values stay live
     "captured": ("let mut big = list(map(|i| [i, \"x\"], 0..N)); let step = |i| { let mut c = 0; let g = || c; g(); big = assoc(i, [i, \"y\"], big); nil }; 0..(N / 20) |> each |i| { step(i) }; size(big)", 10000),
     "helpers": ("let d = dict(map(|i| [i, i], 0..N)); let f = |i| { let mut c = 0; let g = || { c = c + i; c }; g() }; fold(0, |a, i| a + f(i), 0..N) + size(d)", 10000),
+    "rebuild": ("let step = |acc, i| { let mut c = i; let g = || c; assoc(i, [\"a\", g()], acc) }; size(fold(#{}, step, 0..N))", 5000),
     "memo": ("let f = memoize(|n| if n < 1 { [n, \"x\"] } else { f(n - 1) }); 0..N |> each(f); f(N - 1)", 4000),
     # Ordering and sets
     "sort": ("1..=N |> map(|x| (x * 7919) % 12007) |> sort(<) |> size", 8000),
@@ -48,6 +55,7 @@ WORKLOADS = {
     "compare": ("let a = \"abcdefghij\" * (N / 10); let b = a + \"!\"; 0..N |> count(|i| a[i] == b[i])", 10000),
     "accents": ("let a = \"abcdéfghij\" * (N / 10); let b = a + \"!\"; 0..N |> count(|i| a[i] == b[i])", 4000),
     "characters": ("zip(\"ab\" * N, 0..) |> count(|[c, i]| c == \"a\")", 10000),
+    "deep_display": ("size(\"\" + fold(nil, |t, x| [x, t], 0..N))", 2000),
     # Arithmetic that leaves the machine word part way through
     "promotion": ("let go = |i, n, acc| if i > n { acc } else { go(i + 1, n, acc + i * i * i) }; go(1, N, 0) > 0", 20000),
     "helper_loop": ("let gcd = |a, b| if b == 0 { a } else { gcd(b, a % b) }; let go = |n, acc| if n == 0 { acc } else { go(n - 1, acc + if gcd(n, 5040) == 1 { 1 } else { 0 }) }; go(N, 0)", 5000),
