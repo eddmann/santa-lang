@@ -18,6 +18,8 @@ Usage:
 
 A path is a file or a directory of .santa files. Directories are traversed
 recursively without following symbolic links. Use -- before a dash-prefixed path.
+Write mode keeps a file's owner and permissions, and refuses read-only files and
+files with other hard links.
 Exit 0 on success, 1 for differences in check or diff mode, 2 for errors.";
 
 #[derive(Clone, Copy, PartialEq)]
@@ -214,10 +216,13 @@ fn process(mode: Mode, path: &Path, label: &str, out: &mut impl Write) -> io::Re
             out,
         )?,
         Mode::Write => {
+            replaceable(path, &meta)?;
             // Persist only after verification and successful close. TempPath
             // cleans up an uncommitted file on every error path.
             let mut tmp = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
             tmp.write_all(candidate.as_bytes())?;
+            // Changing the owner clears special permission bits.
+            keep_owner(tmp.as_file(), &meta)?;
             tmp.as_file().set_permissions(meta.permissions())?;
             tmp.as_file().sync_all()?;
             let replacement = tmp.into_temp_path();
@@ -228,4 +233,34 @@ fn process(mode: Mode, path: &Path, label: &str, out: &mut impl Write) -> io::Re
         }
     }
     Ok(changed)
+}
+
+/// A rename succeeds where writing would not, and leaves other hard links with
+/// the old contents. Refuse rather than do either behind the owner's back.
+fn replaceable(path: &Path, meta: &fs::Metadata) -> io::Result<()> {
+    if meta.permissions().readonly() {
+        return Err(io::Error::other("file is read-only"));
+    }
+    fs::OpenOptions::new().write(true).open(path)?;
+    #[cfg(unix)]
+    if std::os::unix::fs::MetadataExt::nlink(meta) > 1 {
+        return Err(io::Error::other(
+            "file has other hard links, which a replacement would detach",
+        ));
+    }
+    Ok(())
+}
+#[cfg(unix)]
+fn keep_owner(new: &fs::File, old: &fs::Metadata) -> io::Result<()> {
+    use std::os::unix::fs::{fchown, MetadataExt};
+    let meta = new.metadata()?;
+    if (meta.uid(), meta.gid()) == (old.uid(), old.gid()) {
+        return Ok(());
+    }
+    fchown(new, Some(old.uid()), Some(old.gid()))
+        .map_err(|e| io::Error::other(format!("cannot preserve the file's owner: {e}")))
+}
+#[cfg(not(unix))]
+fn keep_owner(_: &fs::File, _: &fs::Metadata) -> io::Result<()> {
+    Ok(())
 }

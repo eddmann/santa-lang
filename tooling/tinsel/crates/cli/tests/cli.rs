@@ -158,6 +158,40 @@ fn permissions_symlinks_and_escaped_names() {
     assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o750);
 }
 
+#[cfg(unix)]
+#[test]
+fn write_keeps_what_a_rename_would_lose() {
+    use std::os::unix::fs::{chown, MetadataExt, PermissionsExt};
+    let dir = tempdir().unwrap();
+    let d = dir.path();
+    let refused = |name: &str, reason: &str| {
+        let out = run(d, &["--write", name], b"", 2);
+        assert!(String::from_utf8(out.stderr).unwrap().contains(reason));
+        assert_eq!(fs::read(d.join(name)).unwrap(), b"1+2");
+    };
+    let locked = d.join("locked.santa");
+    fs::write(&locked, "1+2").unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o444)).unwrap();
+    refused("locked.santa", "read-only");
+    fs::write(d.join("one.santa"), "1+2").unwrap();
+    fs::hard_link(d.join("one.santa"), d.join("two.santa")).unwrap();
+    refused("one.santa", "hard links");
+    assert_eq!(fs::read(d.join("two.santa")).unwrap(), b"1+2");
+    // Only root can give a file away to test this.
+    let owned = d.join("owned.santa");
+    fs::write(&owned, "1+2").unwrap();
+    fs::set_permissions(&owned, fs::Permissions::from_mode(0o2755)).unwrap();
+    if chown(&owned, Some(1234), Some(2345)).is_ok() {
+        fs::set_permissions(&owned, fs::Permissions::from_mode(0o2755)).unwrap();
+        run(d, &["--write", "owned.santa"], b"", 0);
+        let meta = owned.metadata().unwrap();
+        assert_eq!((meta.uid(), meta.gid()), (1234, 2345));
+        assert_eq!(meta.mode() & 0o7777, 0o2755);
+    }
+    // Nothing temporary is left behind.
+    assert_eq!(fs::read_dir(d).unwrap().count(), 4);
+}
+
 #[test]
 fn commands_share_syntax_but_have_distinct_check_modes() {
     let dir = tempdir().unwrap();
@@ -199,9 +233,10 @@ fn one_unreadable_file_does_not_hide_the_others() {
     assert_eq!(json["files"][0]["path"], "<stdin>");
 }
 
-#[cfg(unix)]
+// A full device fails like a closed pipe, without depending on timing.
+#[cfg(target_os = "linux")]
 #[test]
-fn a_closed_output_ends_the_run_quietly() {
+fn a_failed_output_ends_the_run_quietly() {
     let dir = tempdir().unwrap();
     let d = dir.path();
     for i in 0..20 {
@@ -216,13 +251,13 @@ fn a_closed_output_ends_the_run_quietly() {
         &["fmt", "--check", "."],
         &["fmt", "--diff", "."],
     ] {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_tinsel"));
-        child.current_dir(d).args(args).stderr(Stdio::piped());
-        // A process that has exited no longer reads the pipe.
-        let mut reader = Command::new("true").stdin(Stdio::piped()).spawn().unwrap();
-        let closed = reader.stdin.take().unwrap();
-        reader.wait().unwrap();
-        let out = child.stdout(closed).output().unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_tinsel"))
+            .current_dir(d)
+            .args(args)
+            .stdout(fs::File::create("/dev/full").unwrap())
+            .stderr(Stdio::piped())
+            .output()
+            .unwrap();
         let text = String::from_utf8(out.stderr).unwrap();
         assert_eq!(out.status.code(), Some(2), "{args:?} {text}");
         assert_eq!(text.lines().count(), 1, "{args:?} {text}");
