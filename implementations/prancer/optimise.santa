@@ -33,6 +33,16 @@ let prepare = |params, body, visible, inherited| {
     ["operator", op] { |_| operator_values[op] }
     ["body", []] { |_| nil }
     ["body", [only]] { lower(only) }
+    ["list", []] { |_| [] }
+    ["list", [x]] {
+      let a = lower(x)
+      |args| [a(args)]
+    }
+    ["list", [x, y]] {
+      let a = lower(x)
+      let b = lower(y)
+      |args| [a(args), b(args)]
+    }
     ["if", nil, test, yes, no] {
       let condition = lower(test)
       let a = lower(yes)
