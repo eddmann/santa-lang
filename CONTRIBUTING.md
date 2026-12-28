@@ -35,7 +35,9 @@ Follow [Formatting Santa](language/formatting.md) and [Tinsel’s architecture](
 
 Start in that implementation's README and architecture guide. Keep languages and build systems independent. When you move or rewrite code that an Inside Santa chapter quotes, update its `@source` line. Add local regression tests for memory, compiler or VM behavior. Run `make smoke IMPL=dancer` for fast integration checks during development, followed by the [complete suite](conformance/README.md). Run transport adapters in an isolated network with IPv4 loopback enabled. CI uses Linux network namespaces. Native Santa programs inherit the invoking user's privileges.
 
-Compare optimisations using the [benchmark suite](benchmarks/README.md). Check answers, distinguish CPU time from elapsed time and include the build revision, toolchain and machine details. Keep personal puzzle inputs and credentials out of fixtures and published reports.
+An optimisation can keep every answer and still copy a collection on each step. `make test` runs
+[common puzzle shapes](tooling/scaling.py) at two sizes and rejects quadratic growth. Add a shape there when
+you fix or risk one. Compare optimisations using the [benchmark suite](benchmarks/README.md). Check answers, distinguish CPU time from elapsed time and include the build revision, toolchain and machine details. Keep personal puzzle inputs and credentials out of fixtures and published reports.
 
 When a public workload changes, follow the [refresh instructions](benchmarks/results/)
 and run `make check-website`. Keep the raw output under `build/`. Review the compact

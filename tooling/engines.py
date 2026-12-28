@@ -300,6 +300,8 @@ def main():
             verify(engine, binary, output, args.action)
         elif args.action in ("test", "examples"):
             examples(binary)
+            if args.action == "test":
+                run(PYTHON, "tooling/scaling.py", engine)
         elif args.action == "benchmark":
             run(
                 PYTHON,

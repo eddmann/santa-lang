@@ -164,7 +164,7 @@ This strict comparison fails while multi-file evaluation remains outside the mod
 | `make check-tinsel` | Test both tools against source fixtures, examples and the standard library |
 | `make check-tools` | Also verify both commands through production engine CLIs |
 | `make check-spec` | Validate grammar, catalog, fixtures and harnesses with Python alone |
-| `make test IMPL=dancer` | Check the suite, run native tests and verify the shared examples |
+| `make test IMPL=dancer` | Check the suite, run native tests, verify the shared examples and check that common puzzle shapes scale |
 | `make smoke IMPL=dancer` | Check all library successes, a syntax case, Runner, CLI, Core API and mock transport |
 | `make conformance IMPL=dancer` | Run all 5,824 automated cases and write reports to `build/conformance/` |
 | `make compare-core IMPL=all` | Check the source library and optimised execution against the same 4,935 Core cases per engine |
