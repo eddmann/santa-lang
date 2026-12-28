@@ -1,4 +1,5 @@
 """Regression checks for selective PR runs and complete release verification."""
+import re
 import subprocess
 import unittest
 from unittest.mock import patch
@@ -50,13 +51,49 @@ class WorkflowPlan(unittest.TestCase):
         self.assert_checks(["implementations/dancer/tests/memory.rs"], engines=["dancer"])
 
     def test_engine_dependencies(self):
-        self.assert_checks(["implementations/donner/tools/test-jar"], engines=["donner"])
-        self.assert_checks(["implementations/cupid/parser.ml"], ["tinsel"], ["cupid"])
+        self.assert_checks(["implementations/donner/tools/test-jar"], ["website"], ["donner"])
+        self.assert_checks(["implementations/cupid/parser.ml"], ["tinsel", "website"], ["cupid"])
         self.assert_checks(["implementations/dancer/src/vm.rs"],
                            ["prancer", "lean", "website"], ["dancer"])
         self.assert_checks(["implementations/prancer/interpreter.santa"],
                            ["prancer", "lean", "website"])
         self.assert_checks(["reference/lean/Eval.lean"], ["lean", "website"])
+
+    def test_every_excerpt_selects_the_site_that_quotes_it(self):
+        # Read the chapters independently of the selector.
+        chapters = [ci.ROOT / "website/src/inside" / (name + ".md") for name in ci.ENGINES]
+        for chapter in chapters:
+            sources = [line.removeprefix("@source ").split("|")[0]
+                       for line in chapter.read_text().splitlines() if line.startswith("@source ")]
+            self.assertEqual(len(sources), 12, chapter)
+            for source in set(sources):
+                path = f"implementations/{chapter.stem}/{source}"
+                with self.subTest(path=path):
+                    self.assertTrue((ci.ROOT / path).is_file())
+                    self.assertTrue(ci.plan([path])["website"])
+        with patch.object(ci, "QUOTED", {"implementations/olive/tests/quoted.erl"}):
+            self.assertTrue(ci.plan(["implementations/olive/tests/quoted.erl"])["website"])
+            self.assertFalse(ci.plan(["implementations/olive/tests/other.erl"])["website"])
+
+    def test_removed_guides_check_links_from_the_site(self):
+        guide = "implementations/prancer/README.md"
+        self.assert_checks([guide])
+        # Both sides of a rename reach the selector. The old side is gone.
+        self.assert_checks([guide.replace("README", "OLD"), guide], ["website"])
+
+    def test_recorded_exercises_run_on_every_engine(self):
+        self.assert_checks(["website/src/inside/labs.json"], ["website"], examples=ci.ENGINES)
+        self.assert_checks(["website/capture.py"], ["website"], examples=ci.ENGINES)
+        self.assert_checks(["website/src/inside/olive.md"], ["website"])
+        for path in ci.RECORDED:
+            self.assertTrue((ci.ROOT / path).is_file(), path)
+
+    def test_required_check_covers_every_job(self):
+        workflow = (ci.ROOT / ".github/workflows/deploy.yml").read_text()
+        jobs = re.findall(r"^  (\w+):$", workflow.partition("\njobs:\n")[2], re.MULTILINE)
+        needs = re.search(r"^  required:\n.*?needs: \[(.*?)\]\n    if: always\(\)", workflow,
+                          re.MULTILINE | re.DOTALL)
+        self.assertEqual(set(needs[1].split(", ")), set(jobs) - {"required", "publish"})
 
     def test_lightweight_integration_and_combined_changes(self):
         self.assert_checks(["tooling/tinsel/Cargo.lock"], ["tinsel", "website"],

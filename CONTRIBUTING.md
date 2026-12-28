@@ -18,7 +18,7 @@ Use [Prancer](implementations/prancer/) to inspect the parse tree, then compare 
 
 Run `make check-prancer check-lean` with Dancer built on Linux, or set `SANTA` to an absolute host path. Run `make verify-prancer verify-lean` for Prancer Core, source library and Runner checks and the Lean single-file profile. Use `make verify-lean OPTIONS="--scope all"` to include unsupported fixtures in a strict comparison. See the [reference guide](reference/) for the scope of each result. Keep these projects out of the production engine registry.
 
-Prancer’s [15 lessons](website/src/prancer.md) use editable excerpts of its actual source and the shared library. When moving a rule, update the [lesson anchors and experiments](website/prancer.py), regenerate the [website observations](website/README.md#reference-projects) and run `make check-website`. If the tree for `double.santa` changes, refresh the [Inside Santa captures](website/README.md#inside-santa) too.
+Prancer’s [15 lessons](website/src/prancer.md) use editable excerpts of its actual source and the shared library. When moving a rule, update the [lesson anchors and experiments](website/prancer.py), regenerate the [website observations](website/README.md#reference-projects) and run `make check-website`. If the tree for `double.santa` changes, refresh the [Inside Santa captures](website/README.md#inside-santa) too. CI compares them with `python3 website/capture.py --check`.
 
 ## Change the static checker
 
@@ -33,7 +33,7 @@ Follow [Formatting Santa](language/formatting.md) and [Tinsel’s architecture](
 
 ## Change a runtime
 
-Start in that implementation's README and architecture guide. Keep languages and build systems independent. Add local regression tests for memory, compiler or VM behavior. Run `make smoke IMPL=dancer` for fast integration checks during development, followed by the [complete suite](conformance/README.md). Run transport adapters in an isolated network with IPv4 loopback enabled. CI uses Linux network namespaces. Native Santa programs inherit the invoking user's privileges.
+Start in that implementation's README and architecture guide. Keep languages and build systems independent. When you move or rewrite code that an Inside Santa chapter quotes, update its `@source` line. Add local regression tests for memory, compiler or VM behavior. Run `make smoke IMPL=dancer` for fast integration checks during development, followed by the [complete suite](conformance/README.md). Run transport adapters in an isolated network with IPv4 loopback enabled. CI uses Linux network namespaces. Native Santa programs inherit the invoking user's privileges.
 
 Compare optimisations using the [benchmark suite](benchmarks/README.md). Check answers, distinguish CPU time from elapsed time and include the build revision, toolchain and machine details. Keep personal puzzle inputs and credentials out of fixtures and published reports.
 
@@ -56,7 +56,8 @@ sides of renames. Here are common cases.
 | Change | Checks selected on a PR |
 | --- | --- |
 | Website content or assets | Website, including the playground, browser Core suite and Tinsel parity |
-| One production engine | That engine's tests, examples, launcher integration, conformance and both Core library modes |
+| Inside Santa exercises or captures | Website, plus the exercises and captures on all five engines |
+| One production engine | That engine's tests, examples, launcher integration, conformance and both Core library modes, plus the website, which quotes its source |
 | Dancer | Its engine checks plus Prancer, Lean and the website, which depend on Dancer |
 | Cupid | Its engine checks plus Tinsel's syntax tree comparisons |
 | Prancer | Prancer, Lean (which uses its parser) and the website course |
@@ -66,7 +67,8 @@ sides of renames. Here are common cases.
 | Shared specification, grammar, library, conformance fixtures, build or CI code | Full verification |
 
 Unrecognised code paths or a missing merge base select full verification.
-Standalone documentation such as this guide needs only the selection job.
+Standalone documentation such as this guide needs only the selection job. Removing or
+renaming a guide also builds the website, which links to several of them.
 Changes to published language guides also run their relevant checks.
 The [routing tests](tooling/test_ci.py) run under `make check-build`. Update
 them when adding a dependency between projects.
@@ -77,7 +79,9 @@ Full verification runs [spec](.github/workflows/spec.yml),
 and [website](.github/workflows/website.yml) independently. The shared spec
 and Tinsel suites run once. When all five engines run conformance, a final
 engine job checks their combined reports against the checked-out revision.
-Only a successful full run on a push to `main` may publish. The deployment
+The selected jobs vary, so make **Required checks** the one status that branch
+protection requires. It reports on every run and fails if any selected job
+failed or was cancelled. Only a successful full run on a push to `main` may publish. The deployment
 checks that the commit is still current and uses the website artifact tested
 in that run.
 

@@ -2,12 +2,29 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 ENGINES = tuple(json.loads((ROOT / "implementations/engines.json").read_text()))
 SUITES = ("spec", "tinsel", "prancer", "lean", "website")
+
+
+def quoted():
+    """Engine files that Inside Santa excerpts. The site build fails if an excerpt moves."""
+    return {
+        f"implementations/{guide.stem}/{path}"
+        for guide in (ROOT / "website/src/inside").glob("*.md")
+        for path in re.findall(r"^@source ([^|\n]+)\|", guide.read_text(), re.MULTILINE)
+    }
+
+
+QUOTED = quoted()
+QUOTED_ENGINES = {path.split("/")[1] for path in QUOTED}
+# Exercises and captures that every engine has to reproduce.
+RECORDED = {"website/capture.py", "website/check_labs.py", *(
+    "website/src/inside/" + name for name in ("captures.json", "exercises.json", "labs.json", "show_tree.ml"))}
 
 
 def plan(paths=None):
@@ -28,6 +45,7 @@ def plan(paths=None):
             "tooling/tinsel/tests/parity.mjs",
         ):
             suites.add("website")
+            examples = examples or path in RECORDED
         elif area in ("benchmarks", "conformance", "tooling") and rest.startswith("test_") and rest.endswith(".py"):
             suites.add("spec")
         elif path in ("language/writing.md", "language/formatting.md"):
@@ -41,7 +59,9 @@ def plan(paths=None):
         elif path in ("language/specification.md", "language/decisions.md"):
             return plan()
         elif path.endswith(".md") or path in (".gitignore", "LICENSE"):
-            continue
+            # Published guides link here. The site build rejects a missing target.
+            if not (ROOT / path).is_file():
+                suites.add("website")
         elif path.startswith("tooling/tinsel/"):
             suites.update(("tinsel", "website"))
             dispatch = True
@@ -57,8 +77,10 @@ def plan(paths=None):
             suites.update(("prancer", "lean", "website"))
         elif area == "implementations" and engine in ENGINES:
             verify.add(engine)
-            if rest.startswith(f"{engine}/tests/"):
+            if rest.startswith(f"{engine}/tests/") and path not in QUOTED:
                 continue
+            if engine in QUOTED_ENGINES:
+                suites.add("website")
             if engine == "dancer":
                 suites.update(("prancer", "lean", "website"))
             if engine == "cupid":

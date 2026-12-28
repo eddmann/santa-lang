@@ -18,7 +18,7 @@ python3 -m http.server 3000 --directory website/dist
 `make serve` combines the last two steps. For content-only changes, use `python3 website/build.py` after `make wasm` has built both Dancer and Tinsel. The [website workflow](../.github/workflows/website.yml) tests the generated directory. On a push to `main`, the [deployment workflow](../.github/workflows/deploy.yml) publishes that same artifact to `gh-pages` after all six verification workflows pass.
 
 Set `SANTA_SITE_URL` to the public URL including its deployment path before building.
-It defaults to `https://eddmann.github.io/santa-lang`. It supplies canonical links,
+It defaults to `https://eddmann.com/santa-lang`. It supplies canonical links,
 social metadata, the sitemap and the error page's base URL. Source links,
 checkout instructions and downloaded guides target `SANTA_SOURCE_REVISION`,
 then `GITHUB_SHA` on Actions, then `main`. For staging a specific revision,
@@ -34,11 +34,11 @@ python3 conformance/run.py --profile core --dump > build-core.jsonl
 node implementations/dancer/tests/web.mjs website/dist/dancer.wasm build-core.jsonl
 ```
 
-Use `CHROMIUM` for an existing executable. The browser checks use an ephemeral loopback server. They visit every generated page at mobile and desktop widths and check keyboard access, the Santa and engine service filters, the editable first program, all eight interactive drawings, pipeline stages, the Tinsel preview and diagnostics, format and undo, static diagnostics and type navigation, the nine puzzle pages, all benchmark controls and the measured program link alongside the Inside Santa labs and Dancer examples. The Node test uses Node 18+ and needs no packages. The browser does not expose host reads to Santa. User code runs in a fresh worker with an eight-second deadline. Course projects and the final Prancer lab allow 45 seconds for nested interpretation. Shared playground links carry the program or its entire virtual file map in the URL fragment. Start a two-file project with `playground/#project=imports`.
+Use `CHROMIUM` for an existing executable. The browser checks use an ephemeral loopback server. They visit every generated page at mobile and desktop widths and check keyboard access, the Santa and engine service filters, the editable first program, all eight interactive drawings, pipeline stages, the Tinsel preview and diagnostics, format and undo, static diagnostics and type navigation, the nine puzzle pages, all benchmark controls and the measured program link alongside the Inside Santa labs and Dancer examples. The Node test uses Node 18+ and needs no packages. The browser does not expose host reads to Santa. [The file tests](test_playground_files.py) also cover large output, exhausted memory, slow downloads, saved drafts, copy buttons, skip links and colour contrast. User code runs in a fresh worker with an eight-second deadline that starts once the module has loaded. [worker.js](public/worker.js) shortens long output before it reaches the page. Course projects and the final Prancer lab allow 45 seconds for nested interpretation. Shared playground links carry the program or its entire virtual file map in the URL fragment. Start a two-file project with `playground/#project=imports`. Edits stay in session storage under the link that opened them until **Reset**.
 
 ## The Pipeline Hat
 
-[logo.santa](../examples/branding/logo.santa) draws the hat. The build checks its output against [the README asset](public/hat.svg) and renders the simplified favicon and Pixel Santa from the same grids. The winter scene uses the rows returned by tree.santa on each successful run. Set `SANTA_SITE_URL` at build time to change the absolute social image URL from the default GitHub Pages origin. After a branding change, refresh the assets from the repository root with Dancer and Playwright installed.
+[logo.santa](../examples/branding/logo.santa) draws the hat. The build checks its output against [the README asset](public/hat.svg) and renders the simplified favicon and Pixel Santa from the same grids. The winter scene uses the rows returned by tree.santa on each successful run. Set `SANTA_SITE_URL` at build time to change the absolute social image URL from the default public address. After a branding change, refresh the assets from the repository root with Dancer and Playwright installed.
 
 ```sh
 santa examples/branding/logo.santa | python3 -c 'import json,sys; print(json.load(sys.stdin))' > website/public/hat.svg
@@ -87,7 +87,7 @@ The [guide sources](src/inside/) produce an overview and twelve linked chapters 
 
 The overview illustrates one specific program with the bundled library and default optimisations. Its steps group work by input item. The step counts describe the example at the language level. They do not measure machine instructions or elapsed time. Cupid's tree comes from a small printer linked to its parser. Prancer shows the tree from its own parser running on Dancer. The other views use Dancer's disassembler, Rudolph's standalone LLVM output, Donner’s JVM instructions and Olive's BEAM disassembler. These captures are versioned to keep the regular website build independent of the native toolchains.
 
-After changing an engine, the shared example or the library, use the five native toolchains and OCaml Findlib to refresh and review the captures. Run from the repository root.
+After changing an engine, the shared example or the library, refresh and review the captures. Run from the repository root. Name an engine after either script to use just its toolchain. Cupid also needs OCaml Findlib, and Prancer needs only Dancer. CI runs both scripts for each engine, with `capture.py --check` in place of an update.
 
 ```sh
 make build

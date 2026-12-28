@@ -61,6 +61,21 @@ jobs:
     if: needs.plan.outputs.website == 'true'
     uses: ./.github/workflows/website.yml
 
+  # Branch protection can require this one name. The jobs above vary by change,
+  # and a job that was not selected counts as passed.
+  required:
+    name: Required checks
+    needs: [plan, spec, tinsel, engines, prancer, lean, website]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fail if a selected job failed or was cancelled
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1;; esac
+
   publish:
     needs: [plan, spec, tinsel, engines, prancer, lean, website]
     if: >-

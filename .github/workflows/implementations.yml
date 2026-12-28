@@ -63,6 +63,11 @@ jobs:
       - name: Check changed examples
         if: matrix.examples && !matrix.verify
         run: python3 tooling/engines.py examples "$IMPL"
+      - name: Inside Santa exercises and captures
+        if: matrix.examples
+        run: |
+          python3 website/check_labs.py "$IMPL"
+          python3 website/capture.py --check "$IMPL"
       - name: Build launcher for Tinsel
         if: ${{ !matrix.examples }}
         run: python3 tooling/engines.py build "$IMPL"
