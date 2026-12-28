@@ -1,5 +1,5 @@
 {"id": "fn.curry", "source": "let add = |a,b| a+b;\nadd(2)(3)", "expect": {"value": "5"}}
-{"id": "fn.extra", "source": "let f = |x| x;\nf(3,4)", "expect": {"error": "Arity"}}
+{"id": "fn.extra", "source": "let f = |x| x;\nf(3,4)", "expect": {"error": "Arity"}, "location": [2, 1]}
 {"id": "fn.placeholder", "source": "let div = _ / _;\ndiv(10,2)", "expect": {"value": "5"}}
 {"id": "fn.complex", "source": "let f = _ * 2 + 1;\nf(4)", "expect": {"value": "9"}}
 {"id": "fn.predicate", "source": "[1,2,3] |> filter(_ % 2 == 1)", "expect": {"value": "[1, 3]"}}

@@ -9,4 +9,4 @@
 {"id": "match.range", "source": "match 3 { 2..4 { 1 } _ { 0 } }", "expect": {"value": "1"}}
 {"id": "match.down", "source": "match 3 { 4..2 { 1 } _ { 0 } }", "expect": {"value": "1"}}
 {"id": "match.none", "source": "match 3 { 1 { 42 } }", "expect": {"value": "nil"}}
-{"id": "match.repeat", "source": "match [1,2] { [x,x] { x } _ { 0 } }", "expect": {"error": "Syntax"}}
+{"id": "match.repeat", "source": "match [1,2] { [x,x] { x } _ { 0 } }", "expect": {"error": "Syntax"}, "location": [1, 18]}

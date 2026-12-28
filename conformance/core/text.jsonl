@@ -14,7 +14,7 @@
 {"id": "text.re_plain", "source": "regex_match(\"b\", \"abc\")", "expect": {"value": "[]"}}
 {"id": "text.re_opt", "source": "size(regex_match(\"(a)?(b)\", \"b\"))", "expect": {"value": "2"}}
 {"id": "text.re_unicode", "source": "size(regex_match_all(\"\\\\w+\", \"é\"))", "expect": {"value": "1"}}
-{"id": "text.re_invalid", "source": "regex_match(\"[\", \"hello\")", "expect": {"error": "Regex"}}
+{"id": "text.re_invalid", "source": "regex_match(\"[\", \"hello\")", "expect": {"error": "Regex"}, "location": [1, 1]}
 {"id": "text.replace", "source": "replace(\".\", \"x\", \"a.b\")", "expect": {"value": "\"axb\""}}
 {"id": "text.join", "source": "join(\",\", [1, 2, 3])", "expect": {"value": "\"1,2,3\""}}
 {"id": "text.lower", "source": "lower(\"Å\")", "expect": {"value": "\"å\""}}

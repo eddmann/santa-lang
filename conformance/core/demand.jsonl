@@ -15,8 +15,8 @@
 {"id": "demand.zip_limit", "source": "let mut n=0; let xs=map(|x| {n=n+1; x},1..); [take(2,zip(xs,[5,6])),n]", "expect": {"value": "[[[1, 5], [2, 6]], 2]"}}
 {"id": "demand.effect_order", "source": "let mut seen=[]; let ys = 1..=3 |> flat_map(|n| {seen=seen+[n]; [n,n]}); [seen,take(3,ys),seen]", "expect": {"value": "[[], [1, 1, 2], [1, 2]]"}}
 {"id": "demand.nil_elements", "source": "list(flat_map(|x| [nil,x], 0..2))", "expect": {"value": "[nil, 0, nil, 1]"}}
-{"id": "demand.failure2", "source": "list(flat_map(|x| 1/0, 1..))", "expect": {"error": "ZeroDivision"}}
-{"id": "demand.failure3", "source": "list(flat_map(|x| unfold(x,|_| 1/0), 1..2))", "expect": {"error": "ZeroDivision"}}
+{"id": "demand.failure2", "source": "list(flat_map(|x| 1/0, 1..))", "expect": {"error": "ZeroDivision"}, "location": [1, 20], "frames": ["<lambda>", "<top-level>"], "sites": [[1, 20], [1, 1]]}
+{"id": "demand.failure3", "source": "list(flat_map(|x| unfold(x,|_| 1/0), 1..2))", "expect": {"error": "ZeroDivision"}, "location": [1, 33], "frames": ["<lambda>", "<top-level>"], "sites": [[1, 33], [1, 1]]}
 {"id": "demand.eager", "source": "flat_map(|x| [x], [1,2])", "expect": {"value": "[1, 2]"}}
 {"id": "demand.dictionary", "source": "flat_map(|x| [x], #{\"a\":1,\"b\":2})", "expect": {"value": "[1, 2]"}}
 {"id": "demand.limit_positive", "source": "list(limit(3, 10..))", "expect": {"value": "[10, 11, 12]"}}
@@ -26,8 +26,8 @@
 {"id": "demand.rest_end", "source": "let mut n=0; let s=unfold(1,|x|{n=n+1; if x==1 { [x,2] }}); match s { [a,b] {0} [..t] { [list(t),n] } }", "expect": {"value": "[[1], 2]"}}
 {"id": "demand.size_lazy", "source": "let mut n=0; let xs=map(|v| {n=n+1;v},1..4); [size(xs),n]", "expect": {"value": "[3, 3]"}}
 {"id": "demand.unicode", "source": "[size(\"é\"),size(\"👩‍🚀\"),size(\"a\\r\\nb\")]", "expect": {"value": "[1, 1, 3]"}}
-{"id": "demand.unfold_arity", "source": "unfold(0,id,2)", "expect": {"error": "Arity"}}
-{"id": "demand.bound_removed", "source": "bound([])", "expect": {"error": "Name"}}
+{"id": "demand.unfold_arity", "source": "unfold(0,id,2)", "expect": {"error": "Arity"}, "location": [1, 1]}
+{"id": "demand.bound_removed", "source": "bound([])", "expect": {"error": "Name"}, "location": [1, 1]}
 {"id": "demand.prefix_open", "source": "let [a,b,..xs]=1..; [a,b,take(2,xs)]", "expect": {"value": "[1, 2, [3, 4]]"}}
 {"id": "demand.grid", "source": "let rows = zip(0..,lines(\"12\\n34\")); let cells = rows |> flat_map |[y, row]| {zip(0.., row) |> map(|[x, val]| [[y, x], val])}; size(dict(cells))", "expect": {"value": "4"}}
 {"id": "demand.limit_entries", "source": "list(limit(1,#{\"a\":nil,\"b\":2}))", "expect": {"value": "[[\"a\", nil]]"}}
@@ -40,10 +40,10 @@
 {"id": "demand.suffix_early", "source": "match unfold(0,|i| if i==0 { [1,1] } else { 1/0 }) { [2,.._,z] { z } _ { 42 } }", "expect": {"value": "42"}}
 {"id": "demand.limit_inner", "source": "let mut n=0; let xs=unfold(0,|i| {n=n+1; [i,i+1]}); [list(limit(2,filter(_ > 1,xs))),n]", "expect": {"value": "[[2, 3], 4]"}}
 {"id": "demand.lazy_flat", "source": "seq([3]) |> flat_map(repeat) |> take(3)", "expect": {"value": "[3, 3, 3]"}}
-{"id": "demand.removed_code", "source": "require(true,\"Unbounded\")", "expect": {"error": "Domain"}}
-{"id": "demand.limit_input", "source": "limit(0,nil)", "expect": {"error": "Type"}}
-{"id": "demand.limit_n", "source": "limit(1.0,[])", "expect": {"error": "Type"}}
-{"id": "demand.hole", "source": "unfold(_, id, _)", "expect": {"error": "Arity"}}
+{"id": "demand.removed_code", "source": "require(true,\"Unbounded\")", "expect": {"error": "Domain"}, "location": [1, 1]}
+{"id": "demand.limit_input", "source": "limit(0,nil)", "expect": {"error": "Type"}, "location": [1, 1]}
+{"id": "demand.limit_n", "source": "limit(1.0,[])", "expect": {"error": "Type"}, "location": [1, 1]}
+{"id": "demand.hole", "source": "unfold(_, id, _)", "expect": {"error": "Arity"}, "location": [1, 1]}
 {"id": "demand.open_spread", "source": "[..map(|x| 1/0,1..)]", "expect": {"error": "ZeroDivision"}, "location": [1, 13], "frames": ["<lambda>", "<top-level>"], "sites": [[1, 13], [1, 2]]}
-{"id": "demand.negative_error", "source": "get(-1,map(|x| 1/0,1..))", "expect": {"error": "ZeroDivision"}}
-{"id": "demand.bad_inner", "source": "list(flat_map(|_| [1], map(|_| 1/0,1..)))", "expect": {"error": "ZeroDivision"}}
+{"id": "demand.negative_error", "source": "get(-1,map(|x| 1/0,1..))", "expect": {"error": "ZeroDivision"}, "location": [1, 17], "frames": ["<lambda>", "<top-level>"], "sites": [[1, 17], [1, 1]]}
+{"id": "demand.bad_inner", "source": "list(flat_map(|_| [1], map(|_| 1/0,1..)))", "expect": {"error": "ZeroDivision"}, "location": [1, 33], "frames": ["<lambda>", "<top-level>"], "sites": [[1, 33], [1, 1]]}

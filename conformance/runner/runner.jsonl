@@ -1,7 +1,7 @@
 {"id": "runner.script", "source": "1+2", "expect": {"value": "3"}, "profile": "runner"}
 {"id": "runner.good", "source": "input: 2\npart_one: input + 1\npart_two: input * 3", "expect": {"parts": {"part_one": "3", "part_two": "6"}}, "profile": "runner"}
-{"id": "runner.duplicate", "source": "input: 1\ninput: 2\npart_one: input", "expect": {"error": "Section"}, "profile": "runner"}
-{"id": "runner.twoparts", "source": "part_one: 1\npart_one: 2", "expect": {"error": "Section"}, "profile": "runner"}
+{"id": "runner.duplicate", "source": "input: 1\ninput: 2\npart_one: input", "expect": {"error": "Section"}, "profile": "runner", "location": [2, 1]}
+{"id": "runner.twoparts", "source": "part_one: 1\npart_one: 2", "expect": {"error": "Section"}, "profile": "runner", "location": [2, 1]}
 {"id": "runner.testok", "source": "part_one: input + 1\ntest: { input: 2\npart_one: 3 }", "expect": {"tests": [{"slow": false, "part_one": ["3", "3", true]}]}, "profile": "runner", "flags": ["-t"]}
 {"id": "runner.testfail", "source": "part_one: 42\ntest: { part_one: 5 }", "expect": {"tests": [{"slow": false, "part_one": ["5", "42", false]}]}, "profile": "runner", "flags": ["-t"]}
 {"id": "runner.testslow", "source": "part_one: 42\n@slow\ntest: { part_one: 5 }", "expect": {"tests": [{"slow": true}]}, "profile": "runner", "flags": ["-t"]}
@@ -14,7 +14,7 @@
 {"id": "runner.single", "source": "part_one: 42", "expect": {"parts": {"part_one": "42"}}, "profile": "runner"}
 {"id": "runner.testmiss", "source": "input: 1\npart_one: 42\ntest: { input: 1\npart_two: 42 }", "expect": {"error": "Section"}, "profile": "runner", "flags": ["-t"], "location": [4, 1]}
 {"id": "runner.testinclude", "source": "input: 1\npart_one: input + 1\n@slow\ntest: { input: 2\npart_one: 5 }", "expect": {"tests": [{"slow": true, "part_one": ["5", "3", false]}]}, "profile": "runner", "flags": ["-t", "-s"]}
-{"id": "runner.invalid", "source": "let x = ;", "expect": {"error": "Syntax"}, "profile": "runner"}
+{"id": "runner.invalid", "source": "let x = ;", "expect": {"error": "Syntax"}, "profile": "runner", "location": [1, 9]}
 {"id": "runner.importAfterSections", "source": "let x = import \"./absent.santa\"\npart_one: 1\npart_one: 2", "expect": {"error": "Section"}, "profile": "runner", "location": [3, 1]}
 {"id": "runner.emptyTestFirst", "source": "part_one: 1; test: { input: 1; input: 2 }", "expect": {"error": "Section"}, "profile": "runner", "location": [1, 14]}
 {"id": "runner.nestedTestFirst", "source": "part_one: 1; test: { test: { part_one: 1 } }", "expect": {"error": "Section"}, "profile": "runner", "location": [1, 14]}

@@ -5,11 +5,11 @@
 {"id": "patterns.literal", "source": "match #{\"x\":nil,\"y\":9} { #{x:nil} { true } _ { false } }", "expect": {"value": "true"}}
 {"id": "patterns.absent", "source": "match #{} { #{x:nil} { 1 } _ { 2 } }", "expect": {"value": "2"}}
 {"id": "patterns.guard", "source": "match #{\"x\":2,\"y\":3} { #{x,..r} if x>0 { values(r) } }", "expect": {"value": "[3]"}}
-{"id": "patterns.failure", "source": "let #{x:[a]} = #{}; a", "expect": {"error": "Pattern"}}
+{"id": "patterns.failure", "source": "let #{x:[a]} = #{}; a", "expect": {"error": "Pattern"}, "location": [1, 9]}
 {"id": "patterns.iflet", "source": "if let #{x:[a]} = #{} { a } else { 4 }", "expect": {"value": "4"}}
-{"id": "patterns.wrong", "source": "let #{x} = [1]; x", "expect": {"error": "Pattern"}}
-{"id": "patterns.duplicate", "source": "let #{x:a,\"x\":b} = #{}", "expect": {"error": "Syntax"}}
-{"id": "patterns.name", "source": "let #{x:a,y:a} = #{}", "expect": {"error": "Syntax"}}
-{"id": "patterns.suffix", "source": "let #{..d,x} = #{}", "expect": {"error": "Syntax"}}
-{"id": "patterns.nestedname", "source": "let [x,#{x}] = [1,#{}]", "expect": {"error": "Syntax"}}
+{"id": "patterns.wrong", "source": "let #{x} = [1]; x", "expect": {"error": "Pattern"}, "location": [1, 5]}
+{"id": "patterns.duplicate", "source": "let #{x:a,\"x\":b} = #{}", "expect": {"error": "Syntax"}, "location": [1, 11]}
+{"id": "patterns.name", "source": "let #{x:a,y:a} = #{}", "expect": {"error": "Syntax"}, "location": [1, 13]}
+{"id": "patterns.suffix", "source": "let #{..d,x} = #{}", "expect": {"error": "Syntax"}, "location": [1, 11]}
+{"id": "patterns.nestedname", "source": "let [x,#{x}] = [1,#{}]", "expect": {"error": "Syntax"}, "location": [1, 10]}
 {"id": "patterns.laterPull", "source": "let xs = 1.. |> map(|q| if q == 3 { 1 / 0 } else { q })\nlet [a, b, c] = xs", "expect": {"error": "ZeroDivision"}, "location": [1, 39], "frames": ["<lambda>", "<top-level>"], "sites": [[1, 39], [2, 5]]}

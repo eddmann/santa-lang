@@ -4,9 +4,9 @@
 {"id": "predicates.sequence", "source": "map(sequence?, [nil, false, 0, 0.0, \"\", [], {}, #{}, id, 3..1, 1.., seq([])])", "expect": {"value": "[false, false, false, false, true, true, true, false, false, true, true, true]"}}
 {"id": "predicates.no_pull", "source": "let s = unfold(0, |_| 1 / 0); [number?(s), collection?(s), positional?(s), sequence?(s), iterable?(s), lazy?(s)]", "expect": {"value": "[false, false, true, true, true, true]"}}
 {"id": "predicates.shadow", "source": "let sequence? = |_| false; let positional? = |_| false; let collection? = |_| false; let number? = |_| false; [take(2, 1..), vec_add([1], [2]), into(\"\", [\"a\"])]", "expect": {"value": "[[1, 2], [3], \"a\"]"}}
-{"id": "predicates.target_first", "source": "into(1.., unfold(0, |_| 1 / 0))", "expect": {"error": "Type"}}
-{"id": "predicates.later_group", "source": "union([unfold(0, |_| 1 / 0), #{}])", "expect": {"error": "Type"}}
+{"id": "predicates.target_first", "source": "into(1.., unfold(0, |_| 1 / 0))", "expect": {"error": "Type"}, "location": [1, 1]}
+{"id": "predicates.later_group", "source": "union([unfold(0, |_| 1 / 0), #{}])", "expect": {"error": "Type"}, "location": [1, 1]}
 {"id": "predicates.flat_later", "source": "take(1, flat_map(|n| if n == 1 { [n] } else { \"bad\" }, 1..))", "expect": {"value": "[1]"}}
 {"id": "predicates.entries", "source": "let d = #{\"b\": nil, \"a\": 3}; [keys(d), values(d)]", "expect": {"value": "[[\"b\", \"a\"], [nil, 3]]"}}
 {"id": "predicates.odd_runs", "source": "sort(<, [4, 1, 2, 3, 0])", "expect": {"value": "[0, 1, 2, 3, 4]"}}
-{"id": "predicates.empty_callback", "source": "map(0)([])", "expect": {"error": "Type"}}
+{"id": "predicates.empty_callback", "source": "map(0)([])", "expect": {"error": "Type"}, "location": [1, 1]}

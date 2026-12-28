@@ -15,6 +15,6 @@
 {"id": "numbers.widecount", "source": "size(-9223372036854775808..=9223372036854775807)", "expect": {"value": "18446744073709551616"}}
 {"id": "numbers.wideindex", "source": "get(18446744073709551616,1..)", "expect": {"value": "18446744073709551617"}}
 {"id": "numbers.exact", "source": "int(\"1234567890123456789012345678901234567890\") + 1", "expect": {"value": "1234567890123456789012345678901234567891"}}
-{"id": "numbers.round", "source": "bit_shift_left(1,1024) + 1.0", "expect": {"error": "Numeric"}}
+{"id": "numbers.round", "source": "bit_shift_left(1,1024) + 1.0", "expect": {"error": "Numeric"}, "location": [1, 24]}
 {"id": "numbers.compare", "source": "bit_shift_left(1,1024) > 1.0", "expect": {"value": "true"}}
-{"id": "numbers.zero", "source": "bit_shift_left(1,1024) / 0.0", "expect": {"error": "ZeroDivision"}}
+{"id": "numbers.zero", "source": "bit_shift_left(1,1024) / 0.0", "expect": {"error": "ZeroDivision"}, "location": [1, 24]}

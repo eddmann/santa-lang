@@ -14,9 +14,9 @@
 {"id": "more.bitnot", "source": "bit_not(1)", "expect": {"value": "-2"}}
 {"id": "more.md5", "source": "md5(\"abc\")", "expect": {"value": "\"900150983cd24fb0d6963f7d28e17f72\""}}
 {"id": "more.index", "source": "[1,2,3][1..=-1]", "expect": {"value": "[2, 3]"}}
-{"id": "more.invocation", "source": "[1,2,3](5)", "expect": {"error": "Type"}}
-{"id": "more.fnkey", "source": "size({|x| x})", "expect": {"error": "Hash"}}
-{"id": "more.reduce", "source": "reduce(+, [])", "expect": {"error": "Empty"}}
+{"id": "more.invocation", "source": "[1,2,3](5)", "expect": {"error": "Type"}, "location": [1, 1]}
+{"id": "more.fnkey", "source": "size({|x| x})", "expect": {"error": "Hash"}, "location": [1, 7]}
+{"id": "more.reduce", "source": "reduce(+, [])", "expect": {"error": "Empty"}, "location": [1, 1]}
 {"id": "more.filter", "source": "type(filter(_ > 2, 1..))", "expect": {"value": "\"LazySequence\""}}
 {"id": "more.cycle", "source": "take(4,cycle(\"ab\")) == [\"a\",\"b\",\"a\",\"b\"]", "expect": {"value": "true"}}
 {"id": "more.fib", "source": "let fib = memoize |n| if n < 2 { n } else { fib(n-1) + fib(n-2) };\nfib(12)", "expect": {"value": "144"}}

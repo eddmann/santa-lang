@@ -1,8 +1,8 @@
 {"id": "num.floor", "source": "-7 / 2", "expect": {"value": "-4"}}
 {"id": "num.mod", "source": "7 % -3", "expect": {"value": "-2"}}
-{"id": "num.div0", "source": "1 / 0", "expect": {"error": "ZeroDivision"}}
-{"id": "num.mod0", "source": "5 % 0", "expect": {"error": "ZeroDivision"}}
-{"id": "num.dec0", "source": "1.0 / 0.0", "expect": {"error": "ZeroDivision"}}
+{"id": "num.div0", "source": "1 / 0", "expect": {"error": "ZeroDivision"}, "location": [1, 3]}
+{"id": "num.mod0", "source": "5 % 0", "expect": {"error": "ZeroDivision"}, "location": [1, 3]}
+{"id": "num.dec0", "source": "1.0 / 0.0", "expect": {"error": "ZeroDivision"}, "location": [1, 5]}
 {"id": "num.coerce", "source": "1 + 2.5", "expect": {"value": "3.5"}}
 {"id": "num.mult", "source": "3 * 1.9", "expect": {"value": "5.699999999999999"}}
 {"id": "num.sub", "source": "2 - 2.8", "expect": {"value": "-0.7999999999999998"}}
@@ -20,8 +20,8 @@
 {"id": "num.precision", "source": "(16777216.0 + 1.0) == 16777216.0", "expect": {"value": "false"}}
 {"id": "num.bit", "source": "bit_shift_left(1, 40)", "expect": {"value": "1099511627776"}}
 {"id": "num.shift", "source": "bit_shift_right(-8, 2)", "expect": {"value": "-2"}}
-{"id": "num.str", "source": "42 + \" items\"", "expect": {"error": "Type"}}
+{"id": "num.str", "source": "42 + \" items\"", "expect": {"error": "Type"}, "location": [1, 4]}
 {"id": "num.cat", "source": "\"count=\" + 42", "expect": {"value": "\"count=42\""}}
-{"id": "num.cmp", "source": "[1] < [2]", "expect": {"error": "Type"}}
+{"id": "num.cmp", "source": "[1] < [2]", "expect": {"error": "Type"}, "location": [1, 5]}
 {"id": "num.signOnly", "source": "map(int, [\"-\", \"+\", \"+-1\", \"-0\"])", "expect": {"value": "[nil, nil, nil, 0]"}}
-{"id": "num.rangeTypeFirst", "source": "bit_shift_left(1, 2000)..2.5", "expect": {"error": "Type"}}
+{"id": "num.rangeTypeFirst", "source": "bit_shift_left(1, 2000)..2.5", "expect": {"error": "Type"}, "location": [1, 24]}

@@ -1,9 +1,9 @@
 {"id": "fixture.empty", "source": "part_one: 1", "expect": {"tests": []}, "profile": "runner", "flags": ["-t"]}
-{"id": "fixture.zero", "source": "part_one: 1\ntest: {}", "expect": {"error": "Section"}, "profile": "runner", "flags": ["-t"]}
-{"id": "fixture.dup", "source": "part_one: 1\ntest: { part_one: 1; part_one: 1 }", "expect": {"error": "Section"}, "profile": "runner", "flags": ["-t"]}
+{"id": "fixture.zero", "source": "part_one: 1\ntest: {}", "expect": {"error": "Section"}, "profile": "runner", "flags": ["-t"], "location": [2, 1]}
+{"id": "fixture.dup", "source": "part_one: 1\ntest: { part_one: 1; part_one: 1 }", "expect": {"error": "Section"}, "profile": "runner", "flags": ["-t"], "location": [2, 22]}
 {"id": "fixture.skip", "source": "part_one: 1\n@slow test: { input: 1/0; part_one: 1 }", "expect": {"tests": [{"slow": true}]}, "profile": "runner", "flags": ["-t"]}
 {"id": "fixture.noskip", "source": "part_one: 1\n@slow test: { part_two: 1 }", "expect": {"error": "Section"}, "profile": "runner", "flags": ["-t"], "location": [2, 15]}
-{"id": "fixture.missing", "source": "part_one: input\ntest: { part_one: 0 }", "expect": {"error": "Name"}, "profile": "runner", "flags": ["-t"]}
+{"id": "fixture.missing", "source": "part_one: input\ntest: { part_one: 0 }", "expect": {"error": "Name"}, "profile": "runner", "flags": ["-t"], "location": [1, 11]}
 {"id": "fixture.subset", "source": "part_one: 1\npart_two: 1/0\ntest: { part_one: 1 }", "expect": {"tests": [{"slow": false, "part_one": ["1", "1", true]}]}, "profile": "runner", "flags": ["-t"]}
 {"id": "fixture.helpers", "source": "part_one: input + 1\ntest: { let x = 2; input: x; part_one: x + 1 }", "expect": {"tests": [{"slow": false, "part_one": ["3", "3", true]}]}, "profile": "runner", "flags": ["-t"]}
 {"id": "fixture.typed", "source": "part_one: 1\ntest: { part_one: 1.0 }", "expect": {"tests": [{"slow": false, "part_one": ["1.0", "1", false]}]}, "profile": "runner", "flags": ["-t"]}

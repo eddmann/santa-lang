@@ -9,7 +9,8 @@
 - Type patterns work in function parameters, bindings and matches. Failed required tags raise `Type` and structural mismatches raise `Pattern`.
 - [File imports](language/specification.md#33-file-imports) return a single value and share the standard library. The word `import` is reserved. Each file is parsed before its dependencies are visited in source order.
 - The [standard library](stdlib/standard.santa) defines 71 functions in Santa on top of 13 public engine services. Both `join` and `chunk` accept any Sequence.
-- Every CLI supports at least 1,024 nested user function calls, including calls made through library callbacks.
+- Every CLI supports at least 1,024 nested user function calls, including calls made through library callbacks. Runaway recursion and exhausted memory end with a `Resource` error.
+- Errors in an imported file name that file.
 
 ### Implementations
 
@@ -24,3 +25,4 @@
 - The new [website](website/) includes a multi-file playground, interactive implementation guides, a Santa in Santa course and [worked Advent of Code examples](examples/advent-of-code/).
 - [Measurements](benchmarks/results/) record CPU time, elapsed time and peak memory. Conformance reports identify the engine revision and runtime files and compare the shared library with native optimisations.
 - The 2.0 build replaces the previous launcher and documentation pipeline. Site deployment depends on passing language, engine, reference and browser checks.
+- Engine tests run [common puzzle shapes](tooling/scaling.py) at two sizes and reject quadratic growth.
