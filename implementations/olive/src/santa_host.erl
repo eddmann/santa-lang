@@ -62,12 +62,23 @@ authenticated(Y,D,Path,Token) ->
                     case decode(Body) of
                         nil -> nil;
                         V ->
-                            _=file:write_file(Path,V,[exclusive]),
+                            cache(Path,V),
                             V
                     end;
                 _ -> nil
             end
     end.
+
+%% The next run trusts whatever is at Path, so only a complete file may
+%% appear there. A failed write leaves the answer uncached.
+cache(Path,Text) ->
+    Tmp= <<Path/binary,".",(list_to_binary(os:getpid()))/binary,".tmp">>,
+    _=case file:write_file(Tmp,Text,[exclusive]) of
+        ok -> file:rename(Tmp,Path);
+        Error -> Error
+    end,
+    _=file:delete(Tmp),
+    ok.
 
 http(URL,Left) ->
     case get_response(URL,[]) of

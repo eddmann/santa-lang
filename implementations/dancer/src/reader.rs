@@ -57,6 +57,8 @@ impl Reader<'_> {
         }
         let url = Url::parse(&format!("https://adventofcode.com/{year}/day/{day}/input")).ok()?;
         let data = self.fetch(url, Some(&token))?;
+        // The next run trusts the cache, so only a complete file may appear there.
+        let partial = cache.with_extension(format!("{}.tmp", std::process::id()));
         let mut options = fs::OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
@@ -64,9 +66,9 @@ impl Reader<'_> {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
-        if let Ok(mut file) = options.open(&cache) {
-            if file.write_all(data.as_bytes()).is_err() {
-                let _ = fs::remove_file(&cache);
+        if let Ok(mut file) = options.open(&partial) {
+            if file.write_all(data.as_bytes()).is_err() || fs::rename(&partial, &cache).is_err() {
+                let _ = fs::remove_file(&partial);
             }
         }
         Some(data)

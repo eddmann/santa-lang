@@ -15,6 +15,22 @@ cp "$tmp/existing.beam" "$tmp/expected"
 test "$(./santa-run "$tmp/new.beam")" = 42
 cp "$tmp/new.beam" "$tmp/compiled"
 
+# A puzzle input that cannot be saved in full must not reach the next run.
+# Writes past 64 KiB fail here as they would on a full disk.
+mkdir "$tmp/puzzle"
+(
+    trap '' XFSZ
+    ulimit -f 128
+    erl -noshell -noinput -pa ebin -eval '
+        [Base]=init:get_plain_arguments(),
+        Body=binary:copy(<<"0123456789abcde\n">>,8192),
+        put(santa_base,list_to_binary(Base)),put(santa_token,<<"synthetic">>),
+        put(santa_transport,fun(_,_) -> {200,[],Body} end),
+        Body=santa_host:read(<<"aoc://2020/3">>),
+        {ok,[]}=file:list_dir(Base),
+        halt(0).' -extra "$tmp/puzzle"
+)
+
 for file in "$src" "$tmp/lib.santa" "$tmp/link.beam" "$tmp/hardlink.beam" "$tmp/existing.beam" "$tmp/new.beam"; do
     code=0
     ./santac "$src" "$file" 2>"$tmp/error" || code=$?

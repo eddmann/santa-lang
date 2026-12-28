@@ -4,10 +4,14 @@ import argparse
 import hashlib
 import json
 import os
+import resource
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -166,6 +170,53 @@ def examples(binary):
         print("Passed", name)
 
 
+def partial_cache(engine, binary):
+    """A puzzle input that cannot be saved in full must not reach the next run."""
+    if engine == "olive":
+        return  # Its test adapter is a server, so tests/santac.sh covers this.
+    body = b"0123456789abcde\n" * 8192
+
+    class Puzzle(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    def limit():
+        # Writes past 64 KiB fail as they would on a full disk.
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (65536, 65536))
+
+    mock = binary.with_name("santa-mock" if engine == "cupid" else "santa-transport")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Puzzle)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    env = {
+        **os.environ,
+        "SANTA_CLI_SESSION_TOKEN": "synthetic",
+        "SANTA_CONFORMANCE_AOC_ORIGIN": f"http://127.0.0.1:{server.server_port}",
+    }
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            for attempt in (limit, None):
+                output = subprocess.check_output(
+                    [mock, "-o", "json", "-e", 'size(read("aoc://2020/3") ?? "")'],
+                    cwd=folder, env=env, preexec_fn=attempt,
+                )
+                value = json.loads(output)["value"]
+                if value != str(len(body)):
+                    raise SystemExit(f"{mock}: expected {len(body)} characters, got {value}")
+                files = os.listdir(folder)
+                if files != ([] if attempt else ["aoc2020_day3.input"]):
+                    raise SystemExit(f"{mock}: unexpected cache files {files}")
+    finally:
+        server.shutdown()
+    print("Passed partial cache check")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -213,6 +264,7 @@ def main():
             )
             if version["reindeer"] != ENGINES[engine]["name"]:
                 raise SystemExit(f"{binary} reported the wrong implementation: {version}")
+            partial_cache(engine, binary)
         if args.action in ("smoke", "conformance", "compare-core"):
             verify(engine, binary, output, args.action)
         elif args.action in ("test", "examples"):

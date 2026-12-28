@@ -68,12 +68,23 @@ final class Read {
         Object result = fetch(url, session);
         if (result instanceof String body) {
             try {
-                Files.writeString(cache, body, StandardOpenOption.CREATE_NEW);
+                store(cache, body);
             } catch (IOException | SecurityException ignored) {
                 // The response is usable even with a read-only cache.
             }
         }
         return result;
+    }
+
+    /** The next run trusts the cache, so only a complete file may appear there. */
+    private static void store(Path cache, String body) throws IOException {
+        Path partial = Files.createTempFile(cache.toAbsolutePath().getParent(), "aoc-", ".tmp");
+        try {
+            Files.writeString(partial, body);
+            Files.move(partial, cache, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(partial);
+        }
     }
 
     private Object fetch(URI uri, String session) throws IOException, InterruptedException {
