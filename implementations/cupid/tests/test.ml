@@ -728,7 +728,21 @@ let resources () =
   growth "display of nested Lists"
     (fun n -> Printf.sprintf {|size("" + %s)|} (deep n)) 5000
 
+(* Failed output must end the run, whatever the format, with one line. *)
+let failed_output binary =
+  if Sys.file_exists "/dev/full" then
+    List.iter (fun arguments ->
+      let errors=Filename.temp_file "cupid" ".err" in
+      let status=Sys.command (Printf.sprintf "%s %s >/dev/full 2>%s"
+        (Filename.quote binary) arguments (Filename.quote errors)) in
+      let lines=In_channel.with_open_bin errors In_channel.input_all |> String.split_on_char '\n' in
+      Sys.remove errors;
+      if status<>1 || List.length lines<>2 then
+        failwith (Printf.sprintf "%s: status %d, %s" arguments status (String.concat "|" lines)))
+      ["-e 1";"-v";"-h";"-o json -e 1";"-o jsonl -e 1";"-e '1.. |> each(puts)'"]
+
 let () =
+  failed_output Sys.argv.(1);
   resources ();
   loop_costs ();
   boundaries ();

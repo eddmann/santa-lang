@@ -36,7 +36,7 @@ printf 'part_one: 6 * 7\npart_two: 77\n' | ./santa -o json
 
 Run `./santa --help` for supported input, output, version and testing options.
 With a source file, place the path last. The exit statuses are 0 for success,
-1 for invocation errors, 2 for language errors and 3 for completed tests
+1 for invocation errors and failed output, 2 for language errors and 3 for completed tests
 with mismatches. The native executables can be moved after building. Keep
 the dynamic system libraries (including GMP) available. Network reads
 also need `curl` 7.55 or newer on PATH.

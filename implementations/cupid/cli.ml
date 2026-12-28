@@ -217,11 +217,17 @@ let tinsel args =
    exhaust. *)
 let stack_limit = 8*1024*1024
 
+(* The runtime flushes stdout again on exit. Once a write has failed, send
+   the rest nowhere instead of raising a second time. *)
+let abandon_output () =
+  let null=Unix.openfile "/dev/null" [Unix.O_WRONLY] 0 in
+  Unix.dup2 null Unix.stdout; Unix.close null
+
 let main adapter =
   let now=clock () in
   Gc.set {(Gc.get ()) with stack_limit};
   try
-    match List.tl (Array.to_list Sys.argv) with
+    let status=match List.tl (Array.to_list Sys.argv) with
     | (("fmt"|"check")::_ as args) when adapter=`Main -> tinsel args
     | ["-h"|"--help"] ->
         print_string usage;
@@ -236,6 +242,8 @@ Tinsel tools
           (match opt.format with
            | Text -> Printf.printf "%s %s\n" reindeer version
            | _ -> output (obj ["reindeer",str reindeer;"version",str version])); 0)
-        else run adapter opt now
+        else run adapter opt now in
+    flush stdout; status
   with
-  | Usage message | Sys_error message -> prerr_endline message; 1
+  | Usage message -> prerr_endline message; 1
+  | Sys_error message -> prerr_endline message; abandon_output (); 1

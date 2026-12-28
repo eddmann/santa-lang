@@ -1,6 +1,7 @@
 (test
  (name test)
  (modules test)
+ (action (run %{test} %{exe:../main.exe}))
  (libraries santa_lang zarith))
 
 (executable
