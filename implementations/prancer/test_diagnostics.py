@@ -109,6 +109,19 @@ class Diagnostics(unittest.TestCase):
                 self.assertEqual(error["code"], "Syntax")
                 self.assertEqual(error["location"], {"line": line, "column": column})
 
+    def test_earliest_section_error(self):
+        for source, column in [
+            ("part_one: 1; test: { part_two: 1 }; part_one: 2", 22),
+            ("test: { part_one: { x: 1 } }; part_two: 2", 9),
+            ("part_one: 1; part_one: 2; test: { 1 }", 14),
+            ("part_one: 1; test: { 1 }", 14),
+        ]:
+            with self.subTest(source=source):
+                self.entry.write_text(source)
+                error = self.adapter("--runner")
+                self.assertEqual(error["code"], "Section")
+                self.assertEqual(error["location"], {"line": 1, "column": column})
+
     def test_guest_frames(self):
         self.library.write_text("let inner = |x| 1 / x\ninner")
         self.entry.write_text(

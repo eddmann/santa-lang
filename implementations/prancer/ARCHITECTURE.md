@@ -103,7 +103,8 @@ see and runs all 71 definitions over 13 public services.
 ## Branches and tests
 
 [runner.santa](runner.santa) registers sections before evaluation. It
-creates a fresh environment for each active test. Each expectation and
+reports the earliest Section error in the file, before resolving imports.
+It creates a fresh environment for each active test. Each expectation and
 part branches from the same starting state. During `isolated`, a write to
 a mutable cell or memo table records an undo closure. Playing that journal
 backwards restores aliases even after repeated writes. Console events are
