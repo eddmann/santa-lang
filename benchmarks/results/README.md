@@ -86,7 +86,7 @@ build directory, then `python3 benchmarks/site_results.py --checks build`.
 [verification.json](verification.json) records the engine revision, digests of
 the selected case IDs and hashes of the executables and runtime files.
 The 13 text presentations per engine received a separate review against the
-same binaries. Both help forms agreed, all version forms named the engine and
+binaries of revision eeb7fa1. Their output is unchanged in this snapshot. Both help forms agreed, all version forms named the engine and
 2.0.0, script output preserved quoting and line order, and the two parts
 appeared in order. Pass, skip and failure summaries agreed with their totals.
 The division error went to stderr with a location and a top-level frame.

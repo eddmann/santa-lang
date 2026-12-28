@@ -1,25 +1,25 @@
 {
   "automated": {
-    "count": 4676,
-    "ids_sha256": "18246ad109c7e76e3cca2a751f05094750e363d8bbffd873da41a42d2f0c6cf7"
+    "count": 4692,
+    "ids_sha256": "bda87de456cf8d1e6c316184a3df396461cf17711b9ec18fbcf05b315f524b39"
   },
   "core": {
-    "count": 3811,
-    "ids_sha256": "699dd8459c96252407bdce47412daf0e9931129bea9e4edf1060a9bd1644d15e"
+    "count": 3818,
+    "ids_sha256": "fb872e470aa14feb0e9a13481eda5b31dd5f5c437079fe16031167d86a43ad19"
   },
   "engines": {
     "cupid": {
-      "implementations/cupid/santa": "4fe1a003375c5d0f8ecb9476cfb9e91eea5d20641c0965ecc7f22de5cf4ab132",
-      "implementations/cupid/santa-core": "9e54048f0feea4c633a92d9ac4f977fa076653dd766f62fa72a0f088f865cd72",
-      "implementations/cupid/santa-mock": "5a899292c6e6aad1737551d225b6d1106aad50d0e90553e15fcfe0dd7d5c56b8"
+      "implementations/cupid/santa": "fda738528e7b9de8a2cfb5439642e08121b467bc2e296cc69f168152d0d03afa",
+      "implementations/cupid/santa-core": "cec9b98cb2413f76925d9ce5849226ec25ec38eec992cae7336a63a2e80337a4",
+      "implementations/cupid/santa-mock": "a31c029de254ada344c0f78c34d8e55480b9313e7cd610b20b78e6a2217ef94c"
     },
     "dancer": {
-      "implementations/dancer/target/release/santa": "de9d0e53f06a4ec39c40d3deac026148a1509534ca96ebb8fe05353a633cc701",
-      "implementations/dancer/target/release/santa-core": "986cf4f3a5391c21b59d790dcf3cf8cfd246e91fdb32d38fec6a205915dab587",
-      "implementations/dancer/target/release/santa-transport": "8afd7d7f48347ed1d1689569c4989fd8516b9dd90a466055d57ce9c212ec3a5d"
+      "implementations/dancer/target/release/santa": "3bf22841f6f660bdc164f31d3c969a1ef535c54e29862af8c78dee920f8bcf5c",
+      "implementations/dancer/target/release/santa-core": "8124d1444c3ef5d8b68a2a510b71914547749b20fa91996295d82caade6e537d",
+      "implementations/dancer/target/release/santa-transport": "0067eb2c7903b55d49a17fc4e564e56cb8606733e24cf422cd3cff2e6481d237"
     },
     "donner": {
-      "implementations/donner/build/donner.jar": "08f7482947451069282bed0b6298f8a01e19006fa136c0aa366e70297b8dffaa",
+      "implementations/donner/build/donner.jar": "6dc878f64679d82fc348d431cabb8ef223323ff241d54c9e71de5fe4d392a5c5",
       "implementations/donner/build/test-classes/donner/Adapter.class": "acbf2def6d13b82195cdbf43a97f65ee23d61211fea6763827220259fc0822ab",
       "implementations/donner/build/test-classes/donner/CompilerTest.class": "30c0e2c6fdb74d36ba4db8dcb81f069fcdc11d7cf4fed0861d36de32263699a8",
       "implementations/donner/build/test-classes/donner/PackedLoopTest.class": "41381213a8f3c3c564a17f62d11137053eea5e5160745782e94c8940bbd41e9c",
@@ -28,40 +28,41 @@
       "implementations/donner/build/test-classes/donner/TextIndexTest.class": "4205b3c841132e06b0ec278e2f47165519ecd8a758a8d3aef57a244b4ba40601",
       "implementations/donner/build/test-classes/donner/Worker$1.class": "4a18777a25853c84c447bf19b8761ca24b33beec9db76dceea3ca1b9c5a5ed0f",
       "implementations/donner/build/test-classes/donner/Worker.class": "ccc397a8e009442c278f54e67d166648a6efce3d7b51e166ae8f07ee2d81fa1e",
-      "implementations/donner/santa": "dc3741c4907d12045303830a7dd8de1fc16edee099fc9a2c322964bd3161af0f"
+      "implementations/donner/santa": "af6b5fc3774bb5b467a775dd69591a13568a691c003d3e3ef4f1cfca91397a96"
     },
     "olive": {
-      "implementations/olive/_build/bridge": "449e437b423b3d5cb13f18642024eeae75c3ddcccf597152f38ba49e1c8793f4",
-      "implementations/olive/ebin/santa.beam": "d521b8f7cdca5d07849632f0cd120fc15770d91587889872aed9052793b39d0c",
-      "implementations/olive/ebin/santa_bridge.beam": "fefaeee317ad480fbd147bfc5e0de2cde2a0159ecde48577036317796aa3d884",
-      "implementations/olive/ebin/santa_cli.beam": "10358148eb03e7a288fdd76d15ffaba39f5ed09c996e06db79e61268c1d665cd",
-      "implementations/olive/ebin/santa_compile.beam": "9b5188caedd6f9e0d5399e69e8ad50548af7c729418fc26b45f3b8c5f8496e6b",
-      "implementations/olive/ebin/santa_env.beam": "700f80962b16cbf94c04a6280eccd5b297aa7c57e4748009878021405c74d1e1",
-      "implementations/olive/ebin/santa_fast.beam": "abc2616264f1eb1012d4771e282ab84c0944b69cf38a001b55036ac3a5718fdb",
-      "implementations/olive/ebin/santa_host.beam": "72a47aace2ece0b826a17708a15be184b6f0c029e1d8f5c55e223f233803b26d",
-      "implementations/olive/ebin/santa_imports.beam": "3172b50e9144fa3dd7cb652a53617609927ca147130d6f53c2ce8fdf19fcb701",
-      "implementations/olive/ebin/santa_numeric.beam": "111513f125b8e78a00252de99165c6875986cb451d0af76deb5cf8c2daab46f5",
-      "implementations/olive/ebin/santa_parse.beam": "8d2d6e9fe50cc067cd3a687107d3c1a50e1ae505980c38014f576d680b1c83c5",
-      "implementations/olive/ebin/santa_pattern.beam": "28dc04dc11b77ec052255495b743ce4a9a54076a41f7d4ac9d4c6b8541d0c3ea",
-      "implementations/olive/ebin/santa_persistent.beam": "bdbb2c9efdcb52bf0f2d0c86cd69f901104bae643e7012bccee249ef7112ae28",
-      "implementations/olive/ebin/santa_regex.beam": "27468f47c22a6d03a4ed55457e074d7602d88908b6cb108385672128ff0a2f32",
-      "implementations/olive/ebin/santa_rt.beam": "77df31192e6211f576f2e7fd81f7c73a01a387533df75b0b6f81d1422a0bd97d",
-      "implementations/olive/ebin/santa_runner.beam": "67b50965c650a85846dce5110eaa0b95b4f0875e61f1168db577e502fc4b6f48",
-      "implementations/olive/ebin/santa_scan.beam": "4e70c6ee51509a3b905dac5bff5fb4b9745cc8f0db2d8b70e03eeca25851a22f",
-      "implementations/olive/ebin/santa_sections.beam": "3bf4dad61edc7c99a789d93fab770005bfd9a3eb8856719db561cf91186fef04",
-      "implementations/olive/ebin/santa_slots.beam": "46c23ee354de89ddc4a690d94bc0837f461d7ff19070fffdbe147c62e608e05c",
-      "implementations/olive/ebin/santa_standard.beam": "55ea30bd45cae809ec62673465840a6bd4e5750ee8fced221fc6fa814bec9ea1",
-      "implementations/olive/ebin/santa_store.beam": "3b24185d422cadee469620e3d799e7a29e73be39d810768b42c2a2075b6f4be5",
-      "implementations/olive/ebin/santa_tests.beam": "0c4d3040f4bc56ef90d31614729b6ed5f4c64674ca7c18ef545bd3e2287e13b5",
-      "implementations/olive/ebin/santa_unicode.beam": "736d2a6dbbe20bc368a0c2141fa99a83a8b249e3c00b52278c7218dced6e7dfd",
-      "implementations/olive/ebin/santa_value.beam": "12ec007f43c04ea3ddc5df4da619b2d137242f08e07d84a30dc43f8fc0fca7e2",
-      "implementations/olive/santa": "b6d686f86343d4755549427cac23217c0b5e6876354d2e4a801ea7790206ea43"
+      "implementations/olive/_build/bridge": "86faeb2c28171fdaa8765ccfb0106753bcd97e4c0965137d51a75570ef7aff5e",
+      "implementations/olive/ebin/santa.beam": "2c4af807e81810c55875da044a6b69908ea0840e3d198d38e394e72cee9271fa",
+      "implementations/olive/ebin/santa_bridge.beam": "6c817ca0a07a22a6345cd7d410bc652416be844c84fb271d422a1d190ac34ad3",
+      "implementations/olive/ebin/santa_cli.beam": "44c2244cf150d741e23803cde80bccb8cd47908bdf0e96b2114ca7012a4de234",
+      "implementations/olive/ebin/santa_compile.beam": "b0b86f922c16da60e1014e449c8ba278372f9f04940ee404f81ebe2099b858d4",
+      "implementations/olive/ebin/santa_env.beam": "1955665e33151bd92c61091ae2c918d1ac7ccb7573b827a6410fb634f8c2d38f",
+      "implementations/olive/ebin/santa_fast.beam": "7ac598aab4f5dc85c8a76b23fb503d64f2f7b0f4b647afa730705e677b64bb5f",
+      "implementations/olive/ebin/santa_host.beam": "461e663b87a3e4ad6b6d1f1c8107c6ece4cad16ddb5b41fca811d82a08b7c74b",
+      "implementations/olive/ebin/santa_imports.beam": "8d58417fa29be4177956a783562b43bbd1864b5a4e259e130808c1247321754f",
+      "implementations/olive/ebin/santa_numeric.beam": "c020127ed70ff333fa667424f086325a2ff9b0b326a7af4e5e93f6ce70a166b4",
+      "implementations/olive/ebin/santa_parse.beam": "f0533fcff5943f4ef523bc91b0af660ba6c927ba9f3c8e74c49808ae7cc3fb33",
+      "implementations/olive/ebin/santa_pattern.beam": "c8428a44414c0a37df6e052f08821584e235a115548727be6c2944435ed1ec68",
+      "implementations/olive/ebin/santa_persistent.beam": "db59f3e8ab340bb736fe00e9ff1c934f439a392372e45ac1b374b9a8dcbb2223",
+      "implementations/olive/ebin/santa_regex.beam": "ba99363edf9c3fa7a1ac4564c2cf719da03805a8e0e01984d81b814691e5dd99",
+      "implementations/olive/ebin/santa_rt.beam": "0aed2f3a532d2abbd2429de42b6504a95c657f6e757d941e29dc70b3e051eba6",
+      "implementations/olive/ebin/santa_runner.beam": "3b00c7da495944c51cb0ec1087ff7ee7e9c435ebbe1d4c0fcadce585350b8ff1",
+      "implementations/olive/ebin/santa_scan.beam": "77db5f72e629e935020f55b6e14bfde6db60e184dde89ab7653d395f4a8029dc",
+      "implementations/olive/ebin/santa_sections.beam": "fd479557e086c1ef2995fd66434de16b7f30c6e17774015b1fd6682a847823c0",
+      "implementations/olive/ebin/santa_slots.beam": "6c8e0ac4a102b4e0fa67aa6164ba4582068060fdfc26331bcf543a2233490016",
+      "implementations/olive/ebin/santa_standard.beam": "279b274899bb0934bfda9497eee99f9e5ab9bc85db39d1589c6dd094ca0932b8",
+      "implementations/olive/ebin/santa_store.beam": "b60931966e101a161b64ce6031d0622c997c276febfb19693538004e17baa46e",
+      "implementations/olive/ebin/santa_tests.beam": "fbb0c6ca18d6f14e4b48173455b8fa3bcd743fa68a55f3235914096ec69bc57f",
+      "implementations/olive/ebin/santa_unicode.beam": "07c8c1afa85e601a445dc221f17513eb9c40e781444ae5803c084f1dbc2e3927",
+      "implementations/olive/ebin/santa_value.beam": "61965838cd3a480aa02492245d692c59a717d89b1cb934cf4abda04919aca2f8",
+      "implementations/olive/santa": "6393751f51c5ca1ffa09760617430cc774dbce7d1caad0c0b2080f14e510f093",
+      "implementations/olive/tools/launch": "066626da2574b8255a22f5d905fab09cf08f6cc9eb223075a1d7b6dd0b85844e"
     },
     "rudolph": {
-      "implementations/rudolph/target/release/santa": "25a49044fb8d96cfe0749ef327b989323868ab3dcf7699b800de9a522f3d9b29",
-      "implementations/rudolph/target/release/santa-core": "ec498a4addbc67a846c054e1616c4b5efada81ce19229135738fa840e2e864c9",
-      "implementations/rudolph/target/release/santa-transport": "150fae8b9576f3de2af798b7c67bfbb00f3147368a80b7157f08368a41d8cd70"
+      "implementations/rudolph/target/release/santa": "ec9ad20a915b0b1575c17e8709924556056e5f35c2d3658da7bd119ad61a1f04",
+      "implementations/rudolph/target/release/santa-core": "0577236451a630bd89d5a9ede0bd61b67a68b710e601763fc8772c42ae76d8cb",
+      "implementations/rudolph/target/release/santa-transport": "8aabb79aa7a216b7f0d254bca2515c706939618c1a7fd631aa151b49d7fdd091"
     }
   },
-  "revision": "eeb7fa1a10abe623f150177c2a9b3134cdc53afe"
+  "revision": "45e7bb8f63d8336dd83e085a6d46541448d66ff4"
 }
