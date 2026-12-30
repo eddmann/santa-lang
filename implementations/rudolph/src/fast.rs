@@ -461,6 +461,7 @@ impl Context {
         // Only move an argument after the final guard. An unhandled shape
         // must still reach the ordinary Santa body with its original args.
         let value = match (name, &*args) {
+            ("uncons", [xs]) => self.probe(xs)?.map_or(Nil, |(x, tail)| list([x, tail])),
             ("join", [Str(sep), xs]) if sequence(xs) => {
                 let mut text = String::new();
                 let mut first = true;
