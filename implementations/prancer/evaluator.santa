@@ -143,7 +143,12 @@ let walk = |tree, env, tail| {
     ["break", inner] { break anchor(visit(inner)) }
     ["assign", name, rhs] {
       let [_, write, writable, .._] = lookup(env, anchor(name))
-      if !writable { fail("Immutable", name) }
+      if !writable {
+        fail(
+          "Immutable",
+          "Cannot change `" + name + "`. Declare it with `let mut` to allow that.",
+        )
+      }
       write(visit(rhs))
     }
     ["lambda", .._] { closure("<lambda>", node, env) }

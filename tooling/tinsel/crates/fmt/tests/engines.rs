@@ -65,10 +65,9 @@ fn conformance_sources_parse_alike() {
             }
             for line in fs::read_to_string(path).unwrap().lines() {
                 let case: serde_json::Value = serde_json::from_str(line).unwrap();
-                // Tinsel limits nesting, and reports a literal beyond binary64
-                // while scanning. Neither is a difference in grammar.
+                // Tinsel limits nesting, which is no difference in grammar.
                 let source = case["source"].as_str().unwrap();
-                if case["expect"]["error"] != "Numeric" && source.len() < 10_000 {
+                if source.len() < 10_000 {
                     count += usize::from(compare(source));
                 }
             }

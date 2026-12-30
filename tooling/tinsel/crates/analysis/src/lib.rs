@@ -6,9 +6,10 @@ mod flow;
 mod matching;
 mod scope;
 mod types;
+mod words;
 use matching::{Cover, Verdict};
 use scope::{BindingInfo, Captured, Env};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::{
     cmp::Ordering,
     collections::{BTreeMap, HashMap, HashSet},
@@ -19,6 +20,7 @@ use std::{
 use tinsel_diagnostics::{Finding, Report};
 use tinsel_syntax::{Class, Kind::*, Node, Token, AND, COALESCE, COMPOSE, EQUALITY, OR, PIPE};
 use types::*;
+use words::phrase;
 
 static CATALOG: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../../../stdlib/catalog.json")).unwrap()
@@ -145,7 +147,9 @@ impl<'a> Analyzer<'a> {
             captured: Captured::default(),
         }
     }
-    fn report(self, src: &str, root: &Node) -> Report {
+    fn report(mut self, src: &str, root: &Node) -> Report {
+        let diagnostics = std::mem::take(&mut self.diagnostics);
+        let hints = std::mem::take(&mut self.hints);
         let mut starts = vec![0];
         for (i, b) in src.bytes().enumerate() {
             if b == b'\n' || b == b'\r' && src.as_bytes().get(i + 1) != Some(&b'\n') {
@@ -153,11 +157,16 @@ impl<'a> Analyzer<'a> {
             }
         }
         let finding = |mut at: usize, code, mut message: String| {
+            // Only now, since a preview can meet the same name many times.
+            let name = self.tokens[at].text;
+            if code == "Name" && message == words::unknown_name(name) {
+                message = words::suggest(name, self.file(at))
+            }
             if at > root.end {
                 let files = &self.modules.files;
                 let file = &files[files.partition_point(|file| file.root.start <= at) - 1];
                 let offset = self.tokens[at].offset;
-                let point = tinsel_diagnostics::Error::at(&file.source, offset, message);
+                let point = tinsel_diagnostics::Error::at(&file.source, offset, code, message);
                 message = format!("{}:{point}", file.path);
                 at = file.site;
             }
@@ -171,17 +180,22 @@ impl<'a> Analyzer<'a> {
             }
         };
         Report {
-            diagnostics: self
-                .diagnostics
+            diagnostics: diagnostics
                 .into_iter()
                 .map(|((i, c), m)| finding(i, c, m))
                 .collect(),
-            types: self
-                .hints
+            types: hints
                 .into_iter()
                 .map(|(i, m)| finding(i, "Inferred", m))
                 .collect(),
         }
+    }
+    /// The tokens of the file that holds this one.
+    fn file(&self, at: usize) -> &'a [Token<'a>] {
+        let mut starts = self.modules.files.iter().map(|file| file.root.start);
+        let end = starts.clone().find(|&i| i > at);
+        let start = starts.rfind(|&i| i <= at).unwrap_or(0);
+        &self.tokens[start..end.unwrap_or(self.tokens.len())]
     }
     fn word(&self, n: &Node) -> &'a str {
         self.tokens[n.start].text
@@ -240,7 +254,7 @@ impl<'a> Analyzer<'a> {
             self.issue(
                 n.kids[n.kids.len() - 2].start,
                 "Section",
-                "section in an expression or nested block",
+                format!("`{}` cannot go here.", self.section(n)),
             );
             return;
         }
@@ -259,15 +273,23 @@ impl<'a> Analyzer<'a> {
             if node.kids.len() == 3
                 && (name != "test" || self.word(&node.kids[0].kids[0]) != "slow")
             {
-                self.issue(node.start, "Section", "only @slow test is supported");
+                self.issue(
+                    node.start,
+                    "Section",
+                    "Only `test` can be marked, and only as `@slow`.",
+                );
             }
             match name {
                 "input" | "part_one" | "part_two" => {
                     if !seen.insert(name) {
-                        self.issue(node.start, "Section", format!("duplicate {name} section"))
+                        self.issue(node.start, "Section", format!("`{name}` appears twice."))
                     }
                     if test.is_some() && name != "input" && !names.contains(name) {
-                        self.issue(node.start, "Section", format!("no solution for {name}"))
+                        self.issue(
+                            node.start,
+                            "Section",
+                            format!("There is no `{name}` to test."),
+                        )
                     }
                     self.nested(last(node))
                 }
@@ -275,12 +297,15 @@ impl<'a> Analyzer<'a> {
                     let label = node.kids[node.kids.len() - 2].start;
                     self.sections(last(node), names, Some(label))
                 }
-                _ => self.issue(node.start, "Section", format!("invalid {name} section")),
+                "test" if test.is_none() => {
+                    self.issue(node.start, "Section", "`test` needs a block in braces.")
+                }
+                _ => self.issue(node.start, "Section", format!("`{name}` cannot go here.")),
             }
         }
         if let Some(label) = test {
             if !seen.contains("part_one") && !seen.contains("part_two") {
-                self.issue(label, "Section", "test needs at least one expectation")
+                self.issue(label, "Section", "This test has nothing to check.")
             }
         }
     }
@@ -294,7 +319,7 @@ impl<'a> Analyzer<'a> {
                 self.issue(
                     i,
                     "Name",
-                    format!("`{}` is used before its declaration", self.tokens[i].text),
+                    format!("`{}` has no value yet.", self.tokens[i].text),
                 );
                 return true;
             }
@@ -319,7 +344,7 @@ impl<'a> Analyzer<'a> {
                     s.get("rest").is_some(),
                 ),
                 None => {
-                    self.issue(i, "Name", format!("unknown name `{name}`"));
+                    self.issue(i, "Name", words::unknown_name(name));
                     return unknown();
                 }
             },
@@ -386,7 +411,7 @@ impl<'a> Analyzer<'a> {
                 env.insert(
                     key,
                     BindingInfo {
-                        value: callable(min, rest, Target::Forward(Rc::default())),
+                        value: callable(min, rest, Target::Forward(Rc::default())).named(key),
                         mutable: self.tokens[x.start + 1].text == "mut",
                         future: Some(id),
                     },
@@ -456,16 +481,12 @@ impl<'a> Analyzer<'a> {
             _ => ANY,
         };
         if mode == Mode::Required && v.0 & expected == 0 {
-            let code = if p.kind == Tag { "Type" } else { "Pattern" };
-            self.issue(
-                p.start,
-                code,
-                format!(
-                    "pattern requires {}, found {}",
-                    display(expected),
-                    v.describe()
-                ),
-            );
+            let (code, name) = match p.kind {
+                Tag => ("Type", name),
+                List => ("Pattern", "List"),
+                _ => ("Pattern", "Dictionary"),
+            };
+            self.issue(p.start, code, words::expected(name, v.0) + &v.missing());
         }
         match p.kind {
             Atom if self.tokens[p.start].class == Class::Name => {
@@ -493,7 +514,11 @@ impl<'a> Analyzer<'a> {
                             .and_then(|j| items.get(j))
                             .cloned()
                             .unwrap_or_else(|| {
-                                detail(NIL, Detail::Missing(self.word(child), items.len()))
+                                if child.kind == Atom {
+                                    detail(NIL, Detail::Missing(self.word(child), items.len()))
+                                } else {
+                                    ty(NIL)
+                                }
                             })
                     } else if v.0 == OPEN || mode == Mode::Matching {
                         v.item()

@@ -95,15 +95,16 @@ def invalid_utf8(program, path="", entry=""):
     except UnicodeDecodeError as error:
         text = program[:error.start].decode().removeprefix("\ufeff")
         lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-        message = f"{path}: Invalid UTF-8" if path else "Invalid UTF-8"
+        message = "The program is not valid UTF-8."
         return failure("Syntax", message, place(len(lines), len(lines[-1])+1, path, entry))
 
 
-def module_error(code, message, entry):
+def module_error(code, message, importer, entry):
     # Santa read returns nil for both I/O errors and invalid UTF-8. Only
     # inspect the failed path, never a branch skipped by the guest linker.
-    if code == "Import" and message.startswith("Cannot read "):
-        path = Path(message.removeprefix("Cannot read "))
+    if code == "Import" and message.startswith("Cannot import "):
+        name = message.removeprefix('Cannot import "').removesuffix('".')
+        path = Path(importer).parent / name
         try:
             if path.is_file():
                 return invalid_utf8(path.read_bytes(), str(path), entry)
@@ -116,7 +117,7 @@ def guest_error(host, messages, files=False):
     # the caller at entry so no host evaluator frames appear in diagnostics.
     callers = []
     name, line, col, path = "<top-level>", 1, 1, ""
-    code, message = host["code"], host["code"]
+    code, message = host["code"], host["message"]
     static = False
     entry = None
     for event in messages:
@@ -135,11 +136,9 @@ def guest_error(host, messages, files=False):
             case [kind, detail, row, column]:
                 code, message, line, col = kind, detail, row, column
                 static = kind in {"Syntax", "Section", "Import", "Numeric"}
-    if files and (error := module_error(code, message, entry or "")):
+    if files and (error := module_error(code, message, path, entry or "")):
         return error
     where = place(line, col, path, entry)
-    if "file" in where:
-        message = f"{path}: {message}"
     frames = [] if static else [(name, line, col, path), *reversed(callers)]
     return failure(code, message, where, [dict(function=title, **place(row, column, file, entry))
                                           for title, row, column, file in frames])

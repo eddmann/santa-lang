@@ -1,4 +1,4 @@
-let #{fail_at} = import "./diagnostics.santa"
+let #{unexpected} = import "./diagnostics.santa"
 let #{identifier?} = import "./lexer.santa"
 
 // Token access and lookahead live here.
@@ -13,17 +13,16 @@ let token_cursor = |tokens| {
   // Outside delimiters a line break ends a lone name, so a following = or :
   // must share its line.
   let before? = |word, delimited| ahead() == word && (delimited || !broken?(pos + 1))
-  let reject = |[word, line, _, column], detail|
-    fail_at("Syntax", detail + " near " + word, line, column)
-  let error = |detail| reject(current(), detail)
+  let reject = |[word, line, _, column]| unexpected(word, line, column)
+  let error = || reject(current())
   let pop = || {
     let word = peek()
-    if !word { error("unexpected end of input") }
+    if !word { error() }
     pos = pos + 1
     word
   }
-  let pop_name = |detail| {
-    if !identifier?(peek()) { error(detail) }
+  let pop_name = || {
+    if !identifier?(peek()) { error() }
     pop()
   }
   let accept = |word| {
@@ -34,7 +33,7 @@ let token_cursor = |tokens| {
       false
     }
   }
-  let expect = |word| { if !accept(word) { error("expected " + word) } }
+  let expect = |word| { if !accept(word) { error() } }
 
   let series = |end, item| {
     let loop = |xs| {

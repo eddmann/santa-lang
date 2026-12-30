@@ -67,7 +67,19 @@ Computed keys can leave the dictionary shape unknown.
 ```
 
 The final group is `[7]`. Destructuring assigns nil to the missing length.
-The diagnostic points to `+`, where the Integer and Nil cannot be added.
+The diagnostic points to `+`.
+
+```text
+Cannot use `+` on an Integer and nil. `len` is missing from a group of 1 item.
+```
+
+The first sentence is what an engine says when the program fails there. The
+engines and the checker share these [messages](../../language/specification.md#115-messages).
+The checker adds a sentence if it knows where a missing value comes from. A
+value that could have several types reads "either nil or an Integer". Findings
+without a counterpart in a run, such as `sum` on an open range, have their own
+words.
+
 Any test of the missing value settles it.
 
 ```santa

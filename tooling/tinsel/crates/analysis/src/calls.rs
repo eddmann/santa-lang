@@ -4,11 +4,16 @@ impl<'a> Analyzer<'a> {
     pub(super) fn apply(&mut self, fun: Ty<'a>, args: Vec<Option<Ty<'a>>>, at: usize) -> Ty<'a> {
         let Some(f) = fun.function() else {
             if fun.0 & FUN == 0 {
-                self.issue(at, "Type", format!("cannot call {}", fun.describe()))
+                self.issue(
+                    at,
+                    "Type",
+                    format!("Cannot call {}.{}", fun.phrase(), fun.missing()),
+                )
             }
             return unknown();
         };
         let mut f = f.clone();
+        let (accepted, given) = (f.remaining(), args.len());
         let mut supplied = args.into_iter();
         for slot in &mut f.slots {
             if slot.is_none() {
@@ -17,15 +22,7 @@ impl<'a> Analyzer<'a> {
         }
         f.slots.extend(supplied);
         if !f.variadic && f.slots.len() > f.min {
-            self.issue(
-                at,
-                "Arity",
-                format!(
-                    "expected at most {} arguments, got {}",
-                    f.min,
-                    f.slots.len()
-                ),
-            );
+            self.issue(at, "Arity", words::arity(f.name(), accepted, given));
             return unknown();
         }
         if f.remaining() > 0 {
@@ -69,7 +66,7 @@ impl<'a> Analyzer<'a> {
                 return boolean(value);
             }
             if !(a.0 & NUM != 0 && b.0 & NUM != 0 || a.0 & b.0 & STR != 0) {
-                self.issue(at, "Type", "ordering requires two numbers or two strings");
+                self.misuse(at, op, &[a, b])
             }
             return ty(BOOL);
         }
@@ -87,24 +84,39 @@ impl<'a> Analyzer<'a> {
             _ => {}
         }
         if tags == 0 {
-            self.issue(
-                at,
-                "Type",
-                format!(
-                    "cannot apply `{op}` to {} and {}",
-                    a.describe(),
-                    b.describe()
-                ),
-            );
+            self.misuse(at, op, &[a, b]);
             return unknown();
         }
         if matches!(op, "/" | "%") && b.int() == Some(0) {
-            self.issue(at, "ZeroDivision", "divisor is zero")
+            self.issue(at, "ZeroDivision", "Cannot divide by zero.")
         }
         if op == "*" && a.0 & !(LIST | STR) == 0 && b.int().is_some_and(|x| x < 0) {
-            self.issue(at, "Domain", "negative repetition count")
+            self.failure(at, "Domain", op)
         }
         ty(tags)
+    }
+
+    /// An operator on operands it does not accept.
+    pub(super) fn misuse(&mut self, at: usize, op: &str, operands: &[&Ty<'a>]) {
+        let types: Vec<_> = operands.iter().map(|x| x.phrase()).collect();
+        let missing: String = operands.iter().map(|x| x.missing()).collect();
+        let either = types[0].starts_with("either");
+        let types = types.join(if either { ", and " } else { " and " });
+        self.issue(
+            at,
+            "Type",
+            format!("Cannot use `{op}` on {types}.{missing}"),
+        )
+    }
+    /// A failure inside a library function or an operator.
+    pub(super) fn failure(&mut self, at: usize, code: &'static str, name: &str) {
+        let problem = match code {
+            "Type" => "got a value of the wrong type",
+            "Pattern" => "got a value of the wrong shape",
+            "Domain" => "got a value out of range",
+            _ => "needs at least one item",
+        };
+        self.issue(at, code, format!("`{name}` {problem}."))
     }
 
     fn named(&mut self, name: &str, args: &[Ty<'a>], at: usize) -> Ty<'a> {
@@ -113,7 +125,11 @@ impl<'a> Analyzer<'a> {
         }
         if name == "read" {
             if args[0].0 & STR == 0 {
-                self.issue(at, "Type", "read expects a String path")
+                self.issue(
+                    at,
+                    "Type",
+                    words::argument(name, &json!(["String"]), &args[0]),
+                )
             }
             return ty(STR | NIL);
         }
@@ -128,16 +144,7 @@ impl<'a> Analyzer<'a> {
                 .iter()
                 .fold(0, |v, s| v | tag(s.as_str().unwrap()));
             if arg.0 & tags == 0 {
-                self.issue(
-                    at,
-                    "Type",
-                    format!(
-                        "{name} expects {} for `{}`, found {}",
-                        display(tags),
-                        field["name"].as_str().unwrap(),
-                        arg.describe()
-                    ),
-                );
+                self.issue(at, "Type", words::argument(name, &field["accept"], arg));
                 return unknown();
             }
         }
@@ -150,29 +157,25 @@ impl<'a> Analyzer<'a> {
         let xs = args.last().unwrap();
         match name {
             "chunk" | "by" if first.int().is_some_and(|n| n <= 0) => {
-                self.issue(at, "Domain", format!("{name} requires a positive size"))
+                self.failure(at, "Domain", name)
             }
             "skip" | "take" | "limit" | "combinations" if first.int().is_some_and(|n| n < 0) => {
-                self.issue(at, "Domain", format!("{name} requires a nonnegative count"))
+                self.failure(at, "Domain", name)
             }
             "bit_shift_left" | "bit_shift_right" if xs.int().is_some_and(|n| n < 0) => {
-                self.issue(at, "Domain", "negative shift count")
+                self.failure(at, "Domain", name)
             }
             "range" => {
                 if xs.int() == Some(0)
                     || matches!((first.int(),args[1].int(),xs.int()),(Some(a),Some(b),Some(s)) if a!=b && (a<b)!=(s>0))
                 {
-                    self.issue(
-                        at,
-                        "Domain",
-                        "range step must be nonzero and point towards the end",
-                    )
+                    self.failure(at, "Domain", name)
                 }
             }
             "sum" | "join" | "size" | "list" | "last" | "reverse" if xs.0 == OPEN => self.issue(
                 at,
                 "Unbounded",
-                format!("{name} consumes an open range without a limit"),
+                format!("`{name}` needs a limit, because an open range never ends."),
             ),
             _ => {}
         }
@@ -197,7 +200,7 @@ impl<'a> Analyzer<'a> {
             },
             "id" | "memoize" => first.clone(),
             "into" => ty(first.0 & (STR | LIST | SET | DICT)),
-            "get" => self.get(first, xs, at),
+            "get" => self.get(first, xs, at, Some(name)),
             "ints" => element(LIST, ty(INT)),
             "lines" | "split" => element(LIST, ty(STR)),
             // A group that took no part is nil.

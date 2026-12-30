@@ -7,7 +7,8 @@ from adapter import HERE, invalid_utf8, result
 
 
 def report(code, detail, line, column, file=None):
-    print(f"{code}: {detail} at {line}:{column}", file=sys.stderr)
+    place = f"{file}:{line}:{column}" if file else f"{line}:{column}"
+    print(f"{code} at {place}: {detail}", file=sys.stderr)
     return 2
 
 

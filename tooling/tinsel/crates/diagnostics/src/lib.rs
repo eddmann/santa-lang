@@ -5,6 +5,7 @@ use std::fmt;
 pub struct Error {
     pub line: usize,
     pub column: usize,
+    pub code: &'static str,
     pub message: String,
 }
 pub type Result<T> = std::result::Result<T, Error>;
@@ -26,7 +27,7 @@ fn positions(src: &str) -> impl Iterator<Item = (usize, (usize, usize))> + '_ {
     })
 }
 impl Error {
-    pub fn at(src: &str, at: usize, message: impl Into<String>) -> Self {
+    pub fn at(src: &str, at: usize, code: &'static str, message: impl Into<String>) -> Self {
         let (mut line, mut column) = (1, 1);
         for (_, next) in positions(&src[..at]) {
             (line, column) = next
@@ -34,8 +35,18 @@ impl Error {
         Self {
             line,
             column,
+            code,
             message: message.into(),
         }
+    }
+    /// The token at `at` has no place there. Its first line stands for it,
+    /// and an empty one for the end of the program.
+    pub fn syntax(src: &str, at: usize, token: &str) -> Self {
+        let message = match token.split(['\r', '\n']).next() {
+            None | Some("") => "The program ends too early.".into(),
+            Some(token) => format!("Did not expect `{token}` here."),
+        };
+        Self::at(src, at, "Syntax", message)
     }
     /// The offset that `at` was given for this location.
     pub fn offset(&self, src: &str) -> usize {
@@ -70,6 +81,11 @@ pub fn decode(bytes: &[u8]) -> Result<&str> {
         let prefix = std::str::from_utf8(&bytes[..err.valid_up_to()])
             .unwrap()
             .trim_start_matches('\u{feff}');
-        Error::at(prefix, prefix.len(), "invalid UTF-8")
+        Error::at(
+            prefix,
+            prefix.len(),
+            "Syntax",
+            "The program is not valid UTF-8.",
+        )
     })
 }

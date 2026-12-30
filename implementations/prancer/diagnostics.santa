@@ -5,6 +5,17 @@ let fail_at = |kind, detail, line, column| {
   require(false, "Domain")
 }
 
+// Every Syntax error names the token it stopped at. An empty one is the end.
+let unexpected = |word, line, column| {
+  let [text] = regex_match("^[^\\r\\n]*", word)
+  let detail = if text {
+    "Did not expect `" + text + "` here."
+  } else {
+    "The program ends too early."
+  }
+  fail_at("Syntax", detail, line, column)
+}
+
 // A terminal host error cannot be caught here. Report each guest operation
 // before dispatch. Embeddings can request just positions or also call events.
 let mut trace_location = nil
@@ -77,6 +88,7 @@ let reset_site = || { current_site = [1, 1] }
   mark,
   fail,
   fail_at,
+  unexpected,
   content,
   site_of,
   here,

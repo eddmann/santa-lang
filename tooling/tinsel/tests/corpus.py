@@ -32,7 +32,7 @@ def fixtures():
                 continue
             invalid = (
                 case["expect"].get("error") == "Syntax"
-                or case["id"] == "audit.decimalOverflow"
+                or case.get("static", False)
             )
             yield case["id"], case["source"].encode(), invalid
 

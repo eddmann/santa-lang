@@ -52,11 +52,12 @@ impl Node {
     fn leaf(i: usize) -> Self {
         Self::new(Atom, i, i + 1, vec![])
     }
-    fn hole(&self, t: &[Token]) -> bool {
+    /// The placeholder, if there is nothing else here.
+    fn hole(&self, t: &[Token]) -> Option<usize> {
         match self.kind {
             Group => self.kids[0].hole(t),
-            Atom => t[self.start].text == "_",
-            _ => false,
+            Atom => (t[self.start].text == "_").then_some(self.start),
+            _ => None,
         }
     }
 }
@@ -120,8 +121,15 @@ struct Parser<'a, 's> {
     depth: usize,
 }
 impl<'s> Parser<'_, 's> {
-    fn error(&self, msg: impl Into<String>) -> Error {
-        Error::at(self.src, self.t[self.i].offset, msg)
+    fn unexpected(&self) -> Error {
+        self.unexpected_at(self.i)
+    }
+    fn unexpected_at(&self, i: usize) -> Error {
+        Error::syntax(self.src, self.t[i].offset, self.t[i].text)
+    }
+    fn too_deep(&self) -> Error {
+        let message = "The program is nested too deeply.";
+        Error::at(self.src, self.t[self.i].offset, "Resource", message)
     }
     fn text(&self) -> &'s str {
         self.t[self.i].text
@@ -148,7 +156,7 @@ impl<'s> Parser<'_, 's> {
         if self.take(s) {
             Ok(())
         } else {
-            Err(self.error(format!("expected '{s}'")))
+            Err(self.unexpected())
         }
     }
     fn leaf(&mut self) -> Node {
@@ -160,7 +168,7 @@ impl<'s> Parser<'_, 's> {
         if self.t[self.i].class == Class::Name {
             Ok(self.leaf())
         } else {
-            Err(self.error("expected a name"))
+            Err(self.unexpected())
         }
     }
     fn node(&self, k: Kind, start: usize, kids: Vec<Node>) -> Node {
@@ -168,7 +176,7 @@ impl<'s> Parser<'_, 's> {
     }
     fn nested(&mut self, f: impl FnOnce(&mut Self) -> Result<Node>) -> Result<Node> {
         if self.depth >= MAX_DEPTH {
-            return Err(self.error("nesting limit exceeded"));
+            return Err(self.too_deep());
         }
         self.depth += 1;
         let result = f(self);
@@ -202,7 +210,7 @@ impl<'s> Parser<'_, 's> {
             };
             kids.push(n);
             if self.text() != close && self.text() != ";" && !self.t[self.i].newline {
-                return Err(self.error("expected a newline or ';' between statements"));
+                return Err(self.unexpected());
             }
         }
         Ok(kids)
@@ -290,7 +298,7 @@ impl<'s> Parser<'_, 's> {
             if level == INTERVAL {
                 intervals += 1;
                 if intervals >= MAX_DEPTH {
-                    return Err(self.error("range nesting limit exceeded"));
+                    return Err(self.too_deep());
                 }
             }
             if op == ".." && !self.range_end(c) {
@@ -318,7 +326,7 @@ impl<'s> Parser<'_, 's> {
         let n = self.next();
         if n == "(" {
             let t = &self.t[self.i + 1];
-            if t.close == self.i + 2 || t.comma || self.t[self.i + 2].text == ".." {
+            if self.t[self.i + 2].text == ")" || t.comma || self.t[self.i + 2].text == ".." {
                 return false;
             }
         }
@@ -364,7 +372,7 @@ impl<'s> Parser<'_, 's> {
             "import" => {
                 self.i += 1;
                 if self.t[self.i].class != Class::String {
-                    return Err(self.error("expected a string literal after import"));
+                    return Err(self.unexpected());
                 }
                 let path = self.leaf();
                 self.node(Import, start, vec![path])
@@ -378,7 +386,7 @@ impl<'s> Parser<'_, 's> {
             {
                 self.leaf()
             }
-            _ => return Err(self.error("expected an expression")),
+            _ => return Err(self.unexpected()),
         };
         let mut count = 0;
         while !self.ended(c) {
@@ -401,7 +409,7 @@ impl<'s> Parser<'_, 's> {
             };
             count += 1;
             if count >= MAX_DEPTH {
-                return Err(self.error("postfix nesting limit exceeded"));
+                return Err(self.too_deep());
             }
         }
         Ok(n)
@@ -415,8 +423,8 @@ impl<'s> Parser<'_, 's> {
             let spread = kind != Dictionary && self.take("..");
             let x = self.expr(Context::default())?;
             entries.push(if spread {
-                if x.hole(self.t) {
-                    return Err(self.error("cannot spread a placeholder"));
+                if let Some(i) = x.hole(self.t) {
+                    return Err(self.unexpected_at(i));
                 }
                 self.node(Prefix, at, vec![x])
             } else if kind == Dictionary {
@@ -426,7 +434,7 @@ impl<'s> Parser<'_, 's> {
                 } else if x.kind == Atom && self.t[at].class == Class::Name {
                     x
                 } else {
-                    return Err(self.error("expected dictionary key and value"));
+                    return Err(self.unexpected());
                 }
             } else {
                 x
@@ -456,7 +464,7 @@ impl<'s> Parser<'_, 's> {
         let start = self.i;
         self.expect("if")?;
         if self.text() == "let" && self.next() == "mut" {
-            return Err(self.error("expected an immutable if-let pattern"));
+            return Err(self.unexpected());
         }
         let condition = self.expr(Context {
             before_block: true,
@@ -501,7 +509,7 @@ impl<'s> Parser<'_, 's> {
             return Ok(self.leaf());
         }
         if !names.insert(self.text()) {
-            return Err(self.error("duplicate binding"));
+            return Err(self.unexpected());
         }
         self.name()
     }
@@ -523,13 +531,10 @@ impl<'s> Parser<'_, 's> {
         let mut keys = HashSet::new();
         while self.text() != close {
             let at = self.i;
-            if rest && kind != List {
-                return Err(self.error("rest must be last"));
+            if rest && (kind != List || self.text() == "..") {
+                return Err(self.unexpected());
             }
             let part = if self.take("..") {
-                if rest {
-                    return Err(self.error("repeated rest pattern"));
-                }
                 rest = true;
                 let x = self.bind(names)?;
                 self.node(Prefix, at, vec![x])
@@ -544,12 +549,12 @@ impl<'s> Parser<'_, 's> {
                     self.text().to_owned()
                 };
                 if !keys.insert(key) {
-                    return Err(self.error("duplicate pattern key"));
+                    return Err(self.unexpected());
                 }
                 if !string && self.next() != ":" {
                     // The field is a key too, so `_` cannot stand for it.
                     if self.t[at].class != Class::Name {
-                        return Err(self.error("expected a field name"));
+                        return Err(self.unexpected());
                     }
                     self.bind(names)?
                 } else {
@@ -573,7 +578,7 @@ impl<'s> Parser<'_, 's> {
         let start = self.i;
         let neg = self.take("-");
         if self.t[self.i].class != Class::Number || !decimal && self.text().contains('.') {
-            return Err(self.error("expected integer pattern"));
+            return Err(self.unexpected());
         }
         let n = self.leaf();
         Ok(if neg {
@@ -619,7 +624,7 @@ impl<'s> Parser<'_, 's> {
                             | "LazySequence"
                             | "Function"
                     ) {
-                        return Err(p.error("unknown pattern tag"));
+                        return Err(p.unexpected());
                     }
                     p.i += 2;
                     let inner = p.pattern(matching, names)?;

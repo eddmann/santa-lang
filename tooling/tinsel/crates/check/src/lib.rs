@@ -9,15 +9,8 @@ fn syntax(e: Error) -> Finding {
     Finding {
         line: e.line,
         column: e.column,
-        code: parse_error(&e),
+        code: e.code,
         message: e.message,
-    }
-}
-fn parse_error(e: &Error) -> &'static str {
-    if e.message.starts_with("decimal literal") {
-        "Numeric"
-    } else {
-        "Syntax"
     }
 }
 

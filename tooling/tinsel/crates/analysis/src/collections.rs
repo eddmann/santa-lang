@@ -3,22 +3,15 @@ use super::*;
 
 impl<'a> Analyzer<'a> {
     pub(super) fn hashable(&mut self, key: &Ty<'a>, at: usize) -> bool {
-        if key.0 & !(DICT | FUN | STREAM) == 0 {
-            self.issue(
-                at,
-                "Hash",
-                format!("{} cannot be used as a key or Set member", key.describe()),
-            );
-            return false;
-        }
+        let bad = |x: &&Ty| x.0 & !(DICT | FUN | STREAM) == 0;
         // Cap work on shared/nested list literals.
-        if let Some(xs) = key.items() {
-            if xs.iter().any(|x| x.0 & !(DICT | FUN | STREAM) == 0) {
-                self.issue(at, "Hash", "list contains a non-hashable item");
-                return false;
-            }
-        }
-        true
+        let mut inner = key.items().unwrap_or_default().iter();
+        let Some(found) = Some(key).filter(bad).or_else(|| inner.find(bad)) else {
+            return true;
+        };
+        let message = format!("Cannot use {} as a key or a Set member.", found.phrase());
+        self.issue(at, "Hash", message);
+        false
     }
     pub(super) fn dictionary(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
         let mut fields = HashMap::new();
@@ -51,9 +44,25 @@ impl<'a> Analyzer<'a> {
             _ => unknown(),
         }
     }
-    pub(super) fn get(&mut self, key: &Ty<'a>, xs: &Ty<'a>, at: usize) -> Ty<'a> {
+    /// A subscript, or the function that takes the same arguments.
+    pub(super) fn get(
+        &mut self,
+        key: &Ty<'a>,
+        xs: &Ty<'a>,
+        at: usize,
+        name: Option<&str>,
+    ) -> Ty<'a> {
+        let mut mismatch = || match name {
+            Some(name) => self.failure(at, "Type", name),
+            None => {
+                let missing = key.missing() + &xs.missing();
+                let (key, xs) = (key.phrase(), xs.phrase());
+                let message = format!("Cannot look up {key} in {xs}.{missing}");
+                self.issue(at, "Type", message)
+            }
+        };
         if xs.0 & ITER == 0 {
-            self.issue(at, "Type", "indexing requires an iterable value")
+            mismatch()
         } else if xs.0 & !(SET | DICT) == 0 {
             self.hashable(key, at);
             if let Some(Detail::Text(name)) = key.1.as_deref() {
@@ -62,7 +71,7 @@ impl<'a> Analyzer<'a> {
         } else if xs.0 & (SET | DICT) == 0 {
             let slice = xs.0 & (LIST | STR) != 0 && key.0 & (BOUND | OPEN) != 0;
             if !slice && key.0 & INT == 0 {
-                self.issue(at, "Type", "expected an Integer index or a supported slice")
+                mismatch()
             }
             if let (Some(items), Some(i)) = (xs.items(), key.int()) {
                 let i = if i < 0 { items.len() as i64 + i } else { i };
@@ -77,11 +86,11 @@ impl<'a> Analyzer<'a> {
         match name {
             "assoc" | "update" if xs.0 == LIST => {
                 if first.0 & INT == 0 {
-                    self.issue(at, "Type", "List updates require an Integer index")
+                    self.failure(at, "Type", name)
                 }
                 if let (Some(i), Some(v)) = (first.int(), xs.items()) {
                     if i < -(v.len() as i64) {
-                        self.issue(at, "Domain", "index precedes the start of the List")
+                        self.failure(at, "Domain", name)
                     }
                 }
             }
@@ -92,51 +101,45 @@ impl<'a> Analyzer<'a> {
                 self.hashable(xs, at);
             }
             "includes?" | "excludes?" if first.0 == STR && xs.0 & STR == 0 => {
-                self.issue(at, "Type", "substring must be a String")
+                self.failure(at, "Type", name)
             }
             "push" if xs.0 == SET => {
                 self.hashable(first, at);
             }
             "push" if xs.0 == DICT => {
                 if first.0 & LIST == 0 || first.items().is_some_and(|v| v.len() != 2) {
-                    self.issue(
-                        at,
-                        "Pattern",
-                        "Dictionary entries must be two-element Lists",
-                    )
+                    self.failure(at, "Pattern", name)
                 } else if let Some(pair) = first.items() {
                     self.hashable(&pair[0], at);
                 }
             }
-            "reduce" if xs.items().is_some_and(|v| v.is_empty()) => {
-                self.issue(at, "Empty", "cannot reduce an empty input")
-            }
+            "reduce" if xs.items().is_some_and(|v| v.is_empty()) => self.failure(at, "Empty", name),
             "sum" if xs.items().is_some_and(|v| v.iter().any(|x| x.0 & NUM == 0)) => {
-                self.issue(at, "Type", "sum encountered a non-numeric item")
+                self.failure(at, "Type", name)
             }
             "union" | "intersection" => {
                 let groups = if args.len() == 1 {
                     if first.0 & LIST == 0 {
-                        self.issue(at, "Type", format!("{name} expects a List of sequences"))
+                        self.failure(at, "Type", name)
                     }
                     first.items().unwrap_or_default()
                 } else {
                     args
                 };
                 if groups.iter().any(|x| x.0 & SEQUENCE == 0) {
-                    self.issue(
-                        at,
-                        "Type",
-                        format!("{name} requires a Sequence for each group"),
-                    )
+                    self.failure(at, "Type", name)
                 }
             }
             "vec_add" => {
                 if let (Some(a), Some(b)) = (first.items(), xs.items()) {
                     if a.len() != b.len() {
-                        self.issue(at, "Domain", "vectors have different lengths")
+                        self.issue(
+                            at,
+                            "Domain",
+                            "`vec_add` needs two vectors of the same length.",
+                        )
                     } else if a.iter().chain(b).any(|x| x.0 & NUM == 0) {
-                        self.issue(at, "Type", "vectors must contain numbers")
+                        self.failure(at, "Type", name)
                     }
                 }
             }
@@ -155,11 +158,11 @@ impl<'a> Analyzer<'a> {
                     ]
                     .into_iter()
                     .find(|s| s == code) else {
-                        self.issue(at, "Domain", "unsupported require error code");
+                        self.failure(at, "Domain", name);
                         return;
                     };
                     if first.truth() == Some(false) {
-                        self.issue(at, code, "require condition is false")
+                        self.issue(at, code, "A `require` check failed.")
                     }
                 }
             }

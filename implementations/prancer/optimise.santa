@@ -21,7 +21,7 @@ let prepare = |params, body, visible, inherited| {
       let [read_cell, .._] = slot
       |_| {
         let x = read_cell()
-        if x == uninitialized { fail("Name", name + " is not initialized") }
+        if x == uninitialized { fail("Name", "`" + name + "` has no value yet.") }
         x
       }
     }

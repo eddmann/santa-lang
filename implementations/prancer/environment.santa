@@ -39,9 +39,9 @@ let frame = |initial, inherited, in_library| {
 }
 
 let lookup = |env, name| {
-  let location = env["resolve"](name) ?? fail("Name", name)
+  let location = env["resolve"](name) ?? fail("Name", "Unknown name `" + name + "`.")
   let [read_value, .._] = location
-  if read_value() == uninitialized { fail("Name", name + " is not initialized") }
+  if read_value() == uninitialized { fail("Name", "`" + name + "` has no value yet.") }
   location
 }
 
