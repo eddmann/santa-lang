@@ -100,12 +100,13 @@ invalid UTF-8 using a byte check only on the failed local path.
 ## The optional call optimisation
 
 `prepare` walks an eligible guest function body once, building Santa
-closures over the argument vector and captured cells. It reads each
-captured cell again on every invocation. If lowering encounters an
-unsupported expression, the whole body falls back to the ordinary
-evaluator. `--walk` bypasses this optimisation. It still uses the host
-library. The separate `--stdlib` mode changes which library the guest can
-see and runs all 72 definitions over 11 public services.
+closures over the argument vector and captured cells. A pattern adds the
+values it binds to the end of the vector. Each invocation reads the
+captured cells again. If lowering encounters an unsupported expression,
+the whole body falls back to the ordinary evaluator. `--walk` bypasses
+this optimisation. It still uses the host library. The separate `--stdlib`
+mode changes which library the guest can see and runs all 72 definitions
+over 11 public services.
 
 ## Branches and tests
 

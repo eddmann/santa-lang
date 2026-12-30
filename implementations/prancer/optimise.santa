@@ -1,20 +1,19 @@
 let #{callable, operator_values, compose, uninitialized} = import "./calls.santa"
 let #{operators} = import "./operators.santa"
 let #{fail} = import "./diagnostics.santa"
-let #{tags} = import "./bindings.santa"
+let #{tags, bound_names} = import "./bindings.santa"
+let #{matcher, decompose} = import "./patterns.santa"
 
 // Optional optimisation. Skip to the library on a first reading.
 // Prepare simple expression bodies once at lambda creation. Every prepared
-// node is a Santa function of the argument vector. Reads still consult the
-// captured cell on each access. Unsupported trees fall back as a whole,
-// preserving scope extension, transfer boundaries and evaluation order.
+// node is a Santa function of the argument vector. A pattern adds the values
+// it binds to the end of that vector, and names lists what each place holds.
+// Reads still consult the captured cell on each access. Unsupported trees
+// fall back as a whole, preserving scope extension, transfer boundaries and
+// evaluation order.
 let prepare = |params, body, visible, inherited| {
-  let positions =
-    zip(params, 0..)
-      |> map(|[p, i]| [p[1], i])
-      |> dict
-  let getter = |name| {
-    if let i = positions[name] {
+  let getter = |name, names| {
+    if let i = dict(zip(names, 0..))[name] {
       |args| args[i]
     } else {
       let slot = visible[name] ?? inherited[name]
@@ -28,98 +27,148 @@ let prepare = |params, body, visible, inherited| {
     }
   }
 
-  let lower = |node| match node {
-    ["name", name] { getter(name) }
-    ["value", x] { |_| x }
-    ["operator", op] { |_| operator_values[op] }
-    ["body", []] { |_| nil }
-    ["body", [only]] { lower(only) }
-    ["list", []] { |_| [] }
-    ["list", [x]] {
-      let a = lower(x)
-      |args| [a(args)]
-    }
-    ["list", [x, y]] {
-      let a = lower(x)
-      let b = lower(y)
-      |args| [a(args), b(args)]
-    }
-    ["if", nil, test, yes, no] {
-      let condition = lower(test)
-      let a = lower(yes)
-      let b = lower(no)
-      |args| if condition(args) { a(args) } else { b(args) }
-    }
-    ["match", subject, arms] {
-      let value = lower(subject)
-      let choose = select(arms)
-      |args| choose(args, value(args))
-    }
-    ["lambda", [], inner] {
-      let outer = lower(inner)
-      |args| callable(0, 0, |_| outer(args))
-    }
-    ["call", target, items] {
-      let f = lower(target)
-      match items {
-        [] { |args| f(args)() }
-        [x] {
-          let a = lower(x)
-          |args| f(args)(a(args))
-        }
-        [x, y] {
-          let a = lower(x)
-          let b = lower(y)
-          |args| f(args)(a(args), b(args))
-        }
-        _ { break nil }
+  let lower = |node, names| {
+    let visit = |inner| lower(inner, names)
+    match node {
+      ["name", name] { getter(name, names) }
+      ["value", x] { |_| x }
+      ["operator", op] { |_| operator_values[op] }
+      ["body", []] { |_| nil }
+      ["body", [only]] { visit(only) }
+      ["list", []] { |_| [] }
+      ["list", [["spread", xs]]] {
+        let a = visit(xs)
+        |args| [..a(args)]
       }
-    }
-    ["binary", op, x, y] {
-      let a = lower(x)
-      let b = lower(y)
-      match op {
-        "??" { |args| a(args) ?? b(args) }
-        "&&" { |args| a(args) && b(args) }
-        "||" { |args| a(args) || b(args) }
-        "|>" { |args| a(args) |> b(args) }
-        ">>" { |args| compose(a(args), b(args)) }
-        ["infix", name] {
-          let f = getter(name)
-          |args| {
-            let left = a(args)
-            f(args)(left, b(args))
+      ["list", [x]] {
+        let a = visit(x)
+        |args| [a(args)]
+      }
+      ["list", [x, y]] {
+        let a = visit(x)
+        let b = visit(y)
+        |args| [a(args), b(args)]
+      }
+      ["dictionary", []] { |_| #{} }
+      ["set", [x]] {
+        let a = visit(x)
+        |args| #[a(args)]
+      }
+      ["index", xs, key] {
+        let a = visit(xs)
+        let b = visit(key)
+        |args| a(args)[b(args)]
+      }
+      ["prefix", "..", x] {
+        let a = visit(x)
+        |args| a(args)..
+      }
+      ["if", nil, test, yes, no] {
+        let condition = visit(test)
+        let a = visit(yes)
+        let b = visit(no)
+        |args| if condition(args) { a(args) } else { b(args) }
+      }
+      ["if", target, value, yes, no] {
+        let subject = visit(value)
+        let a = bound(target, yes, names)
+        let b = visit(no)
+        |args| {
+          let x = subject(args)
+          let found = if x != nil { decompose(target, x, "optional") }
+          if found != nil { a(args, found) } else { b(args) }
+        }
+      }
+      ["match", value, arms] {
+        let subject = visit(value)
+        let choose = select(arms, names)
+        |args| choose(args, subject(args), matcher("match"))
+      }
+      ["lambda", [], inner] {
+        let outer = visit(inner)
+        |args| callable(0, 0, |_| outer(args))
+      }
+      ["call", target, items] {
+        let f = visit(target)
+        match items {
+          [] { |args| f(args)() }
+          [x] {
+            let a = visit(x)
+            |args| f(args)(a(args))
           }
+          [x, y] {
+            let a = visit(x)
+            let b = visit(y)
+            |args| f(args)(a(args), b(args))
+          }
+          _ { break nil }
         }
-        _ if operators[op] != nil {
-          let f = operators[op]
-          |args| f(a(args), b(args))
+      }
+      ["binary", op, x, y] {
+        let a = visit(x)
+        let b = visit(y)
+        match op {
+          "??" { |args| a(args) ?? b(args) }
+          "&&" { |args| a(args) && b(args) }
+          "||" { |args| a(args) || b(args) }
+          "|>" { |args| a(args) |> b(args) }
+          ">>" { |args| compose(a(args), b(args)) }
+          ["infix", name] {
+            let f = getter(name, names)
+            |args| {
+              let left = a(args)
+              f(args)(left, b(args))
+            }
+          }
+          _ if operators[op] != nil {
+            let f = operators[op]
+            |args| f(a(args), b(args))
+          }
+          _ { break nil }
         }
-        _ { break nil }
+      }
+      _ { break nil }
+    }
+  }
+
+  // A branch that runs with the names of a successful match.
+  let bound = |target, node, names| {
+    let fresh = bound_names(target)
+    let run = lower(node, names + fresh)
+    if !fresh { return |args, _| run(args) }
+    |args, found| run(args + map(|name| found[name], fresh))
+  }
+
+  // Patterns that bind no names and never pull an item need no matcher.
+  let test = |target| match target {
+    ["wild"] { |_| #{} }
+    ["value", expected] { |x| if x == expected { #{} } }
+    ["tag", tag, ["wild"]] {
+      let holds? = tags[tag]
+      |x| if holds?(x) { #{} }
+    }
+    _ { nil }
+  }
+
+  let select = |arms, names| match arms {
+    [] { |_, _, _| nil }
+    [[target, guard, yes], ..more] {
+      let simple = test(target)
+      let condition = bound(target, guard, names)
+      let a = bound(target, yes, names)
+      let b = select(more, names)
+      |args, x, probe| {
+        let found = if simple { simple(x) } else { probe(target, x) }
+        if found != nil && condition(args, found) {
+          a(args, found)
+        } else {
+          b(args, x, probe)
+        }
       }
     }
-    _ { break nil }
   }
 
-  // Only patterns that bind no names and never pull an item.
-  let test = |target| match target {
-    ["wild"] { |_| true }
-    ["value", expected] { |x| x == expected }
-    ["tag", tag, ["wild"]] { tags[tag] }
-    _ { break nil }
-  }
-  let select = |arms| match arms {
-    [] { |_, _| nil }
-    [[target, guard, yes], ..more] {
-      let fits? = test(target)
-      let condition = lower(guard)
-      let a = lower(yes)
-      let b = select(more)
-      |args, x| if fits?(x) && condition(args) { a(args) } else { b(args, x) }
-    }
-  }
-
-  breakable(|| lower(body))
+  breakable(|| lower(body, map(|p| p[1], params)))
 }
 
 #{prepare}

@@ -46,9 +46,8 @@ let uncons = |xs| match xs {
   [x, ..tail] { [x, tail] }
   String(text) { if text { [text[0], text[1..]] } }
   Set(items) {
-    if items {
-      let x = [..items][0]
-      [x, items - #[x]]
+    match [..items] {
+      [x, .._] { [x, items - #[x]] }
     }
   }
   Dictionary(d) {
