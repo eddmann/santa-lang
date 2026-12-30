@@ -68,10 +68,6 @@ impl<'a> Analyzer<'a> {
                 },
             );
         }
-        if let (Some(("type", x)), Some(Detail::Text(s))) = (self.library(n, env), detail) {
-            let tags = spelled(s);
-            return self.limit(x, if equal { tags } else { !tags }, env);
-        }
         Some(Facts::new())
     }
     fn split(&self, n: &Node, env: &Env<'a>) -> Split<'a> {

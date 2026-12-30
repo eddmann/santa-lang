@@ -126,9 +126,7 @@ fn conditions_narrow_what_they_test() {
         "let [a, b] = [1]; if b != nil && b > 2 { a } else { 0 }",
         "let [a, b] = [1]; if b == nil || b > 2 { a } else { 0 }",
         r#"let f = |x| if number?(x) { x + 1 } else { size(x) }; [f(3), f("ab")]"#,
-        r#"let f = |x| if type(x) == "Integer" { x + 1 } else { size(x) }; [f(3), f("ab")]"#,
-        r#"let f = |x| if x |> type != "Integer" { size(x) } else { x + 1 }; [f(3), f("ab")]"#,
-        r#"let f = |x| match type(x) { "Integer" { x + 1 } _ { size(x) } }; [f(3), f("ab")]"#,
+        r#"let f = |x| if x |> number? { x + 1 } else { size(x) }; [f(3), f("ab")]"#,
         r#"let f = |x| if let Integer(n) = x { n } else { size(x) }; [f(3), f("ab")]"#,
         "let f = |x| { if x == nil { return 0 }; x + 1 }; [f(nil), f(2)]",
         "let xs = [1]; if size(xs) > 1 { xs[1] + 1 } else { 0 }",
@@ -149,7 +147,7 @@ fn conditions_narrow_what_they_test() {
         "let [a, b] = [1]; if b == nil { a + b } else { 0 }",
         "let [a, b] = [1]; if b == nil || a { a + b } else { 0 }",
         "let f = |x| { if x == nil { return 1 }; x + nil }; f(2)",
-        r#"let f = |x| if type(x) == "String" { x - 1 } else { x }; f("a")"#,
+        r#"let f = |x| if let String(_) = x { x - 1 } else { x }; f("a")"#,
         "let f = |x| if number?(x) { x } else { x + 1 }; f([])",
         "let f = |x| match x { n if n == nil { n + 1 } _ { 0 } }; f(nil)",
         "let f = |x, y| { x || { return 0; }; x + y }; f(1, nil)",
@@ -200,6 +198,9 @@ fn library_results_keep_only_true_evidence() {
     }
     let r = check(r##"#{"a": [1]} |> map(size) |> list"##, true);
     assert_eq!(r.types[1].message, "list  List<List>");
+    // Nothing may match, and a group that took no part is nil.
+    let r = check(r#""day 25" |> regex_match("[0-9]+") |> first"#, true);
+    assert_eq!(r.types[1].message, "first  Nil | String");
 }
 
 #[test]

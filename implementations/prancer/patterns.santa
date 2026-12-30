@@ -1,5 +1,5 @@
 let #{mark} = import "./diagnostics.santa"
-let #{integer?} = import "./bindings.santa"
+let #{integer?, tags} = import "./bindings.santa"
 
 // 3. Pattern matching. nil means failure, #{} means success with no names.
 // Binding mode accepts missing positions. Matching mode requires presence.
@@ -141,7 +141,7 @@ let matcher = |mode| {
     }
     ["tag", tag, inner] {
       // The tag here is a name supplied by the guest at runtime.
-      if type(value) == tag { probe(inner, value, path) } else { mismatch("Type") }
+      if tags[tag](value) { probe(inner, value, path) } else { mismatch("Type") }
     }
     ["list", patterns] if positional?(value) { positions(patterns, value, path) }
     ["dictionary", patterns] {

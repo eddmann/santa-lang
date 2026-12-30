@@ -15,7 +15,7 @@
     "slug":"values","name":"Representing values",
     "task":"Cross the signed 63-bit boundary, then try the decimal example. Which operation changes the Santa type?",
     "note":"The large result stays an exact Integer. A Decimal operand changes the addition to Decimal arithmetic, independently of how an engine stores integers.",
-    "samples":[["integer.santa","let n = 4611686018427387903 + 1\n[n, type(n)]","[4611686018427387904, \"Integer\"]"],["decimal.santa","let n = 41 + 0.5\n[n, type(n)]","[41.5, \"Decimal\"]"]]
+    "samples":[["integer.santa","let n = 4611686018427387903 + 1\nlet tag = match n {\n  Integer(_) { \"Integer\" }\n  Decimal(_) { \"Decimal\" }\n}\n[n, tag]","[4611686018427387904, \"Integer\"]"],["decimal.santa","let n = 41 + 0.5\nlet tag = match n {\n  Integer(_) { \"Integer\" }\n  Decimal(_) { \"Decimal\" }\n}\n[n, tag]","[41.5, \"Decimal\"]"]]
   },
   {
     "slug":"execution","name":"Executing expressions",
