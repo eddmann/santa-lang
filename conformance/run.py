@@ -379,7 +379,7 @@ def validate():
         "unresolved or duplicate grammar production",
     )
     names = re.findall(r"^#### `([a-z0-9_?]+)\(", spec, re.MULTILINE)
-    require(len(names) == len(set(names)) == 84, "library inventory changed")
+    require(len(names) == len(set(names)) == 83, "library inventory changed")
     require(set(names) == set(catalog.check(spec)), "library headings disagree")
     for prefix in ("invalid.", "library."):
         require(
@@ -617,7 +617,7 @@ def main():
         )
         print(dict(Counter(c.get("profile", "core") for c in rows)))
         print(
-            f"{len(rows)} fixtures, 84 functions (71 Santa + 13 services), 11 operators"
+            f"{len(rows)} fixtures, 83 functions (72 Santa + 11 services), 11 operators"
         )
         return 0
     if opts.command[:1] == ["--"]:

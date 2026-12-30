@@ -1,8 +1,8 @@
 # santa-lang 2.0 standard library
 
-[Section 9](../language/specification.md) specifies all 84 named functions. [standard.santa](standard.santa) defines 71 in the language itself. Its only dependencies are ordinary evaluator facilities, the eleven operator values and 13 public functions. Every top-level name in the file is public.
+[Section 9](../language/specification.md) specifies all 83 named functions. [standard.santa](standard.santa) defines 72 in the language itself. Its only dependencies are ordinary evaluator facilities, the eleven operator values and 11 public functions. Every top-level name in the file is public.
 
-[Read the design review of all 84 functions](design.md) for the reasoning behind validation, traversal and composition.
+[Read the design review of all 83 functions](design.md) for the reasoning behind validation, traversal and composition.
 
 ## Bootstrap
 
@@ -27,13 +27,17 @@ Min and max compare on each pull using uncons. They install no handler. A compar
 
 | Services | Engine responsibility |
 | --- | --- |
-| `type`, `int` | Inspect exact tags and convert scalar values under §§4 and 9.1. Support arbitrary-precision Integer and finite binary64 Decimal. |
+| `int` | Convert scalar values under §§4 and 9.1. Support arbitrary-precision Integer and finite binary64 Decimal. |
 | `memoize` | Preserve the callable's shape, cache completed values by typed argument equality, and respect §6.1 recursion and §10 snapshots. |
-| `uncons`, `unfold` | Request one item and its continuation or construct a replayable sequence from a seed and step. |
+| `unfold` | Construct a replayable sequence from a seed and step. |
 | `breakable`, `require` | Delimit dynamic Break transfers and issue terminal validation errors. See §9.4 for permitted error codes. |
 | `split`, `upper`, `lower` | Literal search, grapheme segmentation and locale-independent full case mappings from Unicode 15.1.0. |
 | `regex_match`, `regex_match_all` | Compile the portable §9.10 subset. Preserve missing capture slots, scalar progression and specified search order. |
 | `md5` | Return the §9.9 digest spelling for UTF-8 puzzle data. |
+
+The Santa definition of `uncons` copies the rest of a Set or Dictionary on every
+step. An engine should replace it with a direct step early, because the rest of
+the library reads sequences through it.
 
 ## Which values can I use?
 

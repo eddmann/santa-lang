@@ -17,7 +17,7 @@
 {"id": "more.invocation", "source": "[1,2,3](5)", "expect": {"error": "Type"}, "location": [1, 1]}
 {"id": "more.fnkey", "source": "size({|x| x})", "expect": {"error": "Hash"}, "location": [1, 7]}
 {"id": "more.reduce", "source": "reduce(+, [])", "expect": {"error": "Empty"}, "location": [1, 1]}
-{"id": "more.filter", "source": "type(filter(_ > 2, 1..))", "expect": {"value": "\"LazySequence\""}}
+{"id": "more.filter", "source": "match filter(_ > 2, 1..) { LazySequence(_) { \"LazySequence\" } }", "expect": {"value": "\"LazySequence\""}}
 {"id": "more.cycle", "source": "take(4,cycle(\"ab\")) == [\"a\",\"b\",\"a\",\"b\"]", "expect": {"value": "true"}}
 {"id": "more.fib", "source": "let fib = memoize |n| if n < 2 { n } else { fib(n-1) + fib(n-2) };\nfib(12)", "expect": {"value": "144"}}
 {"id": "more.truncate", "source": "int(2.5)", "expect": {"value": "3"}}
@@ -40,7 +40,7 @@
 {"id": "more.pipe", "source": "5 |> (_ + 1) >> (_ * 2)", "expect": {"value": "12"}}
 {"id": "more.closureargs", "source": "let f = |x| { let g = || x; let x = 5; g() };\nf(4)", "expect": {"value": "4"}}
 {"id": "more.ifzero", "source": "let y = if let x = 0 { 1 } else { 2 };\ny", "expect": {"value": "1"}}
-{"id": "more.maprange", "source": "type(1.. |> map(_ + 1))", "expect": {"value": "\"LazySequence\""}}
+{"id": "more.maprange", "source": "match 1.. |> map(_ + 1) { LazySequence(_) { \"LazySequence\" } }", "expect": {"value": "\"LazySequence\""}}
 {"id": "more.fold_s", "source": "first(fold([4,7], |xs,x| xs, []))", "expect": {"value": "4"}}
 {"id": "more.deepEquality", "source": "let f = || fold(nil, |t, x| [x, t], 0..100000); f() == f()", "expect": {"value": "true"}}
 {"id": "more.deepDisplay", "source": "size(\"\" + fold([], |t, _| [t], 0..100000))", "expect": {"value": "200002"}}

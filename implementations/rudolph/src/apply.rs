@@ -1,4 +1,4 @@
-//! Uniform saturation, proper tail transfers, and the thirteen public services.
+//! Uniform saturation, proper tail transfers, and the eleven public services.
 use super::*;
 use crate::value::{int, list, string};
 use nested::Reach;

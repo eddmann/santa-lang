@@ -27,7 +27,7 @@ implementations/prancer/run --self examples/fundamentals/double.santa
 implementations/prancer/run -t implementations/prancer/sections.santa
 ```
 
-The default interpreter prepares simple function bodies as reusable closures. `--walk` follows the tree directly. `--stdlib` evaluates all 71 Santa definitions over 13 public services. `--self` gives the interpreter its own source before it hands the program to the inner copy. All three pipeline runs return 42.
+The default interpreter prepares simple function bodies as reusable closures. `--walk` follows the tree directly. `--stdlib` evaluates all 72 Santa definitions over 11 public services. `--self` gives the interpreter its own source before it hands the program to the inner copy. All three pipeline runs return 42.
 
 ## Explore the modules
 

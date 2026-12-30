@@ -15,7 +15,7 @@ make conformance IMPL=dancer
 
 ## Build another implementation
 
-Begin with the [grammar](../grammar.ebnf) and [implementation guide]({{repo}}/tree/main/language). Implement Core, then the puzzle Runner and command line. Load the [Santa standard library](../standard.santa) and implement the 13 public services. The [catalog](../catalog.json) lists the accepted argument shapes.
+Begin with the [grammar](../grammar.ebnf) and [implementation guide]({{repo}}/tree/main/language). Implement Core, then the puzzle Runner and command line. Load the [Santa standard library](../standard.santa) and implement the 11 public services. The [catalog](../catalog.json) lists the accepted argument shapes.
 
 The [conformance suite]({{repo}}/tree/main/conformance) can run independently of any of the existing implementations.
 

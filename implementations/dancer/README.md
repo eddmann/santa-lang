@@ -1,6 +1,6 @@
 # Dancer · Santa register VM in Rust
 
-Dancer implements santa-lang 2.0 in Rust and is tested against conformance suite `2.0.0`. The compiler emits a register instruction stream for each function and section. The same machine runs user code and the 71 Santa definitions in the embedded standard library.
+Dancer implements santa-lang 2.0 in Rust and is tested against conformance suite `2.0.0`. The compiler emits a register instruction stream for each function and section. The same machine runs user code and the 72 Santa definitions in the embedded standard library.
 
 ## Build and run
 

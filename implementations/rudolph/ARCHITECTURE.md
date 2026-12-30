@@ -301,7 +301,7 @@ cover aliases, overflow, snapshots, descending ranges and partial commits.
   from a common transition sequence for JSON and JSONL.
 * `build.rs` invokes the same parser and emitter on the unmodified Santa
   library and compiles it to a native object. Startup installs the eleven
-  operator values and thirteen public services, then executes the 71 Santa
+  operator values and eleven public services, then executes the 72 Santa
   definitions. After argument saturation, `src/fast.rs` specializes selected
   calls to those exact closures. This includes indexing, membership, concrete
   sizes, collection builders, transformations, lazy zip and reductions.

@@ -3,7 +3,6 @@
 {"id": "invalid.list", "source": "list(nil)", "expect": {"error": "Type"}, "location": [1, 1]}
 {"id": "invalid.set", "source": "set(nil)", "expect": {"error": "Type"}, "location": [1, 1]}
 {"id": "invalid.dict", "source": "dict([[1]])", "expect": {"error": "Pattern"}, "location": [1, 1]}
-{"id": "invalid.type", "source": "type(nil, nil)", "expect": {"error": "Arity"}, "location": [1, 1]}
 {"id": "invalid.id", "source": "id(nil, nil)", "expect": {"error": "Arity"}, "location": [1, 1]}
 {"id": "invalid.memoize", "source": "memoize(nil)", "expect": {"error": "Type"}, "location": [1, 1]}
 {"id": "invalid.get", "source": "get(0, nil)", "expect": {"error": "Type"}, "location": [1, 1]}

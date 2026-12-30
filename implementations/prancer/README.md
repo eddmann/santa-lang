@@ -51,7 +51,7 @@ Each command sums the first five even squares from an open range.
 | --- | --- |
 | Default | The interpreter parses the program and evaluates it with the public library and `puts`. |
 | `--self` | The outer interpreter parses and runs a single-file copy of the interpreter modules, followed by a call to the inner `interpret_core` with the program as a String binding. That inner interpreter scans, parses and evaluates the string. |
-| `--stdlib` | The guest environment starts with the 13 public services. The interpreter evaluates all 71 definitions in `standard.santa` before entering a fresh program scope. Guest `map`, `filter`, `take` and `sum` now execute their Santa source. |
+| `--stdlib` | The guest environment starts with the 11 public services. The interpreter evaluates all 72 definitions in `standard.santa` before entering a fresh program scope. Guest `map`, `filter`, `take` and `sum` now execute their Santa source. |
 | `--walk` | Evaluate guest bodies directly with `evaluate`, skipping the optional call optimisation. Use this to follow the code in the early lessons. |
 | `--ast` | Stop after parsing and placeholder expansion. Nodes are ordinary tagged lists. |
 

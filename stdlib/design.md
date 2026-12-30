@@ -2,16 +2,16 @@
 
 Start with [the source](standard.santa) and follow a value through a call. The
 [contracts](../language/specification.md#9-standard-library) decide which
-simplifications are safe. This review groups all 84 names by the job they do.
-The first 13 are public services. The other 71 are written in Santa.
+simplifications are safe. This review groups all 83 names by the job they do.
+The first 11 are public services. The other 72 are written in Santa.
 
 ## The runtime boundary
 
 | Services | Why they live here |
 | --- | --- |
-| `type`, `int` | Inspect an exact runtime tag or convert a scalar with the specified rounding and text rules. |
+| `int` | Convert a scalar with the specified rounding and text rules. |
 | `memoize` | A transparent wrapper needs the original callable's remaining argument slots, recursive binding and cache lifetime. |
-| `uncons`, `unfold` | Ask for one item and its continuation, or supply the step that answers such requests. Neither operation needs a predicted length. |
+| `unfold` | Supply the step that answers requests for one item at a time. It needs no predicted length. |
 | `breakable`, `require` | Establish a dynamic exit or issue a terminal error attributed to the program call. Ordinary conditionals choose when. |
 | `split`, `upper`, `lower` | These share the engine's Unicode data for graphemes and case mapping. |
 | `regex_match`, `regex_match_all`, `md5` | Isolate the portable regex rules, capture positions and digest implementation. Puzzle-specific parsing stays in Santa. |
@@ -23,7 +23,8 @@ The first 13 are public services. The other 71 are written in Santa.
 | `id`, `get` | Give pass-through and indexing ordinary function values. They plug straight into compositions. |
 | `number?` | Recognise both numeric tags without parsing text or converting a Boolean. |
 | `collection?`, `positional?`, `sequence?` | Distinguish destinations, destructuring subjects and non-dictionary inputs. No check starts a traversal. |
-| `lazy?`, `iterable?`, `seq` | Separate the question of what can be visited from when to visit it. A lazy view can be built from the two sequence services. |
+| `uncons` | Read one item with ordinary patterns and slices. Its remainder keeps the input's type, so the next step can treat it the same way. |
+| `lazy?`, `iterable?`, `seq` | Separate the question of what can be visited from when to visit it. A lazy view can be built from `uncons` and `unfold`. |
 | `push`, `into`, `list`, `set`, `dict` | Choose insertion semantics once, then specialise by supplying an empty destination. Validate even when there are no items. |
 | `keys`, `values` | Dictionaries enumerate entries. Most callbacks want values. Keeping this distinction explicit preserves duplicate values and the order of keys. |
 | `assoc`, `update` | Separate replacement from choosing the new value. Check a negative index before calling user code. A missing key passes nil. |
@@ -81,7 +82,7 @@ The callback's own parameters are checked only when it runs.
 All 17 definitions taking a callback use `Function(f)`. A single concrete
 tag belongs in the parameter. A shared predicate such as `sequence?`
 expresses a reusable group. Both `join` and `chunk` use that predicate, so the library
-needs no comparisons against names returned by `type`. A String contributes
+needs no comparisons against tag names. A String contributes
 one grapheme cluster per item to `join`. For `chunk`, a Set becomes a List in
 first-insertion order before slicing. Lazy inputs still produce groups on
 demand. Use `keys`, `values` or `seq` to choose a Dictionary traversal.

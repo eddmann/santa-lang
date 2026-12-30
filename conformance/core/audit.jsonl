@@ -32,7 +32,7 @@
 {"id": "audit.absentCapture", "source": "regex_match(\"((a)?b)+\",\"abb\")", "expect": {"value": "[\"b\", nil]"}}
 {"id": "audit.emptyRepeat", "source": "regex_match_all(\"(?:){2,}\",\"a\")", "expect": {"value": "[\"\", \"\"]"}}
 {"id": "audit.unsupportedEscape", "source": "regex_match_all(\"\\\\q\", \"q\")", "expect": {"error": "Regex"}, "location": [1, 1]}
-{"id": "audit.braces", "source": "let x = {1\n-2}; [type(x),x]", "expect": {"value": "[\"Integer\", -2]"}}
+{"id": "audit.braces", "source": "let x = {1\n-2}; match x { Integer(n) { [\"Integer\", n] } }", "expect": {"value": "[\"Integer\", -2]"}}
 {"id": "audit.pipelineInput", "source": "let f = _ |> abs; f(-3)", "expect": {"value": "3"}}
 {"id": "audit.holeCap", "source": "unfold(_,id,0,1)", "expect": {"error": "Arity"}, "location": [1, 1]}
 {"id": "audit.memoCap", "source": "memoize(unfold)(_,id,0,1)", "expect": {"error": "Arity"}, "location": [1, 1]}

@@ -1,4 +1,4 @@
-{"id": "sequence.seq_shape", "source": "[type(seq([])),type(seq(1..)),type(seq(seq([1])))]", "expect": {"value": "[\"LazySequence\", \"LazySequence\", \"LazySequence\"]"}}
+{"id": "sequence.seq_shape", "source": "map(|xs| match xs { LazySequence(_) { \"LazySequence\" } }, [seq([]), seq(1..), seq(seq([1]))])", "expect": {"value": "[\"LazySequence\", \"LazySequence\", \"LazySequence\"]"}}
 {"id": "sequence.no_pull", "source": "let xs=unfold(0,|n| 1/0); [lazy?(seq(xs)),take(0,seq(xs))]", "expect": {"value": "[true, []]"}}
 {"id": "sequence.zero", "source": "let xs=limit(0,unfold(0,|n| 1/0)); [list(xs),size(xs),uncons(xs)]", "expect": {"value": "[[], 0, nil]"}}
 {"id": "sequence.unknown", "source": "let xs=unfold(0,|n| if n<3 { [n,n+1] }); [size(xs),take(4,xs),fold(0,+,xs)]", "expect": {"value": "[3, [0, 1, 2], 3]"}}
@@ -73,5 +73,5 @@
 {"id": "sequence.chunk_type_order", "source": "chunk(0,#{})", "expect": {"error": "Type"}, "location": [1, 1]}
 {"id": "sequence.join_dict", "source": "join(\"\",#{})", "expect": {"error": "Type"}, "location": [1, 1]}
 {"id": "sequence.chunk_units", "source": "chunk(2, \"é🇬🇧!\")", "expect": {"value": "[\"é🇬🇧\", \"!\"]"}}
-{"id": "sequence.chunk_partial", "source": "[type(chunk(0)), type(join(3))]", "expect": {"value": "[\"Function\", \"Function\"]"}}
+{"id": "sequence.chunk_partial", "source": "map(|f| match f { Function(_) { \"Function\" } }, [chunk(0), join(3)])", "expect": {"value": "[\"Function\", \"Function\"]"}}
 {"id": "sequence.chunk_demand", "source": "let mut c = 0; let xs = unfold(1, |n| { c = c + 1; [n, n+1] }); let ys = chunk(2, xs); [c, first(ys), c]", "expect": {"value": "[0, [1, 2], 2]"}}

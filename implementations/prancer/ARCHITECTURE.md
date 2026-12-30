@@ -106,7 +106,7 @@ captured cell again on every invocation. If lowering encounters an
 unsupported expression, the whole body falls back to the ordinary
 evaluator. `--walk` bypasses this optimisation. It still uses the host
 library. The separate `--stdlib` mode changes which library the guest can
-see and runs all 71 definitions over 13 public services.
+see and runs all 72 definitions over 11 public services.
 
 ## Branches and tests
 

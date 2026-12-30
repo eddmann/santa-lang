@@ -24,7 +24,7 @@
 {"id": "check.swap", "source": "(#{1: 7, 2: 8} + #{1: 42})[1]", "expect": {"value": "42"}}
 {"id": "check.range", "source": "list(range(20,220,40))", "expect": {"value": "[20, 60, 100, 140, 180, 220]"}}
 {"id": "check.first", "source": "first(2..5)", "expect": {"value": "2"}}
-{"id": "check.zip", "source": "type(zip(1..,2..))", "expect": {"value": "\"LazySequence\""}}
+{"id": "check.zip", "source": "match zip(1..,2..) { LazySequence(_) { \"LazySequence\" } }", "expect": {"value": "\"LazySequence\""}}
 {"id": "check.hash", "source": "#{1.5: 42}[1.5]", "expect": {"value": "42"}}
 {"id": "check.setdiff", "source": "size({1,2,3} - {1,2})", "expect": {"value": "1"}}
 {"id": "check.crlf", "source": "size(lines(\"a\\r\\nb\\r\\n\"))", "expect": {"value": "2"}}

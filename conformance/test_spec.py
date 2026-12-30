@@ -35,7 +35,7 @@ class Specification(unittest.TestCase):
             {k for k, v in table.items() if v["implementation"] == "service"},
             catalog.SERVICES,
         )
-        self.assertEqual(len(table) - len(catalog.SERVICES), 71)
+        self.assertEqual(len(table) - len(catalog.SERVICES), 72)
         self.assertEqual(len(catalog.SERVICES), 13)
         self.assertNotIn("rest", table["unfold"])
         self.assertEqual(table["limit"]["parameters"][1]["accept"], ["Iterable"])

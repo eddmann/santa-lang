@@ -39,6 +39,29 @@ let sequence? = |xs| match xs {
   _ { iterable?(xs) }
 }
 
+// One item and what follows, or nil at the end. The remainder keeps its type.
+// Rebuilding a Set or a Dictionary on every step copies it, so engines step
+// through their own storage instead.
+let uncons = |xs| match xs {
+  String(text) { if text { [text[0], text[1..]] } }
+  Set(items) {
+    match [..items] {
+      [x, ..others] { [x, into({}, others)] }
+    }
+  }
+  Dictionary(d) {
+    match [..d] {
+      [entry, ..others] { [entry, into(#{}, others)] }
+    }
+  }
+  _ {
+    require(positional?(xs), "Type")
+    match xs {
+      [x, ..tail] { [x, tail] }
+    }
+  }
+}
+
 let seq = |xs| {
   require(iterable?(xs), "Type")
   unfold(xs, uncons)

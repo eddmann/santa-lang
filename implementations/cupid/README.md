@@ -70,7 +70,7 @@ status. Use `./santa -- fmt` or `./santa -- check` to run files with those names
 
 Dune places the exact contents of `standard.santa` into the executable.
 Every fresh interpreter parses and evaluates it in order using only the
-11 operators and 13 public services as initial bindings. Its 71 definitions
+11 operators and 11 public services as initial bindings. Its 72 definitions
 stay in the captured standard environment.
 
 The Core adapter supports two library modes.

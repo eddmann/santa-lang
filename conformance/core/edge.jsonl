@@ -10,12 +10,12 @@
 {"id": "edge.remainder", "source": "-7 % -3", "expect": {"value": "-1"}}
 {"id": "edge.left", "source": "2.5 + 1", "expect": {"value": "3.5"}}
 {"id": "edge.divint", "source": "7.0 / 2", "expect": {"value": "3.5"}}
-{"id": "edge.promote", "source": "type(6 / 2.0)", "expect": {"value": "\"Decimal\""}}
+{"id": "edge.promote", "source": "match 6 / 2.0 { Decimal(_) { \"Decimal\" } }", "expect": {"value": "\"Decimal\""}}
 {"id": "edge.bigcmp", "source": "9007199254740993 > 9007199254740992.0", "expect": {"value": "true"}}
 {"id": "edge.late", "source": "sum([9223372036854775807,1,0.0]) > 0", "expect": {"value": "true"}}
 {"id": "edge.intmax", "source": "int(\"9223372036854775808\")", "expect": {"value": "9223372036854775808"}}
 {"id": "edge.intspace", "source": "int(\"\\t-12\\n\")", "expect": {"value": "-12"}}
-{"id": "edge.tags", "source": "[type(true),type(1),type(1.0),type(\"\"),type([]),type({}),type(#{}),type(+)]", "expect": {"value": "[\"Boolean\", \"Integer\", \"Decimal\", \"String\", \"List\", \"Set\", \"Dictionary\", \"Function\"]"}}
+{"id": "edge.tags", "source": "let tag = |x| match x { Boolean(_) { \"Boolean\" } Integer(_) { \"Integer\" } Decimal(_) { \"Decimal\" } String(_) { \"String\" } List(_) { \"List\" } Set(_) { \"Set\" } Dictionary(_) { \"Dictionary\" } Function(_) { \"Function\" } }; map(tag, [true,1,1.0,\"\",[],{},#{},+])", "expect": {"value": "[\"Boolean\", \"Integer\", \"Decimal\", \"String\", \"List\", \"Set\", \"Dictionary\", \"Function\"]"}}
 {"id": "edge.truth", "source": "[!nil,!false,!0,!0.0,!\"\",![],!{},!#{},!(1..1),!repeat(0)]", "expect": {"value": "[true, true, true, true, true, true, true, true, false, false]"}}
 {"id": "edge.short", "source": "false && (1 / 0)", "expect": {"value": "false"}}
 {"id": "edge.comparisons", "source": "1 <= 1.0 && 1 >= 1 && \"abc\" < \"abd\"", "expect": {"value": "true"}}
@@ -42,7 +42,7 @@
 {"id": "edge.pull", "source": "let mut i=0; let xs=map(|x| { i=i+1; x },1..); take(2,xs); i", "expect": {"value": "2"}}
 {"id": "edge.replay", "source": "let mut n=0; let xs=map(|x| { n=n+1; x },1..5); first(xs); first(xs); n", "expect": {"value": "2"}}
 {"id": "edge.flatlazy", "source": "flat_map(|x| 0..x,[2,3])", "expect": {"value": "[0, 1, 0, 1, 2]"}}
-{"id": "edge.skipall", "source": "type(skip(9,2..4))", "expect": {"value": "\"BoundedRange\""}}
+{"id": "edge.skipall", "source": "match skip(9,2..4) { BoundedRange(_) { \"BoundedRange\" } }", "expect": {"value": "\"BoundedRange\""}}
 {"id": "edge.equalstep", "source": "list(range(5,5,-3))", "expect": {"value": "[5]"}}
 {"id": "edge.subzero", "source": "list(0..-3)", "expect": {"value": "[0, -1, -2]"}}
 {"id": "edge.zerocomb", "source": "list(combinations(0,[]))", "expect": {"value": "[[]]"}}

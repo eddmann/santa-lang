@@ -42,7 +42,7 @@ These principles guide evolution. The numbered rules below decide conformance.
 
 This document defines the observable behaviour of a santa-lang program. A reader can implement it without consulting a reindeer. The normative parts are the rules, grammar, algorithms and library contracts. Examples, rationale, the design guide and tests are informative. If a test conflicts with a rule, correct the test. Within this document a specific rule overrides a general rule. The key words MUST, MUST NOT, SHOULD and MAY have the meanings of BCP 14 (RFC 2119 and RFC 8174) only in capitals. Indicative statements of behaviour are requirements too.
 
-* **Core** implements §§2–9 and §12, including all 84 named functions and the eleven operator functions. Its host supplies UTF-8 source and receives a value or a language error. The Core entry point accepts a script without sections.
+* **Core** implements §§2–9 and §12, including all 83 named functions and the eleven operator functions. Its host supplies UTF-8 source and receives a value or a language error. The Core entry point accepts a script without sections.
 * **Runner** adds §10 to Core. **CLI** adds §11 to Runner. Optional hosts can provide external bindings in an outer environment. They MUST document these and any additional section handlers. In standard mode extensions MUST NOT change standard behaviour.
 * A claim identifies the edition, profile, resource limits and extensions. It covers all valid inputs and all specified rejections. A finite test suite supplies evidence only. Timing, physical representation, diagnostic wording and explicitly unspecified orders may vary. Implementations MAY optimize when all required observations, including effects, demand, errors and termination, are preserved.
 
@@ -155,11 +155,11 @@ let #{double} = import "./math.santa"
 1. **Resolve.** The host supplies an entry identity and a source resolver. Decode the literal as in §2. Require a path beginning with `./` or `../` and ending in `.santa`, using slash separators, without backslash or NUL. Resolve relative to the importing file's directory. Discard empty and dot components and resolve parent components lexically. A normalized path identifies one module, regardless of the spelling of the import. Do not expand environment variables or fetch URLs. A virtual file map cannot be traversed above its root. A native CLI uses local files. A source without a resolver, including CLI stdin and `-e`, cannot resolve imports.
 2. **Link.** Check every reachable source before running user code, including imports in untaken branches and skipped tests. For each file, including the entry, finish decoding, tokenization, parsing, pattern validation, literal range validation and section validation before resolving any import from that file (§12). Visit its import expressions in source order. Resolve each edge and finish linking the target and its dependencies before proceeding to the next edge. Thus `false && import "./absent.santa"; 5 +` raises `Syntax` even if the file is missing. Without the incomplete addition it raises `Import`. Reject a path outside the resolver, an invalid path, unreadable or missing file, or an edge back to an active file (including the entry) with `Import`. Report the importing site. Invalid UTF-8 or malformed source raises `Syntax`. Only the entry may contain Runner sections. A section in any dependency raises `Section`. Report errors inside a source in that source's coordinates. Compiled artifacts must preserve the linked programs without reopening sources at execution time.
 3. **Evaluate.** On first evaluation, execute the module in a fresh program scope over the same standard environment (§8.3), without caller bindings, Runner names or host externals. A transfer escaping a module raises `Control`. Save a normal result, including nil, in the current execution's module cache. Further evaluations for that identity return the very same value, including function identity and captured locations. Different identities initialize independently. Unused modules are never evaluated.
-4. **Isolate.** A cache belongs to one program execution. Use a fresh cache for each active Runner test and include the cache and reachable state in every §10 snapshot. A module first used inside a branch initializes locally to that branch. Setup values are shared subject to the same rollback as other bindings. The single standard library file is bootstrapped before any module. Imported files receive all 84 functions without an explicit import.
+4. **Isolate.** A cache belongs to one program execution. Use a fresh cache for each active Runner test and include the cache and reachable state in every §10 snapshot. A module first used inside a branch initializes locally to that branch. Setup values are shared subject to the same rollback as other bindings. The single standard library file is bootstrapped before any module. Imported files receive all 83 functions without an explicit import.
 
 ## 4. Values and representation
 
-The disjoint tags returned by `type` are Nil, Boolean, Integer, Decimal, String, List, Set, Dictionary, BoundedRange, UnboundedRange, LazySequence and Function. Nil has one value `nil`. Boolean has `true` and `false`. No implicit conversions apply except as specified.
+The disjoint tags are Nil, Boolean, Integer, Decimal, String, List, Set, Dictionary, BoundedRange, UnboundedRange, LazySequence and Function. Nil has one value `nil`. Boolean has `true` and `false`. No implicit conversions apply except as specified.
 
 ### 4.1 Numbers
 
@@ -381,7 +381,7 @@ The initial constructor executes no step. A single step may require several upst
 
 ### 8.1 Demand and termination
 
-The two public traversal services are `uncons` and `unfold`. A producer need not declare a length or prove termination. Consumers request items in order, stopping immediately on End, an abrupt completion or a satisfied request. Never evaluate a producer in advance to determine its length or whether it will finish. A step that emits nil as its item still yields one item.
+The two public traversal operations are `uncons` and `unfold`. A producer need not declare a length or prove termination. Consumers request items in order, stopping immediately on End, an abrupt completion or a satisfied request. Never evaluate a producer in advance to determine its length or whether it will finish. A step that emits nil as its item still yields one item.
 
 A prefix request for zero items makes no probe. A request for n items stops after the nth yield without testing for End. A search can stop at a match. An operation that needs the end, including collection, spread, negative positional lookup and a bracket suffix, proceeds until End unless interrupted by an error or transfer. Such an operation on an infinite sequence can run forever or exhaust resources (§12). A host may cancel execution. Cancellation and timeouts do not produce a language value or a sequence error.
 
@@ -407,7 +407,7 @@ Reassemble in forward order and preserve the receiver type. Range traversal dire
 
 ### 8.3 Standard environment
 
-Install the eleven operators and thirteen public services once. The services are `int`, `type`, `memoize`, `uncons`, `unfold`, `breakable`, `require`, `split`, `upper`, `lower`, `md5`, `regex_match` and `regex_match_all`. The remaining 71 named operations have ordinary Santa definitions in the distribution. Evaluate those definitions in order using lexical scope, ordinary application and forward references (§6.1). Place the program in a fresh child frame. A program declaration can shadow a name without changing the bindings captured by earlier definitions. No reserved helper names, special callback invocation, catalog-injected guards or privileged language operations are needed.
+Install the eleven operators and eleven public services once. The services are `int`, `memoize`, `unfold`, `breakable`, `require`, `split`, `upper`, `lower`, `md5`, `regex_match` and `regex_match_all`. The remaining 72 named operations have ordinary Santa definitions in the distribution. Evaluate those definitions in order using lexical scope, ordinary application and forward references (§6.1). Place the program in a fresh child frame. A program declaration can shadow a name without changing the bindings captured by earlier definitions. No reserved helper names, special callback invocation, catalog-injected guards or privileged language operations are needed.
 
 An implementation MAY implement any operation directly while preserving its observable contract. The numbered rules decide conflicts. Preserve ordering, types, errors, identity, callback counts, termination, demand and control transfers. Report a library failure at the responsible program call, preserving failures in user callbacks at their origin.
 
@@ -444,10 +444,6 @@ Insert each element of xs, collapsing duplicates.
 #### `dict(xs: Iterable)` → Dictionary
 
 For each enumerated item require it to be a List of exactly two values (`Pattern` on failure). Insert first as key and second as value, last duplicate winning.
-
-#### `type(x)` → String
-
-Return the exact case-sensitive tag from §4. All callable forms report `"Function"`. Do not pull lazy values.
 
 #### `number?(x)` → Boolean
 
@@ -775,7 +771,7 @@ Return the RFC 1321 MD5 digest of the exact UTF-8 bytes of s as 32 lowercase hex
 
 #### `regex_match(pattern: String, s: String)` → List
 
-Search using §9.10. For the first match return only captured Strings in opening-parenthesis order, substituting nil for a group that did not participate. A participating empty capture gives `""`. Return `[]` for no match or no captures.
+Search using §9.10. For the first match return only captured Strings in opening-parenthesis order, substituting nil for a group that did not participate. A participating empty capture gives `""`. If the pattern has no captures return the whole match as the only element. Return `[]` exactly when nothing matches.
 
 #### `regex_match_all(pattern: String, s: String)` → List
 

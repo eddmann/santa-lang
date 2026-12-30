@@ -3,7 +3,6 @@
 {"id": "library.list", "source": "list(#{1: \"x\"})", "expect": {"value": "[[1, \"x\"]]"}}
 {"id": "library.set", "source": "set(\"aba\") == {\"a\",\"b\"}", "expect": {"value": "true"}}
 {"id": "library.dict", "source": "dict(#{1:2}) == #{1:2}", "expect": {"value": "true"}}
-{"id": "library.type", "source": "type(nil)", "expect": {"value": "\"Nil\""}}
 {"id": "library.id", "source": "id(nil)", "expect": {"value": "nil"}}
 {"id": "library.memoize", "source": "let f = memoize(|x| x+1); f(4)", "expect": {"value": "5"}}
 {"id": "library.get", "source": "get(0, \"ab\")", "expect": {"value": "\"a\""}}

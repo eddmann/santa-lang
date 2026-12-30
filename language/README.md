@@ -27,7 +27,7 @@ Three consequences matter particularly when porting to a host language.
 
 ## Reference library and profiles
 
-The [bootstrap guide](../stdlib/README.md) describes how to load the 71 [Santa definitions](../stdlib/standard.santa) and 13 public services. The [signature table](../stdlib/catalog.json) is generated from §9 with `python3 conformance/catalog.py`. It describes the accepted tags and variadic shapes. The shared library is ordinary source with no loader-only helpers. A native implementation must exhibit the same observable behaviour.
+The [bootstrap guide](../stdlib/README.md) describes how to load the 72 [Santa definitions](../stdlib/standard.santa) and 11 public services. The [signature table](../stdlib/catalog.json) is generated from §9 with `python3 conformance/catalog.py`. It describes the accepted tags and variadic shapes. The shared library is ordinary source with no loader-only helpers. A native implementation must exhibit the same observable behaviour.
 
 Core includes the entire library. A language or runtime test group can guide development, but a group alone cannot certify Core. The design principles are informative. The source of truth for every behaviour remains the numbered specification.
 

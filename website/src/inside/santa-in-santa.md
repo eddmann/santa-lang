@@ -12,7 +12,7 @@ For a closer look, choose **A captured cell**. Both calls to `bump` update the s
 
 ## Where the library comes from
 
-**Run** makes the host’s library available to your program. **Use library source** starts the guest program with just the 13 public services, then evaluates all 71 definitions from [standard.santa](../../standard.santa). Choose **Even squares** and compare the answers. The second path runs [filter](../../library/#fn-filter), [map](../../library/#fn-map), [take](../../library/#fn-take) and [sum](../../library/#fn-sum) through the interpreter itself.
+**Run** makes the host’s library available to your program. **Use library source** starts the guest program with just the 11 public services, then evaluates all 72 definitions from [standard.santa](../../standard.santa). Choose **Even squares** and compare the answers. The second path runs [filter](../../library/#fn-filter), [map](../../library/#fn-map), [take](../../library/#fn-take) and [sum](../../library/#fn-sum) through the interpreter itself.
 
 Both paths use Dancer for the interpreter’s own operations. This editor runs single-file Core scripts. Use the [playground](../../playground/#project=imports) for imports, Runner sections and tests.
 

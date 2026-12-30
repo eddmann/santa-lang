@@ -8,7 +8,7 @@ The count belongs to this model. A production compiler can fuse the pipeline and
 
 ## From a tree to a result
 
-[Prancer](../santa-in-santa/) parses the source. Lean models single-file evaluation. It leaves file resolution and module caching to the implementations. Lean receives the tree, loads the same 71 library functions and evaluates the program with its own store, closures, pattern matcher and lazy cursors. Each run starts from the same library snapshot.
+[Prancer](../santa-in-santa/) parses the source. Lean models single-file evaluation. It leaves file resolution and module caching to the implementations. Lean receives the tree, loads the same 72 library functions and evaluates the program with its own store, closures, pattern matcher and lazy cursors. Each run starts from the same library snapshot.
 
 The [model]({{repo}}/tree/main/reference/lean) scans the entire tree before evaluation. An import inside an untaken branch still needs linking. Lean reports that program as unsupported. The single-file Core report counts those exclusions separately from parser rejections and Lean results. It compares values and error codes. Exceeding an execution budget gives an inconclusive result. Unicode properties come from Dancer’s tables and the legacy digest service uses a local utility.
 

@@ -272,10 +272,11 @@ split(",", "a,,")  // ["a", "", ""]
 
 **`replace` works on plain text (§9.9).** A dot replaces a dot. Regular expressions have their own functions.
 
-**Regular expressions are a small common subset (§9.10).** Host languages disagree about the rest, so lookaround and back references are rejected. Letters such as é count as word characters. A group that took no part gives nil, which keeps the other groups in position.
+**Regular expressions are a small common subset (§9.10).** Host languages disagree about the rest, so lookaround and back references are rejected. Letters such as é count as word characters. A group that took no part gives nil, which keeps the other groups in position. A pattern without groups gives the matched text, so an empty List always means that nothing matched.
 
 ```santa
 regex_match("(a)|(b)", "b")  // [nil, "b"]
+regex_match("[0-9]+", "day 25")  // ["25"]
 ```
 
 Cases: `text.end`, `text.crlf`, `text.sep`, `text.replace`, `text.re_opt`, `text.re_unicode`, `check.crlf`, `check.lines`, `check.optional`, `more.lines`, `more.capture`, `rc.replace`, `rc.bom`, `rc.ahead`, `rc.behind`, `rc.advance`, `reject.regex`, `edge.no_normalize`.
@@ -302,7 +303,7 @@ Cases: `host.streamerror`, `imports.calleeFrames`, `imports.nestedFrames`, `impo
 
 ## The library
 
-**Most of the library is Santa (§8.3).** Of its 84 functions, 71 are ordinary [definitions](../stdlib/standard.santa) that a program could contain itself. The other 13 need something from the engine, such as reading a lazy value or matching a regular expression. An engine may replace a definition with faster code, provided no program can tell the difference.
+**Most of the library is Santa (§8.3).** Of its 83 functions, 72 are ordinary [definitions](../stdlib/standard.santa) that a program could contain itself. The other 11 need something from the engine, such as building a lazy value or matching a regular expression. An engine may replace a definition with faster code, provided no program can tell the difference.
 
 **A function has to earn its place.** If a short composition says the same thing, the composition is enough. Counting with a fallback is `update(k, |n| (n ?? 0) + 1, d)`, and keeping part of a fold's result is a lookup on that result.
 

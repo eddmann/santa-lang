@@ -11,7 +11,10 @@
 {"id": "text.sep", "source": "size(split(\",\", \"a,b,\"))", "expect": {"value": "3"}}
 {"id": "text.ints", "source": "ints(\"x-2 3-4 +5\")", "expect": {"value": "[-2, 3, -4, 5]"}}
 {"id": "text.re_none", "source": "regex_match(\"(x)\", \"abc\")", "expect": {"value": "[]"}}
-{"id": "text.re_plain", "source": "regex_match(\"b\", \"abc\")", "expect": {"value": "[]"}}
+{"id": "text.re_plain", "source": "regex_match(\"b\", \"abc\")", "expect": {"value": "[\"b\"]"}}
+{"id": "text.re_plain_miss", "source": "regex_match(\"b\", \"xyz\")", "expect": {"value": "[]"}}
+{"id": "text.re_plain_empty", "source": "regex_match(\"x*\", \"abc\")", "expect": {"value": "[\"\"]"}}
+{"id": "text.re_noncapture", "source": "regex_match(\"(?:a|b)c\", \"abc\")", "expect": {"value": "[\"bc\"]"}}
 {"id": "text.re_opt", "source": "size(regex_match(\"(a)?(b)\", \"b\"))", "expect": {"value": "2"}}
 {"id": "text.re_unicode", "source": "size(regex_match_all(\"\\\\w+\", \"é\"))", "expect": {"value": "1"}}
 {"id": "text.re_invalid", "source": "regex_match(\"[\", \"hello\")", "expect": {"error": "Regex"}, "location": [1, 1]}

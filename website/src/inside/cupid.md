@@ -72,7 +72,7 @@ Cupid opens a snapshot for each part. On the first write to an inherited cell, i
 
 ## Load the library as Santa code
 
-Dune embeds the shared `standard.santa` file in the executable. A fresh interpreter starts with 13 services and 11 operators. It parses and evaluates the library in that environment, producing the bindings that your program sees. The same evaluator can also run an edited library supplied to the test adapter.
+Dune embeds the shared `standard.santa` file in the executable. A fresh interpreter starts with 11 services and 11 operators. It parses and evaluates the library in that environment, producing the bindings that your program sees. The same evaluator can also run an edited library supplied to the test adapter.
 
 In optimised mode, Cupid checks for an exact match with `Standard.source` before using its shortcuts. In source mode the Core adapter disables those shortcuts even for an identical file. This matters for a name like `sum`. Define your own `sum` that always returns 7 and the final pipe calls your function. Its name alone cannot trigger Cupid's numeric shortcut.
 

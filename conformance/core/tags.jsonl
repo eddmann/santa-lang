@@ -5,7 +5,7 @@
 {"id": "tags.nested", "source": "match #{\"point\":[3,-4]} { #{point:[Integer(x), Integer(y)]} { abs(x)+abs(y) } }", "expect": {"value": "7"}}
 {"id": "tags.mismatch", "source": "let Integer(n) = 1.0", "expect": {"error": "Type"}, "location": [1, 5]}
 {"id": "tags.iflet", "source": "if let Decimal(n) = 1 { n } else { false }", "expect": {"value": "false"}}
-{"id": "tags.delayed", "source": "let f=|Integer(x), y| x+y; type(f(false))", "expect": {"value": "\"Function\""}}
+{"id": "tags.delayed", "source": "let f=|Integer(x), y| x+y; match f(false) { Function(_) { \"Function\" } }", "expect": {"value": "\"Function\""}}
 {"id": "tags.parameter", "source": "let f=|Integer(x), y| x+y; f(false)(1)", "expect": {"error": "Type"}, "location": [1, 8], "frames": ["f", "<top-level>"], "sites": [[1, 8], [1, 28]]}
 {"id": "tags.duplicate", "source": "let [Integer(x), Decimal(x)] = [1,2.0]", "expect": {"error": "Syntax"}, "location": [1, 26]}
 {"id": "tags.nil", "source": "match nil { Nil(v) { v == nil } }", "expect": {"value": "true"}}

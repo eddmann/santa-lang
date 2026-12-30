@@ -29,7 +29,7 @@ Both runs produce `42`. Try `rudolph`, `donner` or `olive` next. All five use [T
 
 ## What changes when you switch?
 
-The parser, execution model and memory management change. The language, all 84 library functions and the puzzle Runner contract stay the same. Each engine supplies 13 public services and can evaluate the other 71 definitions directly from Santa. Optimised paths must preserve their behaviour.
+The parser, execution model and memory management change. The language, all 83 library functions and the puzzle Runner contract stay the same. Each engine supplies 11 public services and can evaluate the other 72 definitions directly from Santa. Optimised paths must preserve their behaviour.
 
 [Inside Santa](../inside/) follows the same six-number pipeline through all six implementations. Compare how each represents the function, traverses the range and computes the sum.
 

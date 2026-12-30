@@ -283,7 +283,7 @@ let first_item = take(1) >> get(0)
 first_item(6..)
 ```
 
-This lab gives the guest 13 public services and evaluates the 71 definitions in `standard.santa`. You can edit the very same library that ships with Santa. Dancer still supplies the host operations used by Prancer itself.
+This lab gives the guest 11 public services and evaluates the 72 definitions in `standard.santa`. You can edit the very same library that ships with Santa. Dancer still supplies the host operations used by Prancer itself.
 
 ```santa
 first(6..)

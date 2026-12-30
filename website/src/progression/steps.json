@@ -87,7 +87,7 @@
     "file": "13-library.santa",
     "source": "let #{run} = import \"./13-library.santa\"\nrun(\"first(6..)\")",
     "answer": "6",
-    "explain": "Move from our expression language to Prancer. Its parser understands complete Santa programs and its evaluator starts this guest with 13 public services. Prancer reads the shared library as source, defines its functions and then runs the guest in their scope.",
+    "explain": "Move from our expression language to Prancer. Its parser understands complete Santa programs and its evaluator starts this guest with 11 public services. Prancer reads the shared library as source, defines its functions and then runs the guest in their scope.",
     "change": "Try run(\"1.. |> take(4) |> sum\"). Which function makes the open range safe to sum?"
   },
   {

@@ -106,7 +106,7 @@ let library = #{"memoize": memo_service, "unfold": native(2, 2, blame_unfold)} +
   map(native(3, 3), #{assoc, update, fold, scan, range, replace}) +
   map(native(1, nil), #{max, min, union, intersection, zip})
 
-// In bootstrap mode all 71 source definitions come from standard.santa.
+// In bootstrap mode all 72 source definitions come from standard.santa.
 let primitives = #{
   "int": library["int"],
   "type": library["type"],

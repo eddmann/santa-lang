@@ -6,12 +6,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = {
-    "uncons",
     "unfold",
     "breakable",
     "require",
     "int",
-    "type",
     "memoize",
     "split",
     "upper",

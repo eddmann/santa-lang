@@ -616,8 +616,8 @@ def browser_test(url):
         expect(page.locator("#function-count")).to_have_text("No matching functions.")
         page.fill("#filter", "")
         page.select_option("#function-kind", value="Santa")
-        expect(page.locator(".fn:visible")).to_have_count(71)
-        expect(page.locator("[data-definition]")).to_have_count(71)
+        expect(page.locator(".fn:visible")).to_have_count(72)
+        expect(page.locator("[data-definition]")).to_have_count(72)
         page.locator('#fn-first a[href="#fn-take"]').press("Enter")
         expect(page.locator("#fn-take")).to_have_attribute("open", "")
         expect(page.locator("#function-kind")).to_have_value("")
@@ -652,7 +652,7 @@ def browser_test(url):
         page.press("#finder input", "Enter")
         expect(page.locator("#fn-flat_map")).to_have_attribute("open", "")
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-        assert page.locator(".fn").count() == 84
+        assert page.locator(".fn").count() == 83
         page.fill("#filter", "memoize")
         expect(page.locator(".fn:visible")).to_have_count(1)
         page.click("#fn-memoize summary")
@@ -711,7 +711,7 @@ def browser_test(url):
         selector = "article pre:has(+ a.try) code"
         definitions = page.locator(selector + "[data-definition]").all_text_contents()
         examples = page.locator(selector + ":not([data-definition])").all_text_contents()
-        assert len(definitions) == 71 and len(examples) == 84
+        assert len(definitions) == 72 and len(examples) == 83
         cases = [(source, "<Function>") for source in definitions]
         for source in examples:
             _, sep, expected = source.rstrip().rpartition("  // ")

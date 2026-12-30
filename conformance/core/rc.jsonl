@@ -1,5 +1,5 @@
 {"id": "rc.bom", "source": "﻿1_000 + 2", "expect": {"value": "1002"}}
-{"id": "rc.braces", "source": "let x = 3; [type({}), type({x}), {x;}, (|| {})()]", "expect": {"value": "[\"Set\", \"Set\", 3, nil]"}}
+{"id": "rc.braces", "source": "let x = 3; let set? = |s| match s { Set(_) { \"Set\" } }; [set?({}), set?({x}), {x;}, (|| {})()]", "expect": {"value": "[\"Set\", \"Set\", 3, nil]"}}
 {"id": "rc.zeros", "source": "[-0.0, 0.0 == -0.0, 2.0, 2]", "expect": {"value": "[0.0, true, 2.0, 2]"}}
 {"id": "rc.wrap", "source": "take(3, 9223372036854775807..)", "expect": {"value": "[9223372036854775807, 9223372036854775808, 9223372036854775809]"}}
 {"id": "rc.bounded", "source": "list(9223372036854775806..=9223372036854775807)", "expect": {"value": "[9223372036854775806, 9223372036854775807]"}}

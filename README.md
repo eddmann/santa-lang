@@ -73,7 +73,7 @@ Read [Writing Santa](language/writing.md) for idioms and
 
 ## Six implementations
 
-Five engines can run a Santa program on their own. The sixth, **Prancer**, is written in Santa and runs on one of the others. All six can evaluate the same [71 Santa definitions](stdlib/standard.santa) over 13 public services.
+Five engines can run a Santa program on their own. The sixth, **Prancer**, is written in Santa and runs on one of the others. All six can evaluate the same [72 Santa definitions](stdlib/standard.santa) over 11 public services.
 
 | Reindeer | Build selector | Execution model | Read the code |
 | --- | --- | --- | --- |
