@@ -24,7 +24,7 @@ fn answer(source: &str, out: std::process::Output) -> String {
 fn deep_values_can_be_compared_displayed_hashed_and_released() {
     for (source, value) in [
         ("let f = |n| fold(nil, |a, x| [x, a], 1..=n); let a = f(500000); [a == f(500000), a == f(499999), size(\"\" + a)]", "[true, false, 4888898]"),
-        ("let f = |n| fold([], |a, x| [a], 1..=n); let a = f(300000); [size({a, f(300000), f(299999)}), {a}[a] == a]", "[2, true]"),
+        ("let f = |n| fold([], |a, x| [a], 1..=n); let a = f(300000); [size(#[a, f(300000), f(299999)]), #[a][a] == a]", "[2, true]"),
         ("let f = |z| fold(z, |a, x| #{1: a}, 1..=300000); [f(1) == f(1), f(1) == f(2), size(\"\" + f(1))]", "[true, false, 1800001]"),
         ("let m = memoize(|x| size(x)); let x = fold(nil, |a, x| [x, a], 1..=100000); [m(x), m(x)]", "[2, 2]"),
         ("let wide = |a, x| [a] + [\"x\"] * 20; let f = || fold([], wide, 1..=200000); f() == f()", "true"),
@@ -39,11 +39,11 @@ fn deep_values_can_be_compared_displayed_hashed_and_released() {
 
 #[test]
 fn display_and_replacement_keep_their_order() {
-    let source = r#"let x = fold(0, |a, x| [a, {x, "k"}, #{x: a, "b": [nil, 1.5]}, []], 1..=2)
-        ["" + x, "" + {}, "" + #{}, "" + [[]], [1..3, 1.., id]]"#;
+    let source = r#"let x = fold(0, |a, x| [a, #[x, "k"], #{x: a, "b": [nil, 1.5]}, []], 1..=2)
+        ["" + x, "" + #[], "" + #{}, "" + [[]], [1..3, 1.., id]]"#;
     assert_eq!(
         run(source),
-        r##"["[[0, {1, \"k\"}, #{1: 0, \"b\": [nil, 1.5]}, []], {2, \"k\"}, #{2: [0, {1, \"k\"}, #{1: 0, \"b\": [nil, 1.5]}, []], \"b\": [nil, 1.5]}, []]", "{}", "#{}", "[[]]", [1..3, 1.., <Function>]]"##
+        r##"["[[0, #[1, \"k\"], #{1: 0, \"b\": [nil, 1.5]}, []], #[2, \"k\"], #{2: [0, #[1, \"k\"], #{1: 0, \"b\": [nil, 1.5]}, []], \"b\": [nil, 1.5]}, []]", "#[]", "#{}", "[[]]", [1..3, 1.., <Function>]]"##
     );
 }
 
@@ -54,7 +54,7 @@ fn runaway_work_reports_a_resource_error() {
         "let f = |x| [f(x)]; f(0)",
         "fold(id, |f, i| f >> id, 1..=100000)(1)",
         "fold(1.., |s, i| map(id, s), 1..=100000)[0]",
-        "fold({}, |a, x| ({a}), 1..=100000)",
+        "fold(#[], |a, x| (#[a]), 1..=100000)",
         "bit_shift_left(1, 1000000000000000000000000000000)",
         "bit_shift_left(-3, 100000000)",
         "let square = |n, x| if n == 0 { x } else { square(n - 1, x * x) }; square(100, 7) > 0",
@@ -86,9 +86,9 @@ fn runaway_work_reports_a_resource_error() {
 #[test]
 fn deep_data_fits_beside_the_deepest_calls() {
     // Sets nested to their limit, with lists in between, at full call depth.
-    let source = "let deep = || fold({}, |a, x| ({fold(a, |b, y| [b, y], 1..=40)}), 1..=950)
+    let source = "let deep = || fold(#[], |a, x| (#[fold(a, |b, y| [b, y], 1..=40)]), 1..=950)
         let a = deep(); let b = deep()
-        let down = |n| if n == 0 { [a == b, size({a, b}), size(\"\" + a) > 0] }
+        let down = |n| if n == 0 { [a == b, size(#[a, b]), size(\"\" + a) > 0] }
           else { let r = [down(n - 1)]; r[0] }
         down(1300)";
     assert_eq!(run(source), "[true, 1, true]");
@@ -170,7 +170,7 @@ fn prepending_does_not_copy_the_list() {
           let more = [nil, f(7)] + old[5..290] + [f(1)]
           let plain = 0..300 |> map(|i| f(299 - i)) |> list
           old == plain && kept == plain && more[2..-1] == plain[5..290] &&
-            size({old, plain}) == 1 && more[0] == nil && assoc(0, "z", old)[1..] == plain[1..]
+            size(#[old, plain]) == 1 && more[0] == nil && assoc(0, "z", old)[1..] == plain[1..]
         })"#;
     assert_eq!(run(source), "true");
 }

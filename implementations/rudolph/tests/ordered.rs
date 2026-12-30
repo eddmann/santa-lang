@@ -15,14 +15,14 @@ fn check(src: &str, expected: &str) {
 #[test]
 fn short_keys_keep_first_order_through_promotion_and_tails() {
     check(r#"
-        let first=#{ {2,1}:11 }
-        let short=first + #{{1,2}:27, 0:0, 1:1, 2:2, 3:3, 4:4}
+        let first=#{ #[2,1]:11 }
+        let short=first + #{#[1,2]:27, 0:0, 1:1, 2:2, 3:3, 4:4}
         let wide=short + #{5:5}
         let [head,tail]=uncons(wide)
-        let again=assoc({1,2},90,tail)
+        let again=assoc(#[1,2],90,tail)
         let short_tail=uncons(short)[1]
-        [first[{1,2}],keys(short),head,tail[{2,1}],keys(again),again[{2,1}],keys(short_tail),size(uncons(first)[1])]
-    "#,"[11, [{2, 1}, 0, 1, 2, 3, 4], [{2, 1}, 27], nil, [0, 1, 2, 3, 4, 5, {1, 2}], 90, [0, 1, 2, 3, 4], 0]");
+        [first[#[1,2]],keys(short),head,tail[#[2,1]],keys(again),again[#[2,1]],keys(short_tail),size(uncons(first)[1])]
+    "#,"[11, [#[2, 1], 0, 1, 2, 3, 4], [#[2, 1], 27], nil, [0, 1, 2, 3, 4, 5, #[1, 2]], 90, [0, 1, 2, 3, 4], 0]");
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn keys_ignore_representation_and_unused_inline_lanes() {
         let shorter=uncons([90,1,2,3])[1]
         let widened=assoc(2,3,[1,2,"other"])
         let d=#{0:0,1:1,2:2,3:3,4:4,5:5,[1,2,3]:6,[[1,2,3]]:7}
-        let s={[1,2,3],shorter,widened}
+        let s=#[[1,2,3],shorter,widened]
         [d[shorter],d[widened],d[[widened]],size(s),size(d)]
     "#,
         "[6, 6, 7, 1, 8]",

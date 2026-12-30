@@ -137,7 +137,7 @@ pub(crate) fn parse_unit(source: &str, base: usize) -> Result<(Program, Vec<(usi
         overflow: None,
         depth: 0,
     };
-    let mut program = parser.body("", Vec::new())?;
+    let mut program = parser.body("")?;
     if let Some(at) = parser.overflow {
         return Err(ParseError {
             site: None,
@@ -204,6 +204,7 @@ fn starts_prefix(t: Token<'_>) -> bool {
                 | "("
                 | "["
                 | "{"
+                | "#["
                 | "#{"
                 | "|"
                 | "||"
@@ -321,7 +322,8 @@ impl<'s> Parser<'s> {
         Ok(value)
     }
 
-    fn body(&mut self, close: &str, mut body: Program) -> Result<Program> {
+    fn body(&mut self, close: &str) -> Result<Program> {
+        let mut body = Program::new();
         loop {
             let separator = self.cur().newline || self.cur().raw == ";";
             while self.eat(";") {}
@@ -380,7 +382,7 @@ impl<'s> Parser<'s> {
     fn block(&mut self) -> Result<Expr> {
         let start = self.cur().start;
         self.require("{")?;
-        let body = self.body("}", Vec::new())?;
+        let body = self.body("}")?;
         Ok(self.node(start, Kind::Block(body)))
     }
 
@@ -491,7 +493,7 @@ impl<'s> Parser<'s> {
                 // Parse once, deciding between a grouped unary operand and
                 // a subtraction call when the argument list is complete.
                 let open = self.bump();
-                let (mut args, comma) = self.items(")", NESTED)?;
+                let (mut args, comma) = self.items(")")?;
                 if comma || args.len() != 1 || args[0].spread {
                     let op = Expr {
                         start: first.start,
@@ -535,16 +537,17 @@ impl<'s> Parser<'s> {
             }
             "[" => {
                 self.bump();
-                Kind::List(self.items("]", NESTED)?.0)
+                Kind::List(self.items("]")?.0)
+            }
+            "#[" => {
+                self.bump();
+                Kind::Set(self.items("]")?.0)
             }
             "#{" => {
                 self.bump();
                 self.dictionary()?
             }
-            "{" => {
-                self.bump();
-                self.braces()?
-            }
+            "{" => return self.block(),
             "import" => {
                 self.bump();
                 if self.cur().class != Class::Str {
@@ -586,7 +589,7 @@ impl<'s> Parser<'s> {
             chain += 1;
             self.check_depth(chain)?;
             if self.eat("(") {
-                let (args, _) = self.items(")", NESTED)?;
+                let (args, _) = self.items(")")?;
                 left = self.call(left, args);
                 append = true;
                 continue;
@@ -702,10 +705,10 @@ impl<'s> Parser<'s> {
         Ok(self.node(start, Kind::Match(Box::new(subject), arms)))
     }
 
-    fn spreadable(&mut self, context: Context) -> Result<Arg> {
+    fn spreadable(&mut self) -> Result<Arg> {
         let start = self.cur().start;
         let spread = self.eat("..");
-        let expr = self.expr(context)?;
+        let expr = self.expr(NESTED)?;
         if spread && matches!(expr.kind, Kind::Hole) {
             return Err(ParseError::syntax(expr.at, "cannot spread a placeholder"));
         }
@@ -716,11 +719,11 @@ impl<'s> Parser<'s> {
         })
     }
 
-    fn items(&mut self, close: &str, context: Context) -> Result<(Vec<Arg>, bool)> {
+    fn items(&mut self, close: &str) -> Result<(Vec<Arg>, bool)> {
         let mut args = Vec::new();
         let mut comma = false;
         while !self.eat(close) {
-            args.push(self.spreadable(context)?);
+            args.push(self.spreadable()?);
             if !self.eat(",") {
                 self.require(close)?;
                 break;
@@ -728,31 +731,6 @@ impl<'s> Parser<'s> {
             comma = true;
         }
         Ok((args, comma))
-    }
-
-    fn braces(&mut self) -> Result<Kind> {
-        // Only the first item can be shared by both parses. Keep Body line
-        // rules active even after a comma so a subsequent significant break
-        // cannot accidentally become an infix or postfix continuation.
-        if self.is_section() || matches!(self.cur().raw, ";" | "return" | "break") {
-            return Ok(Kind::Block(self.body("}", Vec::new())?));
-        }
-        if self.eat("}") {
-            return Ok(Kind::Set(Vec::new()));
-        }
-        let first = self.spreadable(BODY)?;
-        if self.eat("}") {
-            return Ok(Kind::Set(vec![first]));
-        }
-        if self.eat(",") {
-            let mut args = vec![first];
-            args.extend(self.items("}", BODY)?.0);
-            return Ok(Kind::Set(args));
-        }
-        if first.spread {
-            return Err(self.error("expected ',' or '}' in set"));
-        }
-        Ok(Kind::Block(self.body("}", vec![first.expr])?))
     }
 
     fn dictionary(&mut self) -> Result<Kind> {

@@ -210,12 +210,12 @@ fn optional_tag_checks_and_delayed_arguments() {
 fn join_and_chunk_accept_sequences() {
     let src = r#"let groups = chunk(2)
     let combine = join("·")
-    [combine("é🇬🇧!"), combine(""), groups({3, 1, 3, 2}), groups({})]"#;
+    [combine("é🇬🇧!"), combine(""), groups(#[3, 1, 3, 2]), groups(#[])]"#;
     assert_eq!(
         run(src, &[], 0)["value"],
         r#"["é·🇬🇧·!", "", [[3, 1], [2]], []]"#
     );
-    assert_eq!(run("chunk(0, {})", &[], 2)["code"], "Domain");
+    assert_eq!(run("chunk(0, #[])", &[], 2)["code"], "Domain");
     assert_eq!(run("chunk(0, #{})", &[], 2)["code"], "Type");
     assert_eq!(run(r#"join("-", #{})"#, &[], 2)["code"], "Type");
 }
@@ -281,18 +281,18 @@ fn concrete_size_respects_shadowing_and_custom_core_library() {
 
 #[test]
 fn indexed_keys_preserve_first_key_and_persistent_tails() {
-    let src = r#"let d=dict([[{1,2},7], [1,9], [1.0,10], [nil,nil], [{2,1},8]])
+    let src = r#"let d=dict([[#[1,2],7], [1,9], [1.0,10], [nil,nil], [#[2,1],8]])
     let [entry,tail]=uncons(d)
-    let changed=assoc(1,99,assoc({2,1},12,tail))
+    let changed=assoc(1,99,assoc(#[2,1],12,tail))
     let mut n=0
     let cached=memoize(|x| { n=n+1; n })
     [entry,keys(changed),d[1],tail[1],changed[1],d[1.0],includes?(d,nil),
-      includes?(tail,{1,2}),changed[{1,2}],cached([{1,2},-0.0]),cached([{2,1},0.0])]"#;
+      includes?(tail,#[1,2]),changed[#[1,2]],cached([#[1,2],-0.0]),cached([#[2,1],0.0])]"#;
     assert_eq!(
         run(src, &[], 0)["value"],
-        "[[{1, 2}, 8], [1, 1.0, nil, {2, 1}], 9, 9, 99, 10, true, false, 12, 1, 1]"
+        "[[#[1, 2], 8], [1, 1.0, nil, #[2, 1]], 9, 9, 99, 10, true, false, 12, 1, 1]"
     );
-    assert_eq!(run("includes?({1},[id])", &[], 2)["code"], "Hash");
+    assert_eq!(run("includes?(#[1],[id])", &[], 2)["code"], "Hash");
 }
 
 #[test]
@@ -300,7 +300,7 @@ fn grapheme_views_compose_and_hash_as_text() {
     let src = r#"let s="Xá👩‍👩‍👦🇫🇷Z"
     let middle=s[1..-1]
     let [first,tail]=uncons(middle)
-    [size(s),size(middle),first,tail[-1],list(tail),includes?({"á"},first),middle[1..][0..1]]"#;
+    [size(s),size(middle),first,tail[-1],list(tail),includes?(#["á"],first),middle[1..][0..1]]"#;
     assert_eq!(
         run(src, &[], 0)["value"],
         r#"[5, 3, "á", "🇫🇷", ["👩‍👩‍👦", "🇫🇷"], true, "👩‍👩‍👦"]"#
@@ -371,10 +371,10 @@ fn nested_bindings_preserve_order_padding_and_parameter_lifetime() {
 #[test]
 fn updates_preserve_aliases_and_evaluation_order() {
     let src = r#"
-    let mut s={1}
+    let mut s=#[1]
     let original=s
-    let first=s=s+{2}
-    s=s+{3}
+    let first=s=s+#[2]
+    s=s+#[3]
     let mut d=#{1:4}
     let saved=d
     d=d+#{1:5,2:8}
@@ -387,7 +387,7 @@ fn updates_preserve_aliases_and_evaluation_order() {
     "#;
     assert_eq!(
         run(src, &[], 0)["value"],
-        "[{1}, {1, 2}, {1, 2, 3}, #{1: 4}, #{1: 5, 2: 8}, [1], [1, [1], 2]]"
+        "[#[1], #[1, 2], #[1, 2, 3], #{1: 4}, #{1: 5, 2: 8}, [1], [1, [1], 2]]"
     );
 }
 
@@ -416,7 +416,7 @@ fn ordered_tail_compaction_and_reinsertion() {
     let s=set(0..200)
     let suffix=drop(132,s)
     [size(tail),tail[0],d[0],next[0],next[150],tail[150],keys(next)[-1],
-     includes?(suffix,0),list(suffix+{0})[-1],size(s),size(suffix)]
+     includes?(suffix,0),list(suffix+#[0])[-1],size(s),size(suffix)]
     "#;
     assert_eq!(
         run(src, &[], 0)["value"],

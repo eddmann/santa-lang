@@ -142,7 +142,7 @@ pub(super) fn scan(source: &str) -> Result<Vec<Token<'_>>> {
             _ => {
                 let rest = &source[i..];
                 if let Some(op) = [
-                    "..=", "..", "??", "||", "|>", ">>", "&&", "==", "!=", "<=", ">=", "#{",
+                    "..=", "..", "??", "||", "|>", ">>", "&&", "==", "!=", "<=", ">=", "#[", "#{",
                 ]
                 .into_iter()
                 .find(|op| rest.starts_with(op))
