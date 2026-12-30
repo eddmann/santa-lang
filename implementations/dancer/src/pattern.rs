@@ -24,9 +24,17 @@ pub enum PatternMode {
 }
 
 impl PatternMode {
-    fn mismatch(self, pat: &Pattern, code: &'static str) -> Result<bool> {
+    fn mismatch(self, pat: &Pattern, x: &Value) -> Result<bool> {
         match self {
-            Self::Bind { origin } => Err(Error::new(code, origin.unwrap_or(pat.0))),
+            Self::Bind { origin } => {
+                let (code, tag) = match &pat.1 {
+                    P::Tag(tag, _) => ("Type", &**tag),
+                    P::Dict(..) => ("Pattern", "Dictionary"),
+                    _ => ("Pattern", "List"),
+                };
+                let error = Error::new(code, origin.unwrap_or(pat.0));
+                Err(error.because(message::expected(tag, x)))
+            }
             Self::IfLet | Self::Match => Ok(false),
         }
     }
@@ -71,6 +79,16 @@ fn normalize(i: &BigInt, n: usize) -> Option<usize> {
 }
 
 impl Vm<'_> {
+    /// A sequence can outlive the call that made it. A failure is then able to
+    /// name the function only. Within the call its arguments are still known.
+    fn deferred(&self, e: Error, name: &str, origin: Pos, site: Pos) -> Error {
+        let running = self.public.as_ref().is_some_and(|(_, at)| *at == origin);
+        if running || origin == site {
+            e
+        } else {
+            e.blame(name, 0).settle()
+        }
+    }
     pub fn probe(
         &mut self,
         v: &Value,
@@ -113,18 +131,26 @@ impl Vm<'_> {
             }
             Lazy(s) => match &**s {
                 Stream::Pipeline(source, op, origin) => {
-                    return self.pull_pipeline(source, op, *origin, &(roots, v))
+                    return self
+                        .pull_pipeline(source, op, *origin, &(roots, v))
+                        .map_err(|e| self.deferred(e, op.name(), *origin, p))
                 }
-                Stream::Unfold(seed, f, origin) => {
-                    let val =
-                        self.apply(f.clone(), vec![Some(seed.clone())], *origin, &(roots, v))?;
+                Stream::Unfold(seed, f, origin, name) => {
+                    let maker = name.as_deref().unwrap_or("unfold");
+                    let val = self
+                        .apply(f.clone(), vec![Some(seed.clone())], *origin, &(roots, v))
+                        .map_err(|e| self.deferred(e, maker, *origin, p))?;
                     match val {
                         Nil => return Ok(None),
-                        List(xs) if xs.len() == 2 => (
-                            xs[0].clone(),
-                            Lazy(Rc::new(Stream::Unfold(xs[1].clone(), f.clone(), *origin))),
-                        ),
-                        _ => return Err(Error::new("Pattern", *origin)),
+                        List(xs) if xs.len() == 2 => {
+                            let (state, f, name) = (xs[1].clone(), f.clone(), name.clone());
+                            let tail = Stream::Unfold(state, f, *origin, name);
+                            (xs[0].clone(), Lazy(Rc::new(tail)))
+                        }
+                        _ => {
+                            let error = Error::new("Pattern", *origin);
+                            return Err(self.deferred(error, maker, *origin, p));
+                        }
                     }
                 }
                 Stream::Replay(items, tail) => {
@@ -202,7 +228,14 @@ impl Vm<'_> {
                     Nil
                 }
             }
-            _ => return Err(Error::new("Type", p)),
+            _ => {
+                let text = format!(
+                    "Cannot look up {} in {}.",
+                    message::kind(k),
+                    message::kind(v)
+                );
+                return Err(Error::new("Type", p).because(text));
+            }
         })
     }
     pub fn decompose(
@@ -272,13 +305,13 @@ impl Vm<'_> {
             }
             P::Tag(t, sub) => {
                 if v.tag() != &**t {
-                    return mode.mismatch(pat, "Type");
+                    return mode.mismatch(pat, v);
                 }
                 self.test(sub, v, obs, mode, current, out, roots)?
             }
             P::Dict(fields, rest) => {
                 let Dict(t) = v else {
-                    return mode.mismatch(pat, "Pattern");
+                    return mode.mismatch(pat, v);
                 };
                 for (key, sub) in fields {
                     let item = t.data.get(&Value::string(&**key));
@@ -315,7 +348,7 @@ impl Vm<'_> {
             }
             P::List(items, rest) => {
                 if !matches!(v, List(_) | Range(_) | Lazy(_)) {
-                    return mode.mismatch(pat, "Pattern");
+                    return mode.mismatch(pat, v);
                 }
                 if let List(xs) = v {
                     if m && (items.len() > xs.len() || rest.is_none() && items.len() != xs.len()) {

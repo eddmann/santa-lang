@@ -35,7 +35,8 @@ assert.deepEqual(run(puzzle.replace('part_one: 4', 'part_one: 7'), 'test'),
   {ok:false, output:'Test 1 failed\nPart 1 expected 7, got 4'});
 const failure = run('5 / 0');
 assert.equal(failure.ok, false);
-assert.match(failure.output, /^ZeroDivision at line 1/);
+// The page finds the position in the last line.
+assert.equal(failure.output, 'ZeroDivision error at line 1, column 3: Cannot divide by zero.');
 assert.match(run('let twice = |n| n * 2; twice(21)', 'disassemble').output, /prototype 0/);
 assert.equal(run('let x = 1; x').output, '1');
 assert.equal(run('x').ok, false);
@@ -50,6 +51,10 @@ assert.deepEqual(run(project), {ok:true, output:'42'});
 assert.match(run(project, 'disassemble').output, /Import/);
 files['main.santa'] = 'part_one: import "./k.santa"; test: {part_one: 7}';
 assert.deepEqual(run(project, 'test'), {ok:true, output:'Test 1 passed'});
+files['main.santa'] = 'import "./dir/f.santa"("a")';
+files['dir/f.santa'] = '|x| [\n  x - 1]';
+assert.equal(run(project).output,
+  'Type error in dir/f.santa, line 2, column 5: Cannot use `-` on a String and an Integer.');
 files['main.santa'] = 'import "../k.santa"';
 files['../k.santa'] = '7';
 assert.match(run(project).output, /^Import /);
@@ -59,7 +64,7 @@ for (const [endless, column] of [
   ['1.. |> list', 5],
   ['fold([], |xs, x| push(x, xs), 1..)', 1],
   ['let f = memoize(|n| [n]); each(f, 1..)', 22],
-]) assert.match(run(`puts("kept"); ${endless}`).output, new RegExp(`^kept\nResource at line 1, column ${14 + column} `));
+]) assert.match(run(`puts("kept"); ${endless}`).output, new RegExp(`^kept\nResource error at line 1, column ${14 + column}: `));
 assert.equal(run('1 + 1').output, '2');
 // Exhausting the host's stack would end the instance and lose the output.
 assert.deepEqual(run('let f = |n| if n == 0 { 0 } else { 1 + f(n - 1) }; f(300)'), {ok:true, output:'300'});
@@ -88,11 +93,12 @@ console.log('Wasm script, Runner, tests, isolation, diagnostics and disassembly 
 if (process.argv[3]) {
   const fixtures = (await readFile(process.argv[3], 'utf8')).trim().split('\n');
   for (const line of fixtures) {
-    const {id, source, expect, files} = JSON.parse(line);
+    const {id, source, expect, files, message} = JSON.parse(line);
     const result = run(files ? {entry:'case.santa', files:{...files, 'case.santa':source}} : source);
     if (expect.error) {
       assert.equal(result.ok, false, id);
-      assert.equal(result.output.split(' ')[0], expect.error, id);
+      assert.equal(result.output.split('\n').at(-1).split(' ')[0], expect.error, id);
+      if (message) assert.ok(result.output.endsWith(': ' + message), id);
     } else {
       assert.deepEqual(result, {ok:true, output:expect.value}, id);
     }

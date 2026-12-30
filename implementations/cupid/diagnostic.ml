@@ -44,7 +44,7 @@ let suggest source name =
     | Some (least,_) when least<=n -> best
     | _ -> if n>0 && n<=allowed then Some (n,other) else best in
   if allowed=0 then "" else
-  match List.fold_left closer None (names source @ Lazy.force library) with
+  match List.fold_left closer None (names source @ Lazy.force library @ ["puts";"read"]) with
   | Some (_,other) -> Printf.sprintf " Did you mean `%s`?" other
   | None -> ""
 
@@ -74,7 +74,7 @@ let excerpt source (p:pos) =
   let before=if from>0 then "..." else "" and after=if from+shown<count then "..." else "" in
   let marked=match token source p with
     | Some t when t.raw<>"" ->
-        let first=List.hd (String.split_on_char '\n' t.raw) in
+        let first=first_line t.raw in
         max 1 (min (Array.length (scalars first)) (from+shown-p.column+1))
     | _ -> 1 in
   let gutter=Printf.sprintf "  %d | %s" p.line before in

@@ -43,10 +43,13 @@ fn growth_ends_in_resource() {
     ] {
         let (code, out, err) = santa("64", &["-e", source]);
         assert_eq!((code, out.as_str()), (Some(2), ""), "{source}\n{err}");
-        let at = column.map_or(String::new(), |c| format!("{c} — memory limit of 64 MiB"));
-        let start = format!("Resource at line 1, column {at}");
+        let at = column.map_or(String::new(), |c| format!("{c}\n"));
+        let start = format!("Resource error at line 1, column {at}");
         assert!(err.starts_with(&start), "{source}\n{err}");
-        assert!(err.contains("\n  in <top-level> at 1:"), "{source}\n{err}");
+        assert!(
+            err.contains("\nThe program needs more than its 64 MiB of memory.\n"),
+            "{source}\n{err}"
+        );
     }
 }
 
@@ -68,7 +71,7 @@ fn one_large_operation_ends_in_resource() {
     ] {
         let (code, out, err) = santa("64", &["-e", source]);
         assert_eq!((code, out.as_str()), (Some(2), ""), "{source}\n{err}");
-        assert!(err.contains("memory limit of 64 MiB"), "{source}\n{err}");
+        assert!(err.contains("its 64 MiB of memory"), "{source}\n{err}");
     }
 }
 
@@ -78,7 +81,10 @@ fn earlier_output_and_structure_survive() {
     let (code, out, err) = santa("64", &["-e", source]);
     assert_eq!(code, Some(2));
     assert_eq!(out, "kept\nPart one  7\n");
-    assert!(err.starts_with("Resource at line 1, column 46 "), "{err}");
+    assert!(
+        err.starts_with("Resource error at line 1, column 46\n"),
+        "{err}"
+    );
 
     let (code, out, err) = santa("64", &["-o", "json", "-e", source]);
     assert_eq!((code, err.as_str()), (Some(2), ""));
@@ -105,7 +111,10 @@ fn earlier_output_and_structure_survive() {
                   test: { input: 1.. |> list; part_one: 1 }";
     let (code, out, err) = santa("64", &["-t", "-e", source]);
     assert_eq!((code, out.as_str()), (Some(2), "Test 1  passed\n"));
-    assert!(err.starts_with("Resource at line 1, column 70 "), "{err}");
+    assert!(
+        err.starts_with("Resource error at line 1, column 70\n"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -119,10 +128,9 @@ fn an_import_names_its_file() {
     std::fs::remove_dir_all(folder).unwrap();
     assert_eq!(code, Some(2));
     assert!(
-        err.starts_with("Resource in big.santa at line 2, column 1 "),
+        err.starts_with("Resource error in big.santa, line 2, column 1\n"),
         "{err}"
     );
-    assert!(err.contains("\n  in <top-level> at big.santa:2:1"), "{err}");
 }
 
 // Slots keep their values until a collection, which used to wait for a
@@ -140,7 +148,7 @@ fn the_limit_can_be_changed() {
     let source = "size(list(map(id, 0..1000000)))";
     let (code, _, err) = santa("32", &["-e", source]);
     assert_eq!(code, Some(2));
-    assert!(err.contains("memory limit of 32 MiB exceeded"), "{err}");
+    assert!(err.contains("its 32 MiB of memory"), "{err}");
     for limit in ["256", "", "0", "many"] {
         let (code, out, err) = santa(limit, &["-e", source]);
         assert_eq!((code, out.as_str()), (Some(0), "1000000\n"), "{err}");

@@ -4,7 +4,10 @@ open Syntax
 type token = { kind:string; data:string; raw:string; pos:pos; newline:bool }
 
 let ended = "The program ends too early."
-let unexpected text = "Did not expect `"^text^"` here."
+let first_line text =
+  match String.split_on_char '\r' (List.hd (String.split_on_char '\n' text)) with
+  | line::_ -> line | [] -> ""
+let unexpected text = "Did not expect `"^first_line text^"` here."
 let digit = function '0'..'9' -> true | _ -> false
 let letter = function 'A'..'Z'|'a'..'z' -> true | _ -> false
 let reserved = ["import";"let";"mut";"if";"else";"match";"return";"break";"true";"false";"nil"]

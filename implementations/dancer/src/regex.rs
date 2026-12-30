@@ -245,7 +245,8 @@ fn attempt<'a>(
         while let Some(task) = path.todo.pop() {
             memory::need(0, p)?;
             if pending.len() > 1_000_000 {
-                return Err(Error::new("Resource", p));
+                let why = "The search for this pattern takes too many steps.";
+                return Err(Error::new("Resource", p).because(why));
             }
             match task {
                 Choose(alts) => {

@@ -141,7 +141,7 @@ fn project(ptr: *const u8, len: usize, test: Option<bool>) -> *const u8 {
     execute(ptr, len, |bytes, host| {
         let invalid = || {
             crate::Error::new("Import", crate::Pos::START)
-                .because("invalid virtual project or missing entry file")
+                .because("This project has no entry file.")
         };
         let data: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| invalid())?;
         let files = data["files"].as_object().ok_or_else(invalid)?;

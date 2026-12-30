@@ -152,7 +152,8 @@ impl Vm<'_> {
         }
         Some(
             edit(current, args[0].take().unwrap(), args[1].take().unwrap(), p)
-                .map(|()| current.clone()),
+                .map(|()| current.clone())
+                .map_err(|e| e.blame("assoc", 0)),
         )
     }
 
