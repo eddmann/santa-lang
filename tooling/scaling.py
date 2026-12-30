@@ -51,8 +51,8 @@ WORKLOADS = {
     # Ordering and sets
     "sort": ("1..=N |> map(|x| (x * 7919) % 12007) |> sort(<) |> size", 8000),
     "reverse": ("[reverse(1..=N) |> size, 1..=N |> set |> reverse |> size]", 20000),
-    "setkeys": ("0..N |> map(|i| ({i, i * 3 + 1, i * 7 + 2})) |> set |> size", 5000),
-    "union": ("size(fold({}, |s, i| s + {i, i + 1}, 0..N))", 10000),
+    "setkeys": ("0..N |> map(|i| #[i, i * 3 + 1, i * 7 + 2]) |> set |> size", 5000),
+    "union": ("size(fold(#[], |s, i| s + #[i, i + 1], 0..N))", 10000),
     # Text
     "compare": ("let a = \"abcdefghij\" * (N / 10); let b = a + \"!\"; 0..N |> count(|i| a[i] == b[i])", 10000),
     "accents": ("let a = \"abcdéfghij\" * (N / 10); let b = a + \"!\"; 0..N |> count(|i| a[i] == b[i])", 4000),

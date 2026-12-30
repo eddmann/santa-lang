@@ -15,7 +15,7 @@ VALUES = {
     "Decimal": "1.5",
     "String": '"a"',
     "List": "[1]",
-    "Set": "{1}",
+    "Set": "#[1]",
     "Dictionary": "#{1: 2}",
     "BoundedRange": "1..2",
     "UnboundedRange": "1..",
