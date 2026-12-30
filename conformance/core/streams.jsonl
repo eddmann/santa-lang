@@ -1,5 +1,5 @@
 {"id": "streams.bylist", "source": "[1,2,3,4] |> by(2)", "expect": {"value": "[1, 3]"}}
-{"id": "streams.byset", "source": "by(2,{4,1,5,2})", "expect": {"value": "[4, 5]"}}
+{"id": "streams.byset", "source": "by(2,#[4,1,5,2])", "expect": {"value": "[4, 5]"}}
 {"id": "streams.bytext", "source": "by(2,\"abcdef\")", "expect": {"value": "\"ace\""}}
 {"id": "streams.byopen", "source": "1.. |> by(2) |> take(5)", "expect": {"value": "[1, 3, 5, 7, 9]"}}
 {"id": "streams.byfinite", "source": "list(by(3,1..=7))", "expect": {"value": "[1, 4, 7]"}}

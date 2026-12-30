@@ -155,7 +155,7 @@ let walk = |tree, env, tail| {
     }
     ["index", xs, key] { visit(xs)[anchor(visit(key))] }
     ["list", items] { collect([], items) }
-    ["set", items] { collect({}, items) }
+    ["set", items] { collect(#[], items) }
     ["dictionary", entries] {
       let loop = |i, d| {
         if i == size(entries) {

@@ -34,7 +34,7 @@
 {"id": "calls.nullary", "source": "map(|| 4, [5,6])", "expect": {"error": "Arity"}, "location": [1, 1]}
 {"id": "calls.partial", "source": "let f = |a,b,c| [a,b,c]; map(f(9),[5])[0](7)", "expect": {"value": "[9, 5, 7]"}}
 {"id": "calls.shape", "source": "let f = |v,k| [k,v]; map(f >> first, #{nil:7})[nil](4)", "expect": {"value": "4"}}
-{"id": "calls.arity", "source": "map(|v,k| k,{3})", "expect": {"error": "Hash"}, "location": [1, 1]}
+{"id": "calls.arity", "source": "map(|v,k| k,#[3])", "expect": {"error": "Hash"}, "location": [1, 1]}
 {"id": "calls.chain", "source": "[1,2] |> map(_ + 1) >> sum", "expect": {"value": "5"}}
 {"id": "calls.guardForward", "source": "let mut h = nil\nmatch 1 { y if (h = || g()) { nil } }\nlet g = || 5\nh()", "expect": {"value": "5"}}
 {"id": "calls.guardForwardCallback", "source": "let mut k = nil\nmatch [1] { [a] if any?(|v| { k = || g(v + a); true }, [1]) { nil } }\nlet g = |x| x * 10\nk()", "expect": {"value": "20"}}

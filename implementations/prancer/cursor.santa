@@ -64,16 +64,16 @@ let token_cursor = |tokens| {
         scan(i + 1, depth, !params)
       } else if depth == 0 && word == "," && !params {
         true
-      } else if includes?({"(", "[", "{", "#{"}, word) {
+      } else if includes?(#["(", "[", "{", "#{"], word) {
         scan(i + 1, depth + 1, params)
-      } else if includes?({")", "]", "}"}, word) {
+      } else if includes?(#[")", "]", "}"], word) {
         scan(i + 1, depth - 1, params)
       } else {
         scan(i + 1, depth, params)
       }
     }
     peek() == "(" &&
-      (includes?({")", ".."}, tokens[pos + 1][0]) || scan(pos + 1, 0, false))
+      (includes?(#[")", ".."], tokens[pos + 1][0]) || scan(pos + 1, 0, false))
   }
 
   #{

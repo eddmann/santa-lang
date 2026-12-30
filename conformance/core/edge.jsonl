@@ -15,13 +15,13 @@
 {"id": "edge.late", "source": "sum([9223372036854775807,1,0.0]) > 0", "expect": {"value": "true"}}
 {"id": "edge.intmax", "source": "int(\"9223372036854775808\")", "expect": {"value": "9223372036854775808"}}
 {"id": "edge.intspace", "source": "int(\"\\t-12\\n\")", "expect": {"value": "-12"}}
-{"id": "edge.tags", "source": "let tag = |x| match x { Boolean(_) { \"Boolean\" } Integer(_) { \"Integer\" } Decimal(_) { \"Decimal\" } String(_) { \"String\" } List(_) { \"List\" } Set(_) { \"Set\" } Dictionary(_) { \"Dictionary\" } Function(_) { \"Function\" } }; map(tag, [true,1,1.0,\"\",[],{},#{},+])", "expect": {"value": "[\"Boolean\", \"Integer\", \"Decimal\", \"String\", \"List\", \"Set\", \"Dictionary\", \"Function\"]"}}
-{"id": "edge.truth", "source": "[!nil,!false,!0,!0.0,!\"\",![],!{},!#{},!(1..1),!repeat(0)]", "expect": {"value": "[true, true, true, true, true, true, true, true, false, false]"}}
+{"id": "edge.tags", "source": "let tag = |x| match x { Boolean(_) { \"Boolean\" } Integer(_) { \"Integer\" } Decimal(_) { \"Decimal\" } String(_) { \"String\" } List(_) { \"List\" } Set(_) { \"Set\" } Dictionary(_) { \"Dictionary\" } Function(_) { \"Function\" } }; map(tag, [true,1,1.0,\"\",[],#[],#{},+])", "expect": {"value": "[\"Boolean\", \"Integer\", \"Decimal\", \"String\", \"List\", \"Set\", \"Dictionary\", \"Function\"]"}}
+{"id": "edge.truth", "source": "[!nil,!false,!0,!0.0,!\"\",![],!#[],!#{},!(1..1),!repeat(0)]", "expect": {"value": "[true, true, true, true, true, true, true, true, false, false]"}}
 {"id": "edge.short", "source": "false && (1 / 0)", "expect": {"value": "false"}}
 {"id": "edge.comparisons", "source": "1 <= 1.0 && 1 >= 1 && \"abc\" < \"abd\"", "expect": {"value": "true"}}
 {"id": "edge.identity", "source": "let f = || 1; [f == f, f == (|| 1), id == id]", "expect": {"value": "[true, false, true]"}}
 {"id": "edge.stream", "source": "let a = repeat(1); [a == a, a == repeat(1)]", "expect": {"value": "[true, false]"}}
-{"id": "edge.equal", "source": "#{1: [true,nil],2: {1,2}} == #{2:{2,1},1:[true,nil]}", "expect": {"value": "true"}}
+{"id": "edge.equal", "source": "#{1: [true,nil],2: #[1,2]} == #{2:#[2,1],1:[true,nil]}", "expect": {"value": "true"}}
 {"id": "edge.types", "source": "size(#{1:1,1.0:2,true:3})", "expect": {"value": "3"}}
 {"id": "edge.negative", "source": "[0,1][-9..=-5]", "expect": {"value": "[]"}}
 {"id": "edge.clip", "source": "\"ab\"[-8..=9]", "expect": {"value": "\"ab\""}}

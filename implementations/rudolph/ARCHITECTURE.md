@@ -485,7 +485,7 @@ Calls transfer temporary arguments to the callee. Parameter registers
 are retained for later reads. The runtime records the register and probe
 counts at each body entry. Before the next item it drops the preceding
 item’s temporary values, preserving outer arguments, builders and matches.
-For updates such as `seen = seen + {x}`,
+For updates such as `seen = seen + #[x]`,
 the emitter can extend the writable cell directly when the right side is
 a literal collection of values or names without effects. A shared version
 still triggers copy-on-write. Calls, spreads and assignments in the right

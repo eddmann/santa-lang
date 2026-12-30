@@ -49,7 +49,7 @@ TOKEN = re.compile(
     r'|(?P<String>"(?:[^"\\]|\\["\\nrtbf])*")|(?P<Grave>\x60)'
     r"|(?P<Name>[A-Za-z](?:[A-Za-z0-9_]|[?](?![?]))*)"
     rf"|(?P<Decimal>{DIGITS}\.{DIGITS})|(?P<Integer>{DIGITS})"
-    r"|(?P<op>\.\.=|\.\.|#\{|\?\?|\|\||&&|\|>|>>|==|!=|<=|>=|[-+*/%<>(){}\[\]|_=!,:@])"
+    r"|(?P<op>\.\.=|\.\.|#[\[{]|\?\?|\|\||&&|\|>|>>|==|!=|<=|>=|[-+*/%<>(){}\[\]|_=!,:@])"
 )
 KEYWORDS = {
     "import",
@@ -117,7 +117,7 @@ def scan(source):
             blocks.append((len(nesting), "arms" if value == "match" else "body"))
         if value == "{":
             nesting.append(blocks.pop()[1] if opens else "body")
-        elif value in ("[", "(", "#{"):
+        elif value in ("[", "(", "#[", "#{"):
             nesting.append("list")
         elif value in ("]", ")", "}") and nesting:
             nesting.pop()
@@ -140,7 +140,7 @@ def scan(source):
                 "||",
                 "..=",
             }
-            and previous not in (None, "(", "{", "[", "=", ",", ":")
+            and previous not in (None, "(", "{", "[", "#[", "=", ",", ":")
             and not sep
         )
         previous = value

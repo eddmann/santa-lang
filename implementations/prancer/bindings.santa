@@ -2,7 +2,7 @@ let #{content, located} = import "./diagnostics.santa"
 let #{digit?, quoted?, identifier?, unquote} = import "./lexer.santa"
 let #{literal} = import "./literals.santa"
 
-let tags = {
+let tags = #[
   "Nil",
   "Boolean",
   "Integer",
@@ -15,7 +15,7 @@ let tags = {
   "UnboundedRange",
   "LazySequence",
   "Function",
-}
+]
 
 // The names a pattern introduces, for scopes that are not running yet.
 let bound_names = |target| match content(target) {
@@ -40,7 +40,7 @@ let pattern_reader = |cursor, numeric| {
 
   // Start again for every binding, match arm and parameter list. Repeated
   // wildcards bind nothing.
-  let mut names = {}
+  let mut names = #[]
   let mut matching = false
   let bind = |token, name| {
     if includes?(names, name) { reject(token, "duplicate binding") }
@@ -117,7 +117,7 @@ let pattern_reader = |cursor, numeric| {
 
   // Keys must differ within one dictionary. Nested patterns have their own.
   let fields = || {
-    let mut keys = {}
+    let mut keys = #[]
     let field = || {
       let anchor = current()
       let word = pop()
@@ -134,7 +134,7 @@ let pattern_reader = |cursor, numeric| {
   }
 
   let read = |matches, reader| {
-    names = {}
+    names = #[]
     matching = matches
     reader()
   }

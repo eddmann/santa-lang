@@ -85,7 +85,7 @@ def check(text):
     # and shapes as well as the ordinary lambda declarations.
     derived = {
         "list": "into([])",
-        "set": "into({})",
+        "set": "into(#[])",
         "dict": "into(#{})",
         "first": "take(1) >> get(0)",
         "second": "take(2) >> get(1)",

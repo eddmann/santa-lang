@@ -1,7 +1,7 @@
 {"id": "library.int", "source": "int(\"+0012\")", "expect": {"value": "12"}}
 {"id": "library.ints", "source": "ints(\"no numbers\")", "expect": {"value": "[]"}}
 {"id": "library.list", "source": "list(#{1: \"x\"})", "expect": {"value": "[[1, \"x\"]]"}}
-{"id": "library.set", "source": "set(\"aba\") == {\"a\",\"b\"}", "expect": {"value": "true"}}
+{"id": "library.set", "source": "set(\"aba\") == #[\"a\",\"b\"]", "expect": {"value": "true"}}
 {"id": "library.dict", "source": "dict(#{1:2}) == #{1:2}", "expect": {"value": "true"}}
 {"id": "library.id", "source": "id(nil)", "expect": {"value": "nil"}}
 {"id": "library.memoize", "source": "let f = memoize(|x| x+1); f(4)", "expect": {"value": "5"}}
@@ -13,7 +13,7 @@
 {"id": "library.rest", "source": "rest(\"a\")", "expect": {"value": "\"\""}}
 {"id": "library.keys", "source": "keys(#{true:0})", "expect": {"value": "[true]"}}
 {"id": "library.values", "source": "values(#{1:2,2:2})", "expect": {"value": "[2, 2]"}}
-{"id": "library.push", "source": "size(push(1,{1}))", "expect": {"value": "1"}}
+{"id": "library.push", "source": "size(push(1,#[1]))", "expect": {"value": "1"}}
 {"id": "library.assoc", "source": "assoc(-1,0,[1,2])", "expect": {"value": "[1, 0]"}}
 {"id": "library.update", "source": "update(0,id,[])", "expect": {"value": "[nil]"}}
 {"id": "library.map", "source": "map(upper, \"ab\")", "expect": {"value": "[\"A\", \"B\"]"}}
@@ -40,8 +40,8 @@
 {"id": "library.reverse", "source": "reverse(map(id,1..4))", "expect": {"value": "[3, 2, 1]"}}
 {"id": "library.rotate", "source": "rotate(-4,[1,2,3])", "expect": {"value": "[2, 3, 1]"}}
 {"id": "library.chunk", "source": "chunk(3,[])", "expect": {"value": "[]"}}
-{"id": "library.union", "source": "union([[1,2],2..4]) == {1,2,3}", "expect": {"value": "true"}}
-{"id": "library.intersection", "source": "intersection([[1,2],2..4]) == {2}", "expect": {"value": "true"}}
+{"id": "library.union", "source": "union([[1,2],2..4]) == #[1,2,3]", "expect": {"value": "true"}}
+{"id": "library.intersection", "source": "intersection([[1,2],2..4]) == #[2]", "expect": {"value": "true"}}
 {"id": "library.zip", "source": "list(zip(\"ab\",1.., [false]))", "expect": {"value": "[[\"a\", 1, false]]"}}
 {"id": "library.repeat", "source": "take(2,repeat(nil))", "expect": {"value": "[nil, nil]"}}
 {"id": "library.cycle", "source": "list(cycle([]))", "expect": {"value": "[]"}}

@@ -52,7 +52,7 @@ Read §§2–3 for syntax, §§4–5 for values and operators, §6 for bindings 
 
 Decode strictly as UTF-8 (RFC 3629). Discard one initial U+FEFF if present. Preserve all other scalar values without normalization. Locations start at line 1 column 1. Count one column per Unicode scalar including tabs. CRLF counts as one line break, as do lone CR and LF. An EOF location follows the final scalar. A discarded BOM occupies no column. Locate a decoding failure immediately after the longest valid decoded prefix, including when the final encoding is incomplete. Unicode properties throughout are from Unicode 15.1.0, including its versions of UAX #29, UnicodeData, SpecialCasing and derived properties.
 
-Scan left to right. Outside strings ignore spaces, horizontal tabs and `//` through the next line break (excluding the break). Keep line breaks for §3. Use the longest token, including `??` before any question mark in a name, `..=` before `..`, `||` before `|` and `#{` as one token. Quoted punctuation in §3 forms tokens. The token Grave is U+0060. No other characters are permitted outside tokens and trivia.
+Scan left to right. Outside strings ignore spaces, horizontal tabs and `//` through the next line break (excluding the break). Keep line breaks for §3. Use the longest token, including `??` before any question mark in a name, `..=` before `..`, `||` before `|`, and `#[` and `#{` as one token each. Quoted punctuation in §3 forms tokens. The token Grave is U+0060. No other characters are permitted outside tokens and trivia.
 
 * Name matches ASCII `[A-Za-z][A-Za-z0-9_?]*` excluding the exact keywords `let mut if else match return break true false nil import`. Stop scanning a name before two consecutive question marks. Thus `x??0` means `x ?? 0`. Separate a final predicate suffix with whitespace before `??`. Names are case sensitive. Section names and built-ins are ordinary names. A single `_` is a token. Reject `_` immediately followed by a name continuation. In this and the numeric rule below, the first character of `??` is never a name continuation.
 * Digits is `[0-9](_?[0-9])*`. Integer is Digits. Decimal is Digits, a dot and Digits, with no intervening trivia. Remove separators before conversion. Signs are operators. Reject a numeric token followed immediately by a name continuation. No exponent, base prefix or leading dot. Thus `1..2` has three tokens.
@@ -84,7 +84,7 @@ Product     = Prefix { ( "*" | "/" | "%" | Grave Name Grave ) Prefix } .
 Prefix      = ( "!" | "-" ) Prefix | Postfix .
 Postfix     = Primary { "(" [ Items ] ")" | "[" Expr "]" | Lambda } .
 Primary     = "import" String | Literal | Name | "_" | Operator | "(" Expr ")" | Lambda
-            | If | Match | "[" [ Items ] "]" | "{" [ Items ] "}"
+            | If | Match | "[" [ Items ] "]" | "#[" [ Items ] "]"
             | "#{" [ Entries ] "}" | Block .
 Literal     = Integer | Decimal | String | "true" | "false" | "nil" .
 Operator    = "+" | "-" | "*" | "/" | "%" | "==" | "!="
@@ -116,12 +116,12 @@ Element     = Pattern | Rest .
 
 ### 3.1 Statement boundaries
 
-In a Body, a physical line break separates items when the preceding item can end there. Continue an incomplete construct, including a required operand or block, and continue before `|>`, `>>`, `??` and an associated `else`. Outside delimiters a line break also ends a complete `if` or `match` subject and a complete `if let` initializer, so only the block or `|>`, `>>` or `??` may follow. Ignore breaks within delimited argument, parameter, pattern, grouping, subscript, collection and arm lists except inside a nested Body. A break never substitutes for a comma. A line ending in an eligible bare operator value or `..` completes that expression. An infix token already following its left operand requires its right operand except for `..`. A semicolon always separates, never continues. A line break after a section attribute belongs to the Section. Resolve braces by §3.2 before suppressing line breaks inside a collection. Separator runs add no values. Adjacent statements on one line require a semicolon. Match arms use block delimiters and optional commas.
+In a Body, a physical line break separates items when the preceding item can end there. Continue an incomplete construct, including a required operand or block, and continue before `|>`, `>>`, `??` and an associated `else`. Outside delimiters a line break also ends a complete `if` or `match` subject and a complete `if let` initializer, so only the block or `|>`, `>>` or `??` may follow. Ignore breaks within delimited argument, parameter, pattern, grouping, subscript, collection and arm lists except inside a nested Body. A break never substitutes for a comma. A line ending in an eligible bare operator value or `..` completes that expression. An infix token already following its left operand requires its right operand except for `..`. A semicolon always separates, never continues. A line break after a section attribute belongs to the Section. Separator runs add no values. Adjacent statements on one line require a semicolon. Match arms use block delimiters and optional commas.
 
 ### 3.2 Parsing choices
 
 1. Use the indicated precedence, from weakest Expr to strongest Postfix. Repeat binary and postfix operators left to right. Prefix, assignment and `??` nest to the right. Thus `xs |> f >> g` means `xs |> (f >> g)`, and `a || b ?? c` means `(a || b) ?? c`. Extend each expression as far as permitted. A range end is present if a Sum starts here, except before a required body brace or a pipeline, composition or coalescing operator. Interpret a following relational, equality or logical token as infix on the open range. Thus `1.. |> take(3)` pipes an open range and `1.. || true` is a disjunction. Use parentheses around an operator value in an ambiguous position. At a required body boundary the brace after a complete subject, guard or condition starts its block.
-2. At the start of a Suite or required block, a brace opens a block. For an undecided brace, first inspect its own top level with Body line-break rules. Ignore leading and trailing line breaks. Respect nested delimiters. A comma requires continuation and an unfinished infix expression continues on the next line. Any top-level semicolon or significant break between items selects a block, even if suppressing that break would produce valid set syntax. Otherwise prefer a Set if empty or if the contents parse as Items, then try Block. For example, in an initializer, `{x}` is a Set and `{x;}` is a block. Use `({x})` to return a singleton set from a lambda. A dictionary entry with a colon uses the full key expression. A lone Name is shorthand for its spelling as String mapped to its value.
+2. A brace always opens a block. In an expression `{x}` is the value of x and `{}` is nil. Write a Set as `#[a, b]`, a List as `[a, b]` and a Dictionary as `#{k: v}`. A dictionary entry with a colon uses the full key expression. A lone Name is shorthand for its spelling as String mapped to its value.
 3. In operand position, `||` opens a lambda. Following an expression it denotes disjunction. Parenthesize a zero-parameter argument, as in `f(|| 1)`. A single bar following an expression begins a trailing lambda. For adjacent nested lambda delimiters separate the bars with whitespace to avoid a double-bar token. An operator in primary position is a function value. Prefer unary minus when an operand follows, except when the next parentheses hold an empty argument list, a spread or arguments separated by commas. Commas between the parameters of a lambda do not separate arguments. Thus `-(x)` and `-(xs |> fold(0) |a, x| a + x)` negate, while `-(_,1)`, `-(..xs)` and `(-)(x,y)` call subtraction. Prefer `if let` over an ordinary let condition. Associate else with the nearest eligible if.
 4. A trailing lambda immediately following a call's closing parenthesis appends one final argument to that call. Otherwise it constructs a call with one argument. An unbraced trailing lambda ends before the next pipeline at its own delimiter depth. Parentheses or a block enclose an internal pipeline. Other lambda expressions consume a whole expression.
 5. Each list pattern has at most one Rest. In Params, Rest occurs at most once and last. All bound names within one pattern or parameter list must be distinct, recursively. A dictionary pattern allows at most one Rest, last. Key spellings after String decoding must be distinct in that pattern. Repeated wildcards are allowed. Violations are `Syntax`. Section placement and attributes are validated in §10. Core alone rejects sections with `Section`.
@@ -130,10 +130,10 @@ In a Body, a physical line break separates items when the preceding item can end
 ```text
 let a = {1
 -2}            // block yielding -2
-let b = {1,
--2}            // Set {1, -2}
-let c = {1 +
-2}             // Set {3}
+let b = #[1,
+-2]            // Set #[1, -2]
+let c = #[1
+-2]            // Set #[-1]
 ```
 
 ### 3.3 File imports
@@ -187,7 +187,7 @@ Truth is false for nil, false, both numeric zeros, the empty String, List, Set a
 
 Display is the portable external spelling. Use lowercase keywords, signed base-ten Integers with no leading zeros and no leading plus. For nonzero Decimals select the shortest significant digit sequence that rounds back to the magnitude, then the nearest such decimal, breaking ties by an even last digit. Write fixed-point decimal with a leading zero for magnitudes below one and at least one fractional digit, stripping unnecessary trailing fractional zeros. Prefix minus when negative. Zero is `0.0`.
 
-Double-quote Strings and escape quote, backslash and the five named control characters as in §2. Emit other scalars literally. Use `[a, b]`, `{a, b}` and `#{k: v, j: w}` with recursive Display, exactly one space after commas and colons, no interior padding and traversal order (§8). Empty containers have no contents. Print ranges as source without spaces, lazy values as `<LazySequence>` and all callables as `<Function>`. Text(v) returns the raw contents of a String and Display(v) otherwise.
+Double-quote Strings and escape quote, backslash and the five named control characters as in §2. Emit other scalars literally. Use `[a, b]`, `#[a, b]` and `#{k: v, j: w}` with recursive Display, exactly one space after commas and colons, no interior padding and traversal order (§8). Empty containers have no contents. Print ranges as source without spaces, lazy values as `<LazySequence>` and all callables as `<Function>`. Text(v) returns the raw contents of a String and Display(v) otherwise.
 
 ## 5. Operators
 
@@ -455,7 +455,7 @@ Return x unchanged, preserving identity.
 
 #### `memoize(f)` → Function
 
-Return a wrapper of the same remaining shape and its own initially empty cache. After saturation require a hashable List of arguments supplied to this wrapper, including variadic elements in order. Exclude values already stored by a wrapped partial. Cache keys use Equal, so `let f=memoize(list); [f({1,2}),f({2,1})]` gives `[[1, 2], [1, 2]]`. On a hit return the stored value. On a miss call f once and store its normal result including nil. Never cache an error, Break or incomplete computation. Recursive reentry before storage is a miss. Retain entries for the wrapper's lifetime subject to resource failure. Memoizing a function with effects skips those effects on cache hits.
+Return a wrapper of the same remaining shape and its own initially empty cache. After saturation require a hashable List of arguments supplied to this wrapper, including variadic elements in order. Exclude values already stored by a wrapped partial. Cache keys use Equal, so `let f=memoize(list); [f(#[1,2]),f(#[2,1])]` gives `[[1, 2], [1, 2]]`. On a hit return the stored value. On a miss call f once and store its normal result including nil. Never cache an error, Break or incomplete computation. Recursive reentry before storage is a miss. Retain entries for the wrapper's lifetime subject to resource failure. Memoizing a function with effects skips those effects on cache hits.
 
 ### 9.2 Access and persistent modification
 

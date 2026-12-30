@@ -3,7 +3,7 @@
 {"id": "expansion.groupedLambda", "source": "let f = |x| |g| g(x); (f(3)) |x| x + 1", "expect": {"value": "4"}}
 {"id": "expansion.chainLambda", "source": "let f = |g| |h| h(g(3)); f |x| {x + 1} |y| {y * 2}", "expect": {"value": "8"}}
 {"id": "expansion.rangeBlock", "source": "1..{2;}", "expect": {"value": "1..2"}}
-{"id": "expansion.setNewline", "source": "{1, 2\n-3}", "expect": {"error": "Syntax"}, "location": [2, 1]}
+{"id": "expansion.setNewline", "source": "#[1, 2\n-3]", "expect": {"value": "#[1, -1]"}}
 {"id": "expansion.nameDecimal", "source": "let a?1.2 = 7; a?1.2", "expect": {"error": "Syntax"}, "location": [1, 8]}
 {"id": "expansion.shorthand", "source": "let a = 7; #{(a)}", "expect": {"error": "Syntax"}, "location": [1, 17]}
 {"id": "expansion.tailReturn", "source": "let loop = |n| { if n == 0 { 0 } else { return loop(n - 1) } }; loop(5000)", "expect": {"value": "0"}}

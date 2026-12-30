@@ -340,7 +340,7 @@ test: { input: 4; part_one: 4; part_two: 7 }""",
         ],
     )
     for key, expected, actual, passed in [
-        ("set", "{2, 1}", "{1, 2}", True),
+        ("set", "#[2, 1]", "#[1, 2]", True),
         ("dict", '#{"b": 2, "a": 1}', '#{"a": 1, "b": 2}', True),
         ("decimal", "1.0", "1", False),
         ("boolean", "true", "1", False),

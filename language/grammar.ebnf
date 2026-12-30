@@ -18,7 +18,7 @@ Product     = Prefix { ( "*" | "/" | "%" | Grave Name Grave ) Prefix } .
 Prefix      = ( "!" | "-" ) Prefix | Postfix .
 Postfix     = Primary { "(" [ Items ] ")" | "[" Expr "]" | Lambda } .
 Primary     = "import" String | Literal | Name | "_" | Operator | "(" Expr ")" | Lambda
-            | If | Match | "[" [ Items ] "]" | "{" [ Items ] "}"
+            | If | Match | "[" [ Items ] "]" | "#[" [ Items ] "]"
             | "#{" [ Entries ] "}" | Block .
 Literal     = Integer | Decimal | String | "true" | "false" | "nil" .
 Operator    = "+" | "-" | "*" | "/" | "%" | "==" | "!="

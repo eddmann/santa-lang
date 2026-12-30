@@ -10,6 +10,6 @@
 {"id": "idx.negneg", "source": "[1,2,3,4][-3..-1]", "expect": {"value": "[2, 3]"}}
 {"id": "idx.string", "source": "\"abcd\"[1..-1] == \"bc\"", "expect": {"value": "true"}}
 {"id": "idx.empty", "source": "size(\"abcd\"[7..])", "expect": {"value": "0"}}
-{"id": "idx.set", "source": "get(2, {2,4})", "expect": {"value": "2"}}
-{"id": "idx.subset", "source": "{2,4}[2]", "expect": {"value": "2"}}
+{"id": "idx.set", "source": "get(2, #[2,4])", "expect": {"value": "2"}}
+{"id": "idx.subset", "source": "#[2,4][2]", "expect": {"value": "2"}}
 {"id": "idx.range", "source": "get(-1, 1..5)", "expect": {"value": "4"}}

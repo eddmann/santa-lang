@@ -21,9 +21,9 @@
 {"id": "sequence.empty_chunk", "source": "list(chunk(2,seq([])))", "expect": {"value": "[]"}}
 {"id": "sequence.entry", "source": "let [[k,v],..tail]=seq(#{\"a\":1,\"b\":2}); [k,v,list(tail)]", "expect": {"value": "[\"a\", 1, [[\"b\", 2]]]"}}
 {"id": "sequence.text", "source": "let [x,..xs]=seq(\"áb\"); [x,list(xs)]", "expect": {"value": "[\"á\", [\"b\"]]"}}
-{"id": "sequence.set", "source": "let [x,..xs]=seq({2,1,2}); [x,list(xs)]", "expect": {"value": "[2, [1]]"}}
+{"id": "sequence.set", "source": "let [x,..xs]=seq(#[2,1,2]); [x,list(xs)]", "expect": {"value": "[2, [1]]"}}
 {"id": "sequence.explicit", "source": "let [x]=\"abc\"; x", "expect": {"error": "Pattern"}, "location": [1, 5]}
-{"id": "sequence.set_explicit", "source": "let [x]={1,2}; x", "expect": {"error": "Pattern"}, "location": [1, 5]}
+{"id": "sequence.set_explicit", "source": "let [x]=#[1,2]; x", "expect": {"error": "Pattern"}, "location": [1, 5]}
 {"id": "sequence.dict_explicit", "source": "let [x]=#{\"a\":1}; x", "expect": {"error": "Pattern"}, "location": [1, 5]}
 {"id": "sequence.list", "source": "let [x,..xs]=[1,2,3]; [x,xs]", "expect": {"value": "[1, [2, 3]]"}}
 {"id": "sequence.range", "source": "let [a,b,..r]=6..=3; [a,b,r,list(r)]", "expect": {"value": "[6, 5, 4..=3, [4, 3]]"}}
@@ -65,10 +65,10 @@
 {"id": "sequence.transform_one", "source": "transform(|x| seq([x]),[1])", "expect": {"error": "Pattern"}, "location": [1, 1]}
 {"id": "sequence.join_units", "source": "\"é🇬🇧👩‍🚀\" |> join(\"·\")", "expect": {"value": "\"é·🇬🇧·👩‍🚀\""}}
 {"id": "sequence.join_empty", "source": "join(\"/\", \"\")", "expect": {"value": "\"\""}}
-{"id": "sequence.join_set", "source": "join(\"-\", {3,1,3,2})", "expect": {"value": "\"3-1-2\""}}
-{"id": "sequence.chunk_set", "source": "{3,1,3,2} |> chunk(2)", "expect": {"value": "[[3, 1], [2]]"}}
-{"id": "sequence.chunk_empty_set", "source": "chunk(2,{})", "expect": {"value": "[]"}}
-{"id": "sequence.chunk_set_domain", "source": "chunk(0,{})", "expect": {"error": "Domain"}, "location": [1, 1]}
+{"id": "sequence.join_set", "source": "join(\"-\", #[3,1,3,2])", "expect": {"value": "\"3-1-2\""}}
+{"id": "sequence.chunk_set", "source": "#[3,1,3,2] |> chunk(2)", "expect": {"value": "[[3, 1], [2]]"}}
+{"id": "sequence.chunk_empty_set", "source": "chunk(2,#[])", "expect": {"value": "[]"}}
+{"id": "sequence.chunk_set_domain", "source": "chunk(0,#[])", "expect": {"error": "Domain"}, "location": [1, 1]}
 {"id": "sequence.chunk_dict", "source": "chunk(2,#{})", "expect": {"error": "Type"}, "location": [1, 1]}
 {"id": "sequence.chunk_type_order", "source": "chunk(0,#{})", "expect": {"error": "Type"}, "location": [1, 1]}
 {"id": "sequence.join_dict", "source": "join(\"\",#{})", "expect": {"error": "Type"}, "location": [1, 1]}

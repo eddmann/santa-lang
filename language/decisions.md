@@ -47,7 +47,7 @@ Cases: `num.mult`, `num.sub`, `num.coerce`, `num.div`, `num.negmix`, `num.mod0`,
 
 ```santa
 1 == 1.0  // false
-{1, 1.0, true}  // {1, 1.0, true}
+#[1, 1.0, true]  // #[1, 1.0, true]
 (1..3) == (1..=2)  // false
 ```
 
@@ -108,17 +108,17 @@ Cases: `scope.shadow`, `scope.capture`, `scope.rebind`, `check.hidden`, `check.s
 
 The condition of an `if` and the subject of a `match` end at a line break too, so a missing block is reported where it belongs. Parentheses let a long condition span lines. A guard already sits inside the braces of its `match` and needs none.
 
-**Braces mean a Set unless they must be a block (§3.2).** After `if`, `match` or a lambda's bars a brace opens a block. Elsewhere `{x}` is a Set. Writing two statements, or a single semicolon, makes it a block.
+**Each kind of bracket has one meaning (§3.2).** A brace always opens a block, and a block gives its last value. The three collections are `[1, 2]`, `#[1, 2]` and `#{"a": 1}`. The mark stands for hashing, which is how a Set finds its members and a Dictionary its keys.
 
 ```santa
-let a = {1, 2}
+let a = #[1, 2]
 
 let b = {
   let n = 1
   n + 1
 }
 
-[a, b]  // [{1, 2}, 2]
+[a, b]  // [#[1, 2], 2]
 ```
 
 **A pipeline ends an unbraced trailing lambda (§3.2).** Otherwise the next stage would silently become part of the lambda. Use braces or parentheses to keep a pipeline inside.

@@ -16,7 +16,7 @@ let token_pattern =
 let name? = |s| !!regex_match_all("^[A-Za-z]", s)
 let digit? = |s| !!regex_match_all("^[0-9]", s)
 
-let reserved = {
+let reserved = #[
   "let",
   "mut",
   "import",
@@ -28,7 +28,7 @@ let reserved = {
   "true",
   "false",
   "nil",
-}
+]
 
 let identifier? = |s| name?(s) && excludes?(reserved, s)
 

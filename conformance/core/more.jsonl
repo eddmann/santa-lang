@@ -1,10 +1,10 @@
 {"id": "more.second", "source": "second([7])", "expect": {"value": "nil"}}
-{"id": "more.keys", "source": "set(keys(#{1: 3, 2: 4})) == {1,2}", "expect": {"value": "true"}}
-{"id": "more.values", "source": "set(values(#{1: 3, 2: 4})) == {3,4}", "expect": {"value": "true"}}
+{"id": "more.keys", "source": "set(keys(#{1: 3, 2: 4})) == #[1,2]", "expect": {"value": "true"}}
+{"id": "more.values", "source": "set(values(#{1: 3, 2: 4})) == #[3,4]", "expect": {"value": "true"}}
 {"id": "more.convert", "source": "dict([[1,2],[1,3]])[1]", "expect": {"value": "3"}}
 {"id": "more.push", "source": "let prev = [1,2]; let now = push(3,prev);\n[size(prev),size(now)]", "expect": {"value": "[2, 3]"}}
-{"id": "more.union", "source": "union({1,2},{2,3}) == {1,2,3}", "expect": {"value": "true"}}
-{"id": "more.intersect", "source": "intersection({1,2},{2,3}) == {2}", "expect": {"value": "true"}}
+{"id": "more.union", "source": "union(#[1,2],#[2,3]) == #[1,2,3]", "expect": {"value": "true"}}
+{"id": "more.intersect", "source": "intersection(#[1,2],#[2,3]) == #[2]", "expect": {"value": "true"}}
 {"id": "more.exclude", "source": "excludes?([1,2],3)", "expect": {"value": "true"}}
 {"id": "more.abs", "source": "abs(-3)", "expect": {"value": "3"}}
 {"id": "more.sign", "source": "signum(-7)", "expect": {"value": "-1"}}
@@ -15,7 +15,7 @@
 {"id": "more.md5", "source": "md5(\"abc\")", "expect": {"value": "\"900150983cd24fb0d6963f7d28e17f72\""}}
 {"id": "more.index", "source": "[1,2,3][1..=-1]", "expect": {"value": "[2, 3]"}}
 {"id": "more.invocation", "source": "[1,2,3](5)", "expect": {"error": "Type"}, "location": [1, 1]}
-{"id": "more.fnkey", "source": "size({|x| x})", "expect": {"error": "Hash"}, "location": [1, 7]}
+{"id": "more.fnkey", "source": "size(#[|x| x])", "expect": {"error": "Hash"}, "location": [1, 8]}
 {"id": "more.reduce", "source": "reduce(+, [])", "expect": {"error": "Empty"}, "location": [1, 1]}
 {"id": "more.filter", "source": "match filter(_ > 2, 1..) { LazySequence(_) { \"LazySequence\" } }", "expect": {"value": "\"LazySequence\""}}
 {"id": "more.cycle", "source": "take(4,cycle(\"ab\")) == [\"a\",\"b\",\"a\",\"b\"]", "expect": {"value": "true"}}

@@ -2,11 +2,11 @@
 {"id": "col.update", "source": "update(1, |_| 1, [])", "expect": {"value": "[nil, 1]"}}
 {"id": "col.default", "source": "update(1, |v| (v ?? 0) + 1, [])", "expect": {"value": "[nil, 1]"}}
 {"id": "col.spread", "source": "[0,..[1,2]]", "expect": {"value": "[0, 1, 2]"}}
-{"id": "col.setspread", "source": "size({0,..[1,2]})", "expect": {"value": "3"}}
+{"id": "col.setspread", "source": "size(#[0,..[1,2]])", "expect": {"value": "3"}}
 {"id": "col.dictspread", "source": "#{..#{1:2}}[1]", "expect": {"error": "Syntax"}, "location": [1, 3]}
-{"id": "col.dedupe", "source": "size(map(|x| 1, {1,2,3}))", "expect": {"value": "1"}}
-{"id": "col.setfirst", "source": "first({42})", "expect": {"value": "42"}}
-{"id": "col.settake", "source": "match take(1, {1,2}) { List(_) { \"List\" } }", "expect": {"value": "\"List\""}}
+{"id": "col.dedupe", "source": "size(map(|x| 1, #[1,2,3]))", "expect": {"value": "1"}}
+{"id": "col.setfirst", "source": "first(#[42])", "expect": {"value": "42"}}
+{"id": "col.settake", "source": "match take(1, #[1,2]) { List(_) { \"List\" } }", "expect": {"value": "\"List\""}}
 {"id": "col.sortlt", "source": "sort(<, [3,1,2])", "expect": {"value": "[1, 2, 3]"}}
 {"id": "col.sortgt", "source": "sort(>, [3,1,2])", "expect": {"value": "[3, 2, 1]"}}
 {"id": "col.sortint", "source": "sort(|a,b| a-b, [3,1,2])", "expect": {"value": "[1, 2, 3]"}}
@@ -20,5 +20,5 @@
 {"id": "col.mapstr", "source": "match map(id, \"ab\") { List(_) { \"List\" } }", "expect": {"value": "\"List\""}}
 {"id": "col.takestr", "source": "match take(2,\"abc\") { String(_) { \"String\" } }", "expect": {"value": "\"String\""}}
 {"id": "col.tuple", "source": "vec_add([1,2], [3])", "expect": {"error": "Domain"}, "location": [1, 1]}
-{"id": "col.spreadHashFirst", "source": "{..map(|x| if x == 1 { 1.. } else { 1 / 0 }, 1..3)}", "expect": {"error": "Hash"}, "location": [1, 2]}
-{"id": "col.spreadHashInfinite", "source": "{..map(|x| 1.., 1..)}", "expect": {"error": "Hash"}, "location": [1, 2]}
+{"id": "col.spreadHashFirst", "source": "#[..map(|x| if x == 1 { 1.. } else { 1 / 0 }, 1..3)]", "expect": {"error": "Hash"}, "location": [1, 3]}
+{"id": "col.spreadHashInfinite", "source": "#[..map(|x| 1.., 1..)]", "expect": {"error": "Hash"}, "location": [1, 3]}

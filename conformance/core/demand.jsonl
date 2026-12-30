@@ -32,9 +32,9 @@
 {"id": "demand.grid", "source": "let rows = zip(0..,lines(\"12\\n34\")); let cells = rows |> flat_map |[y, row]| {zip(0.., row) |> map(|[x, val]| [[y, x], val])}; size(dict(cells))", "expect": {"value": "4"}}
 {"id": "demand.limit_entries", "source": "list(limit(1,#{\"a\":nil,\"b\":2}))", "expect": {"value": "[[\"a\", nil]]"}}
 {"id": "demand.limit_units", "source": "list(limit(1,\"👩‍🚀a\"))", "expect": {"value": "[\"👩‍🚀\"]"}}
-{"id": "demand.limit_set", "source": "list(limit(2,{2,1,2}))", "expect": {"value": "[2, 1]"}}
+{"id": "demand.limit_set", "source": "list(limit(2,#[2,1,2]))", "expect": {"value": "[2, 1]"}}
 {"id": "demand.limit_tail", "source": "let [x,..t]=limit(2,1..); [x,list(t),list(t)]", "expect": {"value": "[1, [2], [2]]"}}
-{"id": "demand.tags", "source": "map(iterable?,[nil,false,1,2.0,id,\"\",[],{},#{},0..0,1..,seq([])])", "expect": {"value": "[false, false, false, false, false, true, true, true, true, true, true, true]"}}
+{"id": "demand.tags", "source": "map(iterable?,[nil,false,1,2.0,id,\"\",[],#[],#{},0..0,1..,seq([])])", "expect": {"value": "[false, false, false, false, false, true, true, true, true, true, true, true]"}}
 {"id": "demand.shadow", "source": "let uncons=nil; let unfold=nil; let size=|_| 7; [list(limit(2,repeat(1))),size([])]", "expect": {"value": "[[1, 1], 7]"}}
 {"id": "demand.no_overpull", "source": "list(limit(2,unfold(0,|i| if i<2 { [i,i+1] } else { 1/0 })))", "expect": {"value": "[0, 1]"}}
 {"id": "demand.suffix_early", "source": "match unfold(0,|i| if i==0 { [1,1] } else { 1/0 }) { [2,.._,z] { z } _ { 42 } }", "expect": {"value": "42"}}

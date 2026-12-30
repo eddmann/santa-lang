@@ -1,17 +1,17 @@
 {"id": "traversal.none", "source": "uncons([])", "expect": {"value": "nil"}}
 {"id": "traversal.pair", "source": "uncons(#{\"a\":nil,\"b\":2})", "expect": {"value": "[[\"a\", nil], #{\"b\": 2}]"}}
-{"id": "traversal.set_tail", "source": "uncons({4,2,4,1})", "expect": {"value": "[4, {2, 1}]"}}
+{"id": "traversal.set_tail", "source": "uncons(#[4,2,4,1])", "expect": {"value": "[4, #[2, 1]]"}}
 {"id": "traversal.text_tail", "source": "uncons(\"👩‍🚀⭐\")", "expect": {"value": "[\"👩‍🚀\", \"⭐\"]"}}
 {"id": "traversal.text", "source": "into(\"\", [\"hi\", \" \", \"you\"])", "expect": {"value": "\"hi you\""}}
 {"id": "traversal.dict_overwrite", "source": "list(into(#{\"a\":1}, [[\"b\", false], [\"a\", 3]]))", "expect": {"value": "[[\"a\", 3], [\"b\", false]]"}}
 {"id": "traversal.reverse_entries", "source": "list(#{\"a\":1, \"b\":2}) |> reverse |> dict |> keys", "expect": {"value": "[\"b\", \"a\"]"}}
-{"id": "traversal.distinct", "source": "list(map(_ % 2, {3,4,1,5}))", "expect": {"value": "[1, 0]"}}
+{"id": "traversal.distinct", "source": "list(map(_ % 2, #[3,4,1,5]))", "expect": {"value": "[1, 0]"}}
 {"id": "traversal.keep_zero", "source": "filter_map(id,[false,0,nil,[],1])", "expect": {"value": "[false, 0, [], 1]"}}
 {"id": "traversal.keep_nil", "source": "find(|x| x == nil, [nil, 1/1])", "expect": {"value": "nil"}}
 {"id": "traversal.nil_in_dict", "source": "map(id, #{\"a\":nil, \"b\":false}) |> list", "expect": {"value": "[[\"a\", nil], [\"b\", false]]"}}
 {"id": "traversal.nil_key", "source": "list(filter(|v| v == 0, #{nil:0, \"a\":2}))", "expect": {"value": "[[nil, 0]]"}}
 {"id": "traversal.hash", "source": "includes?(#{}, #{})", "expect": {"error": "Hash"}, "location": [1, 1]}
-{"id": "traversal.typed", "source": "size({1, true, 1.0})", "expect": {"value": "3"}}
+{"id": "traversal.typed", "source": "size(#[1, true, 1.0])", "expect": {"value": "3"}}
 {"id": "traversal.pad", "source": "assoc(3,5,[1])", "expect": {"value": "[1, nil, nil, 5]"}}
 {"id": "traversal.invalid_before_effect", "source": "update(-3, |x| 1/0, [1])", "expect": {"error": "Domain"}, "location": [1, 1]}
 {"id": "traversal.open_includes", "source": "includes?(3.., -1)", "expect": {"value": "false"}}

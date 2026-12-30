@@ -46,7 +46,7 @@ let uncons = |xs| match xs {
   String(text) { if text { [text[0], text[1..]] } }
   Set(items) {
     match [..items] {
-      [x, ..others] { [x, into({}, others)] }
+      [x, ..others] { [x, into(#[], others)] }
     }
   }
   Dictionary(d) {
@@ -69,7 +69,7 @@ let seq = |xs| {
 
 let push = |x, xs| match [xs, x] {
   [List(items), v] { items + [v] }
-  [Set(items), v] { items + {v} }
+  [Set(items), v] { items + #[v] }
   [String(text), v] { text + v }
   [Dictionary(d), List([k, v])] { d + #{k: v} }
   [Dictionary(_), _] { require(false, "Pattern") }
@@ -85,7 +85,7 @@ let into = |target, xs| {
 }
 
 let list = into([])
-let set = into({})
+let set = into(#[])
 let dict = into(#{})
 
 let assoc = |k, x, xs| match [xs, k] {
@@ -258,7 +258,7 @@ let size = |xs| match xs {
 
 let includes? = |xs, x| match [xs, x] {
   [Dictionary(d), k] { d + #{k: d[k]} == d }
-  [Set(s), v] { s + {v} == s }
+  [Set(s), v] { s + #[v] == s }
   [String(s), t] { t == "" || size(split(t, s)) > 1 }
   [UnboundedRange(r), Integer(i)] { i >= r[0] }
   [UnboundedRange(_), _] { false }
@@ -488,13 +488,13 @@ let rotate = |Integer(n), xs| {
 let union = |x, ..more| {
   let List(groups) = if more { [x, ..more] } else { x }
   require(all?(sequence?, groups), "Type")
-  fold({}, into, groups)
+  fold(#[], into, groups)
 }
 
 let intersection = |x, ..more| {
   let List(groups) = if more { [x, ..more] } else { x }
   require(all?(sequence?, groups), "Type")
-  if !groups { return {} }
+  if !groups { return #[] }
   reduce(|a, b| filter(|v| includes?(b, v), a), map(set, groups))
 }
 

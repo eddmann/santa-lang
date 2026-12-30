@@ -14,7 +14,7 @@
 {"id": "reject.return", "source": "return 42", "expect": {"error": "Control"}, "location": [1, 1]}
 {"id": "reject.break", "source": "break 42", "expect": {"error": "Control"}, "location": [1, 1]}
 {"id": "reject.call", "source": "3()", "expect": {"error": "Type"}, "location": [1, 1]}
-{"id": "reject.hash", "source": "size({1..4})", "expect": {"error": "Hash"}, "location": [1, 7]}
+{"id": "reject.hash", "source": "size(#[1..4])", "expect": {"error": "Hash"}, "location": [1, 8]}
 {"id": "reject.builtin", "source": "id(1,2)", "expect": {"error": "Arity"}, "location": [1, 1]}
 {"id": "reject.callback", "source": "map(|a,b,c| c,[1])", "expect": {"value": "[<Function>]"}}
 {"id": "reject.decimalmod", "source": "2.0 % 1", "expect": {"error": "Type"}, "location": [1, 5]}

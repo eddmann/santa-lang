@@ -10,7 +10,7 @@
 {"id": "tags.duplicate", "source": "let [Integer(x), Decimal(x)] = [1,2.0]", "expect": {"error": "Syntax"}, "location": [1, 26]}
 {"id": "tags.nil", "source": "match nil { Nil(v) { v == nil } }", "expect": {"value": "true"}}
 {"id": "tags.guard", "source": "match 0 { Integer(i) if i > 0 { 1 } Integer(_) { 2 } }", "expect": {"value": "2"}}
-{"id": "tags.all", "source": "match [nil,true,1,1.0,\"\",[],{},#{},1..2,1..,seq([]),id] { [Nil(_),Boolean(_),Integer(_),Decimal(_),String(_),List(_),Set(_),Dictionary(_),BoundedRange(_),UnboundedRange(_),LazySequence(_),Function(_)] { true } }", "expect": {"value": "true"}}
+{"id": "tags.all", "source": "match [nil,true,1,1.0,\"\",[],#[],#{},1..2,1..,seq([]),id] { [Nil(_),Boolean(_),Integer(_),Decimal(_),String(_),List(_),Set(_),Dictionary(_),BoundedRange(_),UnboundedRange(_),LazySequence(_),Function(_)] { true } }", "expect": {"value": "true"}}
 {"id": "tags.nestedBinding", "source": "let [Integer(x)] = [false]", "expect": {"error": "Type"}, "location": [1, 6]}
 {"id": "tags.innerStructure", "source": "let List([#{x}]) = [42]", "expect": {"error": "Pattern"}, "location": [1, 11]}
 {"id": "tags.innerTag", "source": "let List([Integer(x)]) = [nil]", "expect": {"error": "Type"}, "location": [1, 11]}

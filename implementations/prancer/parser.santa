@@ -98,7 +98,7 @@ let parse_unit = |sections, resolve, source| {
 
   let entry = || {
     let anchor = current()
-    if identifier?(peek()) && includes?({",", "}"}, ahead()) {
+    if identifier?(peek()) && includes?(#[",", "}"], ahead()) {
       let name = pop()
       [["value", name], located(["name", name], anchor)]
     } else {
@@ -136,7 +136,7 @@ let parse_unit = |sections, resolve, source| {
   let braces = || {
     if accept("}") {
       ["set", []]
-    } else if includes?({";", "break", "return", "@"}, peek()) ||
+    } else if includes?(#[";", "break", "return", "@"], peek()) ||
       (identifier?(peek()) && before?(":", false)) {
       body("}", [])
     } else {
@@ -161,7 +161,7 @@ let parse_unit = |sections, resolve, source| {
 
   // None of these tokens can begin an operand. After one, a minus is the
   // operator itself and a range stays open.
-  let ends = {
+  let ends = #[
     "",
     ")",
     "]",
@@ -176,7 +176,7 @@ let parse_unit = |sections, resolve, source| {
     "`",
     "..",
     "..=",
-  }
+  ]
 
   // A primary starts an expression. The loop in expr extends it.
   let primary = |delimited, trailing, required| {
@@ -224,7 +224,7 @@ let parse_unit = |sections, resolve, source| {
     let loop = |left, append| {
       let op = peek()
       let precedence = power[op] ?? -1
-      let stop = !delimited && newline?() && excludes?({"|>", ">>", "??"}, op)
+      let stop = !delimited && newline?() && excludes?(#["|>", ">>", "??"], op)
       if stop || precedence < minimum || (trailing && op == "|>") {
         left
       } else {
@@ -256,7 +256,7 @@ let parse_unit = |sections, resolve, source| {
             includes?(ends, peek()) ||
               (!delimited && newline?()) ||
               (required && peek() == "{") ||
-              includes?({2, 3, 4, 5}, power[peek()]) { ["prefix", "..", left] }
+              includes?(#[2, 3, 4, 5], power[peek()]) { ["prefix", "..", left] }
           _ {
             let next = if op == "??" { precedence } else { precedence + 1 }
             let right = expr(next, delimited, trailing, required)

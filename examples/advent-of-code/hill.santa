@@ -45,7 +45,7 @@ let shortest = |goal?, grid| {
     search(next, into(visited, next), steps + 1)
   }
 
-  search({start}, {start}, 0)
+  search(#[start], #[start], 0)
 }
 
 part_one: terrain(input) |> shortest(_ == "S")

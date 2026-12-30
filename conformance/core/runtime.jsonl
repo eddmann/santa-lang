@@ -49,7 +49,7 @@
 {"id": "runtime.range", "source": "match 1.. |> scan(0,+) { LazySequence(_) { \"LazySequence\" } }", "expect": {"value": "\"LazySequence\""}}
 {"id": "runtime.boundfalse", "source": "size(filter(|_| false,seq([1,2])))", "expect": {"value": "0"}}
 {"id": "runtime.shadowseq", "source": "let uncons=nil; let limit=nil; let unfold=nil; list(seq([1,2]))", "expect": {"value": "[1, 2]"}}
-{"id": "runtime.union", "source": "union(seq([1,2]),seq([2,3]))", "expect": {"value": "{1, 2, 3}"}}
+{"id": "runtime.union", "source": "union(seq([1,2]),seq([2,3]))", "expect": {"value": "#[1, 2, 3]"}}
 {"id": "runtime.boundNone", "source": "bound(1..)", "expect": {"error": "Name"}, "location": [1, 1]}
 {"id": "runtime.emptyreplace", "source": "replace(\"\",\"x\",\"\")", "expect": {"value": "\"x\""}}
 {"id": "runtime.parenthesisedName", "source": "1 + (zz)", "expect": {"error": "Name"}, "location": [1, 6]}
@@ -57,7 +57,7 @@
 {"id": "runtime.parenthesisedCallee", "source": "(size)(5)", "expect": {"error": "Type"}, "location": [1, 1]}
 {"id": "runtime.operatorCallee", "source": "(+)([1], 3)", "expect": {"error": "Type"}, "location": [1, 2]}
 {"id": "runtime.parenthesisedAssignment", "source": "let c = 1; if (c = 2) { 1 }", "expect": {"error": "Immutable"}, "location": [1, 16]}
-{"id": "runtime.parenthesisedMember", "source": "{1, (|x| x)}", "expect": {"error": "Hash"}, "location": [1, 5]}
+{"id": "runtime.parenthesisedMember", "source": "#[1, (|x| x)]", "expect": {"error": "Hash"}, "location": [1, 6]}
 {"id": "runtime.libraryTailCaller", "source": "let f = |a| min(a, nil); f(1)", "expect": {"error": "Type"}, "location": [1, 13], "frames": ["f", "<top-level>"], "sites": [[1, 13], [1, 26]]}
 {"id": "runtime.groupedOperator", "source": "((+))([1], 3)", "expect": {"error": "Type"}, "location": [1, 3], "frames": ["<top-level>"], "sites": [[1, 3]]}
 {"id": "runtime.shadowedMemoize", "source": "let memoize = |f| f\nlet m = memoize(|n| 1/n)\nm(0)", "expect": {"error": "ZeroDivision"}, "location": [2, 22], "frames": ["<lambda>", "<top-level>"], "sites": [[2, 22], [3, 1]]}

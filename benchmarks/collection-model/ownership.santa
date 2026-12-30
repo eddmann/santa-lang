@@ -26,15 +26,15 @@ part_one: {
   }
   ys = update(0, change, ys)
 
-  let d = assoc({2, 1}, nil, #{})
-  let newer = assoc({1, 2}, 42, d)
+  let d = assoc(#[2, 1], nil, #{})
+  let newer = assoc(#[1, 2], 42, d)
   let shared = [input[0]]
   let changed = push(123, shared)
   let a = shared[0](2)
   let b = changed[0](3)
   let m = input[1](7)
-  [before, xs, ys, includes?(d, {1, 2}), d[{2, 1}], list(first(keys(newer))),
-    newer[{2, 1}], a, b, m, input[1](7), calls, list(input[2])]
+  [before, xs, ys, includes?(d, #[1, 2]), d[#[2, 1]], list(first(keys(newer))),
+    newer[#[2, 1]], a, b, m, input[1](7), calls, list(input[2])]
 }
 part_two: {
   let mut probes = 0

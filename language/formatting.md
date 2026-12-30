@@ -181,7 +181,7 @@ comment belongs to its declaration for grouping.
 ## 10. Collections
 
 Lists, sets and dictionaries share one rule. Keep the empty forms `[]`,
-`{}` and `#{}`. Otherwise use a compact comma-separated form if it fits,
+`#[]` and `#{}`. Otherwise use a compact comma-separated form if it fits,
 has no required break and has no trailing comma.
 
 **A trailing comma requests expansion.** For example, the input
@@ -209,7 +209,7 @@ let moves = #{
   "west": [-1, 0],
 }
 
-let axes = {"x", "y"}
+let axes = #["x", "y"]
 ```
 
 Each child chooses its own layout. Retain dictionary shorthand, spreads,
@@ -572,28 +572,21 @@ let y = 20
 (x + y)
 ```
 
-An undecided brace in an expression can denote a Set or a Block. The
-following four initialisers must keep their distinct parses.
+A line break separates the items of a block but not those of a collection.
+These two initialisers must keep their distinct parses.
 
 ```santa
-let singleton = {1}
-let block = { 1; }
-
 let difference = {
   1
   -2
 }
 
-let set_of_difference = {1 - 2}
+let set_of_difference = #[1 - 2]
 
-[singleton, block, difference, set_of_difference]
+[difference, set_of_difference]
 ```
 
-The result is `[{1}, 1, -2, {-1}]`. A newline before a closing brace does
-not by itself establish a block. Retain the semicolon in `{ 1; }`.
-An empty expression-position block forced by a separator must likewise
-retain one separator, as in `{ ; }`. No such disambiguator is needed in a
-required block or in a Suite that already parses as a block.
+The result is `[-2, #[-1]]`.
 
 ### Acceptance procedure
 
@@ -712,7 +705,7 @@ spaces are literal. All cells include the final LF where present.
 | --- | --- |
 | Empty input | `⏎` |
 | `let n=1; n+2` | `let n = 1⏎n + 2⏎` |
-| `let a={1;}` | `let a = { 1; }⏎` |
+| `let a={1;}` | `let a = { 1 }⏎` |
 | `let a={1⏎-2}` | `let a = {⏎··1⏎··-2⏎}⏎` |
 | `let xs=[1,2,]` | `let xs = [⏎··1,⏎··2,⏎]⏎` |
 | `f(x,)` | `f(⏎··x,⏎)⏎` |

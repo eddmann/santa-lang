@@ -15,7 +15,7 @@ export PATH="$PWD/implementations/dancer/target/release:$PATH"
 santa check examples/
 santa check --types -e 'let double = |Integer(x)| x * 2'
 santa check --json examples/fundamentals/groups.santa
-echo 'chunk(0, {})' | santa check
+echo 'chunk(0, #[])' | santa check
 ```
 
 You can use `tinsel check` directly with exactly the same options.

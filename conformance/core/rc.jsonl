@@ -1,10 +1,10 @@
 {"id": "rc.bom", "source": "﻿1_000 + 2", "expect": {"value": "1002"}}
-{"id": "rc.braces", "source": "let x = 3; let set? = |s| match s { Set(_) { \"Set\" } }; [set?({}), set?({x}), {x;}, (|| {})()]", "expect": {"value": "[\"Set\", \"Set\", 3, nil]"}}
+{"id": "rc.braces", "source": "let x = 3; [{}, {x}, {x;}, { let y = 1; x + y }, (|| {x})()]", "expect": {"value": "[nil, 3, 3, 4, 3]"}}
 {"id": "rc.zeros", "source": "[-0.0, 0.0 == -0.0, 2.0, 2]", "expect": {"value": "[0.0, true, 2.0, 2]"}}
 {"id": "rc.wrap", "source": "take(3, 9223372036854775807..)", "expect": {"value": "[9223372036854775807, 9223372036854775808, 9223372036854775809]"}}
 {"id": "rc.bounded", "source": "list(9223372036854775806..=9223372036854775807)", "expect": {"value": "[9223372036854775806, 9223372036854775807]"}}
 {"id": "rc.lowerbound", "source": "match 0 { 1.. { true } _ { false } }", "expect": {"value": "false"}}
-{"id": "rc.alignment", "source": "let d = #{3:30, 1:10, 2:20}; let s = {3,1,2}; [list(s) == list(s), keys(d) == keys(d), map(_ * 10, keys(d)) == values(d)]", "expect": {"value": "[true, true, true]"}}
+{"id": "rc.alignment", "source": "let d = #{3:30, 1:10, 2:20}; let s = #[3,1,2]; [list(s) == list(s), keys(d) == keys(d), map(_ * 10, keys(d)) == values(d)]", "expect": {"value": "[true, true, true]"}}
 {"id": "rc.negative", "source": "let mut n = 0; let xs = map(|x| { n = n + 1; x }, 1..5); [get(-2, xs), n]", "expect": {"value": "[3, 4]"}}
 {"id": "rc.nested", "source": "let [x,[y]] = [1]; y", "expect": {"error": "Pattern"}, "location": [1, 8]}
 {"id": "rc.break", "source": "let stop = |x| { break x }; fold(0, |a,b| if b == 3 { stop(42) } else { a+b }, 1..6)", "expect": {"value": "42"}}
