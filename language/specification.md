@@ -946,7 +946,7 @@ A diagnostic says what went wrong in the words below. The same text is the `mess
 | Arity | `N` takes 2 arguments, but got 3. |
 | Type, call | Cannot call *type*. |
 | Type, binary operator | Cannot use `N` on *type* and *type*. |
-| Type, prefix operator | Cannot use `N` on *type*. |
+| Type, operator with one operand | Cannot use `N` on *type*. |
 | Type, subscript | Cannot look up *type* in *type*. |
 | Type, spread | Cannot spread *type*. |
 | Type, tag test | Expected *type*, but got *type*. |
@@ -964,13 +964,13 @@ A diagnostic says what went wrong in the words below. The same text is the `mess
 | Control, break | `break` has nothing to stop. |
 | Resource | Free wording. |
 
-* T is the token at the error position, or the single scalar there if no token starts at it. For Import it is the path as written, with its quotes.
-* A type reads nil, a Boolean, an Integer, a Decimal, a String, a List, a Set, a Dictionary, a range, a lazy sequence or a function. A pattern names its own tag this way.
-* A library argument needs what its signature in §9 accepts. Number reads a number, Iterable a collection or sequence, Sequence a sequence and Lazy a lazy sequence. Join alternatives as in "a List, Set or Dictionary". Report the first argument that does not fit. If all of them fit, use the message for elsewhere.
+* T is the token at the error position, or the single scalar there if the source cannot be split into tokens at that point. Of a token that spans lines use the first line. For Import it is the path as written, with its quotes.
+* A type reads nil, a Boolean, an Integer, a Decimal, a String, a List, a Set, a Dictionary, a range, a lazy sequence or a function. A pattern names its own tag this way, except that a test for one kind of range calls both kinds by name, a bounded range and an open range.
+* A library argument needs what its signature in §9 accepts. Number reads a number, Iterable a collection or sequence, Sequence a sequence and Lazy a lazy sequence. Join alternatives as in "a List, Set or Dictionary". The function `read` needs a String. Report the first argument that does not fit. If all of them fit, use the message for elsewhere.
 * A failure of `require` called by the program reads "A `require` check failed." Inside the library the message names the function that the program called.
-* In Arity, N is the name used in a stack frame (§11.3), an operator or a library name. Any other function reads "This function". Count the arguments this call can still accept. Write "1 argument" and "no arguments".
+* In Arity, N is the name used in a stack frame (§11.3), an operator or a library name. Any other function reads "This function". Count the arguments this call can still accept and those it supplies, placeholders included. Write "1 argument" and "no arguments".
 * Hash names the type that is not hashable, also when it lies inside a List.
-* After an unresolved name add "Did you mean `M`?" if a similar name exists. Consider every other name written in the same file, except keywords and section labels, then the library names in §9 order. Compare by the number of single scalar insertions, deletions and replacements. Accept one change for names of three or four scalars and two for longer ones, and never fewer than three scalars. Prefer the fewest changes, then the earliest name.
+* After an unresolved name add "Did you mean `M`?" if a similar name exists. Consider every other name written in the same file, except keywords and section labels, then the library names in §9 order, `puts` and `read`. Compare by the number of single scalar insertions, deletions and replacements. Accept one change for an unknown name of three or four scalars, two for a longer one and none for a shorter one. Prefer the fewest changes, then the earliest name.
 
 Text mode writes a diagnostic to stderr in this form.
 
@@ -982,7 +982,7 @@ Type error in day01.santa, line 4, column 17
 `lines` needs a String, but got nil.
 ```
 
-Name the source as given on the command line, or the `file` of §11.3 for an imported one. For inline source and stdin write "at line 4" in place of "in day01.santa, line 4". Show the source line with each tab as one space, then mark the scalars of the token at the error position, or one if there is none. A CLI MAY shorten a line of more than 100 scalars or leave it out. If the stack holds more than the program frame, add a line such as `  in add, line 2, column 5` for each frame, innermost first, with the `file` before "line" where §11.3 gives one. A CLI MAY replace frames in the middle of a long stack by one line with their number.
+Name the source as given on the command line, or the `file` of §11.3 for an imported one. For inline source and stdin write "at line 4" in place of "in day01.santa, line 4". Show the source line with each tab as one space, then mark the scalars of the token at the error position, or one if there is none. Leave the source line out if the program is not valid UTF-8. A CLI MAY shorten a line of more than 100 scalars or leave it out. If the stack holds more than the program frame, add a line such as `  in add, line 2, column 5` for each frame, innermost first, with the `file` before "line" where §11.3 gives one. A CLI MAY replace frames in the middle of a long stack by one line with their number.
 
 ## 12. Failures and conformance evidence
 

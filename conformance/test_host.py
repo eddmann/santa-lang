@@ -116,7 +116,7 @@ class Host(unittest.TestCase):
                 for c in rows
                 if "mock_aoc" not in c and not c.get("core_only")
             ),
-            {"core": 5063, "runner": 464, "cli": 429},
+            {"core": 5066, "runner": 464, "cli": 429},
         )
         self.assertEqual(len([c for c in rows if "mock_aoc" in c]), 11)
         for prefix, width in [
