@@ -46,7 +46,7 @@ let parse_unit = |sections, resolve, source| {
   let before_block = |delimited, trailing| lift(expr(0, delimited, trailing, true))
   let block = || {
     expect("{")
-    body("}", [])
+    body("}")
   }
 
   let conditional = |delimited, trailing| {
@@ -111,10 +111,10 @@ let parse_unit = |sections, resolve, source| {
   // Remember the last hole for a spread that contains nothing else.
   let mut placeholder = nil
 
-  let item = |delimited, argument| {
+  let item = |argument| {
     let anchor = current()
     let spread = accept("..")
-    let node = expr(0, delimited, false, false)
+    let node = expr(0, true, false, false)
     if spread {
       if node == ["hole"] { reject(placeholder, "cannot spread a hole") }
       located(["spread", lift(node)], anchor)
@@ -127,36 +127,10 @@ let parse_unit = |sections, resolve, source| {
 
   // A Set reports an unhashable member at its first token. A spread already
   // has the position that requests its items.
-  let member = |node, anchor| {
+  let member = || {
+    let anchor = current()
+    let node = item(false)
     if content(node)[0] == "spread" { node } else { located(node, anchor) }
-  }
-
-  // Set items follow body newline rules. Keep the first expression if
-  // a separator selects a block, so we resolve each import only once.
-  let braces = || {
-    if accept("}") {
-      ["set", []]
-    } else if includes?(#[";", "break", "return", "@"], peek()) ||
-      (identifier?(peek()) && before?(":", false)) {
-      body("}", [])
-    } else {
-      let anchor = current()
-      let first_item = item(false, false)
-      if accept(",") {
-        let next = || {
-          let start = current()
-          member(item(false, false), start)
-        }
-        ["set", [member(first_item, anchor), ..series("}", next)]]
-      } else if accept("}") {
-        ["set", [member(first_item, anchor)]]
-      } else {
-        if content(first_item)[0] == "spread" || (peek() != ";" && !newline?()) {
-          error("expected separator")
-        }
-        body("}", [first_item])
-      }
-    }
   }
 
   // None of these tokens can begin an operand. After one, a minus is the
@@ -198,8 +172,9 @@ let parse_unit = |sections, resolve, source| {
         expect(")")
         inner
       }
-      "[" { ["list", series("]", || item(true, false))] }
-      "{" { braces() }
+      "[" { ["list", series("]", || item(false))] }
+      "#[" { ["set", series("]", member)] }
+      "{" { body("}") }
       "#{" { ["dictionary", series("}", entry)] }
       "if" { conditional(delimited, trailing) }
       "match" { cases(delimited, trailing) }
@@ -231,7 +206,7 @@ let parse_unit = |sections, resolve, source| {
         let anchor = if op == "(" || op == "|" { start } else { current() }
         pop()
         let node = match op {
-          "(" { ["call", left, series(")", || item(true, true))] }
+          "(" { ["call", left, series(")", || item(true))] }
           "[" {
             let key = region(true)
             expect("]")
@@ -308,7 +283,7 @@ let parse_unit = |sections, resolve, source| {
     }
   }
 
-  let body = |end, initial| {
+  let body = |end| {
     let loop = |out| {
       separators()
       if peek() == end {
@@ -320,10 +295,10 @@ let parse_unit = |sections, resolve, source| {
         loop(push(tree, out))
       }
     }
-    loop(initial)
+    loop([])
   }
 
-  let program = body("", [])
+  let program = body("")
   if numeric_location {
     fail_at(
       "Numeric",

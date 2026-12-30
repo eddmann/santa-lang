@@ -22,8 +22,7 @@ for choosing a host and running the fixtures.
    column. An empty final word marks the end. The lexer tracks Unicode
    scalar positions separately from the grapheme clusters exposed by
    ordinary String indexing. The cursor owns lookahead and knows where
-   lines break. The parser reads an undecided brace once: the separator
-   after its first item selects a Set or a block.
+   lines break.
 2. **Parsing.** `pattern_reader` shares the cursor with `parse_unit`. The
    latter groups a primary and its continuations according to `power`.
    Try `./run --ast -e '2 + 3 * 4'`. The multiplication becomes the right
@@ -101,12 +100,13 @@ invalid UTF-8 using a byte check only on the failed local path.
 ## The optional call optimisation
 
 `prepare` walks an eligible guest function body once, building Santa
-closures over the argument vector and captured cells. It reads each
-captured cell again on every invocation. If lowering encounters an
-unsupported expression, the whole body falls back to the ordinary
-evaluator. `--walk` bypasses this optimisation. It still uses the host
-library. The separate `--stdlib` mode changes which library the guest can
-see and runs all 72 definitions over 11 public services.
+closures over the argument vector and captured cells. A pattern adds the
+values it binds to the end of the vector. Each invocation reads the
+captured cells again. If lowering encounters an unsupported expression,
+the whole body falls back to the ordinary evaluator. `--walk` bypasses
+this optimisation. It still uses the host library. The separate `--stdlib`
+mode changes which library the guest can see and runs all 72 definitions
+over 11 public services.
 
 ## Branches and tests
 
