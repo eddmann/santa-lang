@@ -6,6 +6,8 @@
 -import(santa_rt,[fail/2,call/3]).
 
 run(<<"id">>,[X],_) -> X;
+run(<<"uncons">>,[Xs],P) ->
+    case probe(Xs,P) of done -> nil; {X,T} -> [X,T] end;
 run(<<"min">>,[A,B],_) when is_integer(A),is_integer(B) -> min(A,B);
 run(<<"max">>,[A,B],_) when is_integer(A),is_integer(B) -> max(A,B);
 run(<<"lines">>,[S],_) when is_binary(S) ->

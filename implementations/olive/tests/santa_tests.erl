@@ -103,6 +103,23 @@ probe_test() ->
         "match xs { [a,b] { false } [a,..t] { [n,take(3,t),n] } }")),
     ?assertEqual(<<"42">>,value("breakable(|| first(map(|x| { break 42 },1..)))")).
 
+uncons_test_() ->
+    {timeout,30,fun() ->
+        Size=case os:getenv("SANTA_OLIVE_FAST") of "off" -> "20"; _ -> "20000" end,
+        ?assertEqual(iolist_to_binary(["[99, [1, []], [1, 2], ",Size,", ",Size,"]"]),value(
+            "let step=uncons; let uncons=|_| 99;"
+            "let walk=|n,xs| if let [_,tail]=step(xs) { walk(n+1,tail) } else { n };"
+            "[uncons([1]),step([1]),take(2,seq([1,2])),"
+            "walk(0,set(0.."++Size++")),walk(0,dict(zip(0.."++Size++",0..)))]"))
+    end}.
+
+text_tails_test_() ->
+    {timeout,30,fun() ->
+        ?assertEqual(<<"[100000, \"\", \"\", \"é\"]"/utf8>>,value(
+            "let walk=|n,s| if s { walk(n+1,s[1..]) } else { n };"
+            "[walk(0,\"a\"*100000),\"a\"[1..],\"a\"[9..],\"\r\né\"[1..]]"))
+    end}.
+
 lazy_diagnostics_test_() ->
     {timeout,120,fun lazy_diagnostics/0}.
 
@@ -141,6 +158,8 @@ unicode_test() ->
         "[size(\"e\x{301}\"),size(\"\x{1f1e8}\x{1f1e6}\"),"
         "size(\"\x{915}\x{94d}\x{915}\")]")),
     ?assertEqual(<<"[\"b\", nil]">>,value("regex_match(\"((a)?b)+\",\"abb\")")),
+    ?assertEqual(<<"[[\"b\"], [\"\"], []]">>,value(
+        "[regex_match(\"b|x\",\"ab\"),regex_match(\"x*\",\"a\"),regex_match(\"x\",\"a\")]")),
     ?assertEqual(<<"[\"\", \"\", \"\"]">>,value("regex_match_all(\"\",\"e\x{301}\")")).
 
 sequence_test() ->
@@ -369,9 +388,9 @@ indexed_edits_test_() ->
 
 range_skip_test() ->
     Far=case os:getenv("SANTA_OLIVE_FAST") of "off" -> "1000"; _ -> "1000000000000" end,
-    ?assertEqual(<<"[\"LazySequence\", true, 5..=9, 9..9, 3..1, 1..1, 4..9]">>,value(
+    ?assertEqual(<<"[true, true, 5..=9, 9..9, 3..1, 1..1, 4..9]">>,value(
         "let xs=skip("++Far++",5..); let f=|n,xs| skip(n,xs);"
-        "[type(xs),first(xs)=="++Far++"+5,f(1,4..=9),f(10,4..=9),f(2,5..1),f(4,5..1),f(0,4..9)]")).
+        "[match xs { LazySequence(_) { true } },first(xs)=="++Far++"+5,f(1,4..=9),f(10,4..=9),f(2,5..1),f(4,5..1),f(0,4..9)]")).
 
 builder_test() ->
     ?assertEqual(<<"[[0, 1], [0, [0, 1]], [0, 1, nil, nil, 9], true, [2, 1]]">>,
@@ -529,7 +548,7 @@ packed_lists_test_() ->
         ?assertEqual(<<"[true, 1, 8, 7, nil, true, true, 1024]">>,value(
             "let xs=[1]*1024; let ys=assoc(0,8,assoc(-1,7,xs));"
             "let [_,..tail]=ys; let d=#{xs: true};"
-            "[type(xs)==\"List\",xs[0],ys[0],tail[-1],ys[1024],"
+            "[match xs { List(_) { true } },xs[0],ys[0],tail[-1],ys[1024],"
             "xs==list(map(|_| 1,0..1024)),d[list(xs)],size(ys)]")),
         ?assertEqual(<<"[0, 9, nil, [0, 0, 9], 2049]">>,value(
             "let xs=[0]*2048; let ys=assoc(2047,9,xs);"
