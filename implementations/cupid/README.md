@@ -5,8 +5,9 @@ with Core, Advent of Code Runner and CLI support. Cupid targets conformance
 revision `2.0.0`. See
 [Architecture](ARCHITECTURE.md) for the evaluation model and optimisations.
 
-The local `stdlib/standard.santa` symlink lets Dune track the
-[shared library](../../stdlib/standard.santa) as a build dependency.
+The symlinks in `stdlib` let Dune track the
+[shared library](../../stdlib/standard.santa) and its
+[argument types](../../stdlib/arguments.txt) as build dependencies.
 Use a checkout with symbolic links enabled.
 
 When a file imports `"./math.santa"`, Cupid resolves it beside that file,
@@ -14,7 +15,8 @@ checks its dependencies and evaluates its body on first use. Run the
 entry file by path to enable resolution. Every file inherits the shared
 library automatically.
 
-An error inside an imported file names it, as in `Type at lib/grid.santa:4:9`.
+An error inside an imported file names it, as in
+`Type error in lib/grid.santa, line 4, column 9`.
 Structured results put the same path in the `file` field of the location and
 of each frame. It is relative to the entry file's directory and absent for
 the entry itself.

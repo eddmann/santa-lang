@@ -28,7 +28,7 @@ Start at the outermost `Binary` node. Cupid evaluates its left child first. That
 
 The inner pipe evaluates `map(double)` and calls the resulting function with the interval. The result is a lazy producer. Only now does the outer pipe look up `sum` and call it with that producer. The tiny branch for `|>` below accounts for both calls. You can predict their order without knowing anything about how either library function works.
 
-@source eval.ml|let start=require_int ctx p x|9
+@source eval.ml|Binary(a,op,b) ->|7
 
 ## What waits inside map(double)
 

@@ -34,7 +34,7 @@ type value =
   | Fn of callable
 and table = { index:int Keys.t; entries:(value * value) Order.t; next:int; count:int }
 and cursor = {
-  step:producer; ended:bool; saved:value V.t; site:pos
+  step:producer; ended:bool; saved:value V.t; site:origin
 }
 and producer =
   | Text of string * int
@@ -47,7 +47,8 @@ and producer =
   | Cycle of value V.t * int
   | Zip of value list
 and callable = {
-  target:target; minimum:int; maximum:int option; slots:value option list
+  target:target; minimum:int; maximum:int option; slots:value option list;
+  label:(string * int) option
 }
 and target =
   | Module of (context -> value)
@@ -76,31 +77,110 @@ and store = {
 and frame = string * pos
 (* A delayed contract belongs to the constructor. A user callback's
    caller is the consumer, even through multiple nested stream stages. *)
-and library_site = {anchor:pos; caller:pos}
-let at ctx p = match ctx.library with None -> p | Some site -> site.anchor
+and origin = {anchor:pos; name:string}
+(* The public function that the program called. A message can check [given]
+   against its signature. It is empty in a traversal that outlives the call. *)
+and library_site = {origin:origin; caller:pos; given:value list}
+let at ctx p = match ctx.library with None -> p | Some site -> site.origin.anchor
 let caller ctx p = match ctx.library with None -> p | Some site -> site.caller
-let enter_library ctx p = match ctx.library with
-  | Some _ -> ctx
-  | None -> {ctx with library=Some {anchor=p;caller=p}}
-let enter_stream ctx p anchor = {ctx with library=Some {anchor;caller=caller ctx p}}
+(* A library value such as [list] is a partial call of another function. Its
+   label holds the public name and the number of arguments stored in it. *)
+let enter_library ctx p f args = match ctx.library,f.label,f.target with
+  | Some _,_,_ -> ctx
+  | None,Some(name,stored),_ ->
+      let given=List.filteri (fun i _ -> i>=stored) args in
+      {ctx with library=Some {origin={anchor=p;name};caller=p;given}}
+  | None,None,(User {title=name;_} | Primitive name) ->
+      {ctx with library=Some {origin={anchor=p;name};caller=p;given=args}}
+  | _ -> ctx
+let enter_stream ctx p origin =
+  let given=match ctx.library with Some site when site.origin==origin -> site.given | _ -> [] in
+  {ctx with library=Some {origin;caller=caller ctx p;given}}
 let frames ctx p = (ctx.current,at ctx p)::ctx.callers
 exception Break_value of value * context * pos
 exception Error of string * pos * string * frame list
+
+(* Messages (§11.5). They are built only when an error ends the program. *)
+let tag = function
+  | Nil -> "Nil" | Bool _ -> "Boolean" | Int _ -> "Integer"
+  | Dec _ -> "Decimal" | Str _ -> "String" | Seq _ -> "List"
+  | Members _ -> "Set" | Dictionary _ -> "Dictionary"
+  | Interval(_,None,_) -> "UnboundedRange" | Interval _ -> "BoundedRange"
+  | Stream _ -> "LazySequence" | Fn _ -> "Function"
+let phrase = function
+  | "Nil" -> "nil" | "Integer" -> "an Integer"
+  | "Range" | "BoundedRange" | "UnboundedRange" -> "a range"
+  | "Lazy" | "LazySequence" -> "a lazy sequence"
+  | "Function" -> "a function" | "Number" -> "a number"
+  | "Iterable" -> "a collection or sequence" | "Sequence" -> "a sequence"
+  | name -> "a "^name
+let kind x = phrase (tag x)
+let iterable = function
+  | Seq _ | Members _ | Dictionary _ | Str _ | Interval _ | Stream _ -> true
+  | _ -> false
+let accepts x = function
+  | "Value" -> true
+  | "Iterable" -> iterable x
+  | "Sequence" -> iterable x && tag x<>"Dictionary"
+  | "Number" -> (match x with Int _ | Dec _ -> true | _ -> false)
+  | name -> phrase name=kind x
+let alternatives names =
+  let bare name=let s=phrase name in
+    let i=String.index s ' '+1 in String.sub s i (String.length s-i) in
+  match names with
+  | [] -> ""
+  | first::rest ->
+      let rec join = function
+        | [] -> "" | [last] -> " or "^bare last
+        | name::rest -> ", "^bare name^join rest in
+      phrase first^join rest
+
+(* [puts] and [read] come from the CLI, so the library does not list them. *)
+let signatures = lazy (
+  String.split_on_char '\n' (Arguments.source^"puts ..Value\nread String")
+  |> List.filter_map (fun line -> match String.split_on_char ' ' line with
+    | name::fields when name<>"" -> Some (name,List.map (fun field ->
+        let rest=String.starts_with ~prefix:".." field in
+        let kinds=if rest then String.sub field 2 (String.length field-2) else field in
+        rest,String.split_on_char '|' kinds) fields)
+    | _ -> None))
+let misfit site =
+  let rec first fields given=match fields,given with
+    | (_,names)::_,x::_ when not (List.exists (accepts x) names) ->
+        Some (Printf.sprintf "`%s` needs %s, but got %s." site.origin.name (alternatives names) (kind x))
+    | (true,_)::_,_::given -> first fields given
+    | _::fields,_::given -> first fields given
+    | _ -> None in
+  Option.bind (List.assoc_opt site.origin.name (Lazy.force signatures))
+    (fun fields -> first fields site.given)
+
 let error ctx p ?message code =
-  let message=match message,code with
-    | Some msg,_ -> msg
-    | _, "Type" -> "Incompatible argument or operand types"
-    | _, "Arity" -> "Too many arguments"
-    | _, "Pattern" -> "Value does not match the required pattern"
-    | _, "Hash" -> "Value cannot be used as a key"
-    | _, "Numeric" -> "Decimal outside finite binary64 range"
-    | _, "ZeroDivision" -> "Division by zero"
-    | _, "Domain" -> "Argument outside allowed domain"
-    | _, "Empty" -> "Operation requires a nonempty input"
-    | _, "Regex" -> "Invalid regular expression"
-    | _, "Resource" -> "Storage or recursion limit exceeded"
-    | _ -> code^" error"
-  in raise (Error(code,at ctx p,message,frames ctx p))
+  let message=match message,ctx.library with
+    | Some text,_ -> text
+    | None,Some site ->
+        let got what=Printf.sprintf "`%s` got a value %s." site.origin.name what in
+        (match code with
+         | "Type" -> Option.value ~default:(got "of the wrong type") (misfit site)
+         | "Pattern" -> got "of the wrong shape"
+         | "Domain" -> got "out of range"
+         | "Empty" -> Printf.sprintf "`%s` needs at least one item." site.origin.name
+         | "Regex" -> Printf.sprintf "`%s` got an invalid pattern." site.origin.name
+         | _ -> code^" error")
+    | None,None -> code^" error" in
+  raise (Error(code,at ctx p,message,frames ctx p))
+let exhausted = "The program needs too much memory or too many nested calls."
+let resource ctx p = error ctx p "Resource" ~message:exhausted
+let out_of_range ctx p = error ctx p "Numeric" ~message:"This number is out of range."
+let unhashable ctx p x =
+  error ctx p "Hash" ~message:(Printf.sprintf "Cannot use %s as a key or a Set member." (kind x))
+(* Only the program's own operators name themselves. Those inside a library
+   function are its private business. *)
+let misuse named ctx p op a b code =
+  if named || ctx.library=None then
+    error ctx p code ~message:(match code with
+      | "Type" -> Printf.sprintf "Cannot use `%s` on %s and %s." op (kind a) (kind b)
+      | _ -> Printf.sprintf "`%s` got a value out of range." op)
+  else error ctx p code
 
 (* A new cell or memo belongs to the current branch. Only the first write
    to a location inherited from outside the branch needs rollback. Nested
@@ -164,12 +244,6 @@ let isolated store f =
 let literal = function
   | LNil -> Nil | LBool b -> Bool b | LInt i -> Int i
   | LDec d -> Dec (if d=0. then 0. else d) | LStr s -> Str s
-let tag = function
-  | Nil -> "Nil" | Bool _ -> "Boolean" | Int _ -> "Integer"
-  | Dec _ -> "Decimal" | Str _ -> "String" | Seq _ -> "List"
-  | Members _ -> "Set" | Dictionary _ -> "Dictionary"
-  | Interval(_,None,_) -> "UnboundedRange" | Interval _ -> "BoundedRange"
-  | Stream _ -> "LazySequence" | Fn _ -> "Function"
 let truth = function
   | Nil | Bool false | Dec 0. | Str "" -> false
   | Seq v -> V.length v<>0
@@ -178,13 +252,9 @@ let truth = function
   | _ -> true
 let list xs = Seq(V.of_list xs)
 let integer i = Int(Z.of_int i)
-let require_int ctx p = function Int n -> n | _ -> error ctx p "Type"
-let require_string ctx p = function Str s -> s | _ -> error ctx p "Type"
-let require_fn ctx p = function Fn f -> f | _ -> error ctx p "Type"
 
 (* Host limits surface as exceptions. Report them where the work began, with
    the Santa frames that led there. *)
-let resource ctx p = error ctx p "Resource"
 let within ctx p f = try f () with Stack_overflow | Out_of_memory -> resource ctx p
 
 (* Large Strings and Integers bypass the minor heap, and a few outweigh many
@@ -210,7 +280,7 @@ let rec project ctx p = function
   | Members t ->
       Memory.room_for t.count 9;
       KSet (List.map fst (Keys.bindings t.index))
-  | _ -> error ctx p "Hash"
+  | x -> unhashable ctx p x
 let key ctx p x =
   try project ctx p x with Stack_overflow | Out_of_memory -> resource ctx p
 
@@ -248,13 +318,14 @@ let rec equal a b = a==b || match a,b with
   | Stream a, Stream b -> a==b
   | _ -> false
 
-let order ctx p a b = match a,b with
+exception Incomparable
+let order a b = match a,b with
   | Str x,Str y -> String.compare x y
   | Int x,Int y -> Z.compare x y
   | Dec x,Dec y -> Float.compare x y
   | Int x,Dec y -> Q.compare (Q.of_bigint x) (Q.of_float y)
   | Dec x,Int y -> Q.compare (Q.of_float x) (Q.of_bigint y)
-  | _ -> error ctx p "Type"
+  | _ -> raise_notrace Incomparable
 
 (* Try successive precisions, with exact rational arithmetic to round at a
    given decimal place. A power-of-two boundary can have asymmetric rounding
@@ -334,15 +405,14 @@ let concat a b =
   a^b
 
 let finite ctx p x =
-  if not (Float.is_finite x) then error ctx p "Numeric";
+  if not (Float.is_finite x) then out_of_range ctx p;
   if x=0. then 0. else x
 let decimal ctx p d = Dec (finite ctx p d)
 let as_float ctx p = function
   | Int i -> finite ctx p (Z.to_float i)
   | Dec d -> d
-  | _ -> error ctx p "Type"
-let repeat ctx p append zero xs n =
-  if Z.sign n<0 then error ctx p "Domain";
+  | _ -> assert false
+let repeat append zero xs n =
   let rec loop acc power n =
     if Z.equal n Z.zero then acc else
     let acc=if Z.testbit n 0 then append acc power else acc in
@@ -364,7 +434,6 @@ let shift_left ctx p a n =
 (* Allocate the result at once. Doubling would fill most of the memory before
    an oversized request could fail. *)
 let repeat_text ctx p s n =
-  if Z.sign n<0 then error ctx p "Domain";
   let size=String.length s in
   if Z.gt (Z.mul (Z.of_int size) n) (Z.of_int Sys.max_string_length) then resource ctx p;
   if size=0 then "" else
@@ -377,33 +446,37 @@ let repeat_text ctx p s n =
   if total>0 then (Bytes.blit_string s 0 out 0 size; fill size);
   Bytes.unsafe_to_string out
 
-let operator ctx p op a b =
+let divided_by_zero = "Cannot divide by zero."
+let operator named ctx p op a b =
   try match op,a,b with
   | "==",_,_ -> Bool(equal a b)
   | "!=",_,_ -> Bool(not (equal a b))
-  | "<",_,_ -> Bool(order ctx p a b < 0)
-  | "<=",_,_ -> Bool(order ctx p a b <= 0)
-  | ">",_,_ -> Bool(order ctx p a b > 0)
-  | ">=",_,_ -> Bool(order ctx p a b >= 0)
+  | "<",_,_ -> Bool(order a b < 0)
+  | "<=",_,_ -> Bool(order a b <= 0)
+  | ">",_,_ -> Bool(order a b > 0)
+  | ">=",_,_ -> Bool(order a b >= 0)
   | "+", Str s,x -> Str(concat s (text x))
   | "+", Seq a,Seq b -> Memory.tick (); Seq(V.append a b)
   | "+", Members a,Members b -> Members(merge ctx p a b)
   | "+", Dictionary a,Dictionary b -> Dictionary(merge ctx p a b)
   | "-", Members a,Members b -> Members(Keys.fold (fun k _ a -> remove a k) b.index a)
+  | "*",(Seq _|Str _),Int n when Z.sign n<0 -> misuse named ctx p op a b "Domain"
   | "*", Seq xs, Int n when V.length xs=1 && Z.geq n (Z.of_int 32) ->
       if not (Z.fits_int n) then resource ctx p;
       Seq(V.make (Z.to_int n) (V.get xs 0))
-  | "*", Seq xs, Int n -> Seq(repeat ctx p V.append V.empty xs n)
+  | "*", Seq xs, Int n -> Seq(repeat V.append V.empty xs n)
   | "*", Str s, Int n -> Str(repeat_text ctx p s n)
-  | ("/"|"%"),Int _,Int b when Z.equal b Z.zero -> error ctx p "ZeroDivision"
+  | ("/"|"%"),Int _,Int b when Z.equal b Z.zero -> error ctx p "ZeroDivision" ~message:divided_by_zero
   | "+",Int a,Int b -> whole (Z.add a b)
   | "-",Int a,Int b -> whole (Z.sub a b)
   | "*",Int a,Int b -> whole (multiply ctx p a b)
   | "/",Int a,Int b -> whole (divide a b)
   | "%",Int a,Int b -> whole (Z.sub a (Z.mul b (divide a b)))
   | ("+"|"-"|"*"|"/"),(Int _|Dec _),(Int _|Dec _) ->
-      if op="/" && not (truth b) then error ctx p "ZeroDivision";
+      if op="/" && not (truth b) then error ctx p "ZeroDivision" ~message:divided_by_zero;
       let x=as_float ctx p a in let y=as_float ctx p b in
       decimal ctx p (match op with "+" -> x+.y | "-" -> x-.y | "*" -> x*.y | _ -> x/.y)
-  | _ -> error ctx p "Type"
-  with Stack_overflow | Out_of_memory -> resource ctx p
+  | _ -> raise_notrace Incomparable
+  with
+  | Incomparable -> misuse named ctx p op a b "Type"
+  | Stack_overflow | Out_of_memory -> resource ctx p

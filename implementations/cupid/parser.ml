@@ -10,7 +10,9 @@ let tags = ["Nil";"Boolean";"Integer";"Decimal";"String";"List";"Set";"Dictionar
 let make loc node = Memory.tick (); {start=loc;loc;node}
 let int s = Z.of_string_base 10 s
 
-let unavailable p path = raise (Static ("Import",p,"No resolver for "^path))
+(* Import messages quote the path as written. *)
+let cannot_import p raw = raise (Static ("Import",p,"Cannot import "^raw^"."))
+let unavailable p ~raw _ = cannot_import p raw
 let parse ?file ?(module_key=unavailable) source =
   let tokens = lex ?file source and i = ref 0 in
   let peek () = tokens.(!i) in
@@ -18,9 +20,14 @@ let parse ?file ?(module_key=unavailable) source =
   let next () = tokens.(min (!i+1) (Array.length tokens-1)) in
   let take () = let t=peek () in if t.kind<>"eof" then incr i; t in
   let accept k = if kind ()=k then (incr i;true) else false in
-  let fail msg = syntax (pos ()) msg in
-  let expect k = if not (accept k) then fail ("Expected "^k) in
-  let name () = if kind ()<>"name" then fail "Expected a name"; (take ()).data in
+  (* The offending token has been read already, or is the next one. *)
+  let syntax p =
+    let rec at j = if tokens.(j).pos==p then tokens.(j) else at (j-1) in
+    let t=at !i in
+    raise (Static ("Syntax",p,if t.kind="eof" then ended else unexpected t.raw)) in
+  let fail () = syntax (pos ()) in
+  let expect k = if not (accept k) then fail () in
+  let name () = if kind ()<>"name" then fail (); (take ()).data in
   let sep () = while accept ";" do () done in
   let comma stop f =
     let rec loop acc =
@@ -35,17 +42,17 @@ let parse ?file ?(module_key=unavailable) source =
     match t.kind with
     | "integer" -> LInt (if neg then Z.neg (int t.data) else int t.data)
     | "decimal" -> let d=float_of_string t.data in LDec (if neg then -.d else d)
-    | _ -> syntax t.pos "Expected a number" in
+    | _ -> syntax t.pos in
   let literal () = match kind () with
     | "str" -> LStr (take ()).data
     | "true"|"false" -> LBool ((take ()).kind="true")
     | "nil" -> incr i; LNil
     | "-"|"integer"|"decimal" -> number ()
-    | _ -> fail "Expected a literal" in
+    | _ -> fail () in
   let pattern_group matching params =
     let names=Hashtbl.create 8 in
     let bind p n =
-      if Hashtbl.mem names n then syntax p ("Duplicate binding "^n);
+      if Hashtbl.mem names n then syntax p;
       Hashtbl.add names n (); n in
     let rest () = if accept "_" then None
       else let p=pos () in Some (bind p (name ())) in
@@ -56,7 +63,7 @@ let parse ?file ?(module_key=unavailable) source =
         | "name" ->
             let n=name () in
             if accept "(" then (
-              if not (List.mem n tags) then syntax at ("Unknown tag "^n);
+              if not (List.mem n tags) then syntax at;
               let p=pattern () in expect ")"; Tag(n,p))
             else Bind (bind at n)
         | "[" -> incr i; Array (patterns "]" false)
@@ -64,15 +71,15 @@ let parse ?file ?(module_key=unavailable) source =
             incr i;
             let keys=Hashtbl.create 8 and tail=ref None in
             let fields=comma "}" (fun () ->
-              if Option.is_some !tail then fail "Rest field must be last";
+              if Option.is_some !tail then fail ();
               if accept ".." then (tail:=Some (rest ()); None)
               else (
                 let at=pos () and quoted=kind ()="str" in
                 let key=if quoted then (take ()).data else name () in
-                if Hashtbl.mem keys key then syntax at "Duplicate key";
+                if Hashtbl.mem keys key then syntax at;
                 Hashtbl.add keys key ();
                 let p=if accept ":" then pattern ()
-                  else if quoted then fail "Expected :"
+                  else if quoted then fail ()
                   else {at;pat=Bind (bind at key)} in
                 Some(key,p))) in
             Fields (List.filter_map Fun.id fields,Option.join !tail)
@@ -82,18 +89,18 @@ let parse ?file ?(module_key=unavailable) source =
                  let incl=(take ()).kind="..=" in
                  let b=if incl || kind ()="-" || kind ()="integer" then
                    let p=pos () in match number () with LInt b -> Some b
-                    | _ -> syntax p "Expected integer endpoint"
+                    | _ -> syntax p
                    else None in PRange(a,b,incl)
              | l -> Literal l)
-        | _ -> fail "Expected a binding pattern"
+        | _ -> fail ()
       in {at;pat}
     and patterns stop last =
       let seen=ref false in
       comma stop (fun () ->
-        if last && !seen then fail "Rest parameter must be last";
+        if last && !seen then fail ();
         let at=pos () in
         if accept ".." then (
-          if !seen then syntax at "Duplicate rest pattern";
+          if !seen then syntax at;
           seen:=true; {at;pat=Rest(rest ())})
         else pattern ())
     in if params then patterns "|" true else [pattern ()] in
@@ -207,8 +214,9 @@ let parse ?file ?(module_key=unavailable) source =
     | "integer"|"decimal"|"true"|"false"|"nil"|"str" -> make p (Lit (literal ()))
     | "import" ->
         incr i;
-        if kind () <> "str" then fail "Expected a literal module path";
-        let key = module_key p (take ()).data in
+        if kind () <> "str" then fail ();
+        let path=take () in
+        let key=module_key p ~raw:path.raw path.data in
         make p (Call(make p (Name key),[]))
     | "name" -> make p (Name (name ()))
     | "_" -> incr i; make p Hole
@@ -244,14 +252,14 @@ let parse ?file ?(module_key=unavailable) source =
           let guard=if accept "if" then Some(region {inside with before_block=true}) else None in
           let arm=block () in ignore (accept ","); arms ((pat,guard,arm)::acc)
         in make p (Match(subject,arms []))
-    | _ -> fail "Expected an expression"
+    | _ -> fail ()
   and items call stop =
     comma stop (fun () ->
       let start=pos () in
       let spread=accept ".." in
       let x=expr inside in
       match x.node with
-      | Hole when spread -> syntax x.loc "A placeholder cannot be spread"
+      | Hole when spread -> syntax x.loc
       | Hole when call -> false,x
       | _ ->
           (* A spread requests its elements at "..". Keep the original
@@ -277,14 +285,14 @@ let parse ?file ?(module_key=unavailable) source =
             let n=name () in expect ":"; make p (Section(attr,n,suite statement)))
           else region statement in
         if kind ()<>stop && kind ()<>";" && not (peek ()).newline then
-          fail "Expected a statement separator";
+          fail ();
         loop (x::acc))
     in loop []
   in
   let program=
     try body "eof" with Stack_overflow ->
-      raise (Static ("Resource",pos (),"Source is nested too deeply")) in
+      raise (Static ("Resource",pos (),"The program is nested too deeply.")) in
   Array.iter (fun t ->
     if t.kind="decimal" && not (Float.is_finite (float_of_string t.data)) then
-      raise (Static("Numeric",t.pos,"Decimal literal outside binary64 range"))) tokens;
+      raise (Static("Numeric",t.pos,"This number is out of range."))) tokens;
   program

@@ -11,11 +11,13 @@ type program = {global:sections; tests:fixture list}
 
 let parts=["part_one";"part_two"]
 let section_error e msg=raise (Static("Section",e.start,msg))
+let misplaced n = Printf.sprintf "`%s` cannot go here." n
+let marked = "Only `test` can be marked, and only as `@slow`."
 let rec no_sections ?(reject=section_error) e =
   let check=no_sections ~reject in
   let pair a b=check a;check b in
   match e.node with
-  | Section _ -> reject e "Section not allowed here"
+  | Section(_,n,_) -> reject e (misplaced n)
   | Lit _ | Name _ | Slot _ | Hole -> ()
   | Lambda(_,b,_) | Unary(_,b) | Assign(_,b) | Let(_,_,b) | Break b | Return b -> check b
   | Call(f,args) -> check f; List.iter (fun (_,e) -> check e) args
@@ -43,21 +45,21 @@ let validate ~core program =
     let ordinary=ref [] and found=ref [] in
     List.iter (fun e -> match e.node with
       | Section(attribute,"test",suite) when top ->
-          if attribute<>None && attribute<>Some "slow" then reject e "Unknown test attribute";
+          if attribute<>None && attribute<>Some "slow" then reject e marked;
           let body=match suite.node with
             | Block items when suite.loc=suite.start -> items
-            | _ -> reject e "Test requires a block"; [] in
+            | _ -> reject e "`test` needs a block in braces."; [] in
           let local=register false body in
-          if local.parts=[] then reject e "Expected at least one part in test";
+          if local.parts=[] then reject e "This test has nothing to check.";
           tests:={slow=attribute<>None;local}::!tests
       | Section(attribute,("input"|"part_one"|"part_two" as n),suite) ->
-          if attribute<>None then reject e ("Invalid attribute for "^n);
-          if List.mem_assoc n !found then reject e ("Duplicate section "^n);
+          if attribute<>None then reject e marked;
+          if List.mem_assoc n !found then reject e (Printf.sprintf "`%s` appears twice." n);
           if not top && n<>"input" && not (List.mem n solutions)
-          then reject e ("Missing solution for "^n);
+          then reject e (Printf.sprintf "There is no `%s` to test." n);
           no_sections suite;
           found:=(n,suite)::!found
-      | Section(_,n,_) -> reject e ("Unknown section "^n)
+      | Section(_,n,_) -> reject e (misplaced n)
       | _ -> no_sections e; ordinary:=e::!ordinary) items;
     let get n=List.assoc_opt n !found in
     { ordinary=List.rev !ordinary;input=get "input";
@@ -111,36 +113,38 @@ let relative directory path =
 
 let read_module path = In_channel.with_open_bin path In_channel.input_all
 
-let link ~core ?entry ?(read_module=read_module) source =
+(* [keep] receives every source with the name that its positions carry. *)
+let link ~core ?entry ?(read_module=read_module) ?(keep=fun _ _ -> ()) source =
   let modules=Hashtbl.create 8 and ordered=ref [] in
   (* Defer all link errors until the unit validates. Lambda capture analysis
      needs the final, unspellable binding name during parsing. *)
   let entry=Option.map normalize entry in
   let parse_unit ?file parent check text =
     let edges=ref [] in
-    let module_key site path =
+    let module_key site ~raw path =
       let file=match parent with
         | None -> path
         | Some parent -> normalize (Filename.concat (Filename.dirname parent) path) in
       let key="$module:"^file in
-      edges:=(site,path,file,key)::!edges;
+      edges:=(site,raw,path,file,key)::!edges;
       key in
+    keep file text;
     let unit=check (Parser.parse ?file ~module_key text) in
     unit,List.rev !edges in
-  let rec resolve (site,path,file,key) =
-    let reject why=raise (Static("Import",site,why^": "^path)) in
-    if Option.is_none entry then reject "No resolver";
+  let rec resolve (site,raw,path,file,key) =
+    let reject () = Parser.cannot_import site raw in
+    if Option.is_none entry then reject ();
     if not ((String.starts_with ~prefix:"./" path || String.starts_with ~prefix:"../" path)
             && String.ends_with ~suffix:".santa" path)
        || String.contains path '\\' || String.contains path '\000'
-    then reject "Invalid relative path";
+    then reject ();
     match Hashtbl.find_opt modules file with
-    | Some false -> reject "Circular import"
+    | Some false -> raise (Static("Import",site,"Importing "^raw^" leads back to itself."))
     | Some true -> ()
     | None ->
         Hashtbl.add modules file false;
         let text=try read_module file
-          with Sys_error _ -> reject "Cannot read module" in
+          with Sys_error _ -> reject () in
         let shown=Option.map (fun entry ->
           relative (Filename.dirname entry) file) entry in
         let body,edges=parse_unit ?file:shown (Some file)

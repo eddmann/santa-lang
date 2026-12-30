@@ -756,6 +756,44 @@ let failed_output binary =
         failwith (Printf.sprintf "%s: status %d, %s" arguments status (String.concat "|" lines)))
       ["-e 1";"-v";"-h";"-o json -e 1";"-o jsonl -e 1";"-e '1.. |> each(puts)'"]
 
+(* The conformance cases fix the words. These check that both library modes
+   agree on them, and the details that only a text diagnostic shows. *)
+let messages binary =
+  let says source wanted =
+    List.iter (fun optimized ->
+      match Runner.core ~standard:Standard.source ~optimized source with
+      | exception Syntax.Static(_,_,got) | exception Value.Error(_,_,got,_) when got=wanted -> ()
+      | exception Syntax.Static(_,_,got) | exception Value.Error(_,_,got,_) ->
+          failwith (Printf.sprintf "%s says %S, not %S" source got wanted)
+      | _ -> failwith (source^" should fail")) [true;false] in
+  says "map(id, 5)" "`map` needs a collection or sequence, but got an Integer.";
+  says "first(5)" "`first` needs a sequence, but got an Integer.";
+  says "let t=take(2); t(#{})" "`take` needs a sequence, but got a Dictionary.";
+  says "list(1, 2)" "`list` takes 1 argument, but got 2.";
+  says "map(upper, [1])" "`map` got a value of the wrong type.";
+  says "flat_map(id, 1..) |> list" "`flat_map` got a value of the wrong type.";
+  says "min([1, nil])" "`min` got a value of the wrong type.";
+  says "sort(<, [1, nil])" "Cannot use `<` on nil and an Integer.";
+  says "let BoundedRange(r)=1.." "Expected a bounded range, but got an open range.";
+  says "breakable(5)" "`breakable` needs a function, but got an Integer.";
+  says "let f=memoize(|x| x); f(1, 2)" "`f` takes 1 argument, but got 2.";
+  let ends source wanted =
+    let errors=Filename.temp_file "cupid" ".err" in
+    ignore (Sys.command (Printf.sprintf "%s -e %s 2>%s" (Filename.quote binary)
+      (Filename.quote source) (Filename.quote errors)));
+    let got=In_channel.with_open_bin errors In_channel.input_all in
+    Sys.remove errors;
+    if not (String.ends_with ~suffix:wanted got) then
+      failwith (Printf.sprintf "%s reports %S, not %S" source got wanted) in
+  ends "nil\r\n\tnil + \"é\"" "  2 |  nil + \"é\"\n           ^\nCannot use `+` on nil and a String.\n";
+  ends "1 \"a\nb\"" "  1 | 1 \"a\n        ^^\nDid not expect `\"a\nb\"` here.\n";
+  ends "let #{total: t}=#{}; totle" "Unknown name `totle`. Did you mean `total`?\n";
+  ends "part_one: part_on" "Unknown name `part_on`.\n";
+  ends "abcd; let ab=1; let abcdef=2" "Unknown name `abcd`.\n";
+  ends (String.make 200 ' '^"1/0"^String.make 200 ' ')
+    (Printf.sprintf "  1 | ...%s1/0%s...\n%s^\nCannot divide by zero.\n"
+      (String.make 49 ' ') (String.make 48 ' ') (String.make 59 ' '))
+
 (* A growing program must end in Resource, keep its earlier output and stay
    within the budget. A dying process would report another status. *)
 let memory_limit binary =
@@ -770,10 +808,10 @@ let memory_limit binary =
   let expect name wanted actual=
     if wanted<>actual then
       failwith (Printf.sprintf "%s should give %s, got %s" name wanted actual) in
-  let message="Storage or recursion limit exceeded" in
+  let message="The program needs too much memory or too many nested calls." in
   let stops source =
     let status,out,errors=run ("-e "^Filename.quote ({|puts("kept"); |}^source)) in
-    if status<>2 || out<>"kept\n" || not (String.starts_with ~prefix:"Resource at " errors) then
+    if status<>2 || out<>"kept\n" || not (String.starts_with ~prefix:"Resource error at " errors) then
       failwith (Printf.sprintf "%s: status %d, %s%s" source status out errors) in
   List.iter stops [
     "[..1..]";
@@ -798,16 +836,18 @@ let memory_limit binary =
     "#[[1, 2] * 2305843009213693951]";
     {|"ab" * 100000000000|};
     {|regex_match("(a|b)*c", "a" * 1000000)|}];
-  let list_at=Printf.sprintf "Resource at %s: %s\n" in
+  let list_at ?(mark="^^^^") place line column source=
+    Printf.sprintf "Resource error %s line %d, column %d\n\n  %d | %s\n%s\n%s\n" place line column
+      line source (String.make (5+column) ' '^mark) message in
   let check name arguments out errors =
     let status,printed,reported=run arguments in
     expect name "2" (string_of_int status);
     expect name out printed; expect name errors reported in
-  check "position" "-e '\n1.. |> list'" "" (list_at "2:5" message^"  in <top-level> at 2:5\n");
+  check "position" "-e '\n1.. |> list'" "" (list_at ~mark:"^^" "at" 2 5 "1.. |> list");
   check "part_two" "-e 'let f=|xs| list(xs)\npart_one: 1\npart_two: f(2..)'" "part_one: 1\n"
-    (list_at "1:12" message^"  in f at 1:12\n  in <top-level> at 3:11\n");
+    (list_at "at" 1 12 "let f=|xs| list(xs)"^"  in f, line 1, column 12\n  in <top-level>, line 3, column 11\n");
   check "test" "-t -e 'part_one: if input { list(1..) } else { 0 }\ntest: { input: 0; part_one: 0 }\ntest: { input: 1; part_one: 0 }'"
-    "Test 1: pass\n" (list_at "1:22" message^"  in <top-level> at 1:22\n");
+    "Test 1: pass\n" (list_at "at" 1 22 "part_one: if input { list(1..) } else { 0 }");
   let module_file=Filename.temp_file "cupid" ".santa" in
   let entry=Filename.temp_file "cupid" ".santa" in
   let write path text=Out_channel.with_open_bin path (fun oc -> output_string oc text) in
@@ -815,9 +855,9 @@ let memory_limit binary =
   write module_file "1.. |> list";
   write entry (Printf.sprintf "import \"./%s\"" name);
   check "import" (Filename.quote entry) ""
-    (list_at (name^":1:5") message^"  in <top-level> at "^name^":1:5\n");
+    (list_at ~mark:"^^" ("in "^name^",") 1 5 "1.. |> list");
   Sys.remove module_file; Sys.remove entry;
-  let error={|"code":"Resource","message":"Storage or recursion limit exceeded","location":{"line":1,"column":5},"stack":[{"function":"<top-level>","line":1,"column":5}]}|} in
+  let error={|"code":"Resource","message":"The program needs too much memory or too many nested calls.","location":{"line":1,"column":5},"stack":[{"function":"<top-level>","line":1,"column":5}]}|} in
   check "json" "-o json -e '1.. |> list'" ({|{"type":"error",|}^error^"\n") "";
   let _,lines,_=run "-o jsonl -e '1.. |> list'" in
   let last=({|[{"op":"replace","path":"/status","value":"error"},{"op":"add","path":"/error","value":{|}^error^"}]\n") in
@@ -833,6 +873,7 @@ let memory_limit binary =
 
 let () =
   failed_output Sys.argv.(1);
+  messages Sys.argv.(1);
   memory_limit Sys.argv.(1);
   resources ();
   loop_costs ();

@@ -96,7 +96,8 @@ let coords (p:Syntax.pos) =
   ["line",`Int p.line;"column",`Int p.column]
   @Option.fold ~none:[] ~some:(fun file -> ["file",str file]) p.file
 let site (p:Syntax.pos) =
-  Printf.sprintf "%s%d:%d" (Option.fold ~none:"" ~some:(fun f -> f^":") p.file) p.line p.column
+  Printf.sprintf "%sline %d, column %d"
+    (Option.fold ~none:"" ~some:(fun file -> file^", ") p.file) p.line p.column
 
 (* The Core adapter can explicitly request an ordinary source bootstrap.
    Production runs never consult the conformance library override. *)
@@ -142,7 +143,13 @@ let run adapter opt now =
                             "console",`List(List.rev !events)]@fields))
     | Lines -> patch (final@[status "" "complete"])
     | Text -> () in
-  let failure code location message stack =
+  let sources=Hashtbl.create 4 in
+  let failure code (location:Syntax.pos) message stack =
+    let source=Option.value ~default:source (Hashtbl.find_opt sources location.file) in
+    let message=match Diagnostic.token source location with
+      | Some t when code="Name" && message=Eval.unknown t.data ->
+          message^Diagnostic.suggest source t.data
+      | _ -> message in
     let frame (n,p)=obj (("function",str n)::coords p) in
     let depth=List.length stack in
     let frames=if depth<=kept+1 then stack
@@ -151,10 +158,14 @@ let run adapter opt now =
                 "location",obj (coords location);"stack",`List(List.map frame frames)] in
     (match opt.format with
      | Text ->
-         Printf.eprintf "%s at %s: %s\n" code (site location) message;
-         List.iteri (fun i (n,p) ->
+         let file=match location.file,opt.source with
+           | Some file,_ | None,File file -> Printf.sprintf "in %s," file
+           | _ -> "at" in
+         Printf.eprintf "%s error %s line %d, column %d\n\n%s%s\n" code file
+           location.line location.column (Diagnostic.excerpt source location) message;
+         if depth>1 then List.iteri (fun i (n,p) ->
            if depth<=2*shown || i<shown || i>=depth-shown then
-             Printf.eprintf "  in %s at %s\n" n (site p)
+             Printf.eprintf "  in %s, %s\n" n (site p)
            else if i=shown then
              Printf.eprintf "  ... %d more frames\n" (depth-2*shown)) stack
      | Lines when !started -> patch [status "" "error";add "/error" (obj fields)]
@@ -164,7 +175,7 @@ let run adapter opt now =
   try
     let core=adapter=`Core in
     let entry = match opt.source with File path -> Some path | _ -> None in
-    let program,modules=link ~core ?entry source in
+    let program,modules=link ~core ?entry ~keep:(Hashtbl.replace sources) source in
     let std=bootstrap adapter ctx in
     let environment () =
       let scope=modules std in
@@ -227,7 +238,7 @@ let run adapter opt now =
   | Syntax.Static(code,p,m) -> failure code p m []
   | Error(code,p,m,stack) -> failure code p m stack
   | Out_of_memory | Stack_overflow ->
-      failure "Resource" Syntax.origin "Storage or recursion limit exceeded"
+      failure "Resource" Syntax.origin exhausted
         (if !started then frames ctx Syntax.origin else [])
 
 (* Tinsel handles the subcommand, standard streams and exit status. *)

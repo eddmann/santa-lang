@@ -6,7 +6,9 @@ let range_item a b i = match b with
   | _ -> Z.add a i
 let drop_front v = V.slice v 1 (V.length v)
 
-let stream ctx p step = Stream {step;ended=false;saved=V.empty;site=at ctx p}
+let stream ctx p step =
+  let site=match ctx.library with Some site -> site.origin | None -> {anchor=p;name=""} in
+  Stream {step;ended=false;saved=V.empty;site}
 (* A producer holds a String as an offset into the original text. Dropping
    the first grapheme would copy the rest for each item. *)
 let text_input site = function
@@ -55,10 +57,10 @@ let rec probe apply ctx p xs =
       if V.length s.saved<>0 then
         Some(V.get s.saved 0,Stream{s with saved=drop_front s.saved})
       else if s.ended then None else (
-        let local=enter_stream ctx p s.site in
+        let local=enter_stream ctx p s.site and anchor=s.site.anchor in
         let yield x step = Some(x,Stream{s with step}) in
-        let pull xs = probe apply local s.site (text_input s.site xs) in
-        let call f x = apply local s.site f [x] in
+        let pull xs = probe apply local anchor (text_input s.site xs) in
+        let call f x = apply local anchor f [x] in
         match s.step with
         | Text(s,i) ->
             if i=String.length s then None else
@@ -69,12 +71,12 @@ let rec probe apply ctx p xs =
              | Nil -> None
              | Seq pair when V.length pair=2 ->
                  yield (V.get pair 0) (Unfold(f,V.get pair 1))
-             | _ -> error local s.site "Pattern")
+             | _ -> error local anchor "Pattern")
         | Select(kind,f,xs) ->
             let rec next rest = match pull rest with
               | None -> None
               | Some(x,tail) ->
-                  match select local s.site kind x (call f x) with
+                  match select local anchor kind x (call f x) with
                   | None -> next tail
                   | Some v -> yield v (Select(kind,f,tail)) in
             next xs
@@ -84,7 +86,7 @@ let rec probe apply ctx p xs =
               | None ->
                   match pull outer with
                   | None -> None
-                  | Some(x,tail) -> next tail (group local s.site (call f x)) in
+                  | Some(x,tail) -> next tail (group local anchor (call f x)) in
             next outer inner
         | Limit(n,xs) ->
             if Z.equal n Z.zero then None else
@@ -143,9 +145,9 @@ let rec iter apply ctx p f xs =
   | Stream s ->
       V.iter f s.saved;
       if not s.ended then (
-        let local=enter_stream ctx p s.site in
-        let visit=iter apply local s.site in
-        let call fn x=apply local s.site fn [x] in
+        let local=enter_stream ctx p s.site and anchor=s.site.anchor in
+        let visit=iter apply local anchor in
+        let call fn x=apply local anchor fn [x] in
         match s.step with
         | Text(s,start) ->
             Unicode.iter_units ~start s (fun i n -> f (Str(String.sub s i n)))
@@ -154,14 +156,14 @@ let rec iter apply ctx p f xs =
               | Nil -> ()
               | Seq v when V.length v=2 ->
                   f (V.get v 0); next (V.get v 1)
-              | _ -> error local s.site "Pattern" in
+              | _ -> error local anchor "Pattern" in
             next seed
         | Select(kind,fn,input) ->
-            let transform=Numeric.unary apply local s.site fn in
-            visit (fun x -> Option.iter f (select local s.site kind x (transform x))) input
+            let transform=Numeric.unary apply local anchor fn in
+            visit (fun x -> Option.iter f (select local anchor kind x (transform x))) input
         | Flatten(fn,outer,inner) ->
             visit f inner;
-            visit (fun x -> visit f (group local s.site (call fn x))) outer
+            visit (fun x -> visit f (group local anchor (call fn x))) outer
         | Limit(n,input) ->
             if Z.sign n>0 then (
               let left=ref n in
@@ -177,7 +179,7 @@ let rec iter apply ctx p f xs =
             let left=ref n in
             visit (fun x -> if Z.equal !left Z.zero then f x else left:=Z.pred !left) input
         | Iterate(start,fn,seed) ->
-            let step=Numeric.unary apply local s.site fn in
+            let step=Numeric.unary apply local anchor fn in
             let rec next x = f x; next (step x) in
             next (if start then seed else step seed)
         | Cycle(v,i) ->
@@ -295,4 +297,6 @@ let index apply ctx p xs k =
          if Z.equal !left Z.zero then raise_notrace (Found x);
          left:=Z.pred !left) xs; Nil
        with Found x -> x)
+  | _ when ctx.library=None ->
+      error ctx p "Type" ~message:(Printf.sprintf "Cannot look up %s in %s." (kind k) (kind xs))
   | _ -> error ctx p "Type"
