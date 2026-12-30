@@ -143,7 +143,7 @@ impl<'a> Analyzer<'a> {
         let w = self.word(n);
         let kids = &n.kids;
         match n.kind {
-            Block | AmbiguousBlock => {
+            Block => {
                 // Only a lambda creation site can capture a later declaration
                 // in its own body. A nested block does not inherit reservations.
                 self.body(n, &mut env.clone())

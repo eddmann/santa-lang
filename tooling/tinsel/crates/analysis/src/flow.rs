@@ -418,7 +418,7 @@ fn bound<'n>(p: &'n Node, out: &mut Vec<&'n Node>) {
 /// The names an expression declares in its own scope.
 fn declared<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
     match n.kind {
-        Lambda | Block | AmbiguousBlock | Match => {}
+        Lambda | Block | Match => {}
         If => {
             if n.kids[0].kind != Binding {
                 declared(&n.kids[0], out)

@@ -240,7 +240,7 @@ fn partials_and_holes() {
 fn sequences_and_demand() {
     for src in [
         "join(\"/\",\"ab\")",
-        "chunk(2,{1,2})",
+        "chunk(2,#[1,2])",
         "1.. |> chunk(2) |> take(2)",
         "seq([1,false]) |> map(|Integer(x)|x) |> first",
         "seq([1,false]) |> map(|Integer(x)|x) |> take(0)",
@@ -322,7 +322,7 @@ let forever=|| forever()
 fn collection_constraints() {
     for (src, code) in [
         ("#{#{}:1/0}", "Hash"),
-        ("size({[#{1:2}]})", "Hash"),
+        ("size(#[[#{1:2}]])", "Hash"),
         ("[1,2][_]", "Type"),
         ("sum([1,false])", "Type"),
         ("reduce(+, [])", "Empty"),

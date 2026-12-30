@@ -154,7 +154,7 @@ pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
             }
             Some(c) => {
                 if let Some(op) = [
-                    "..=", "..", "#{", "??", "||", "&&", "|>", ">>", "<=", ">=", "==", "!=",
+                    "..=", "..", "#[", "#{", "??", "||", "&&", "|>", ">>", "<=", ">=", "==", "!=",
                 ]
                 .iter()
                 .find(|s| src[i..].starts_with(**s))
@@ -171,14 +171,14 @@ pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
         let text = &src[start..i];
         let n = out.len();
         match text {
-            "[" | "(" | "{" | "#{" => delimiters.push((n, false)),
+            "[" | "#[" | "(" | "{" | "#{" => delimiters.push((n, false)),
             "]" | ")" | "}" => {
                 let Some((open, _)) = delimiters.pop() else {
                     return Err(Error::at(src, start, "unexpected closing delimiter"));
                 };
                 if !matches!(
                     (out[open].text, text),
-                    ("[", "]") | ("(", ")") | ("{" | "#{", "}")
+                    ("[" | "#[", "]") | ("(", ")") | ("{" | "#{", "}")
                 ) {
                     return Err(Error::at(src, start, "mismatched delimiter"));
                 }
