@@ -58,11 +58,11 @@ can expose a fault in that parser. Resource exhaustion is inconclusive.
 
 The Lean model covers single-file Core evaluation. Before evaluation it
 checks the whole tree for imports, even in branches that cannot run.
-The 4,976 Core fixtures divide into four groups.
+The 4,977 Core fixtures divide into four groups.
 
 | Fixtures | Outcome |
 | ---: | --- |
-| 4,878 | Evaluated in Lean and compared |
+| 4,879 | Evaluated in Lean and compared |
 | 61 | Rejected by Prancer's parser (57 `Syntax`, 3 `Section`, 1 `Numeric`). They never reach Lean and say nothing about the model. |
 | 35 | Excluded because they import files. They are not checked by the model at all. |
 | 2 | Inconclusive, because they exceed the model's depth or memory. [limits.json](lean/limits.json) names each one and the reason. |

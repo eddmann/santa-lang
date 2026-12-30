@@ -6,9 +6,9 @@ namespace Santa.Model
 
 def operators := ["+", "-", "*", "/", "%", "<", ">", "<=", ">=", "==", "!="]
 def services : List (String × Nat) := [
-  ("type",1), ("int",1), ("uncons",1), ("unfold",2), ("require",2),
-  ("breakable",1), ("memoize",1), ("split",2), ("upper",1), ("lower",1),
-  ("regex_match",2), ("regex_match_all",2), ("md5",1)]
+  ("int",1), ("unfold",2), ("require",2), ("breakable",1), ("memoize",1),
+  ("split",2), ("upper",1), ("lower",1), ("regex_match",2),
+  ("regex_match_all",2), ("md5",1)]
 
 def builtins := services ++ operators.map (fun op => (op,2))
 
@@ -50,8 +50,6 @@ def primitive (go : Dispatch) (name : String) (args : List V) : M V := do
     let [a,b] := args | fail "Arity"
     return ← binary name a b
   match name,args with
-  | "type",[v] => return .str (tag v)
-  | "uncons",[v] => go (.pull v)
   | "unfold",[seed,.fn f] => newSeq (.unfold seed (.fn f))
   | "breakable",[f] =>
     breakable (applyValues go f [])

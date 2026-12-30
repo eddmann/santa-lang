@@ -205,8 +205,8 @@ theorem memoizeInstalled :
 /-- Every later location is a different binding, whatever value it holds. -/
 theorem aliasNotStandard (addr : Nat) (later : builtins.length ≤ addr) :
     standard "memoize" addr = false := by
-  have position : builtins.findIdx (·.1 == "memoize") = 6 := by rfl
-  have size : builtins.length = 24 := by rfl
+  have position : builtins.findIdx (·.1 == "memoize") = 4 := by rfl
+  have size : builtins.length = 22 := by rfl
   simp only [standard, position, beq_eq_false_iff_ne]
   omega
 

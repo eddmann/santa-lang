@@ -230,8 +230,9 @@ private def slice (text : Array Char) (s : Span) : String :=
   String.mk (text.extract s.1 s.2).toList
 
 /-- With all=true return whole matches, otherwise captures of the first
-    match. A call shares one million machine transitions across candidate
-    starts. Exhaustion is a model limit, distinct from a Santa Regex error. -/
+    match, or the whole match if the pattern has none. A call shares one
+    million machine transitions across candidate starts. Exhaustion is a
+    model limit, distinct from a Santa Regex error. -/
 def search (t : Unicode.Tables) (all : Bool) (pattern text : String) :
     Except String (List (Option String)) := do
   let (root, slots) ← parse pattern
@@ -245,8 +246,9 @@ def search (t : Unicode.Tables) (all : Bool) (pattern text : String) :
       if let task :: tasks := p.tasks then
         stack := step t input task {p with tasks} rest
         continue
-      if !all then return p.captures.toList.map (Option.map (slice input))
+      if !all && slots > 0 then return p.captures.toList.map (Option.map (slice input))
       out := some (slice input (start, p.pos)) :: out
+      if !all then return out
       start := if p.pos == start then start + 1 else p.pos
     else
       start := start + 1
@@ -258,6 +260,7 @@ def search (t : Unicode.Tables) (all : Bool) (pattern text : String) :
 -- clears it. Empty matches advance through both scalars of one cluster.
 #guard (search {} false "((a)?b)+b" "abb").toOption == some [some "ab", some "a"]
 #guard (search {} false "((a)?b)+a" "abba").toOption == some [some "b", none]
+#guard (search {} false "(?:a|b)c" "abc").toOption == some [some "bc"]
 #guard (search {} true "(?:){2,}" "e\u0301").toOption == some [some "", some "", some ""]
 
 end Santa.Model.Regex

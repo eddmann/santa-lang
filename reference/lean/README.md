@@ -86,7 +86,7 @@ Repeat `--cli` for other built implementations.
 
 `make verify-lean` runs those checks and the native comparison. By default
 `corpus.py --scope single-file` accounts for every selected Core fixture.
-Of the 4,976 Core fixtures, 4,878 are evaluated here. Another 61 are parser-only
+Of the 4,977 Core fixtures, 4,879 are evaluated here. Another 61 are parser-only
 cases (57 `Syntax`, 3 `Section`, 1 `Numeric`) that Prancer rejects before
 a tree exists, and 35 import files and are excluded. The remaining two are
 inconclusive. [limits.json](limits.json) names them with the bound they
