@@ -95,7 +95,14 @@ pub(super) fn standard(v: &V) -> Option<&str> {
 impl Context {
     // None means the guard failed before the first effect. The parent
     // application region must keep escaping handles from the selected value.
-    pub(super) fn fused(&mut self, fun: &V, args: &[V], sink: &V, at: Site) -> Option<R<V>> {
+    pub(super) fn fused(
+        &mut self,
+        fun: &V,
+        args: &[V],
+        sink: &V,
+        at: Site,
+        site: Site,
+    ) -> Option<R<V>> {
         if self.depth >= MAX_CALLS {
             return None;
         }
@@ -119,6 +126,9 @@ impl Context {
             "transform" => Some(Transform::Transform),
             "flat_map" => None,
             _ => return None,
+        };
+        let (Fun(producer), Fun(consumer)) = (target, sink) else {
+            return None;
         };
         let mut output = match standard(sink)? {
             "sum" => Sink::Sum(Sum::default()),
@@ -150,8 +160,16 @@ impl Context {
             }
             Ok(())
         })()
-        .map_err(|e| self.anchor(e, at))
-        .and_then(|_| output.finish());
+        .map_err(|e| {
+            let given = report::Kinds::of(&[f.clone(), xs.clone()]);
+            self.blame(self.anchor(e, at), producer, None, given)
+        })
+        .and_then(|_| {
+            // Eager producers always pass on a List, which every sink accepts.
+            let finished = output.finish();
+            finished
+                .map_err(|e| self.blame(self.anchor(e, site), consumer, None, Default::default()))
+        });
         self.gc.exit(parent, &mut self.store, &result, None);
         self.depth -= 1;
         Some(result)

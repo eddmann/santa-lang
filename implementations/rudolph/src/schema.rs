@@ -35,6 +35,12 @@ pub struct Data {
     /// Sites number the lines of all linked files consecutively, entry first.
     #[serde(default)]
     pub sources: Vec<(u64, String)>,
+    /// The text of every file, entry first, in a program that runs without
+    /// them. The command line's name for the entry comes with it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub texts: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry: Option<String>,
     pub literals: Vec<Literal>,
     pub names: Vec<String>,
     pub patterns: Vec<Pattern>,

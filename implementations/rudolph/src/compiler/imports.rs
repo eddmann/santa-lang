@@ -39,6 +39,8 @@ pub(super) struct Linker<'r> {
     entry: PathBuf,
     next_offset: usize,
     next_line: usize,
+    /// Every import read so far, in the order of `Data::sources`.
+    pub texts: Vec<(String, String)>,
 }
 impl<'r> Linker<'r> {
     pub fn new(
@@ -55,6 +57,7 @@ impl<'r> Linker<'r> {
             entry,
             next_offset: size + 1,
             next_line: lines,
+            texts: vec![],
         }
     }
 
@@ -62,39 +65,38 @@ impl<'r> Linker<'r> {
         &mut self,
         c: &mut Emitter,
         entry: Option<&Path>,
-        imports: Vec<(usize, String)>,
+        imports: Vec<Import>,
         depth: usize,
     ) -> Result<(), ParseError> {
-        for (at, name) in imports {
-            let error = |message: &str| ParseError {
+        for (at, name, written) in imports {
+            let error = |message: String| ParseError {
                 site: None,
                 code: "Import",
                 at,
-                message: format!("{message}: {name:?}"),
+                message,
             };
+            let unavailable = || error(format!("Cannot import {written}."));
             if !(name.starts_with("./") || name.starts_with("../"))
                 || !name.ends_with(".santa")
                 || name.contains(['\\', '\0'])
             {
-                return Err(error("invalid import path"));
+                return Err(unavailable());
             }
-            let parent = entry
-                .and_then(Path::parent)
-                .ok_or_else(|| error("no import resolver"))?;
+            let parent = entry.and_then(Path::parent).ok_or_else(unavailable)?;
             let path = normalized(&parent.join(&name));
             let id = if let Some(index) = self.indices.get(&path) {
-                index.ok_or_else(|| error("cyclic import"))?
+                index.ok_or_else(|| error(format!("Importing {written} leads back to itself.")))?
             } else {
                 if depth >= 256 {
                     return Err(ParseError {
                         site: None,
                         code: "Resource",
                         at,
-                        message: "import chain too deep".into(),
+                        message: "These imports are nested too deeply.".into(),
                     });
                 }
                 self.indices.insert(path.clone(), None);
-                let bytes = (self.read)(&path).ok_or_else(|| error("cannot load import"))?;
+                let bytes = (self.read)(&path).ok_or_else(unavailable)?;
                 let text = std::str::from_utf8(&bytes).map_err(|err| ParseError {
                     site: Some((
                         site(
@@ -103,9 +105,7 @@ impl<'r> Linker<'r> {
                         ),
                         relative(&path, &self.entry),
                     )),
-                    code: "Syntax",
-                    at,
-                    message: "invalid UTF-8".into(),
+                    ..ParseError::encoding(at)
                 })?;
                 let base = self.next_offset;
                 let id = self.emit(c, &path, text, depth + 1).map_err(|mut e| {
@@ -137,6 +137,8 @@ impl<'r> Linker<'r> {
         positions.above = self.next_line;
         self.next_offset += source.len() + 1;
         self.next_line += positions.count();
+        let name = relative(path, &self.entry);
+        self.texts.push((name.clone(), source.to_owned()));
         let (ast, imports) = parse_unit(source, positions.base)?;
         let mut child = Emitter {
             positions: &positions,
@@ -144,8 +146,7 @@ impl<'r> Linker<'r> {
             code: std::mem::take(&mut parent.code),
             ..Default::default()
         };
-        let first = (positions.above as u64, relative(path, &self.entry));
-        child.data.sources.push(first);
+        child.data.sources.push((positions.above as u64, name));
         parameters::Plan::scan(&ast, &mut child, true)?;
         self.resolve(&mut child, Some(path), imports, depth)?;
         let body = child.function(None, |c| c.body(&ast, false));

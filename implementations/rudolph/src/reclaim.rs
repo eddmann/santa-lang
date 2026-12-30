@@ -96,13 +96,16 @@ impl Collector {
             self.sweep(store, live);
         }
         let finished = std::mem::replace(&mut self.current, parent);
-        for id in finished
-            .inline
-            .into_iter()
-            .flatten()
-            .chain(finished.written)
-        {
-            self.write(id);
+        // Most regions write to nothing older. The set takes only the rest.
+        if finished.inline[0].is_some() {
+            for id in finished.inline.into_iter().flatten() {
+                self.write(id);
+            }
+            if !finished.written.is_empty() {
+                for id in finished.written {
+                    self.write(id);
+                }
+            }
         }
         // The outermost region spans one Runner suite. The live store itself
         // survives, but its journal is irrelevant to subsequent suites.

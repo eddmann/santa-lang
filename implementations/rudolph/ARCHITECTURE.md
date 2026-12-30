@@ -502,6 +502,29 @@ still interrupts the operation.
 The compiler and runtime archive must come from the same build. Regenerate
 saved LLVM IR after upgrading. Previously linked executables remain independent.
 
+## Messages
+
+[report.rs](src/report.rs) puts every runtime error into words (§11.5) once,
+when the error has left the program. Nothing about messages runs on a path
+that succeeds. Compiled code never raises an error itself. It returns to the
+ordinary operation, so all routes report the same.
+
+A program's own operation describes its operands. A failure in the library
+starts as a bare code, because native replacements, fused loops and Santa
+definitions fail in different places. While it unwinds, each library call that
+it leaves adds its name and the types of its arguments. The outermost one wins,
+and a user function seals the result. A value such as `list = into([])` has no
+name of its own, so a failure looks it up in the library by identity. The
+types are compared with the embedded `stdlib/arguments.txt`.
+
+A stream remembers the library call whose Santa body created it. A contract
+that fails during a later traversal names that function, or the native
+constructor, and has no arguments to check.
+
+The driver keeps the source and the text of each import for the excerpt and
+for similar names. An executable or emitted module embeds them.
+[Tests](tests/messages.rs) compare the routes.
+
 ## Reclaiming captures and memo tables
 
 Direct immutable declarations can keep their value in the environment.

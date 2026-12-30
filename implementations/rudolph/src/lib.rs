@@ -28,6 +28,7 @@ pub mod parse;
 mod pattern;
 mod reclaim;
 mod regex;
+mod report;
 mod runner;
 pub mod schema;
 mod sequence;
@@ -39,10 +40,11 @@ mod value;
 
 type R<T> = Result<T, Flow>;
 enum Flow {
+    // A failure that its surroundings will put into words.
     Code(&'static str),
-    Error(Json),
+    Error(Box<report::Fault>),
     Return(V, Site),
-    Break(V, Json),
+    Break(V, Box<report::Fault>),
     Tail(V, Vec<V>, Site),
 }
 fn fail<T>(code: &'static str) -> R<T> {
@@ -113,6 +115,11 @@ struct Store {
 }
 struct Context {
     sources: Vec<(u64, String)>,
+    // The complete library, for the public names of its values.
+    library: Env,
+    // The name of the library function that the program called, while its
+    // Santa body runs. A stream made meanwhile belongs to this very call.
+    public: Option<Rc<Rc<str>>>,
     standard: Env,
     module_cells: Vec<usize>,
     store: Store,
@@ -155,53 +162,4 @@ impl Context {
         };
         (site - (above << 32), Some(file))
     }
-    fn frame(&self, function: &str, site: Site) -> Json {
-        let (site, file) = self.locate(site);
-        let mut frame = place(site, file);
-        frame["function"] = json!(function);
-        frame
-    }
-    fn diagnostic(&self, code: &str, site: Site) -> Json {
-        let mut at = site;
-        let mut stack = Vec::new();
-        for (name, caller) in self.stack.iter().rev() {
-            stack.push(self.frame(name, at));
-            at = *caller;
-        }
-        stack.push(self.frame("<top-level>", at));
-        let msg = match code {
-            "Type" => "incompatible value or non-callable target",
-            "Arity" => "too many arguments",
-            "Pattern" => "value does not satisfy the required pattern",
-            "Hash" => "value cannot be used as a key",
-            "Control" => "control transfer outside its handler",
-            "Name" => "unknown or uninitialized binding",
-            "Immutable" => "cannot assign to an immutable binding",
-            "Numeric" => "nonfinite decimal",
-            "Domain" => "argument outside the permitted domain",
-            "ZeroDivision" => "division by zero",
-            "Regex" => "invalid regular expression",
-            "Resource" => "implementation resource limit reached",
-            "Empty" => "empty input",
-            _ => code,
-        };
-        let (site, file) = self.locate(site);
-        diagnostic(code, msg, site, file, stack)
-    }
-    fn anchor(&self, f: Flow, site: Site) -> Flow {
-        match f {
-            Flow::Code(code) => Flow::Error(self.diagnostic(code, site)),
-            other => other,
-        }
-    }
-}
-fn place(site: Site, file: Option<&str>) -> Json {
-    let mut place = json!({"line":site>>32,"column":site as u32});
-    if let Some(file) = file {
-        place["file"] = json!(file);
-    }
-    place
-}
-fn diagnostic(code: &str, message: &str, site: Site, file: Option<&str>, stack: Vec<Json>) -> Json {
-    json!({"type":"error","code":code,"message":message,"location":place(site,file),"stack":stack})
 }

@@ -10,6 +10,8 @@ pub struct Stream {
     pub seed: V,
     pub step: StreamStep,
     pub prefix: im_rc::Vector<V>,
+    /// The library call whose Santa body made this stream.
+    pub owner: Option<Rc<Rc<str>>>,
 }
 impl Drop for Stream {
     fn drop(&mut self) {

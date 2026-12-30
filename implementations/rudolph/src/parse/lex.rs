@@ -98,7 +98,7 @@ pub(super) fn scan(source: &str) -> Result<Vec<Token<'_>>> {
             b'_' => {
                 i += 1;
                 if continuation(&s[i..]) {
-                    return Err(ParseError::syntax(start, "an underscore must stand alone"));
+                    return Err(ParseError::syntax(start));
                 }
                 Class::Fixed
             }
@@ -112,7 +112,7 @@ pub(super) fn scan(source: &str) -> Result<Vec<Token<'_>>> {
                         Class::Int
                     };
                 if continuation(&s[i..]) {
-                    return Err(ParseError::syntax(i, "invalid numeric literal"));
+                    return Err(ParseError::syntax(i));
                 }
                 class
             }
@@ -120,7 +120,7 @@ pub(super) fn scan(source: &str) -> Result<Vec<Token<'_>>> {
                 i += 1;
                 loop {
                     match s.get(i) {
-                        None => return Err(ParseError::syntax(i, "missing closing quote")),
+                        None => return Err(ParseError::syntax(i)),
                         Some(b'"') => {
                             i += 1;
                             break;
@@ -130,7 +130,7 @@ pub(super) fn scan(source: &str) -> Result<Vec<Token<'_>>> {
                                 s.get(i + 1),
                                 Some(b'"' | b'\\' | b'n' | b'r' | b't' | b'b' | b'f')
                             ) {
-                                return Err(ParseError::syntax(i, "invalid string escape"));
+                                return Err(ParseError::syntax(i));
                             }
                             i += 2;
                         }
@@ -151,7 +151,7 @@ pub(super) fn scan(source: &str) -> Result<Vec<Token<'_>>> {
                 } else if b"@,:;=()[]{}!|+-*/%<>`".contains(&s[i]) {
                     i += 1;
                 } else {
-                    return Err(ParseError::syntax(i, "unrecognized character"));
+                    return Err(ParseError::syntax(i));
                 }
                 Class::Fixed
             }

@@ -11,19 +11,15 @@ pub enum Mode<'a> {
     Match(&'a Data),
 }
 impl Mode<'_> {
-    fn mismatch(self, p: &Pattern, ctx: &Context) -> R<bool> {
+    fn mismatch(self, p: &Pattern, value: &V, ctx: &Context) -> R<bool> {
         let Self::Required(data) = self else {
             return Ok(false);
         };
-        let code = if matches!(p.kind, Pat::Tag(..)) {
-            "Type"
-        } else {
-            "Pattern"
-        };
-        match data.binding_sites.get(&p.start) {
-            Some(&at) => Err(ctx.anchor(Flow::Code(code), at)),
-            None => fail(code),
-        }
+        let error = report::mismatch(&p.kind, value);
+        Err(match data.binding_sites.get(&p.start) {
+            Some(&at) => ctx.anchor(error, at),
+            None => error.private(),
+        })
     }
 }
 
@@ -44,7 +40,7 @@ pub fn bind(
         }
         Pat::Tag(tag, child) => {
             if value.tag() != tag {
-                return mode.mismatch(p, ctx);
+                return mode.mismatch(p, &value, ctx);
             }
             return bind(child, value, mode, ctx, emit);
         }
@@ -176,7 +172,7 @@ impl Probe {
             }
             Pat::Tag(tag, child) => {
                 if self.subject.tag() != tag {
-                    return mode.mismatch(p, ctx);
+                    return mode.mismatch(p, &self.subject, ctx);
                 }
                 self.test(child, mode, ctx, out)?
             }
@@ -199,7 +195,7 @@ impl Probe {
             }
             Pat::Dict(entries, rest) => {
                 let Dict(d) = &self.subject else {
-                    return mode.mismatch(p, ctx);
+                    return mode.mismatch(p, &self.subject, ctx);
                 };
                 for (key, test) in entries {
                     let v = d.get(&string(key.as_str()));
@@ -244,7 +240,7 @@ impl Probe {
                         return Ok(false)
                     }
                     List(_) | Lazy(_) | Range(..) => {}
-                    _ => return mode.mismatch(p, ctx),
+                    _ => return mode.mismatch(p, &self.subject, ctx),
                 }
                 let site = if matches!(self.subject, Lazy(_)) {
                     let data = match mode {

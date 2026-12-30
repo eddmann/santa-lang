@@ -190,10 +190,26 @@ pub(super) fn hashable(value: &V) -> R<()> {
             }),
             Set(xs) if xs.reach.sets < MAX_SETS => (),
             Set(_) => found = fail("Resource"),
-            _ => return fail("Hash"),
+            _ => return Err(report::unhashable(first_unhashable(value))),
         }
     }
     found
+}
+// The check above visits items in any order. An error names the first one.
+fn first_unhashable(value: &V) -> &V {
+    let mut work = vec![value];
+    while let Some(v) = work.pop() {
+        match v {
+            List(xs) => {
+                let start = work.len();
+                xs.visit_refs(|x| work.push(x));
+                work[start..].reverse();
+            }
+            Nil | Bool(_) | Int(_) | Dec(_) | Str(_) | Set(_) => (),
+            _ => return v,
+        }
+    }
+    unreachable!()
 }
 
 pub(super) fn show(value: &V) -> String {

@@ -9,7 +9,7 @@ pub(super) struct Plan {
     pub locals: BTreeSet<usize>,
     pub indexed: bool,
     lambda: bool,
-    invalid_sections: BTreeSet<usize>,
+    invalid_sections: BTreeMap<usize, String>,
     bound: BTreeMap<String, usize>,
     escapes: BTreeSet<String>,
     assigned: BTreeSet<String>,
@@ -18,6 +18,9 @@ pub(super) struct Plan {
     pub linear: BTreeSet<String>,
 }
 
+fn misplaced(name: &str) -> String {
+    format!("`{name}` cannot go here.")
+}
 impl Plan {
     // File-wide shadow checks must include destructuring, inner lambda
     // parameters and unexecuted suites. Traverse them without generating
@@ -34,14 +37,22 @@ impl Plan {
                     plan.visit(item, false);
                     continue;
                 };
-                if core || attr.as_ref().is_some_and(|a| a != "slow" || name != "test") {
-                    plan.invalid_sections.insert(item.start);
+                let known = match name.as_str() {
+                    "test" => !test,
+                    "input" | "part_one" | "part_two" => true,
+                    _ => false,
+                };
+                if core || !known {
+                    plan.reject(item.start, misplaced(name));
+                } else if attr.as_ref().is_some_and(|a| a != "slow" || name != "test") {
+                    let message = "Only `test` can be marked, and only as `@slow`.";
+                    plan.reject(item.start, message.into());
                 }
                 if name == "test" && !test {
                     if let Kind::Block(xs) = &suite.kind {
                         tests.push((item.start, unit(plan, xs, false, true)));
                     } else {
-                        plan.invalid_sections.insert(item.start);
+                        plan.reject(item.start, "`test` needs a block in braces.".into());
                     }
                 } else if matches!(name.as_str(), "input" | "part_one" | "part_two")
                     && seen.insert(name.as_str())
@@ -53,17 +64,18 @@ impl Plan {
                     }
                     plan.visit(suite, false);
                 } else {
-                    plan.invalid_sections.insert(item.start);
+                    plan.reject(item.start, format!("`{name}` appears twice."));
                 }
             }
             for (at, targets) in tests {
                 if targets == [None, None] {
-                    plan.invalid_sections.insert(at);
+                    plan.reject(at, "This test has nothing to check.".into());
                 }
                 // The earliest unmatched expectation wins in source order.
-                for (target, defined) in targets.into_iter().zip(parts) {
+                let expected = targets.into_iter().zip(parts).zip(["part_one", "part_two"]);
+                for ((target, defined), name) in expected {
                     if let (Some(site), None) = (target, defined) {
-                        plan.invalid_sections.insert(site);
+                        plan.reject(site, format!("There is no `{name}` to test."));
                     }
                 }
             }
@@ -71,12 +83,12 @@ impl Plan {
         }
         let mut plan = Self::default();
         unit(&mut plan, items, core, false);
-        if let Some(&at) = plan.invalid_sections.first() {
+        if let Some((at, message)) = plan.invalid_sections.pop_first() {
             return Err(ParseError {
                 site: None,
                 code: "Section",
                 at,
-                message: "invalid section declaration".into(),
+                message,
             });
         }
         for (name, count) in plan.bound {
@@ -86,6 +98,10 @@ impl Plan {
             emitter.shadows.insert(name);
         }
         Ok(())
+    }
+    // Several rules can reject one declaration. The first one explains it.
+    fn reject(&mut self, at: usize, message: String) {
+        self.invalid_sections.entry(at).or_insert(message);
     }
     pub fn free(&self, name: &str) -> bool {
         self.lambda && !self.bound.contains_key(name)
@@ -184,9 +200,7 @@ impl Plan {
                 }
             }
             Lit(_) | Import(_) | Hole => (),
-            Section(_, _, _) if !self.lambda => {
-                self.invalid_sections.insert(e.start);
-            }
+            Section(_, name, _) if !self.lambda => self.reject(e.start, misplaced(name)),
             Unary(_, x) | Return(x) | Break(x) | Section(_, _, x) => self.visit(x, nested),
             Assign(n, x) => {
                 self.assigned.insert(n.clone());
