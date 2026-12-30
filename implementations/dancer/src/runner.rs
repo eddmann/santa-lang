@@ -63,7 +63,7 @@ impl Core {
     }
     pub fn eval_with_library(&self, library: &[u8]) -> Result<Value> {
         let mut host = ();
-        let mut vm = Vm::new(&mut host, false);
+        let mut vm = Vm::new(&mut host, library == STANDARD);
         let mut env = standard(&mut vm, library)?;
         vm.install(&self.modules, &env);
         vm.run(&self.code, &mut env)

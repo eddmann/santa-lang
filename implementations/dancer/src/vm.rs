@@ -89,9 +89,7 @@ impl Env {
             (">", 2),
             (">=", 2),
             ("int", 1),
-            ("type", 1),
             ("memoize", 1),
-            ("uncons", 1),
             ("unfold", 2),
             ("breakable", 1),
             ("require", 2),
@@ -789,12 +787,7 @@ impl<'a> Vm<'a> {
                         f = args.pop().unwrap().unwrap();
                     }
                     Target::Service(name) => {
-                        return self.service(
-                            name,
-                            args.into_iter().flatten().collect(),
-                            p,
-                            &(roots, &writes),
-                        )
+                        return self.service(name, args.into_iter().flatten().collect(), p)
                     }
                     Target::Code(proto, captured, name) => {
                         if self.fast && proto.library {
@@ -907,7 +900,7 @@ impl<'a> Vm<'a> {
         }
         Ok(result)
     }
-    fn service(&mut self, n: &str, args: Vec<Value>, p: Pos, roots: &dyn Trace) -> Result<Value> {
+    fn service(&mut self, n: &str, args: Vec<Value>, p: Pos) -> Result<Value> {
         Ok(match n {
             "puts" => {
                 if !args.is_empty() {
@@ -926,7 +919,6 @@ impl<'a> Vm<'a> {
                 .host
                 .read(args[0].as_string(p)?)
                 .map_or(Nil, Value::string),
-            "type" => Value::string(args[0].tag()),
             "int" => match &args[0] {
                 Int(x) => Int(x.clone()),
                 Bool(b) => Int(u8::from(*b).into()),
@@ -947,10 +939,6 @@ impl<'a> Vm<'a> {
                 let id = self.store.cache();
                 Function::create(limits, Target::Memo(id, args[0].clone()))
             }
-            "uncons" => match self.probe(&args[0], p, roots)? {
-                None => Nil,
-                Some((x, xs)) => Value::list([x, xs]),
-            },
             "unfold" => {
                 args[1].function(p)?;
                 Lazy(Rc::new(Stream::Unfold(args[0].clone(), args[1].clone(), p)))

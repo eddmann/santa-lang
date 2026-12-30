@@ -351,6 +351,9 @@ pub fn search(pat: &str, s: &str, all: bool, p: Pos) -> Result<Value> {
     while i <= source.len() {
         if let Some(path) = attempt(&pattern, &source, i, parser.groups, p)? {
             if !all {
+                if parser.groups == 0 {
+                    return Ok(Value::list([string(i..path.i)]));
+                }
                 return Ok(Value::list(
                     path.caps.into_iter().map(|r| r.map_or(Value::Nil, string)),
                 ));

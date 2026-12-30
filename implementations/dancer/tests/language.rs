@@ -132,6 +132,14 @@ fn effect_order() {
     check("let mut n=0; let xs=map(|i| {n=n+1;i},1..); match xs { [a, b] {nil} [x,..more] {[n,take(4,more),n]} }","[3, [2, 3, 4, 5], 5]");
 }
 #[test]
+fn uncons_is_an_ordinary_definition() {
+    check(
+        "let uncons = |_| 7; [uncons([1]), first({4, 5}), fold(0, +, {4, 5})]",
+        "[7, 4, 9]",
+    );
+    error("match 1 { x if type(x) == \"Integer\" { 1 } }", "Name");
+}
+#[test]
 fn graphemes_and_casing() {
     check("split(\"\", \"é🇮🇪क्ष👨‍🚒\")", r#"["é", "🇮🇪", "क्ष", "👨‍🚒"]"#);
     check("lower(\"ΟΣ ΟΣΑ\")", r#""ος οσα""#);
@@ -141,6 +149,11 @@ fn regex_order() {
     check(r#"regex_match("((a)?b)+", "abb")"#, r#"["b", nil]"#);
     check(r#"regex_match_all("a*","a𐍈")"#, r#"["a", "", ""]"#);
     error(r#"regex_match("[a-b-c]", "")"#, "Regex");
+    // Without groups the only element is the match, which can be empty.
+    check(
+        r#"[regex_match("[0-9]+","day 25"), regex_match("(?:a|b)*","cab"), regex_match("a","b"), regex_match("(a)|b","b")]"#,
+        r#"[["25"], [""], [], [nil]]"#,
+    );
     let nested = |n: usize| {
         format!(
             "regex_match(\"{}a{}\", \"a\") |> size",

@@ -168,6 +168,12 @@ impl Vm<'_> {
         let a = args.first()?.as_ref()?;
         let b = args.get(1).and_then(Option::as_ref);
         match name {
+            "uncons" => {
+                return Some(self.probe(a, p, &(roots, a)).map(|step| match step {
+                    None => Nil,
+                    Some((x, xs)) => Value::list([x, xs]),
+                }))
+            }
             "size" => return stored_length(a).map(|n| Ok(Int(n))),
             "sum" => return Some(self.sum_items(args.pop().unwrap().unwrap(), p, roots)),
             "each" | "reduce" | "fold" | "find" | "find_map" | "any?" | "all?" | "count" => {
