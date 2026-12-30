@@ -13,9 +13,9 @@ final class Context {
     private final Forward forward;
     private Reservations body;
     boolean installing;
-    int pos;
+    long pos;
 
-    Context(Program program, Scope scope, Forward forward, int site) {
+    Context(Program program, Scope scope, Forward forward, long site) {
         this.program = program;
         this.scope = scope;
         this.forward = forward;
@@ -49,7 +49,8 @@ final class Context {
     Cell resolve(String name) {
         Cell c = scope.lookup(name);
         if (c == null && forward != null) c = forward.lookup(name);
-        if (c == null || c.initial == null) throw new Fault("Name");
+        if (c == null) throw new Fault("Name", Messages.unknown(name));
+        if (c.initial == null) throw new Fault("Name", "`" + name + "` has no value yet.");
         return c;
     }
 
@@ -61,7 +62,8 @@ final class Context {
     Object writable(String name, int at) {
         mark(at);
         Cell c = resolve(name);
-        if (!c.mutable) throw new Fault("Immutable");
+        if (!c.mutable) throw new Fault("Immutable",
+                "Cannot change `" + name + "`. Declare it with `let mut` to allow that.");
         return c;
     }
 
@@ -72,7 +74,7 @@ final class Context {
 
     private Object definition(String name, Object value) {
         if (installing && value instanceof Fn f) {
-            return program.accelerators.getOrDefault(name, f);
+            return program.accelerators.getOrDefault(name, f).labelled(name);
         }
         return value;
     }
@@ -124,7 +126,16 @@ final class Context {
     Object unary(Object x, String op, int at) {
         mark(at);
         if ("!".equals(op)) return !Values.truth(x);
-        return Values.negate(x);
+        try {
+            return Values.negate(x);
+        } catch (Fault fault) {
+            throw misused(fault, op, x, null);
+        }
+    }
+
+    // Operators inside a library function are its private business.
+    private Fault misused(Fault fault, String op, Object a, Object b) {
+        return program.library ? fault : Values.misused(fault, op, a, b);
     }
 
     // Small, monomorphic targets keep the common BigInteger operations inlineable.
@@ -147,25 +158,39 @@ final class Context {
     Object equal(Object a, Object b, int at) { return a.equals(b); }
     Object different(Object a, Object b, int at) { return !a.equals(b); }
 
-    private int compare(Object a, Object b, int at) {
+    private int compare(Object a, Object b, String op, int at) {
         mark(at);
-        return Values.compare(a, b);
+        try {
+            return Values.compare(a, b);
+        } catch (Fault fault) {
+            throw misused(fault, op, a, b);
+        }
     }
 
-    Object less(Object a, Object b, int at) { return compare(a, b, at) < 0; }
-    Object atMost(Object a, Object b, int at) { return compare(a, b, at) <= 0; }
-    Object greater(Object a, Object b, int at) { return compare(a, b, at) > 0; }
-    Object atLeast(Object a, Object b, int at) { return compare(a, b, at) >= 0; }
+    Object less(Object a, Object b, int at) { return compare(a, b, "<", at) < 0; }
+    Object atMost(Object a, Object b, int at) { return compare(a, b, "<=", at) <= 0; }
+    Object greater(Object a, Object b, int at) { return compare(a, b, ">", at) > 0; }
+    Object atLeast(Object a, Object b, int at) { return compare(a, b, ">=", at) >= 0; }
 
     Object binary(Object a, Object b, String op, int at) {
         mark(at);
-        if (">>".equals(op)) return Fn.compose(a, b);
-        return Values.binary(op, a, b);
+        try {
+            if (">>".equals(op)) return Fn.compose(a, b);
+            return Values.binary(op, a, b);
+        } catch (Fault fault) {
+            throw misused(fault, op, a, b);
+        }
     }
 
     Object get(Object xs, Object key, int at) {
         mark(at);
-        return Values.get(xs, key);
+        try {
+            return Values.get(xs, key);
+        } catch (Fault fault) {
+            if (!program.library && fault.open() && fault.code().equals("Type"))
+                fault.say("Cannot look up " + Messages.kind(key) + " in " + Messages.kind(xs) + ".");
+            throw fault;
+        }
     }
 
     /** Continue in a segment of the same body, with the partial result as its argument. */
@@ -199,7 +224,7 @@ final class Context {
     Object transfer(Object value, boolean isBreak, int at) {
         mark(at);
         if (isBreak) throw new Fn.Break(value, pos);
-        throw new Fault("Control", pos);
+        throw new Fault("Control", "`return` has no function to leave.");
     }
 
     static boolean truth(Object x) { return Values.truth(x); }
@@ -226,7 +251,13 @@ final class Context {
             list.addAll(more);
             return target;
         }
-        for (Object item : Values.items(value)) target = add(target, item);
+        try {
+            for (Object item : Values.items(value)) target = add(target, item);
+        } catch (Fault fault) {
+            if (!program.library && fault.open() && fault.code().equals("Type"))
+                fault.say("Cannot spread " + Messages.kind(value) + ".");
+            throw fault;
+        }
         return target;
     }
 

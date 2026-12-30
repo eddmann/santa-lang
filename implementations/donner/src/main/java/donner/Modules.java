@@ -58,9 +58,17 @@ final class Modules {
         if (source.length() >= Integer.MAX_VALUE - base) throw new Fault("Resource", base);
         nextOffset += source.length() + 1;
         if (!entry) record(source, path);
-        Parser.Unit unit = Parser.parse(source, base);
+        Parser.Unit unit;
+        try {
+            unit = Parser.parse(source, base);
+        } catch (Fault fault) {
+            throw fault.code().equals("Syntax") ? fault.say(Parser.unexpected(source, fault.pos() - base)) : fault;
+        }
         if (entry && !core) Sections.validate(unit.sections());
-        else if (!unit.sections().isEmpty()) throw new Fault("Section", unit.sections().getFirst().pos());
+        else if (!unit.sections().isEmpty()) {
+            var first = unit.sections().getFirst();
+            throw new Fault("Section", first.pos()).say(Messages.misplaced(first.name()));
+        }
         for (Import site : unit.imports()) targets.put(site, resolve(path, site));
         if (path != null) files.put(path, unit.body());
         return unit.body();
@@ -75,23 +83,28 @@ final class Modules {
         String name = site.path();
         if (importer == null || !(name.startsWith("./") || name.startsWith("../"))
                 || !name.endsWith(".santa") || name.contains("\\")) {
-            throw new Fault("Import", site.pos());
+            throw unavailable(site);
         }
         try {
             Path path = importer.resolveSibling(name).normalize();
             if (files.containsKey(path)) {
                 Body body = files.get(path);
-                if (body == null) throw new Fault("Import", site.pos());
+                if (body == null) throw new Fault("Import", site.pos())
+                        .say("Importing " + site.written() + " leads back to itself.");
                 return body;
             }
             Decoded file = decode(Files.readAllBytes(path));
             if (file.invalid()) {
                 record(file.source(), path);
-                throw new Fault("Syntax", nextOffset + file.source().length());
+                throw new Fault("Syntax", nextOffset + file.source().length()).say(Messages.ENCODING);
             }
             return visit(file.source(), path, false);
         } catch (IOException | InvalidPathException | SecurityException error) {
-            throw new Fault("Import", site.pos());
+            throw unavailable(site);
         }
+    }
+
+    private static Fault unavailable(Import site) {
+        return new Fault("Import", site.pos()).say("Cannot import " + site.written() + ".");
     }
 }

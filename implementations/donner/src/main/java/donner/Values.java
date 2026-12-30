@@ -536,7 +536,7 @@ public final class Values {
         if (value instanceof Vec v) {
             v.validateKey();
         } else if (value instanceof Dict || value instanceof Lazy || value instanceof Range || value instanceof Fn) {
-            throw new Fault("Hash");
+            throw new Fault("Hash", "Cannot use " + Messages.kind(value) + " as a key or a Set member.");
         }
     }
 
@@ -671,6 +671,16 @@ public final class Values {
         if (x instanceof BigInteger i) return i.negate();
         if (x instanceof Double d) return decimal(-d);
         throw new Fault("Type");
+    }
+
+    /** Describe an operator that does not accept its operands. */
+    static Fault misused(Fault fault, String op, Object a, Object b) {
+        if (!fault.open()) return fault;
+        return switch (fault.code()) {
+            case "Type" -> fault.say(Messages.operands(op, a, b));
+            case "Domain" -> fault.say("`" + op + "` got a value out of range.");
+            default -> fault;
+        };
     }
 
     private static int copies(int length, BigInteger n) {

@@ -43,7 +43,7 @@ final class PersistentTest {
             check(done.get(1).contains("\"cache_hit\":true"));
             check(done.get(2).contains("\"cache_hit\":true"));
             check(done.get(3).contains("\"exit\":1"));
-            check(done.get(4).contains("\"exit\":2"));
+            check(done.get(4).contains("\"exit\":2") && result.contains("Cannot divide by zero."));
             check(done.get(6).contains("\"cache_hit\":false"));
             check(result.lines().filter(s -> s.contains(Json.encode("[\"first\", \"first\", 1]"))).count()==2);
             check(result.contains(Json.encode("[\"other\", \"other\", 1]")));

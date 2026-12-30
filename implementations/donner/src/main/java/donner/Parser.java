@@ -18,7 +18,7 @@ final class Parser {
     private static final Set<String> LONG_TOKENS = Set.of("??", "..", "||", "#[", "#{", "|>",
             ">>", "&&", "==", "!=", "<=", ">=");
 
-    private record Token(int pos, boolean newline, String kind, String text) {}
+    private record Token(int pos, int end, boolean newline, String kind, String text) {}
 
     private static Fault syntax(int pos) {
         return new Fault("Syntax", pos);
@@ -128,10 +128,10 @@ final class Parser {
                     if (c == '_' && namePart()) throw syntax(base + start);
                     text = kind = source.substring(start, index);
                 }
-                tokens.add(new Token(base + start, newline, kind, text));
+                tokens.add(new Token(base + start, base + index, newline, kind, text));
                 newline = false;
             }
-            tokens.add(new Token(base + index, newline, "eof", ""));
+            tokens.add(new Token(base + index, base + index, newline, "eof", ""));
             return tokens;
         }
     }
@@ -145,7 +145,12 @@ final class Parser {
     private Declared owner = program;
     private boolean direct = true; // The current Body belongs to owner itself.
 
+    private final String source;
+    private final int base;
+
     private Parser(String source, int base) {
+        this.source = source;
+        this.base = base;
         tokens = new Scanner(source, base).scan();
     }
 
@@ -154,6 +159,50 @@ final class Parser {
                     List<Declared> children) {}
 
     record Unit(Body body, List<Import> imports, List<Declared> sections) {}
+
+    /** The token that starts at an offset, as written, or null. A source that
+     * defeats the scanner has no tokens. */
+    static String token(String source, int offset) {
+        try {
+            for (Token t : new Scanner(source, 0).scan())
+                if (t.pos == offset) return source.substring(t.pos, t.end);
+        } catch (Fault malformed) {
+            // Nothing to show.
+        }
+        return null;
+    }
+
+    static String unexpected(String source, int offset) {
+        String token = token(source, offset);
+        if (token == null) token = source.substring(offset, source.offsetByCodePoints(offset, offset < source.length() ? 1 : 0));
+        return token.isEmpty() ? Messages.ENDED : Messages.unexpected(token);
+    }
+
+    /** The names in a file in order, without section labels and attributes. A
+     * colon follows a label too, but inside "#{" it follows a key. */
+    static List<String> names(String source) {
+        var found = new ArrayList<String>();
+        var open = new java.util.ArrayDeque<String>();
+        try {
+            var tokens = new Scanner(source, 0).scan();
+            for (int i = 0; i < tokens.size(); i++) {
+                Token t = tokens.get(i);
+                switch (t.kind) {
+                    case "{", "#{", "(", "[", "#[" -> open.push(t.kind);
+                    case "}", ")", "]" -> open.poll();
+                    case "name" -> {
+                        boolean attribute = i > 0 && tokens.get(i - 1).kind.equals("@");
+                        boolean label = tokens.get(i + 1).kind.equals(":") && !"#{".equals(open.peek());
+                        if (!attribute && !label) found.add(t.text);
+                    }
+                    default -> {}
+                }
+            }
+        } catch (Fault malformed) {
+            // Only a source without tokens has no names, and it cannot run.
+        }
+        return found;
+    }
 
     static Unit parse(String source, int base) {
         Parser p = new Parser(source, base);
@@ -411,7 +460,8 @@ final class Parser {
         switch (t.kind) {
             case "import":
                 advance();
-                Import dependency = new Import(t.pos, expect("string").text);
+                Token path = expect("string");
+                Import dependency = new Import(t.pos, path.text, source.substring(path.pos - base, path.end - base));
                 imports.add(dependency);
                 return dependency;
             case "name":

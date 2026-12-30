@@ -14,6 +14,11 @@ if ./santa compile "$dir/code.santa" -o "$dir/existing.jar" 2>"$dir/error"; then
 fi
 grep -q 'Output file exists' "$dir/error"
 test "$(cat "$dir/existing.jar")" = "must survive"
-rm "$dir/code.santa" "$dir/twice.santa"
+printf 'let total = 1\nputs(totl)\n' > "$dir/bad.santa"
+./santa compile "$dir/bad.santa" -o "$dir/bad.jar"
+rm "$dir/code.santa" "$dir/twice.santa" "$dir/bad.santa"
+if "${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar "$dir/bad.jar" 2>"$dir/error"; then exit 1; fi
+grep -q 'Name error at line 2, column 6' "$dir/error"
+grep -q 'Unknown name `totl`. Did you mean `total`?' "$dir/error"
 test "$("${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar "$dir/code.jar")" = 42
 echo "Standalone JAR and disassembly passed"

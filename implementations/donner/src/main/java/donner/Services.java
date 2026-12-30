@@ -18,23 +18,25 @@ import static donner.Values.*;
 final class Services {
     private static final Set<String> CODES = Set.of("Type", "Arity", "Pattern", "Domain",
             "Empty", "Hash", "Numeric", "ZeroDivision", "Regex");
-    static final Scope.Cell MEMOIZE = new Scope.Cell(false, Fn.of(1, 1, a -> Fn.memoize(a[0])));
+    static final Scope.Cell MEMOIZE = new Scope.Cell(false,
+            Fn.of(1, 1, a -> Fn.memoize(a[0])).labelled("memoize"));
 
     static Scope scope() {
         Services s = new Services();
         s.definitions = new Scope(null, "memoize", MEMOIZE);
         for (String op : new String[]{"+", "-", "*", "/", "%", "==", "!=", "<", "<=", ">", ">="}) {
-            s.install(op, 2, a -> binary(op, a[0], a[1]));
+            s.install(op, Fn.of(2, 2, a -> operator(op, a[0], a[1])).operator(op));
         }
         s.install("int", 1, a -> integerValue(a[0]));
-        s.install("unfold", Fn.service(2, 2, (site, a) -> unfold(a[0], Fn.require(a[1]), site)));
-        s.install("breakable", Fn.BREAKABLE);
-        s.install("require", 2, a -> {
+        s.install("unfold", Fn.service(2, 2, (site, a) -> unfold(a[0], Fn.require(a[1]), site)).labelled("unfold"));
+        s.install("breakable", Fn.BREAKABLE.labelled("breakable"));
+        s.install("require", Fn.service(2, 2, (site, a) -> {
             if (!(a[0] instanceof Boolean ok) || !(a[1] instanceof String code)) throw new Fault("Type");
             if (!CODES.contains(code)) throw new Fault("Domain");
-            if (!ok) throw new Fault(code);
+            if (!ok) throw Fn.name(Fn.label(site)).equals("require")
+                    ? new Fault(code, "A `require` check failed.") : new Fault(code);
             return NIL;
-        });
+        }).labelled("require"));
         s.install("split", 2, a -> split(string(a[0]), string(a[1])));
         s.install("lower", 1, a -> UCharacter.toLowerCase(Locale.ROOT, string(a[0])));
         s.install("upper", 1, a -> UCharacter.toUpperCase(Locale.ROOT, string(a[0])));
@@ -51,10 +53,19 @@ final class Services {
     }
 
     private void install(String name, int arity, Function<Object[], Object> body) {
-        install(name, Fn.of(arity, arity, body));
+        install(name, Fn.of(arity, arity, body).labelled(name));
     }
 
-    private static Lazy unfold(Object seed, Fn f, int site) {
+    // An operator used as a value names itself, also inside a library function.
+    private static Object operator(String op, Object a, Object b) {
+        try {
+            return binary(op, a, b);
+        } catch (Fault fault) {
+            throw misused(fault, op, a, b);
+        }
+    }
+
+    private static Lazy unfold(Object seed, Fn f, long site) {
         return () -> {
             Object result = Fn.apply(f, new Object[]{seed}, site);
             if (result == NIL) return NIL;

@@ -370,7 +370,7 @@ final class Bytecode {
                 case Hole ignored -> b.aconst_null();
                 case Operator o -> read(o.op(), o.pos());
                 case Name n -> read(n.name(), n.pos());
-                case Ast.Section s -> throw new Fault("Section", s.pos());
+                case Ast.Section s -> throw new Fault("Section", s.pos()).say(Messages.misplaced(s.name()));
                 case Transfer t -> {
                     boolean isBreak = t.kind().equals("break");
                     if (!isBreak && userFunction) {

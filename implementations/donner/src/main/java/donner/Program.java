@@ -76,7 +76,7 @@ public final class Program {
 
     public Session start(Map<String, Fn> host) {
         Session session = new Session(this, Standard.SCOPE);
-        host.forEach(session::bind);
+        host.forEach((name, function) -> session.bind(name, function.labelled(name)));
         return session;
     }
 
