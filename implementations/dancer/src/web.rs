@@ -91,7 +91,7 @@ fn execute(
             return false;
         }
         run(source, &mut host).unwrap_or_else(|err| {
-            write!(host.0, "{err}").unwrap();
+            host.0.push_str(&err.report(None));
             false
         })
     });

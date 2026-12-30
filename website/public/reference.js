@@ -12,8 +12,8 @@
   let revision = 0;
 
   function display(text, error = false) {
-    out.textContent = text;
     out.classList.toggle("failed", error);
+    showOutput(out, text, !error);
   }
 
   function reset() {

@@ -133,11 +133,13 @@ def check_locations(page, url):
     diagnostics.click()
     assert editor.evaluate("el => el.selectionStart") == 8
 
-    # The wording around a runtime error's path belongs to the engine.
+    # The last header counts, not what the program printed or the frames below.
     page.goto(link(url, main, **{"lib/a.santa": "\n\nlet f = |x| oops\n#{f}", "a.santa": "1"}))
-    for message in ("Name at lib/a.santa:3:13 — unknown", "Name at line 3, column 13 in lib/a.santa — unknown",
-                    "Name in lib/a.santa at line 3, column 13", "Name at line 3, column 13 — lib/a.santa: unknown"):
-        stub_worker(page, [{"ok": False, "output": "a.santa:9:9\n" + message}])
+    source = "\n\n  3 | let f = |x| oops\n                  ^^^^\nUnknown name `oops`.\n"
+    header = "Name error in lib/a.santa, line 3, column 13"
+    frames = "  in f, lib/a.santa, line 3, column 13\n  in <top-level>, line 2, column 1"
+    for message in (header + source + frames, header + "\n\nUnknown name `oops`."):
+        stub_worker(page, [{"ok": False, "output": "Type error at line 9, column 9\n\nprinted\n" + message}])
         tabs.get_by_text("main.santa").click()
         page.click(".run")
         expect(output).to_contain_text(message)
@@ -154,6 +156,50 @@ def check_locations(page, url):
     page.click("[data-undo]")
     expect(tabs.locator("[aria-pressed=true]")).to_have_text("b.santa")
     expect(editor).to_have_value("2*3")
+
+
+CARET = """el => {
+  const node = el.firstChild, [line, marks] = node.data.split("\\n");
+  function box(i) {
+    const range = document.createRange();
+    range.setStart(node, i);
+    range.setEnd(node, i + 1);
+    return range.getBoundingClientRect();
+  }
+  const column = marks.indexOf("^");
+  const above = box(column), caret = box(line.length + 1 + column), frame = el.getBoundingClientRect();
+  return {
+    shift: Math.abs(above.left - caret.left), drop: caret.top - above.top, height: caret.height,
+    visible: caret.left >= frame.left - 1 && caret.right <= frame.right + 1,
+    character: line[column],
+  };
+}"""
+
+
+def check_carets(page, url):
+    """The caret stays under its character and in view beside a wrapped message."""
+    short = '"a" - 1'
+    long = 'let words = ["partridge", "pear tree", "turtle dove", "french hen"]; words @ 1'
+    for width in (390, 1280):
+        page.set_viewport_size({"width": width, "height": 900})
+        for path, editor, run, output in (
+            ("playground/", "textarea", ".run", "output"),
+            ("", ".hero textarea", ".hero .run", ".hero output"),
+            ("inside/dancer/values/", "textarea", ".run", "output"),
+            ("inside/prancer/patterns/", "#project-code", "#project-run", "#project-result"),
+        ):
+            page.goto(url + path)
+            for source, character in ((short, "-"), (long, "@")):
+                page.locator(editor).fill(source)
+                page.locator(run).click()
+                excerpt = page.locator(output).locator(".source-line")
+                expect(excerpt).to_contain_text(source)
+                caret = excerpt.evaluate(CARET)
+                where = width, path, caret
+                assert caret["character"] == character and caret["shift"] < 0.5, where
+                assert 0 < caret["drop"] < 2 * caret["height"] and caret["visible"], where
+                assert page.locator(output).evaluate("el => el.scrollHeight - el.clientHeight") < 2, where
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), where
 
 
 def check_limits(page, url):
@@ -180,7 +226,7 @@ def check_limits(page, url):
     expect(output).to_have_text("200002")
     editor.fill('puts("before"); let f = |n| 1 + f(n + 1); f(0)')
     page.click(".run")
-    expect(output).to_contain_text("before\nResource at line 1, column 33")
+    expect(output).to_contain_text("before\nResource error at line 1, column 33")
 
     editor.fill('puts("before"); 1.. |> sum')
     page.click(".run")
@@ -325,7 +371,7 @@ def main():
             errors = []
             expect.set_options(timeout=15000)
             url = f"http://127.0.0.1:{server.server_port}/{folder.name}/"
-            for part, width in ((check, 1280), (check_locations, 1280), (check_limits, 1280),
+            for part, width in ((check, 1280), (check_locations, 1280), (check_carets, 1280), (check_limits, 1280),
                                 (check_drafts, 1280), (check_accessibility, 375)):
                 page = browser.new_page(permissions=["clipboard-read", "clipboard-write"],
                                         viewport={"width": width, "height": 720})

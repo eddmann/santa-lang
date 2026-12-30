@@ -66,7 +66,7 @@ The code that fails describes the values at hand, such as the operands of `-`. A
 
 Names such as `list` and `first` are partial calls and compositions. After loading the library, the VM labels them with their public names. A sequence keeps the name of the function that made it, but the arguments of that call are gone once it returns.
 
-An error leaves the program together with its sources. Only then does it look for a similar name or quote the offending token. The CLI adds the source line. The browser gets the position and message on one line, since the page shows the source beside it.
+An error leaves the program together with its sources. Only then does it look for a similar name or quote the offending token. The CLI and the browser build add the source line and a caret.
 
 ## Memory limit
 

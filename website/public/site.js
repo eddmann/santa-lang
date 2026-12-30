@@ -300,15 +300,38 @@ function validFile(path) {
     path.split("/").every((part) => part && part !== "." && part !== "..");
 }
 
-// The engine and Tinsel write a position as path:3:15 or as line 3, column 15
-// with the path of an imported file beside it. Errors in main.santa omit the path.
+// Dancer starts a diagnostic with a header such as "Type error in lib/a.santa,
+// line 3, column 15" or "at line 3, column 15" for main.santa. The source line
+// and a caret follow. The program may have printed anything before it.
+const diagnostic = /^\w+ error (?:at|in (.+),) line (\d+), column (\d+)\n\n((?: {2}\d+ \| .*\n +\^+\n)?)/gm;
+const lastDiagnostic = (text) => [...text.matchAll(diagnostic)].at(-1);
+
+// Messages wrap. The source line must not, or the caret would lose its place,
+// so it scrolls on its own and starts with the caret in view.
+function showOutput(target, text, ok = true) {
+  target.textContent = text;
+  const found = ok ? null : lastDiagnostic(text);
+  if (!found?.[4]) return;
+  const end = found.index + found[0].length;
+  const excerpt = document.createElement("span");
+  excerpt.className = "source-line";
+  excerpt.textContent = found[4];
+  target.replaceChildren(text.slice(0, end - found[4].length), excerpt, text.slice(end));
+  if (excerpt.scrollWidth <= excerpt.clientWidth) return;
+  excerpt.tabIndex = 0;
+  const [line, marks] = found[4].split("\n");
+  excerpt.scrollLeft = excerpt.scrollWidth * marks.indexOf("^") / Math.max(line.length, marks.length) -
+    excerpt.clientWidth / 2;
+}
+
+// Tinsel writes a position as path:3:15 or 3:15. Errors in main.santa omit the path.
 function sourceLocation(text, files) {
-  const found = /(?:line (\d+), column |:(\d+):)(\d+)/.exec(text);
+  const found = /:(\d+):(\d+)/.exec(text);
   if (!found) return null;
   const literal = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const file = Object.keys(files).find((name) => name !== entry &&
     new RegExp("(?<![^\\s(])" + literal(name) + "(?![\\w./-])").test(text)) ?? entry;
-  return { file, line: Number(found[1] ?? found[2]), column: Number(found[3]) };
+  return { file, line: Number(found[1]), column: Number(found[2]) };
 }
 
 // File state is local to this editor. Selecting a file is not an edit, so
@@ -448,8 +471,11 @@ function initEditor(panel) {
   }
   function showFailure(text) {
     finish(text, false);
-    // The error comes last, after anything the program printed.
-    const place = project && sourceLocation(text.slice(text.lastIndexOf("\n") + 1), project.snapshot().files);
+    if (!project) return;
+    const { files } = project.snapshot(), found = lastDiagnostic(text);
+    const place = found
+      ? { file: found[1] in files ? found[1] : entry, line: Number(found[2]), column: Number(found[3]) }
+      : sourceLocation(text.slice(text.lastIndexOf("\n") + 1), files);
     if (!place) return;
     $("[data-diagnostics]", analysis).replaceChildren(locationButton(place, "Show in the editor"));
     $("[data-types]", analysis).hidden = true;
@@ -485,8 +511,8 @@ function initEditor(panel) {
     if (analysis) analysis.hidden = true;
     if (bytecodeHelp) bytecodeHelp.hidden = true;
     panel.classList.remove("disassembly");
-    output.textContent = text.trimEnd() || "No output";
     output.classList.toggle("error", !ok);
+    showOutput(output, text.trimEnd() || "No output", ok);
     run.innerHTML = runLabel;
   }
   function forgetFormat() {

@@ -67,7 +67,7 @@
     };
     run.onclick = () => {
       out.textContent = "Running…";
-      job.start("run", project, ({output}) => out.textContent = output);
+      job.start("run", project, ({ok, output}) => showOutput(out, output, ok));
     };
     editor.onkeydown = e => {
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
@@ -87,7 +87,7 @@
     const out = $("#model-result");
     out.hidden = false;
     out.textContent = "Running…";
-    example.start("run", model, ({output}) => out.textContent = output);
+    example.start("run", model, ({ok, output}) => showOutput(out, output, ok));
   };
 
   function resetOutput(message = "Ready to run") {
@@ -151,7 +151,7 @@
 
   function show(stage, {ok, output}) {
     result.classList.toggle("failed", !ok);
-    result.textContent = output;
+    showOutput(result, output, ok);
     if (!ok) return;
     try {
       if (stage === "tree") {

@@ -460,9 +460,16 @@ output {
   max-height: 96px;
   overflow: auto;
 }
+.source-line {
+  display: block;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
 output.error {
   color: #ff96a5;
   font-size: 14px;
+  max-height: 330px;
 }
 .run {
   flex-shrink: 0;

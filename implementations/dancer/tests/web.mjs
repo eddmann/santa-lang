@@ -35,8 +35,9 @@ assert.deepEqual(run(puzzle.replace('part_one: 4', 'part_one: 7'), 'test'),
   {ok:false, output:'Test 1 failed\nPart 1 expected 7, got 4'});
 const failure = run('5 / 0');
 assert.equal(failure.ok, false);
-// The page finds the position in the last line.
-assert.equal(failure.output, 'ZeroDivision error at line 1, column 3: Cannot divide by zero.');
+// The page finds the position in the header and scrolls the source line.
+assert.equal(failure.output,
+  'ZeroDivision error at line 1, column 3\n\n  1 | 5 / 0\n        ^\nCannot divide by zero.');
 assert.match(run('let twice = |n| n * 2; twice(21)', 'disassemble').output, /prototype 0/);
 assert.equal(run('let x = 1; x').output, '1');
 assert.equal(run('x').ok, false);
@@ -54,7 +55,9 @@ assert.deepEqual(run(project, 'test'), {ok:true, output:'Test 1 passed'});
 files['main.santa'] = 'import "./dir/f.santa"("a")';
 files['dir/f.santa'] = '|x| [\n  x - 1]';
 assert.equal(run(project).output,
-  'Type error in dir/f.santa, line 2, column 5: Cannot use `-` on a String and an Integer.');
+  'Type error in dir/f.santa, line 2, column 5\n\n  2 |   x - 1]\n          ^\n' +
+  'Cannot use `-` on a String and an Integer.\n' +
+  '  in <lambda>, dir/f.santa, line 2, column 5\n  in <top-level>, line 1, column 1');
 files['main.santa'] = 'import "../k.santa"';
 files['../k.santa'] = '7';
 assert.match(run(project).output, /^Import /);
@@ -64,7 +67,7 @@ for (const [endless, column] of [
   ['1.. |> list', 5],
   ['fold([], |xs, x| push(x, xs), 1..)', 1],
   ['let f = memoize(|n| [n]); each(f, 1..)', 22],
-]) assert.match(run(`puts("kept"); ${endless}`).output, new RegExp(`^kept\nResource error at line 1, column ${14 + column}: `));
+]) assert.match(run(`puts("kept"); ${endless}`).output, new RegExp(`^kept\nResource error at line 1, column ${14 + column}$`, 'm'));
 assert.equal(run('1 + 1').output, '2');
 // Exhausting the host's stack would end the instance and lose the output.
 assert.deepEqual(run('let f = |n| if n == 0 { 0 } else { 1 + f(n - 1) }; f(300)'), {ok:true, output:'300'});
@@ -97,8 +100,9 @@ if (process.argv[3]) {
     const result = run(files ? {entry:'case.santa', files:{...files, 'case.santa':source}} : source);
     if (expect.error) {
       assert.equal(result.ok, false, id);
-      assert.equal(result.output.split('\n').at(-1).split(' ')[0], expect.error, id);
-      if (message) assert.ok(result.output.endsWith(': ' + message), id);
+      const [, code, said] = result.output.match(/^(\w+) error (?:at|in .+,) line \d+, column \d+\n\n(?: {2}\d+ \| .*\n +\^+\n)?(.*)/m) ?? [];
+      assert.equal(code, expect.error, id);
+      if (message) assert.equal(said, message, id);
     } else {
       assert.deepEqual(result, {ok:true, output:expect.value}, id);
     }

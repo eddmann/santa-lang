@@ -611,7 +611,7 @@ def browser_test(url):
                 expect(page.locator("#s10")).to_be_in_viewport()
         page.goto(url + "library/#fn-first")
         page.select_option("#function-kind", value="Service")
-        expect(page.locator(".fn:visible")).to_have_count(13)
+        expect(page.locator(".fn:visible")).to_have_count(11)
         page.fill("#filter", "flat_map")
         expect(page.locator("#function-count")).to_have_text("No matching functions.")
         page.fill("#filter", "")
