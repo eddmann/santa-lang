@@ -198,6 +198,8 @@ let run ~all pattern text =
     else choices alts i Captures.empty
       (fun j m _ ->
          if all then search (if i=j then i+1 else j) (Some (slice i j)::acc)
+         (* Without groups the whole match is the only capture. *)
+         else if count=0 then [Some (slice i j)]
          else List.init count (fun k ->
              Option.map (fun (a,b) -> slice a b) (Captures.find_opt k m)))
       (fun () -> search (i+1) acc)

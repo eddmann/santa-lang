@@ -137,7 +137,7 @@ and step tail ctx p (f:callable) args =
   match f.target,args with
   | Module force,_ -> Done (force ctx)
   | Primitive "breakable",_ -> Protect (List.hd args)
-  | Primitive n,_ -> Done (weigh (Services.invoke apply ctx p n args))
+  | Primitive n,_ -> Done (weigh (Services.invoke ctx p n args))
   | Compose(a,b),_ ->
       let v=apply ctx p a args in Again(ctx,p,tail,b,[Some v])
   | Memo(target,cache),_ ->

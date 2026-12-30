@@ -44,18 +44,14 @@ let codes = ["Type";"Arity";"Pattern";"Domain";"Empty";"Hash";
              "Numeric";"ZeroDivision";"Regex"]
 let opt_str = function None -> Nil | Some s -> Str s
 
-let invoke apply ctx p name args =
+let invoke ctx p name args =
   match name,args with
   | "int",[Int _ as x] -> x
   | "int",[Bool x] -> integer (Bool.to_int x)
   | "int",[Dec x] -> Int(Z.of_float (Float.round x))
   | "int",[Str s] -> from_text s
-  | "type",[x] -> Str(tag x)
   | "memoize",[x] ->
       let f=require_fn ctx p x in wrapper (Memo(x,fresh_memo ctx.store)) f
-  | "uncons",[x] ->
-      (match Traversal.probe apply ctx p x with
-       | Some(v,rest) -> list [v;rest] | None -> Nil)
   | "unfold",[state;step] ->
       ignore (require_fn ctx p step);
       Traversal.stream ctx p (Unfold(step,state))
@@ -89,7 +85,7 @@ let install name shape env =
 let fixed n env name = install name (n,Some n) env
 let initial () =
   let env=List.fold_left (fixed 1) Names.empty
-    ["type";"int";"uncons";"memoize";"breakable";"upper";"lower";"md5"] in
+    ["int";"memoize";"breakable";"upper";"lower";"md5"] in
   let env=List.fold_left (fixed 2) env
     ("split"::"require"::"regex_match"::"regex_match_all"::Parser.operators) in
   fixed 2 env "unfold"

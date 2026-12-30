@@ -104,7 +104,7 @@ let binding_errors () =
   reject "let [Integer(x), .._, Integer(y), z] = [4,5]" "Type";
   reject "let #{x: String(s)} = #{}" "Type";
   reject "let f = |[x], Integer(y)| y; f(0, false)" "Pattern";
-  check "let f = |Integer(x), y| x + y; type(f(false))" {|"Function"|};
+  check "let f = |Integer(x), y| x + y; match f(false) { Function(_) { true } }" "true";
   reject "let f = |Integer(x), y| x + y; f(false)(1)" "Type";
   check "if let [Integer(x)] = [] { x } else { 3 }" "3";
   check "match [false] { [Integer(x)] { x } _ { 4 } }" "4";
@@ -260,7 +260,15 @@ let specializations () =
       "reduce(+,1..1)";
       "let xs=4..=2; [skip(0,xs), skip(1,xs), skip(2,xs), skip(3,xs), skip(4,xs)]";
       "let xs=seq(#{1:nil,2:false}); [take(2,xs),list(xs)]";
-      "let xs=skip(3,1..); [type(xs),take(3,xs),take(3,xs)]";
+      "let xs=skip(3,1..); [match xs { LazySequence(_) { 1 } },take(3,xs),take(3,xs)]";
+      {|[uncons([]),uncons([nil]),uncons(""),uncons("éx"),uncons({}),uncons({2,1}),uncons(#{}),uncons(#{1:2,3:4})]|};
+      "[uncons(3..1),uncons(1..1),uncons(1..=1),uncons(2..),uncons(5..=3)]";
+      "let mut n=0; let xs=map(|x| { n=n+1; x },1..); let [x,tail]=uncons(xs); [x,n,first(tail),n,first(tail),n]";
+      "uncons(uncons)";
+      "1; uncons(2)";
+      "uncons(map(|x| 1/x,0..))";
+      "breakable(|| uncons(map(|x| { break x },7..)))";
+      "map(uncons,[[1,2],{3},4..5])";
       "let mut n=0; let a=map(|x| { n=n+1; x },1..); [take(2,limit(8,skip(3,a))),n]";
       "let mut n=0; let a=map(|x| { n=n+1; x },1..); [list(limit(8,limit(2,a))),n]";
       "let f=|x| if x==4 { 1/0 } else { x }; take(3,map(f,1..))";
@@ -875,4 +883,12 @@ let () =
   reject "read(\"anything\")" "Name";
   check "let f = || { break nil }; breakable(f)" "nil";
   check {src|regex_match("((a)?b)+", "abb")|src} {|["b", nil]|};
+  check {src|[regex_match("b+", "abbc"), regex_match("(?:x)*", "ab"), regex_match("z", "ab"), regex_match("(z)?", "ab")]|src}
+    {|[["bb"], [""], [], [nil]]|};
+  reject "type(1)" "Name";
+  (* Only the definition in the library has the direct step. *)
+  check "let uncons=|xs| nil; [uncons([1]), list(seq([1]))]" "[nil, [1]]";
+  check "let uncons=|xs| [size(xs), xs]; uncons({4, 5})" "[2, {4, 5}]";
+  growth "uncons on a Set" (Printf.sprintf
+    "let go=|s, n| if let [_, rest]=uncons(s) { go(rest, n + 1) } else { n }; go(set(0..%d), 0)") 5000;
   check {src|[lower("ΟΣ"), upper("weiß"), size("é")]|src} {|["ος", "WEISS", 1]|}

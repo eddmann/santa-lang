@@ -103,7 +103,7 @@ when the interpreter can use sealed numeric pages or skip callback dispatch.
 
 ## Sequences
 
-The two public sequence primitives are `uncons(xs)` and `unfold(seed, step)`.
+The two public sequence operations are `uncons(xs)` and `unfold(seed, step)`.
 A step returns `[item, next_state]` to produce an item, or `nil` to finish.
 The item may itself be `nil`. A complete traversal follows the stream until
 the step finishes. A fresh traversal restarts from the original state.

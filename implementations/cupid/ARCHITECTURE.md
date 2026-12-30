@@ -72,6 +72,8 @@ a callback fails in user code, the caller frame instead points to the
 operation that requested the item.
 User definitions and modified library sources always execute their own bodies. Concrete collections use
 stored sizes and Set and Dictionary membership uses the existing key index.
+The Santa definition of `uncons` rebuilds a Set or Dictionary on each step.
+Its shortcut takes one item straight from storage and shares the rest.
 List edits retain their original input across callbacks. Sort uses the
 library's bottom-up merge order, including calls with the right item
 first. Join and replace use buffers, and text traversal emits grapheme

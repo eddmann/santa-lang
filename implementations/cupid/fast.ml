@@ -204,6 +204,9 @@ let run apply ctx p name args =
   match name,args with
   | "id",[x] -> Some x
   | "seq",[xs] when iterable xs -> Some(stream ctx p (Skip(Z.zero,xs)))
+  | "uncons",[xs] ->
+      Some(match probe apply ctx p xs with
+        | Some(x,tail) -> list [x;tail] | None -> Nil)
   | "get",[k;xs] -> Some(index apply ctx p xs k)
   | "lazy?",[xs] -> Some(Bool(lazy_input xs))
   | "iterable?",[xs] -> Some(Bool(iterable xs))
