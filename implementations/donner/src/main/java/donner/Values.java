@@ -623,7 +623,7 @@ public final class Values {
                 out.append('"');
             }
             case Iterable<?> xs -> {
-                out.append(xs instanceof Dict ? "#{" : xs instanceof Vec ? "[" : "{");
+                out.append(xs instanceof Dict ? "#{" : xs instanceof Vec ? "[" : "#[");
                 boolean first = true;
                 for (Object item : xs) {
                     if (!first) out.append(", ");
@@ -635,7 +635,7 @@ public final class Values {
                         append(out, pair.get(1));
                     } else append(out, item);
                 }
-                out.append(xs instanceof Vec ? ']' : '}');
+                out.append(xs instanceof Dict ? '}' : ']');
             }
             default -> out.append(value);
         }

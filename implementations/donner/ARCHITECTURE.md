@@ -8,10 +8,10 @@ case conversion and extended grapheme boundaries.
 
 1. The host strictly decodes UTF-8 and removes one optional initial BOM.
    `Parser` scans the whole source, retaining offsets and the presence of
-   preceding physical line breaks. Recursive descent resolves block and
-   collection ambiguity and validates patterns. During parsing each region
-   collects its own placeholder parameters. These become ordinary lambdas,
-   with explicit argument holes kept separate.
+   preceding physical line breaks. Recursive descent builds the tree and
+   validates patterns. During parsing each region collects its own placeholder
+   parameters. These become ordinary lambdas, with explicit argument holes kept
+   separate.
    `Modules` visits imports in source order, resolving paths against the
    importing file. A normalized path identifies a single body. An edge to a
    body still being parsed is a cycle. Each file has a distinct source offset

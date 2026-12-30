@@ -98,7 +98,7 @@ final class HostTest {
             throw new AssertionError(deep.substring(0, 60));
         // Building, comparing, hashing and displaying a deep value all recurse.
         String nest = "let f = || fold(nil, |t, x| [x, t], 0..1000000); ";
-        for (String use : new String[] {"f() == f()", "\"\" + f()", "{f()}", "f()"})
+        for (String use : new String[] {"f() == f()", "\"\" + f()", "#[f()]", "f()"})
             equal("{\"Resource\",", eval(nest + use).substring(0, 12));
         equal("{\"Resource\",{1,43},[{1,43,\"<top-level>\"}]}", eval("let x = bit_shift_left(1, 2147483640); (x * 1024) |> size"));
         equal("{\"Resource\",{2,9},[]}", eval("1\nlet f = " + "[".repeat(200_000)).replaceAll("\\{2,\\d+\\}", "{2,9}"));
