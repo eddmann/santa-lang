@@ -45,9 +45,13 @@ let boundaries () =
   check "(if size\n([1]) { 3 })" "3";
   static_at ~core:false "part_one\n: 42" "Syntax" 2 1;
   static_at {|"a\|} "Syntax" 1 3;
-  (* Every failed brace is first read as a Set, then as a Block. *)
-  static_at (String.make 60 '{'^"1 1"^String.make 60 '}') "Syntax" 1 63;
-  static_at ("let f = "^String.make 60 '{'^"x") "Syntax" 1 70
+  (* A brace always opens a block. Commas belong in a Set. *)
+  check "let x=1; [{x}, {}, #[x], #[], #[#[x], ..[2, 2],]]" "[1, nil, #[1], #[], #[#[1], 2]]";
+  check "[#[1\n-2], {1\n-2}, -(#[1, 2] |> size)]" "[#[-1], -2, -2]";
+  check "match #[1] { Set(s) if s == #[1] { size(1..#[3][3]) } }" "2";
+  static_at "{1, 2}" "Syntax" 1 3;
+  static_at "# [1]" "Syntax" 1 1;
+  static_at "let f = |#[x]| x" "Syntax" 1 10
 
 let section_errors () =
   let at src line column = static_at ~core:false src "Section" line column in
@@ -185,8 +189,8 @@ let decimals () =
    an actual nil element, and an End that has an observable effect. *)
 let sequences () =
   check {|join("·", "é🇬🇧👩‍🚀")|} {|"é·🇬🇧·👩‍🚀"|};
-  check "chunk(2, {3, 1, 3, 2})" "[[3, 1], [2]]";
-  reject "chunk(0, {})" "Domain";
+  check "chunk(2, #[3, 1, 3, 2])" "[[3, 1], [2]]";
+  reject "chunk(0, #[])" "Domain";
   reject "chunk(0, #{})" "Type";
   reject {|join("-", #{})|} "Type";
   reject "bound([])" "Name";
@@ -261,14 +265,14 @@ let specializations () =
       "let xs=4..=2; [skip(0,xs), skip(1,xs), skip(2,xs), skip(3,xs), skip(4,xs)]";
       "let xs=seq(#{1:nil,2:false}); [take(2,xs),list(xs)]";
       "let xs=skip(3,1..); [match xs { LazySequence(_) { 1 } },take(3,xs),take(3,xs)]";
-      {|[uncons([]),uncons([nil]),uncons(""),uncons("éx"),uncons({}),uncons({2,1}),uncons(#{}),uncons(#{1:2,3:4})]|};
+      {|[uncons([]),uncons([nil]),uncons(""),uncons("éx"),uncons(#[]),uncons(#[2,1]),uncons(#{}),uncons(#{1:2,3:4})]|};
       "[uncons(3..1),uncons(1..1),uncons(1..=1),uncons(2..),uncons(5..=3)]";
       "let mut n=0; let xs=map(|x| { n=n+1; x },1..); let [x,tail]=uncons(xs); [x,n,first(tail),n,first(tail),n]";
       "uncons(uncons)";
       "1; uncons(2)";
       "uncons(map(|x| 1/x,0..))";
       "breakable(|| uncons(map(|x| { break x },7..)))";
-      "map(uncons,[[1,2],{3},4..5])";
+      "map(uncons,[[1,2],#[3],4..5])";
       "let mut n=0; let a=map(|x| { n=n+1; x },1..); [take(2,limit(8,skip(3,a))),n]";
       "let mut n=0; let a=map(|x| { n=n+1; x },1..); [list(limit(8,limit(2,a))),n]";
       "let f=|x| if x==4 { 1/0 } else { x }; take(3,map(f,1..))";
@@ -286,15 +290,15 @@ let specializations () =
       "min(#{1:5,2:3})";
       "max(3,2,3.0,1)";
       "max([nil,1])";
-      "let s={nil,false,0}; [size(s),includes?(s,nil),excludes?(s,false),size(s-{0})]";
+      "let s=#[nil,false,0]; [size(s),includes?(s,nil),excludes?(s,false),size(s-#[0])]";
       "let d=#{1:nil,2:false}; [size(d),includes?(d,1),includes?(d,3),values(map(id,d))]";
-      "includes?({1}, || 1)";
+      "includes?(#[1], || 1)";
       "into(#{}, [[1,2],[1,nil],[2,false]])";
       "list(map(_+1,filter(_%2==0,1..8)))";
-      "filter_map(id,[nil,false,0,[],{}])";
+      "filter_map(id,[nil,false,0,[],#[]])";
       "transform(|x| [x,x], [2])";
       "map(|x| x+1, #{1:4,2:9})";
-      "map(|x| x%2, {1,2,3})";
+      "map(|x| x%2, #[1,2,3])";
       "let partial = map(false); partial([])";
       "let xs = []; take(false, xs)";
       "let aliases = [sum,fold(0,+),size]; map(|f| f([1,2,3]), aliases)";
@@ -326,9 +330,9 @@ let specializations () =
       {|join("", ["a","́","👩","‍🚀","🇺","🇸"])|};
       {|join(" ", [nil,false,1.5,[1,2],#{1:2}])|};
       {|join(".",map(_+1,1..4))|};
-      {|let f=join("-"); [f(""), f("á🇺🇸b"), f({3,1,3,2})]|};
-      "let pairs=chunk(2); [pairs({}), pairs({nil, false, 0})]";
-      "chunk(0, {3, 1})";
+      {|let f=join("-"); [f(""), f("á🇺🇸b"), f(#[3,1,3,2])]|};
+      "let pairs=chunk(2); [pairs(#[]), pairs(#[nil, false, 0])]";
+      "chunk(0, #[3, 1])";
       {|let s="👩‍🚀á🇺🇸b"; [reverse(s),chunk(2,s),chunk(1,s),replace("",".",s)]|};
       {|[replace("",".",""), replace("aa",".","aaaaa"),replace("aa",".","aaaa")]|};
       "let xs=[0,1,2,3,4]; [chunk(2,xs),chunk(9,xs),chunk(1,[])]";
@@ -339,7 +343,7 @@ let specializations () =
 
 let undo_log () =
   check {|let mut calls=0; let f=memoize |x| {calls=calls+1; nil};
-    f([1, {2,3}]); f([1, {3,2}]); f([1.0, {2,3}]); calls|} "2";
+    f([1, #[2,3]]); f([1, #[3,2]]); f([1.0, #[2,3]]); calls|} "2";
   reject "let f=memoize(id); f([[id]])" "Hash";
   let open Value in
   let store={read=(fun _ -> None);emit=ignore;log=None} in
@@ -790,8 +794,8 @@ let memory_limit binary =
     "let f=|xs, n| { if n == 0 { return size(xs) }; f(xs + [n], n - 1) }; f([], 60000000)";
     "[1, 2] * 100000000000";
     "sort(<, [1, 2] * 100000000000)";
-    "{[0] * 100000000000}";
-    "{[1, 2] * 2305843009213693951}";
+    "#[[0] * 100000000000]";
+    "#[[1, 2] * 2305843009213693951]";
     {|"ab" * 100000000000|};
     {|regex_match("(a|b)*c", "a" * 1000000)|}];
   let list_at=Printf.sprintf "Resource at %s: %s\n" in
@@ -847,7 +851,7 @@ let () =
   decimals ();
   check "let solve = _ |> map(_ * 3) |> sum; solve(1..=8)" "108";
   check "let f = |x, y, ..z| [x, y, z]; f(_, 6, _)(_, nil)(7)" "[7, 6, [nil]]";
-  check "let a = {2, 1}; let b = {1, 2}; #{a: 3, b: 5}" "#{{2, 1}: 5}";
+  check "let a = #[2, 1]; let b = #[1, 2]; #{a: 3, b: 5}" "#{#[2, 1]: 5}";
   check "let [x, .._, y] = 0..100000000000000000000; [x, y]"
     "[0, 99999999999999999999]";
   check "let [Integer(x), .._, Nil(y), z] = seq([4,5]); [x,y,z]" "[4, nil, 5]";
@@ -888,7 +892,7 @@ let () =
   reject "type(1)" "Name";
   (* Only the definition in the library has the direct step. *)
   check "let uncons=|xs| nil; [uncons([1]), list(seq([1]))]" "[nil, [1]]";
-  check "let uncons=|xs| [size(xs), xs]; uncons({4, 5})" "[2, {4, 5}]";
+  check "let uncons=|xs| [size(xs), xs]; uncons(#[4, 5])" "[2, #[4, 5]]";
   growth "uncons on a Set" (Printf.sprintf
     "let go=|s, n| if let [_, rest]=uncons(s) { go(rest, n + 1) } else { n }; go(set(0..%d), 0)") 5000;
   check {src|[lower("ΟΣ"), upper("weiß"), size("é")]|src} {|["ος", "WEISS", 1]|}
