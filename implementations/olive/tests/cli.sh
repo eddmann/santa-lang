@@ -39,7 +39,8 @@ test: { input: 5; part_one: 3 }
 test: { input: 0; part_one: 3 }' > "$tmp/out" 2> "$tmp/err"
 test "$code" = 2
 test "$(cat "$tmp/out")" = 'Test 1  pass
-Test 2  fail'
+Test 2  fail
+  Part one  expected 3, got 2'
 
 # Stop when nobody can read the output, with one line about it.
 stopped() {

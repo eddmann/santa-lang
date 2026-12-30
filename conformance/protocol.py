@@ -375,6 +375,10 @@ def said(line, words):
     }
 
 
+def shows(line, *values):
+    return all(re.search(r"(?<![\w.+-])" + re.escape(v) + r"(?![\w.])", line) for v in values)
+
+
 def compare_text(want, code, out, err):
     # Santa 2.0 leaves formatting, styling and language to the CLI. English
     # labels are checked wherever they appear.
@@ -453,6 +457,13 @@ def compare_text(want, code, out, err):
                     break
             else:
                 raise ValueError("missing test record")
+            # Later lines show both values of each mismatch, in order.
+            for part in sorted(parts):
+                expected, actual, passed = t[part]
+                if not passed:
+                    found = [n for n, line in enumerate(remaining) if shows(line, expected, actual)]
+                    require(found, f"test {i} {part} mismatch without both values")
+                    remaining = remaining[found[0] + 1 :]
         summary_text = "\n".join(remaining)
         numbers = Counter(
             int(x) for x in re.findall(r"(?<![\d.])\d+(?![\d.])", summary_text)

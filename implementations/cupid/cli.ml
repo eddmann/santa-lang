@@ -160,18 +160,21 @@ let run adapter opt now =
       begin_run "test" ["tests",`List pending;"summary",summary ();"success",`Null];
       let tests=List.mapi (fun i t ->
         let path="/tests/"^string_of_int i in
-        let outcome,count,phase,assertions=
+        let outcome,count,phase,results=
           if skip t then "skip",skipped,"skipped",[]
           else (
             patch [status path "running"];
             let results=Runner.test ctx (environment ()) program t in
             let ok=List.for_all (fun (_,r) -> r.passed) results in
-            let assertions=List.map (fun (n,r) ->
-              n,obj ["passed",`Bool r.passed;"expected",value r.expected;"actual",value r.actual]) results in
-            (if ok then "pass" else "fail"),(if ok then passed else failed),"complete",assertions)
+            (if ok then "pass" else "fail"),(if ok then passed else failed),"complete",results)
         in
         incr count;
         text "Test %d: %s" (i+1) outcome;
+        List.iter (fun (n,r) ->
+          if not r.passed then
+            text "  %s: expected %s, got %s" n (display r.expected) (display r.actual)) results;
+        let assertions=List.map (fun (n,r) ->
+          n,obj ["passed",`Bool r.passed;"expected",value r.expected;"actual",value r.actual]) results in
         let child=record i t phase assertions in
         patch [replace path child;replace "/summary" (summary ())];
         child) program.tests in

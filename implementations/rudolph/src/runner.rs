@@ -227,7 +227,7 @@ impl Context {
         standard: &Env,
         t: &Unit,
         i: usize,
-    ) -> R<(bool, Vec<Json>)> {
+    ) -> R<(Vec<String>, Vec<Json>)> {
         let root = &module.data.root;
         let (mut program, _) = self.suite(module, root.setup, standard)?;
         let (mut local, _) = self.suite(module, t.setup, &program)?;
@@ -237,7 +237,7 @@ impl Context {
             self.bind(&mut program, "input".into(), v, false)
         }
         let snapshot = self.store.clone();
-        let mut all = true;
+        let mut mismatches = vec![];
         let mut ops = vec![];
         for (p, k) in PART.iter().enumerate() {
             let Some(id) = t.parts[p] else { continue };
@@ -246,26 +246,32 @@ impl Context {
             self.store = snapshot.clone();
             let actual = self.suite(module, root.parts[p].unwrap(), &program)?.1;
             let passed = expected == actual;
-            all &= passed;
+            let (expected, actual) = (expected.show(), actual.show());
+            if !passed {
+                mismatches.push(format!(
+                    "  Part {}: expected {expected}, got {actual}",
+                    p + 1
+                ))
+            }
             ops.push(replace(
                 &format!("/tests/{i}/{k}"),
-                json!({"expected":expected.show(),"actual":actual.show(),"passed":passed}),
+                json!({"expected":expected,"actual":actual,"passed":passed}),
             ))
         }
-        Ok((all, ops))
+        Ok((mismatches, ops))
     }
     fn run_tests(&mut self, module: &Rc<Module>, standard: &Env, slow: bool) -> R<Vec<Json>> {
         let snapshot = self.store.clone();
         let mut counts = [0; 3];
         for (i, t) in module.data.tests.iter().enumerate() {
             let path = format!("/tests/{i}/status");
-            let (outcome, mut ops) = if t.slow && !slow {
-                (2, vec![])
+            let (outcome, mismatches, mut ops) = if t.slow && !slow {
+                (2, vec![], vec![])
             } else {
                 self.output.status(&path);
                 self.store = snapshot.clone();
-                let (ok, changes) = self.assertions(module, standard, t, i)?;
-                ((!ok) as usize, changes)
+                let (mismatches, changes) = self.assertions(module, standard, t, i)?;
+                (!mismatches.is_empty() as usize, mismatches, changes)
             };
             let key = ["passed", "failed", "skipped"][outcome];
             counts[outcome] += 1;
@@ -280,7 +286,8 @@ impl Context {
                     "Test {}: {}",
                     i + 1,
                     ["pass", "fail", "skip"][outcome]
-                ))
+                ));
+                mismatches.iter().for_each(|line| print(line))
             }
         }
         if self.output.format == "text" {

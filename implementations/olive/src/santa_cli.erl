@@ -186,16 +186,17 @@ output(Result,Fmt) ->
 text(#{type:=script,value:=V}) -> write(out,[V,$\n]);
 %% The Runner writes each part and test as soon as it is finished.
 text({part,K,#{value:=V}}) ->
-    Label=case K of part_one -> "Part one"; part_two -> "Part two" end,
-    write(out,[Label,<<"  ">>,V,$\n]);
+    write(out,[label(K),<<"  ">>,V,$\n]);
 text({test,#{index:=I}=Test}) ->
+    Mismatches=[["  ",label(K),"  expected ",E,", got ",A,$\n]
+                || K <- [part_one,part_two],
+                   #{passed:=false,expected:=E,actual:=A} <- [maps:get(K,Test,none)]],
     Label=case Test of
         #{status:=skipped} -> "skip";
-        #{part_one:=#{passed:=false}} -> "fail";
-        #{part_two:=#{passed:=false}} -> "fail";
+        _ when Mismatches=/=[] -> "fail";
         _ -> "pass"
     end,
-    write(out,["Test ",integer_to_binary(I),"  ",Label,$\n]);
+    write(out,["Test ",integer_to_binary(I),"  ",Label,$\n,Mismatches]);
 text(#{type:=solution}) -> ok;
 text(#{type:=test,summary:=Counts}) ->
     write(out,[[[atom_to_binary(K)," ",integer_to_binary(maps:get(K,Counts)),"  "]
@@ -203,6 +204,8 @@ text(#{type:=test,summary:=Counts}) ->
 text(#{type:=error,code:=Code,message:=Msg,location:=Loc,stack:=Stack}) ->
     write(err,[atom_to_binary(Code)," at ",location(Loc),"  ",Msg,$\n,
                [["  in ",maps:get(function,S)," at ",location(S),$\n]||S<-Stack]]).
+label(part_one) -> "Part one";
+label(part_two) -> "Part two".
 location(#{line:=L,column:=C}=Loc) ->
     File=case Loc of #{file:=Name} -> [Name,$:]; _ -> [] end,
     [File,integer_to_binary(L),$:,integer_to_binary(C)].

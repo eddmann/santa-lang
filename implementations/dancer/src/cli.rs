@@ -190,6 +190,8 @@ fn template(program: &Program, opts: &Options) -> Json {
     root
 }
 
+const ORDINALS: [&str; 2] = ["one", "two"];
+
 struct Reporter<'a> {
     reader: Reader<'a>,
     format: Format,
@@ -254,8 +256,7 @@ impl Host for Reporter<'_> {
             Event::EndPart(i, value, ms) => {
                 let part = PARTS[i];
                 if self.format == Format::Text {
-                    let name = if i == 0 { "one" } else { "two" };
-                    line(format_args!("Part {name}  {value}"))
+                    line(format_args!("Part {}  {value}", ORDINALS[i]))
                 }
                 self.replace(&format!("/{part}/value"), json!(value.to_string()));
                 self.replace(&format!("/{part}/duration_ms"), json!(ms));
@@ -270,7 +271,17 @@ impl Host for Reporter<'_> {
                         self.replace(&format!("/tests/{i}/{name}"), obj);
                     }
                 }
-                self.finish(i, "complete", if ok { "passed" } else { "failed" })
+                self.finish(i, "complete", if ok { "passed" } else { "failed" });
+                if self.format == Format::Text {
+                    for (part, a) in ORDINALS.into_iter().zip(assertions) {
+                        if let Some(a) = a.as_ref().filter(|a| !a.passed()) {
+                            line(format_args!(
+                                "  Part {part}  expected {}, got {}",
+                                a.expected, a.actual
+                            ))
+                        }
+                    }
+                }
             }
             Event::Script(value, ms) => {
                 if self.format == Format::Text {

@@ -567,7 +567,7 @@ Breakable. Invoke f for each element in order, discarding results. Return nil on
 
 ### 9.4 Reductions and search
 
-A reduction step calls f with the current accumulator and the next element as in §7.3, replacing the accumulator with the result. Fold, reduce and eager scan are breakable. A Break returns its operand immediately without postprocessing. Each uses the same handler and discards the result. Collection constructors, searches and numeric aggregations install no handler.
+A reduction step calls f with the current accumulator and the next element as in §7.3, replacing the accumulator with the result. Fold, reduce and eager scan are breakable. A Break returns its operand immediately without postprocessing. The function `each` uses the same handler, discards the operand and returns nil. Collection constructors, searches and numeric aggregations install no handler.
 
 #### `breakable(f)` → Value
 
@@ -849,7 +849,7 @@ Reject options after a path. For any invocation failure, including failure to op
 
 Exit 0 on success including skipped tests, 2 on any language error and 3 on completed tests with one or more mismatches. A later language error takes priority over a mismatch. Text mode reports script result, labelled part results or test outcomes and summary, plus output events in order and diagnostics on error. Styling and timing presentation are implementation-defined. Structured modes reserve stdout for UTF-8 JSON (RFC 8259) and use Display strings for language values including nil.
 
-In text mode print the script value using Display on its own line, or one labelled Display per declared part in execution order. Print each one-based test index and outcome (pass, fail or skip) on its own line in order, then the total, passed, failed and skipped counts including zeros. Print console events on stdout and diagnostics on stderr. Help includes the supported source forms and switches. Text version includes the implementation name and version separated by whitespace. Wording, translations, colors and optional timing lines are free.
+In text mode print the script value using Display on its own line, or one labelled Display per declared part in execution order. Print each one-based test index and outcome (pass, fail or skip) on its own line in order, then the total, passed, failed and skipped counts including zeros. After the outcome of a failed test show the expected and actual Display of each mismatched part. Print console events on stdout and diagnostics on stderr. Help includes the supported source forms and switches. Text version includes the implementation name and version separated by whitespace. Wording, translations, colors and optional timing lines are free.
 
 ### 11.2 External functions
 

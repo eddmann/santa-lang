@@ -228,6 +228,13 @@ let report_sections = |puts, record| {
             "fail"
           }
           puts("test", test["index"], status)
+          each(
+            |name| {
+              let #{expected, actual, passed} = test[name]
+              if !passed { puts(" ", name, "expected", expected + ", got", actual) }
+            },
+            parts(test),
+          )
         },
         record["tests"],
       )

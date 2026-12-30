@@ -144,7 +144,7 @@ final class Runner {
             var record = records.get(i);
             String path = "/tests/" + i;
             boolean skip = test.attribute() != null && !options.slow;
-            boolean succeeded = true;
+            var mismatches = new ArrayList<String>();
             if (!skip) {
                 patch(replace(path+"/status","running"));
                 var fields = fields(test);
@@ -162,16 +162,20 @@ final class Runner {
                     if (hasInput) solution.bind("input",input);
                     Object actual = solution.eval(solutions.get(part));
                     boolean passed = expected.equals(actual);
-                    succeeded &= passed;
-                    record.put(part,object("expected",Values.display(expected),
-                        "actual",Values.display(actual),"passed",passed));
+                    String wanted = Values.display(expected), got = Values.display(actual);
+                    if (!passed) mismatches.add("  " + part + ": expected " + wanted + ", got " + got);
+                    record.put(part,object("expected",wanted,"actual",got,"passed",passed));
                 }
             }
+            boolean succeeded = mismatches.isEmpty();
             record.put("status",skip ? "skipped" : "complete");
             String count = skip ? "skipped" : succeeded ? "passed" : "failed";
             int updated = counts.merge(count,1,Integer::sum);
             patch(replace(path,record),replace("/summary/"+count,updated));
-            if (text()) out.println("Test " + (i+1) + " " + (skip ? "skip" : succeeded ? "pass" : "fail"));
+            if (text()) {
+                out.println("Test " + (i+1) + " " + (skip ? "skip" : succeeded ? "pass" : "fail"));
+                mismatches.forEach(out::println);
+            }
         }
         boolean success = counts.get("failed") == 0;
         result.put("success",success);

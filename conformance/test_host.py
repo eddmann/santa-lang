@@ -279,7 +279,7 @@ class Host(unittest.TestCase):
     def test_text_information(self):
         for key, code, output in [
             ("text.mixed", 3, "x"),
-            ("text.mixed", 3, "Test 1 failed\nTest 2 passed\nTest 3 skipped\n"
+            ("text.mixed", 3, "Test 1 failed\nTest 2 passed\nTest 3 skipped\n  expected 5, got 3\n"
                               "3 total 1 failed 1 passed 1 skipped\n"),
             ("text.passed", 0, "x"),
             ("options.h", 0, "x"),
@@ -290,11 +290,14 @@ class Host(unittest.TestCase):
             (
                 "text.mixed",
                 3,
-                "1 pass\n2 skip\n3 fail\nTotal 3 passed 2 failed 1 skipped 0\n",
+                "1 pass\n2 skip\n3 fail\nexpected 5, got 3\nTotal 3 passed 2 failed 1 skipped 0\n",
             ),
             # Decoration must not hide a wrong label.
-            ("text.mixed", 3, "✗ 1 fail (0ms)\n2 skip\n✓ 3 pass (0ms)\n3 total 1 passed 1 failed 1 skipped\n"),
-            ("text.failed", 3, "1 fail\nTotal 0 passed 1 failed 0 skipped 1\n"),
+            ("text.mixed", 3, "✗ 1 fail (0ms)\n2 skip\n✓ 3 pass (0ms)\nexpected 5, got 3\n3 total 1 passed 1 failed 1 skipped\n"),
+            ("text.failed", 3, "1 fail\nexpected 1, got 2\nTotal 0 passed 1 failed 0 skipped 1\n"),
+            # A failure must show both values.
+            ("text.failed", 3, "1 fail\nTotal 1 passed 0 failed 1 skipped 0\n"),
+            ("text.failed", 3, "1 fail\nexpected 1\nTotal 1 passed 0 failed 1 skipped 0\n"),
             ("text.explicit", 0, "Part 2: 31459\nPart 1: 20982\n"),
             ("text.default", 0, "alpha\nalpha\nbeta\n74519\n"),
         ]:
@@ -304,7 +307,7 @@ class Host(unittest.TestCase):
         run.compare(
             self.cases["text.mixed"],
             3,
-            "1 pass\n2 skip\n3 fail\nTotal 3 passed 1 failed 1 skipped 1\n",
+            "1 pass\n2 skip\n3 fail\n  part one expected 5, got 3\nTotal 3 passed 1 failed 1 skipped 1\n",
         )
 
     def test_elision_preserves_origin_and_retained_callers(self):
