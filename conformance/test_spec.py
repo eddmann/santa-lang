@@ -36,7 +36,7 @@ class Specification(unittest.TestCase):
             catalog.SERVICES,
         )
         self.assertEqual(len(table) - len(catalog.SERVICES), 72)
-        self.assertEqual(len(catalog.SERVICES), 13)
+        self.assertEqual(len(catalog.SERVICES), 11)
         self.assertNotIn("rest", table["unfold"])
         self.assertEqual(table["limit"]["parameters"][1]["accept"], ["Iterable"])
         self.assertEqual(table["zip"]["rest"]["accept"], ["Sequence"])

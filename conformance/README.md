@@ -28,7 +28,7 @@ Implementations without a native CLI can use a thin adapter. For Core the harnes
 
 The `imports.` and `modules.` groups cover file resolution, static rejection, demand, identity and Runner isolation. The optional `files` map supplies sibling and nested sources relative to `case.santa`. Its fixture paths are normalized names within the temporary directory. Imports in the source can use other spellings. The `expansion.` group covers expression boundaries and the ownership of returns after placeholder expansion.
 
-The `tags.` fixtures cover required and conditional tag checks, structural mismatches, argument order and lazy producer errors. The `predicates.` fixtures cover the tag matrix, lazy demand, shadowing and library validation order. The default CLI run has 5,853 cases. Add 11 authenticated transport cases with the isolated adapter described in [host coverage](host-coverage.md). A separate group of three cases has `core_only: true`. Use `--profile core --core-api` only with an entry point that rejects sections before execution. This selects 4,976 cases. A full Runner or CLI must accept valid puzzle sections, so it never receives those three cases. There are 5,867 distinct IDs across all selections.
+The `tags.` fixtures cover required and conditional tag checks, structural mismatches, argument order and lazy producer errors. The `predicates.` fixtures cover the tag matrix, lazy demand, shadowing and library validation order. The default CLI run has 5,854 cases. Add 11 authenticated transport cases with the isolated adapter described in [host coverage](host-coverage.md). A separate group of three cases has `core_only: true`. Use `--profile core --core-api` only with an entry point that rejects sections before execution. This selects 4,977 cases. A full Runner or CLI must accept valid puzzle sections, so it never receives those three cases. There are 5,868 distinct IDs across all selections.
 
 ```sh
 python3 conformance/run.py --profile core --core-api --match '^coreapi[.]' -- ./core-adapter
@@ -37,7 +37,7 @@ make compare-core SANTA=./core-adapter
 
 ### Comparing library execution
 
-From the monorepo, run `make compare-core IMPL=all` or pick one engine with a selector such as `IMPL=dancer`. Each adapter runs the same 4,976 Core cases twice, including the three section rejections. Both modes must meet the same expectations for results, failures, callback effects and demand. Reports go to `build/compare-core/<engine>/core-source.json` and `core-optimized.json`.
+From the monorepo, run `make compare-core IMPL=all` or pick one engine with a selector such as `IMPL=dancer`. Each adapter runs the same 4,977 Core cases twice, including the three section rejections. Both modes must meet the same expectations for results, failures, callback effects and demand. Reports go to `build/compare-core/<engine>/core-source.json` and `core-optimized.json`.
 
 - **Source.** The harness sets `SANTA_CONFORMANCE_LIBRARY` to the absolute path of [standard.santa](../stdlib/standard.santa). Start with the 11 public services and 11 operator values and run the definitions under the [bootstrap rules](../stdlib/README.md). Disable replacements for library functions even if the source equals the bundled bytes. Compiling ordinary Santa definitions ahead of time is fine. Fail if the requested file cannot be loaded.
 - **Optimized.** The harness removes the override and the adapter uses the engine’s normal library, including eligible shortcuts. Both runs still use the engine’s normal implementation of syntax, values and operators.
