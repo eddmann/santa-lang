@@ -17,9 +17,9 @@ Integer in the selected output format.
 ## Syntax and evaluation
 
 [lexer.ml](lexer.ml) decodes and tokenizes UTF-8. [parser.ml](parser.ml)
-handles the grammar, line-break and brace decisions, pattern validation
-and placeholder regions. [syntax.ml](syntax.ml) records positions and
-conservative sets of referenced names for closure capture.
+handles the grammar, line breaks, pattern validation and placeholder regions.
+It never backtracks. [syntax.ml](syntax.ml) records
+positions and conservative sets of referenced names for closure capture.
 
 [eval.ml](eval.ml) walks the syntax tree in lexical scopes. Each body
 reserves locations for direct function declarations. Closure creation

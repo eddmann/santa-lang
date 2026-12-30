@@ -73,7 +73,7 @@ let lex ?file s =
         if ident j then syntax pos.(j) "Invalid numeric token";
         emit kind (String.sub s i (j-i)) j
     | '.','.' when get (i+2)='=' -> punct (i+3)
-    | '.','.' | '?','?' | '#','{' | '|',('|'|'>') | '&','&' | '>','>'
+    | '.','.' | '?','?' | '#',('['|'{') | '|',('|'|'>') | '&','&' | '>','>'
     | ('!'|'='|'<'|'>'),'=' -> punct (i+2)
     | c,_ when String.contains "@:;,+-*/%=<>!()[]{}|\096" c -> punct (i+1)
     | _ -> syntax pos.(i) "Unexpected character"

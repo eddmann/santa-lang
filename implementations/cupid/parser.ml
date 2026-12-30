@@ -126,7 +126,7 @@ let parse ?file ?(module_key=unavailable) source =
   let can_start ctx = continues ctx &&
     match kind () with
     | "{" -> not ctx.before_block
-    | "("|"["|"#{"|"if"|"match"|"import"|"name"|"integer"|"decimal"|"str"|"nil"
+    | "("|"["|"#["|"#{"|"if"|"match"|"import"|"name"|"integer"|"decimal"|"str"|"nil"
     | "true"|"false"|"!"|"_"|"|"|"||" -> true
     | k -> List.mem k operators in
   (* A single bar only ever delimits lambda parameters, whose commas do not
@@ -134,7 +134,7 @@ let parse ?file ?(module_key=unavailable) source =
   let minus_call () =
     let rec check j depth params = match tokens.(j).kind with
       | "eof" -> false
-      | "["|"("|"{"|"#{" -> check (j+1) (depth+1) params
+      | "["|"("|"{"|"#["|"#{" -> check (j+1) (depth+1) params
       | "]"|")"|"}" -> if depth=0 then false else check (j+1) (depth-1) params
       | "|" when depth=0 -> check (j+1) depth (not params)
       | "," when depth=0 && not params -> true
@@ -144,7 +144,6 @@ let parse ?file ?(module_key=unavailable) source =
     | "??" -> 1 | "||" -> 2 | "&&" -> 3 | "=="|"!=" -> 4
     | "<"|"<="|">"|">=" -> 5 | "|>" -> 6 | ">>" -> 7 | ".."|"..=" -> 8
     | "+"|"-" -> 9 | "*"|"/"|"%"|"\096" -> 10 | _ -> 0 in
-  let braces=Hashtbl.create 16 in
   let rec expr ctx =
     let p=pos () in
     if accept "let" then (
@@ -190,7 +189,7 @@ let parse ?file ?(module_key=unavailable) source =
     if not (continues ctx) then e else
     let p=pos () in
     if accept "(" then (
-      let args=items inside true ")" in
+      let args=items true ")" in
       let loc=match e.node with Name n when List.mem n operators -> e.loc | _ -> e.start in
       postfix ctx {start=e.start;loc;node=Call(e,args)} true)
     else if accept "[" then (
@@ -216,21 +215,9 @@ let parse ?file ?(module_key=unavailable) source =
     | op when List.mem op operators -> incr i; make p (Name op)
     | "(" ->
         incr i; let x=expr inside in expect ")"; {x with start=p}
-    | "[" -> incr i; make p (List (items inside false "]"))
-    | "{" ->
-        (* Reuse nested brace decisions, including failures, when the outer
-           parse falls back from Set to Block. Reparsing would be exponential. *)
-        (match Hashtbl.find_opt braces !i with
-         | Some (Ok e,after) -> i:=after; e
-         | Some (Error failure,_) -> raise failure
-         | None ->
-             let old= !i in incr i;
-             let e=try Ok (make p (Set (items statement false "}")))
-               with Static(_,r,_) as bad_set ->
-                 i:=old; (try Ok (block ()) with Static(_,q,_) as bad_block ->
-                   Error (if r>q then bad_set else bad_block)) in
-             Hashtbl.add braces old (e,!i);
-             match e with Ok e -> e | Error failure -> raise failure)
+    | "[" -> incr i; make p (List (items false "]"))
+    | "#[" -> incr i; make p (Set (items false "]"))
+    | "{" -> block ()
     | "#{" ->
         incr i;
         let entries=comma "}" (fun () ->
@@ -258,11 +245,11 @@ let parse ?file ?(module_key=unavailable) source =
           let arm=block () in ignore (accept ","); arms ((pat,guard,arm)::acc)
         in make p (Match(subject,arms []))
     | _ -> fail "Expected an expression"
-  and items ctx call stop =
+  and items call stop =
     comma stop (fun () ->
       let start=pos () in
       let spread=accept ".." in
-      let x=expr ctx in
+      let x=expr inside in
       match x.node with
       | Hole when spread -> syntax x.loc "A placeholder cannot be spread"
       | Hole when call -> false,x
