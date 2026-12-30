@@ -15,7 +15,7 @@ make website
 python3 -m http.server 3000 --directory website/dist
 ```
 
-`make serve` combines the last two steps. For content-only changes, use `python3 website/build.py` after `make wasm` has built both Dancer and Tinsel. The [website workflow](../.github/workflows/website.yml) tests the generated directory. On a push to `main`, the [deployment workflow](../.github/workflows/deploy.yml) publishes that same artifact to `gh-pages` after all six verification workflows pass.
+`make serve` combines the last two steps. For content-only changes, use `python3 website/build.py` after `make wasm` has built both Dancer and Tinsel. The [website workflow](../.github/workflows/website.yml) tests the generated directory. To publish, run the [deployment workflow](../.github/workflows/deploy.yml) on `main` with **Publish the website** ticked. It sends that same artifact to `gh-pages` after all six verification workflows pass.
 
 Set `SANTA_SITE_URL` to the public URL including its deployment path before building.
 It defaults to `https://eddmann.com/santa-lang`. It supplies canonical links,

@@ -96,6 +96,13 @@ class WorkflowPlan(unittest.TestCase):
                           re.MULTILINE | re.DOTALL)
         self.assertEqual(set(needs[1].split(", ")), set(jobs) - {"required", "publish"})
 
+    def test_only_a_requested_run_on_main_publishes(self):
+        workflow = (ci.ROOT / ".github/workflows/deploy.yml").read_text()
+        rule = workflow.partition("\n  publish:\n")[2].partition("runs-on:")[0]
+        for condition in ("success()", "inputs.publish", "refs/heads/main", "outputs.full"):
+            self.assertIn(condition, rule)
+        self.assertIn("default: false", workflow.partition("\npermissions:")[0])
+
     def test_lightweight_integration_and_combined_changes(self):
         self.assert_checks(["tooling/tinsel/Cargo.lock"], ["tinsel", "website"],
                            dispatch=ci.ENGINES)

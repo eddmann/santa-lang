@@ -49,7 +49,7 @@ records of earlier builds.
 [Santa 2.0](.github/workflows/deploy.yml) runs on pull requests, pushes to
 `main` and manual dispatch. Open a draft PR for automatic feedback on a branch.
 A branch push with an open PR gets one run through the PR event. Use **Run
-workflow** to check a branch in full without publishing it.
+workflow** to check a branch in full. It publishes only if you ask it to.
 
 [The selector](tooling/ci.py) compares the PR head with its merge base. It
 combines the checks for every changed path, including deleted files and both
@@ -83,7 +83,8 @@ and Tinsel suites run once. When all five engines run conformance, a final
 engine job checks their combined reports against the checked-out revision.
 The selected jobs vary, so make **Required checks** the one status that branch
 protection requires. It reports on every run and fails if any selected job
-failed or was cancelled. Only a successful full run on a push to `main` may publish. The deployment
+failed or was cancelled. Merging to `main` does not publish the website. To publish it, use
+**Run workflow** on `main` and tick **Publish the website**. Every check must pass first. The deployment
 checks that the commit is still current and uses the website artifact tested
 in that run.
 

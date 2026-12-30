@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the website after every check passes (main only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -79,7 +84,7 @@ jobs:
   publish:
     needs: [plan, spec, tinsel, engines, prancer, lean, website]
     if: >-
-      success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      success() && inputs.publish && github.ref == 'refs/heads/main'
       && needs.plan.outputs.full == 'true' && needs.plan.outputs.evidence == 'true'
     runs-on: ubuntu-24.04
     concurrency: publish-website
