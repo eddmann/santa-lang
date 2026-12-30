@@ -86,9 +86,9 @@ Repeat `--cli` for other built implementations.
 
 `make verify-lean` runs those checks and the native comparison. By default
 `corpus.py --scope single-file` accounts for every selected Core fixture.
-Of the 5,004 Core fixtures, 4,896 are evaluated here. Another 71 are parser-only
-cases (67 `Syntax`, 3 `Section`, 1 `Numeric`) that Prancer rejects before
-a tree exists, and 35 import files and are excluded. The remaining two are
+Of the 5,070 Core fixtures, 4,950 are evaluated here. Another 80 are parser-only
+cases (75 `Syntax`, 3 `Section`, 2 `Numeric`) that Prancer rejects before
+a tree exists, and 38 import files and are excluded. The remaining two are
 inconclusive. [limits.json](limits.json) names them with the bound they
 exceed: 100,000 nested calls against the depth budget, and a String of
 200,002 units whose traversal needs about 20 GB in a store that never frees
