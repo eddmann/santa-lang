@@ -144,8 +144,8 @@ fn repeated_values_are_sparse_shared_and_gc_safe() {
     );
     check(
         r#"
-        let base=[{1,2}]*1024
-        let edit=assoc(511,{2,1},base)
+        let base=[#[1,2]]*1024
+        let edit=assoc(511,#[2,1],base)
         [base==edit,list(base[511]),list(edit[511]),list(edit[510..513][1])]
     "#,
         "[true, [1, 2], [2, 1], [2, 1]]",
@@ -393,7 +393,7 @@ fn compact_lists_preserve_hashes_bindings_and_prepend_order() {
         b = a+1
         let suffix = list(0..200)
         let joined = [7,8,9]+suffix
-        [d[key], size({xs,key}), read([3]), read(grown), b,
+        [d[key], size(#[xs,key]), read([3]), read(grown), b,
          joined[0..5], joined[-1], suffix[0], size(xs), size(grown)]
     "#,
         "[10, 1, [3, nil], [0, 2], 10, [7, 8, 9, 0, 1], 199, 0, 8, 9]",

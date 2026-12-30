@@ -39,6 +39,7 @@ assert.match(failure.output, /^ZeroDivision at line 1/);
 assert.match(run('let twice = |n| n * 2; twice(21)', 'disassemble').output, /prototype 0/);
 assert.equal(run('let x = 1; x').output, '1');
 assert.equal(run('x').ok, false);
+assert.deepEqual(run('puts(#[1]); #[2, #[]]'), {ok:true, output:'#[1]\n#[2, #[]]'});
 const files = {
   'main.santa': 'import "./dir/f.santa"(6)',
   'dir/f.santa': 'let factor = import "../k.santa"; |x| factor * x',
@@ -76,7 +77,7 @@ for (const deep of [
 for (const [deep, output] of [
   ['size("" + fold([], |t, _| [t], 0..100000))', '200002'],
   ['let f = || fold([], |t, x| [x, t], 0..100000); f() == f()', 'true'],
-  ['size({fold([], |t, x| [x, t], 0..100000)})', '1'],
+  ['size(#[fold([], |t, x| [x, t], 0..100000)])', '1'],
   ['1' + ' + 1'.repeat(900), '901'],
   ['['.repeat(500) + ']'.repeat(500) + ' |> size', '1'],
 ]) assert.deepEqual(run(deep), {ok:true, output}, deep.slice(0, 80));

@@ -140,6 +140,7 @@ impl<'a> Lexer<'a> {
                 Some(c) => {
                     if let Some(op) = [
                         "..=", "..", "||", "|>", ">>", "&&", "==", "!=", "<=", ">=", "??", "#{",
+                        "#[",
                     ]
                     .iter()
                     .find(|s| source.starts_with(**s))

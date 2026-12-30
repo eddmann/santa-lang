@@ -117,18 +117,18 @@ fn root_chain_stress() {
 #[test]
 fn standard_binding_and_edits() {
     for src in [
-        "let a={2,1}; let b={1,2}; let d=#{a:nil}; [includes?(d,b),excludes?(d,a),includes?({a},b),keys(assoc(b,2,d))]",
-        "let f=includes?({1,2}); let includes?=|_,_| 9; [f(2),f(4),includes?(nil,nil)]",
+        "let a=#[2,1]; let b=#[1,2]; let d=#{a:nil}; [includes?(d,b),excludes?(d,a),includes?(#[a],b),keys(assoc(b,2,d))]",
+        "let f=includes?(#[1,2]); let includes?=|_,_| 9; [f(2),f(4),includes?(nil,nil)]",
         "let mut xs=[1,2]; let old=xs; xs=assoc(1,xs,xs); [xs,old,assoc(5,7,xs)]",
         "let mut xs=[9,2]; xs=update(-1,|v|{xs=[7];v+3},xs); xs",
         "includes?(#{},[1..])",
-        "let bad=includes?({},_); bad(#{})",
+        "let bad=includes?(#[],_); bad(#{})",
         "assoc(-4,1,[1,2])",
         "let b=[||5,seq([])]; [b==list(b),list(b)[0]()]",
         "let d=#{2:1,5:2}; map(|v|{puts(v);v*2},d)",
         "sort(|x,y| {puts(x,y);x<y}, [5,3,0,8,1,9,2])",
         "breakable(|| sort(|x,y| {break 77}, [1,2]))",
-        "breakable(|| filter_map(|x| {if x==1 {break 9};x}, {3,1,2}))",
+        "breakable(|| filter_map(|x| {if x==1 {break 9};x}, #[3,1,2]))",
         "let s=join(\"\",[\"a\",\"́\",\"🇮\",\"🇪\"]); [size(s),replace(\"\",\"?\",s),s[1..]]",
         "list(1.. |> map(|n|{puts(n); n}) |> take(3))",
         "let mut n=0; let s=unfold(0,|i|{n=n+1;if i<2{[i,i+1]}}); [join(\"-\",s),n]",
@@ -167,13 +167,13 @@ fn suspended_cursors_and_handlers() {
         "let f=|x| { puts(x); if x<2 {x} else {false} }; sum(map(f,0..4))",
         "sum([9007199254740993,-9007199254740992,0.0])",
         "[skip(2,3..=1),skip(3,3..=1),skip(1,3..3)]",
-        "map(uncons,[[],[1,2],\"\",\"añ\",{},{3,1},#{},#{2:nil},4..4,4..2])",
+        "map(uncons,[[],[1,2],\"\",\"añ\",#[],#[3,1],#{},#{2:nil},4..4,4..2])",
         "let step=|i|{puts(i);if i<3{[i,i+1]}}; let [x,rest]=uncons(unfold(1,step)); [x,uncons(rest)[0],uncons(rest)[0]]",
         "let step=|i| 1/(1-i); uncons(unfold(1,step))",
         "breakable(|| uncons(unfold(1,|i| {break [i]})))",
         "let f=uncons; f(#{1:2}[1])",
         "uncons([1],[2])",
-        "let uncons=|xs| [size(xs)]; [uncons([1,2]),first({4,5}),chunk(2,{1,2,3})]",
+        "let uncons=|xs| [size(xs)]; [uncons([1,2]),first(#[4,5]),chunk(2,#[1,2,3])]",
     ] {compare(src)}
 }
 #[test]
@@ -207,8 +207,8 @@ fn native_pipelines_have_source_pull_order_and_roots() {
         r#"flat_map(|i|if i==1{[]}else{0..i},#{2:1,3:2,4:4})"#,
         r#"let f=|x|{puts(x);if x==2{break x};x}; breakable(||min(map(f,0..4)))"#,
         r#"let s=0.. |> map(|i|{puts(i);if i==2{"bad"}else{i}});max(s)"#,
-        r#"let f=|x|{puts(x); x}; [sum(0..0),sum(8..=3),sum(-12..0),min(1.0,1),max(1,1.0),last({4,3}),last([]),last(8..2)]"#,
-        r#"let x="á🇮🇪b"; [take(2,x),skip(1,x),take(2,{2,1,7}),list(limit(1,#{2:3}))]"#,
+        r#"let f=|x|{puts(x); x}; [sum(0..0),sum(8..=3),sum(-12..0),min(1.0,1),max(1,1.0),last(#[4,3]),last([]),last(8..2)]"#,
+        r#"let x="á🇮🇪b"; [take(2,x),skip(1,x),take(2,#[2,1,7]),list(limit(1,#{2:3}))]"#,
         r#"let xs=[1,2]; update(2,|x|{puts(x);42},xs)"#,
     ] {
         compare(src)
@@ -346,7 +346,7 @@ fn deep_values_need_no_native_stack() {
             "[true, false]",
         ),
         ("size(\"\" + fold([], |t, _| [t], 0..N))", "2000002"),
-        ("size({fold([], |t, x| [x, t], 0..N)})", "1"),
+        ("size(#[fold([], |t, x| [x, t], 0..N)])", "1"),
         (
             "let f = memoize(size); f(fold([], |t, x| [x, t], 0..N))",
             "2",
@@ -368,7 +368,7 @@ fn deep_values_need_no_native_stack() {
             "2000",
         ),
         (
-            "let set = fold({}, |s, _| ({s}), 0..150); {set} == {set}",
+            "let set = fold(#[], |s, _| #[s], 0..150); #[set] == #[set]",
             "true",
         ),
     ] {
@@ -377,7 +377,7 @@ fn deep_values_need_no_native_stack() {
         assert_eq!(run["value"], expected, "{source}: {run}");
     }
     for source in [
-        "fold({}, |s, _| ({s}), 0..1000)",
+        "fold(#[], |s, _| #[s], 0..1000)",
         "fold(id, |f, _| f >> id, 0..100000)(1)",
         "fold(1.., |s, _| map(id, s), 0..100000) |> first",
     ] {
