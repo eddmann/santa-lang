@@ -29,6 +29,7 @@ def compare_models(env, host):
         ("[-7 / 2, 7 % -3, 0.1 + 0.2]", "[-4, -2, 0.30000000000000004]"),
         ('size("é🇬🇧")', "2"),
         ('uncons("🇬🇧🇬🇧x")', '["🇬🇧", "🇬🇧x"]'),
+        ('[#[2, 1, 2], #[], {2}]', "[#[2, 1], #[], 2]"),
         ('ints("3-4 +5")', "[3, -4, 5]"),
         ('map(int, ["-", "+", "+-1", "-0"])', "[nil, nil, nil, 0]"),
         ((HERE/"witnesses.santa").read_text(), "true"),
@@ -38,7 +39,7 @@ def compare_models(env, host):
         ("let m=memoize; let memoize=m; let f=memoize(|n| if n==0 {0} else {f(n-1)}); f(3)",
          "Name"),
         # A Set spread checks each member before it requests the next.
-        ("{..map(|x| if x==1 {1..} else {1/0}, 1..3)}", "Hash"),
+        ("#[..map(|x| if x==1 {1..} else {1/0}, 1..3)]", "Hash"),
         # Ranges never convert an Integer, however large.
         ("let big=10 |> repeat |> take(400) |> fold(1, *); big..2.5", "Type"),
     ]

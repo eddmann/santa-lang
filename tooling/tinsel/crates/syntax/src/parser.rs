@@ -8,7 +8,6 @@ use Kind::*;
 pub enum Kind {
     Root,
     Block,
-    AmbiguousBlock,
     Section,
     Attribute,
     Transfer,
@@ -224,49 +223,6 @@ impl<'s> Parser<'_, 's> {
             Ok(p.node(Block, start, kids))
         })
     }
-    // Use Body line breaks even in the first potential set item.
-    // Parsing an ambiguous prefix twice can make nested sets exponential.
-    fn brace(&mut self) -> Result<Node> {
-        let start = self.i;
-        self.i += 1;
-        let mut kids = vec![];
-        if self.take("}") {
-            return Ok(self.node(Set, start, kids));
-        }
-        if !self.is_body_only() {
-            let spread = self.text() == "..";
-            kids.push(self.set_element()?);
-            if matches!(self.text(), "," | "}") {
-                while self.take(",") && self.text() != "}" {
-                    kids.push(self.set_element()?);
-                }
-                self.expect("}")?;
-                return Ok(self.node(Set, start, kids));
-            }
-            if spread || (self.text() != ";" && !self.t[self.i].newline) {
-                return Err(self.error("expected a comma or statement separator"));
-            }
-        }
-        kids.extend(self.body("}")?);
-        self.expect("}")?;
-        Ok(self.node(AmbiguousBlock, start, kids))
-    }
-    fn is_body_only(&self) -> bool {
-        matches!(self.text(), ";" | "return" | "break" | "@") || self.introduces(":", BODY)
-    }
-    fn set_element(&mut self) -> Result<Node> {
-        let start = self.i;
-        let spread = self.take("..");
-        let value = self.expr(BODY)?;
-        if spread {
-            if value.hole(self.t) {
-                return Err(self.error("cannot spread a placeholder"));
-            }
-            Ok(self.node(Prefix, start, vec![value]))
-        } else {
-            Ok(value)
-        }
-    }
     fn expr(&mut self, c: Context) -> Result<Node> {
         self.nested(|p| {
             let start = p.i;
@@ -399,8 +355,9 @@ impl<'s> Parser<'_, 's> {
                 self.node(Group, start, vec![inside])
             }
             "[" => self.items(List, "]")?,
+            "#[" => self.items(Set, "]")?,
             "#{" => self.items(Dictionary, "}")?,
-            "{" => self.brace()?,
+            "{" => self.block()?,
             "|" | "||" => self.lambda(c, false)?,
             "if" => self.conditional(c)?,
             "match" => self.match_expr(c)?,

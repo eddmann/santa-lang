@@ -63,10 +63,11 @@ fn separators_and_groups() {
         "let x=10;let y=20;(x+y);",
         "let x = 10\nlet y = 20\n(x + y)\n",
     );
-    golden("let a={1;}", "let a = { 1; }\n");
+    golden("let a={1;}", "let a = { 1 }\n");
     golden("let a={1\n-2}", "let a = {\n  1\n  -2\n}\n");
-    golden("let a={1-\n2}", "let a = {1 - 2}\n");
-    golden("let a={;};let b={}", "let a = { ; }\nlet b = {}\n");
+    golden("let a={1-\n2}", "let a = { 1 - 2 }\n");
+    golden("let a=#[1\n-2]", "let a = #[1 - 2]\n");
+    golden("let a={;};let b=#[ ]", "let a = {}\nlet b = #[]\n");
     golden("let x=1\n\n\nlet y=2", "let x = 1\n\nlet y = 2\n");
     golden("(true||false)&&false", "(true || false) && false\n");
     golden("x;[y];(f);-1", "x\n[y]\n(f)\n-1\n");
@@ -95,7 +96,8 @@ fn trailing_commas_and_calls() {
         "map(\n  f,\n  [\n    1,\n    2,\n  ],\n)\n",
     );
     golden("let d=#{a,b:[1,2],}", "let d = #{\n  a,\n  b: [1, 2],\n}\n");
-    golden("{..xs}", "{..xs}\n");
+    golden("#[..xs]", "#[..xs]\n");
+    golden("#[1,2,]", "#[\n  1,\n  2,\n]\n");
     golden("f(  )(a,b)", "f()(a, b)\n");
     golden("let f=|x,y,|x+y", "let f = |\n  x,\n  y,\n| x + y\n");
 }
@@ -192,6 +194,11 @@ fn invalid_input_including_unreachable_syntax() {
         "match x { [..a,..b] {0} }",
         "if let mut x=1 {x}",
         "{1\n-2,3}",
+        "{1, 2}",
+        "{..xs}",
+        "# [1]",
+        "#[1}",
+        "let #[a] = xs",
         "1 +",
         "a??",
     ] {

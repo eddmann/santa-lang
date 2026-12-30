@@ -97,20 +97,9 @@ impl<'a> Plan<'a> {
         let last = e.saturating_sub(1);
         match n.kind {
             Root => hard = true,
-            Block | AmbiguousBlock => {
+            Block => {
                 hard = kids.len() > 1;
-                if n.kind == AmbiguousBlock && kids.len() <= 1 {
-                    // In expression position {} and {expr} denote sets.
-                    // Only transfers and sections already force a block.
-                    match kids.first() {
-                        Some(x) if !matches!(x.kind, Transfer | Section) => {
-                            self.slots[x.end - 1].suffix = ";"
-                        }
-                        None => self.slots[s].suffix = " ;",
-                        _ => {}
-                    }
-                }
-                if kids.is_empty() && n.kind == Block {
+                if kids.is_empty() {
                     self.tight(last)
                 }
                 self.slots[last].closing = true;
@@ -264,7 +253,7 @@ impl<'a> Plan<'a> {
         match d.kind {
             Root => self.items(d, 0, true),
             Atom => return self.text(d.start).contains(['\r', '\n']),
-            Block | AmbiguousBlock => {
+            Block => {
                 self.items(d, deeper, false);
                 self.line(last, ind, false)
             }
@@ -393,7 +382,6 @@ impl<'a> Plan<'a> {
                                     | Dictionary
                                     | Set
                                     | Block
-                                    | AmbiguousBlock
                                     | If
                                     | Match
                                     | Lambda

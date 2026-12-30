@@ -80,7 +80,7 @@ def exercise(binary, work):
     data = json.loads(run("check", "--json", ".", status=1).stdout)
     assert data["checked"] == 2 and data["diagnostics"] == 1
     assert data["files"][0]["diagnostics"][0]["code"] == "Type"
-    proc = run("check", status=1, stdin="chunk(0, {})")
+    proc = run("check", status=1, stdin="chunk(0, #[])")
     assert "Domain" in proc.stderr and "<stdin>:1:1" in proc.stderr
     assert run("check", "-e", "chunk(0)").returncode == 0
     assert run("check", "missing.santa", status=2).stderr
@@ -93,7 +93,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / "check").write_text("42")
-        (work / "ok.santa").write_text('let s=join("-", "ab"); chunk(2,{3,1,3})')
+        (work / "ok.santa").write_text('let s=join("-", "ab"); chunk(2,#[3,1,3])')
         (work / "bad.santa").write_text('join("", #{})')
         for name in engines if selected == "all" else [selected]:
             (work / "fmt").write_text("43")

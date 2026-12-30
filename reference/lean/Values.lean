@@ -144,7 +144,7 @@ def display : V → String
   | .range a b incl => toString a ++ (if incl then "..=" else "..") ++
       (b.map toString).getD ""
   | .list xs => "[" ++ String.intercalate ", " (xs.attach.map (fun x => display x.val)) ++ "]"
-  | .set xs => "{" ++ String.intercalate ", " (xs.attach.map (fun x => display x.val)) ++ "}"
+  | .set xs => "#[" ++ String.intercalate ", " (xs.attach.map (fun x => display x.val)) ++ "]"
   | .dict xs => "#{" ++ String.intercalate ", " (xs.attach.map (fun x =>
       display x.val.1 ++ ": " ++ display x.val.2)) ++ "}"
 termination_by a => sizeOf a

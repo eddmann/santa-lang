@@ -49,10 +49,8 @@ context flags through expressions.
 - Before a required block, a brace can terminate the preceding subject.
 - In an unbraced trailing callback, an outer pipe ends the callback.
 
-For an undecided brace, parse the first element with Body newline rules.
-A following comma continues a Set. A significant item separator forces
-a block. This handles nested braces without repeatedly parsing their
-contents. Required blocks enter the block parser directly.
+A brace always opens a block. Sets and Dictionaries begin with the tokens
+`#[` and `#{`, so the first token of a construct decides how to read it.
 
 The parser checks bindings, rest positions, keys and pattern tags.
 Name lookup, evaluating a section and deciding what a registered host may
@@ -105,8 +103,6 @@ open. This expands the call and gives it a final comma too. In
 Each token has a layout slot for preceding whitespace, indentation and
 normalised punctuation. The emitter walks the original token stream once,
 using these slots to restore comments and copy string bytes verbatim.
-Separators inside expression-position blocks get special treatment.
-For example, removing the semicolon from `{ 1; }` would produce a Set.
 
 Separators move to the end of the preceding item. A blank line on either side
 of one therefore belongs to the next item, and one next to an operator to the

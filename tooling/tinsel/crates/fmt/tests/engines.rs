@@ -312,7 +312,7 @@ impl Generator {
                 g.put(&[")"])
             }
             1 => g.items("[", "]"),
-            2 => g.items("{", "}"),
+            2 => g.items("#[", "]"),
             3 => g.block(),
             4 => {
                 g.put(&["#{"]);
