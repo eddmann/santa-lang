@@ -57,7 +57,7 @@ mkdir -p _build
 
 `santac` creates a new output file and refuses to overwrite an existing path. Choose a fresh filename when recompiling. Run `make inspect` for the complete example. The example's exported `plan/0` constructs a setup function. Its instructions build the curried multiplier with `make_fun3`, enter a lexical capture with `santa_env:enter/3`, then call `santa_value:op/4` to multiply the arguments. The result is `12`. See the [annotated BEAM walkthrough](docs/BEAM.md) or inspect the actual instruction listing in `_build/closures.disasm`. Use `./santa-disasm ebin/santa_standard.beam` to inspect the compiled standard library.
 
-Recompile existing artifacts with this version of `santac` after upgrading the runtime. The compiled file uses the fixed internal module name `santa_program` and depends on this runtime and compatible OTP bytecode support. `santa-run` takes the compiled file first and accepts the normal output and test switches after it. Relative reads use the compiled file's directory. Only run trusted BEAM files. Loading BEAM bytecode permits arbitrary code execution with the caller's privileges.
+Recompile existing artifacts with this version of `santac` after upgrading the runtime. The compiled file uses the fixed internal module name `santa_program` and depends on this runtime and compatible OTP bytecode support. `santa-run` takes the compiled file first and accepts the normal output and test switches after it. Relative reads use the compiled file's directory. Only run trusted BEAM files. Loading BEAM bytecode permits arbitrary code execution with the caller's privileges. The file contains the program's source text and that of its imports for error messages.
 
 ### Reuse a local VM
 

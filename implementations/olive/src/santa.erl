@@ -27,7 +27,7 @@ evaluate(Source) ->
         {ok,Script()}
     catch
         throw:{static,Code,P} -> {error,santa_rt:diagnostic(Code,P,[])};
-        throw:{language,Err} -> {error,Err};
+        throw:{language,Err} -> {error,santa_message:complete(Err,#{entry=>Source})};
         throw:{break,_,Err} -> {error,Err};
         error:system_limit -> {error,santa_rt:exhausted(none)}
     end.

@@ -17,6 +17,7 @@ run(Module,Opts) ->
     Shape=template(TestMode,Parts,Records),
     line(Shape),patch([replace(<<"/status">>,running)]),
     case santa_limit:run(fun() -> execute(Shape,Setup,Parts,Records,Opts) end) of
+        {ok,{failed,Err}} -> abort(santa_message:complete(Err,santa_message:sources(Module)));
         {ok,Result} -> Result;
         {exhausted,Frame} -> abort(santa_rt:exhausted(Frame))
     end.
@@ -51,9 +52,9 @@ execute(Shape,Setup,Parts,Records,Opts) ->
         end,
         Result#{status=>complete,console=>lists:reverse(get(santa_console))}
     catch
-        throw:{language,Err} -> abort(Err);
-        throw:{break,_,Err} -> abort(Err);
-        error:system_limit -> abort(santa_rt:exhausted(none))
+        throw:{language,Err} -> {failed,Err};
+        throw:{break,_,Err} -> {failed,Err};
+        error:system_limit -> {failed,santa_rt:exhausted(none)}
     end.
 
 %% At these boundaries Setup, helper and input thunks have returned.

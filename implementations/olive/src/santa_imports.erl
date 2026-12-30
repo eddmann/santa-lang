@@ -1,5 +1,6 @@
 %% Resolve the complete graph before code generation. Only numeric indices
-%% survive in the compiled module, never paths or path-derived atoms.
+%% survive in the compiled module, never path-derived atoms. The sources go
+%% along for diagnostics, each under the name that its positions carry.
 -module(santa_imports).
 -export([resolve/2]).
 
@@ -10,15 +11,19 @@ resolve({file,Path,Source},Mode) ->
 resolve(Source,Mode) -> resolve(none,Source,Mode).
 
 resolve(File,Source,Mode) ->
-    Items=santa_parse:program(Source),
-    santa_sections:check(Items,Mode),
-    case binary:match(Source,<<"import">>) of
-        nomatch -> {Items,[]};
-        _ ->
-            Root=case File of none -> none; _ -> filename:dirname(File) end,
-            {Program,{_,Modules,_}}=visit(Items,File,{#{File=>visiting},#{},Root}),
-            {Program,[Body || {_,Body} <- lists:sort(maps:to_list(Modules))]}
-    end.
+    santa_message:static(Source,fun() ->
+        Items=santa_parse:program(Source),
+        santa_sections:check(Items,Mode),
+        case binary:match(Source,<<"import">>) of
+            nomatch -> {Items,[],#{entry=>Source}};
+            _ ->
+                Root=case File of none -> none; _ -> filename:dirname(File) end,
+                {Program,{_,Modules,_}}=visit(Items,File,{#{File=>visiting},#{},Root}),
+                Found=[Module || {_,Module} <- lists:sort(maps:to_list(Modules))],
+                {Program,[Body || {Body,_,_} <- Found],
+                 maps:from_list([{entry,Source}|[{Name,S} || {_,Name,S} <- Found]])}
+        end
+    end).
 
 visit({import,P,Path},File,State) ->
     {Id,Next}=dependency(target(File,Path,P),P,State),
@@ -32,21 +37,24 @@ visit(Value,_,State) -> {Value,State}.
 
 dependency(File,P,{Seen,Modules,Root}=State) ->
     case Seen of
-        #{File:=visiting} -> bad(P);
+        #{File:=visiting} -> bad(cycle,P);
         #{File:=Id} -> {Id,State};
         _ ->
             Source=case file:read_file(File) of
                 {ok,S} -> S;
-                _ -> bad(P)
+                _ -> bad(missing,P)
             end,
-            Items=santa_parse:program(Source,relative(filename:split(File),filename:split(Root))),
-            santa_sections:check(Items,core),
-            {Body,{Visited,Deps,_}}=visit(Items,File,{Seen#{File=>visiting},Modules,Root}),
+            Name=relative(filename:split(File),filename:split(Root)),
+            {Body,{Visited,Deps,_}}=santa_message:static(Source,fun() ->
+                Items=santa_parse:program(Source,Name),
+                santa_sections:check(Items,core),
+                visit(Items,File,{Seen#{File=>visiting},Modules,Root})
+            end),
             Id=map_size(Seen),
-            {Id,{Visited#{File:=Id},Deps#{Id=>Body},Root}}
+            {Id,{Visited#{File:=Id},Deps#{Id=>{Body,Name,Source}},Root}}
     end.
 
-target(none,_,P) -> bad(P);
+target(none,_,P) -> bad(missing,P);
 target(File,Path,P) ->
     Relative=case Path of
         <<"./",_/binary>> -> true;
@@ -57,7 +65,7 @@ target(File,Path,P) ->
          binary:part(Path,{byte_size(Path),-6})=:= <<".santa">> andalso
          binary:match(Path,[<<0>>,<<"\\">>])=:=nomatch of
         true -> normalize(filename:join(filename:dirname(File),Path));
-        false -> bad(P)
+        false -> bad(missing,P)
     end.
 
 %% Diagnostics name a dependency by its path from the entry's directory.
@@ -75,4 +83,4 @@ normalize(Path) ->
     end,[],Rest),
     filename:join([Root|lists:reverse(Components)]).
 
-bad(P) -> throw({static,'Import',P}).
+bad(Problem,P) -> throw({static,{'Import',Problem},P}).

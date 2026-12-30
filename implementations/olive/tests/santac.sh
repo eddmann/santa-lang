@@ -15,6 +15,22 @@ cp "$tmp/existing.beam" "$tmp/expected"
 test "$(./santa-run "$tmp/new.beam")" = 42
 cp "$tmp/new.beam" "$tmp/compiled"
 
+# A compiled program explains an error without its source files.
+printf 'let total = 1\n\ttotl\n' > "$tmp/lib.santa"
+./santac "$src" "$tmp/bad.beam"
+cp "$tmp/library" "$tmp/lib.santa"
+code=0
+./santa-run "$tmp/bad.beam" 2>"$tmp/error" || code=$?
+test "$code" = 2
+cat > "$tmp/message" <<'END'
+Name error in lib.santa, line 2, column 2
+
+  2 |  totl
+       ^^^^
+Unknown name `totl`. Did you mean `total`?
+END
+cmp "$tmp/error" "$tmp/message"
+
 # Erlang must not load modules from the directory a user runs Santa in. A decoy
 # on the module path prints its name, and maps is one that booting needs.
 mkdir "$tmp/decoys"

@@ -5,7 +5,7 @@
 -export([type/1,truth/1,display/1,text/1,equal/2,op/4,unary/3,
          empty/1,key/2,add/3,entries/1,lookup/2,without/2,union_items/3,
          index/3,probe/2,materialize/2,positions/2,replay/2,lazy/3]).
--import(santa_rt,[fail/2]).
+-import(santa_rt,[fail/2,say/3,misuse/3]).
 
 type(nil) -> <<"Nil">>;
 type(B) when is_boolean(B) -> <<"Boolean">>;
@@ -35,7 +35,8 @@ key(K,P) -> {hash(K,P),K}.
 hash({set,_,M},_) -> {set,maps:map(fun(_,_) -> true end,M)};
 hash({slots,_,_}=S,P) -> hash(santa_slots:list(S),P);
 hash(L,P) when is_list(L) -> [hash(X,P) || X <- L];
-hash(X,P) when is_tuple(X) -> fail('Hash',P);
+hash(X,P) when is_tuple(X) ->
+    say('Hash',P,["Cannot use ",santa_message:kind(X)," as a key or a Set member."]);
 hash(X,_) when X==0.0,is_float(X) -> 0.0;
 hash(X,_) -> X.
 
@@ -80,7 +81,7 @@ subset(It,B) ->
 
 unary('!',X,_) -> not truth(X);
 unary('-',X,_) when is_number(X) -> normalize(-X);
-unary(_,_,P) -> fail('Type',P).
+unary(K,X,P) -> misuse(K,[X],P).
 
 op('==',A,B,_) -> equal(A,B);
 op('!=',A,B,_) -> not equal(A,B);
@@ -108,7 +109,7 @@ op('+',{K,_,_}=A,{K,Q,M},_) when K=:=set;K=:=dict ->
 op('-',{set,Q,M},{set,_,B},_) ->
     {set,queue:filter(fun(H)->not maps:is_key(H,B) end,Q),maps:without(maps:keys(B),M)};
 op('*',{slots,_,_}=A,N,P) when is_integer(N) ->
-    if N<0 -> fail('Domain',P);
+    if N<0 -> negative(P);
        N>16#7fffffff -> fail('Resource',P);
        N=:=0 -> [];
        N=:=1 -> A;
@@ -120,7 +121,7 @@ op('*',A,N,P) when (is_binary(A) orelse is_list(A)),is_integer(N) ->
             true -> santa_limit:fits(length(A)*N*16)
          end,
     if
-        N<0 -> fail('Domain',P);
+        N<0 -> negative(P);
         A=:=[] orelse A=:=<<>> -> A;
         N>16#7fffffff; not Fits -> fail('Resource',P);
         is_binary(A) -> binary:copy(A,N);
@@ -147,7 +148,12 @@ op(K,A,B,P) when is_number(A),is_number(B),
         error:badarith -> fail('Numeric',P);
         error:badarg -> fail('Numeric',P)
     end;
-op(_,_,_,P) -> fail('Type',P).
+op(K,A,B,P) -> misuse(K,[A,B],P).
+negative(P) ->
+    case santa_rt:site(P) of
+        {lib,_,_}=Q -> fail('Domain',Q);
+        Q -> say('Domain',Q,santa_message:range('*'))
+    end.
 floor_div(A,B) ->
     Q=A div B,
     case A rem B of
@@ -194,7 +200,11 @@ probe({lazy,_,{step,Seed,F,Site}},P) ->
         [X,Next] -> {X,lazy(Next,F,Site)};
         _ -> fail('Pattern',Site)
     end;
-probe(_,P) -> fail('Type',P).
+probe(X,P) ->
+    case santa_rt:site(P) of
+        {lib,_,_}=Q -> fail('Type',Q);
+        Q -> say('Type',Q,santa_message:spread(X))
+    end.
 
 step(A,B) when A>B -> -1;
 step(_,_) -> 1.
@@ -243,13 +253,15 @@ index(L,{range,A,B,C},_) when is_list(L) ->
         absent -> lists:nthtail(Lo,L);
         _ -> santa_slots:cut_list(L,Lo,clip(norm(B,N)+inc(C),N))
     end;
-index(_,I,P) when not is_integer(I) -> fail('Type',P);
+index(Xs,I,P) when not is_integer(I) -> missing(Xs,I,P);
 index({range,A,absent,_},I,_) when I>=0 -> A+I;
 index({range,A,B,C},I,_) when is_integer(B) ->
     N=abs(B-A)+inc(C), J=norm(I,N),
     if J<0;J>=N -> nil; true -> A+step(A,B)*J end;
 index(L,I,_) when is_list(L) -> santa_slots:nth(L,I);
 index(S,I,_) when is_binary(S) -> santa_unicode:at(S,I);
+index({Tag,_,_}=Xs,I,P) when Tag=/=lazy -> missing(Xs,I,P);
+index(Xs,I,P) when not is_tuple(Xs);element(1,Xs)=:=fn -> missing(Xs,I,P);
 index(Xs,I,P) when I<0 ->
     L=materialize(Xs,P),
     case length(L)+I of J when J<0 -> nil; J -> lists:nth(J+1,L) end;
@@ -258,6 +270,11 @@ index(Xs,I,P) ->
         done -> nil;
         {X,_} when I=:=0 -> X;
         {_,T} -> index(T,I-1,P)
+    end.
+missing(Xs,I,P) ->
+    case santa_rt:site(P) of
+        {lib,_,_}=Q -> fail('Type',Q);
+        Q -> say('Type',Q,santa_message:lookup(I,Xs))
     end.
 norm(I,N) when I<0 -> I+N;
 norm(I,_) -> I.

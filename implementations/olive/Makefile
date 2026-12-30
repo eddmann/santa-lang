@@ -5,9 +5,10 @@ export ERL_FLAGS ?= +S 1:1 +A 1 +SDcpu 1 +SDio 1
 SOURCES := $(sort $(wildcard src/*.erl))
 LIB := ebin/santa_standard.beam
 STANDARD := ../../stdlib/standard.santa
+ARGUMENTS := ../../stdlib/arguments.txt
 
 .PHONY: all test clean bridge inspect
-all: $(LIB)
+all: $(LIB) ebin/arguments.txt
 
 ebin _build:
 	mkdir -p $@
@@ -18,6 +19,10 @@ ebin/.runtime: $(SOURCES) | ebin
 
 $(LIB): ebin/.runtime $(STANDARD)
 	$(ERL) -noshell -noinput -pa ebin -eval 'ok=santa_compile:build("$(STANDARD)","$@"),halt().'
+
+# santa_message reads this only to explain an error.
+ebin/arguments.txt: $(ARGUMENTS) | ebin
+	cp $< $@
 
 ebin/santa_tests.beam: tests/santa_tests.erl ebin/.runtime
 	$(ERLC) +deterministic -Werror -o ebin $<
