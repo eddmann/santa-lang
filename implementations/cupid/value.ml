@@ -321,7 +321,7 @@ let rec add_display b x =
   | Fn _ -> add "<Function>" | Stream _ -> add "<LazySequence>"
   | Seq xs -> items "[" (fun f -> V.iter f xs) (add_display b); add "]"
   | Members t ->
-      items "{" (fun f -> Order.iter (fun _ (k,_) -> f k) t.entries) (add_display b); add "}"
+      items "#[" (fun f -> Order.iter (fun _ (k,_) -> f k) t.entries) (add_display b); add "]"
   | Dictionary t ->
       items "#{" (fun f -> Order.iter (fun _ kv -> f kv) t.entries)
         (fun (k,v) -> add_display b k; add ": "; add_display b v);

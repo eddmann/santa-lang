@@ -113,22 +113,21 @@ let read_module path = In_channel.with_open_bin path In_channel.input_all
 
 let link ~core ?entry ?(read_module=read_module) source =
   let modules=Hashtbl.create 8 and ordered=ref [] in
-  (* Parsing may retry a brace as a block. Record each edge once, by
-     source position, and defer all link errors until the unit validates.
-     Lambda capture analysis needs the final, unspellable binding name. *)
+  (* Defer all link errors until the unit validates. Lambda capture analysis
+     needs the final, unspellable binding name during parsing. *)
   let entry=Option.map normalize entry in
   let parse_unit ?file parent check text =
-    let edges=Hashtbl.create 4 in
+    let edges=ref [] in
     let module_key site path =
       let file=match parent with
         | None -> path
         | Some parent -> normalize (Filename.concat (Filename.dirname parent) path) in
       let key="$module:"^file in
-      Hashtbl.replace edges site (path,file,key);
+      edges:=(site,path,file,key)::!edges;
       key in
     let unit=check (Parser.parse ?file ~module_key text) in
-    unit,List.sort compare (List.of_seq (Hashtbl.to_seq edges)) in
-  let rec resolve (site,(path,file,key)) =
+    unit,List.rev !edges in
+  let rec resolve (site,path,file,key) =
     let reject why=raise (Static("Import",site,why^": "^path)) in
     if Option.is_none entry then reject "No resolver";
     if not ((String.starts_with ~prefix:"./" path || String.starts_with ~prefix:"../" path)
