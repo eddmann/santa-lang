@@ -133,10 +133,11 @@ and ready pending tail ctx p f args =
   | exception Break_value(v,origin,site) -> handle ctx.store pending v origin site
   | exception (Stack_overflow | Out_of_memory | Z.Overflow) -> resource ctx p
 and step tail ctx p (f:callable) args =
+  Memory.tick ();
   match f.target,args with
   | Module force,_ -> Done (force ctx)
   | Primitive "breakable",_ -> Protect (List.hd args)
-  | Primitive n,_ -> Done (Services.invoke apply ctx p n args)
+  | Primitive n,_ -> Done (weigh (Services.invoke apply ctx p n args))
   | Compose(a,b),_ ->
       let v=apply ctx p a args in Again(ctx,p,tail,b,[Some v])
   | Memo(target,cache),_ ->
@@ -154,7 +155,7 @@ and step tail ctx p (f:callable) args =
         (* A loop declined at its entry would decline at every later step. *)
         else if tail && ctx.current=closure.title then None
         else Numeric.tail_loop closure args in
-      match fast with Some v -> Done v | None ->
+      match fast with Some v -> Done (weigh v) | None ->
       let rec bind env ps args=match ps,args with
         | [],[] -> env
         | [{pat=Rest n;_}],rest ->
@@ -250,7 +251,7 @@ and eval ctx scope tail e =
   | Unary(op,x) ->
       (match op,run x with
        | "!",v -> Bool(not (truth v))
-       | "-",Int i -> Int(Z.neg i)
+       | "-",Int i -> whole (Z.neg i)
        | "-",Dec d -> decimal ctx p (-.d)
        | _ -> error ctx p "Type")
   | Range(a,b,c) ->
@@ -290,7 +291,7 @@ and eval ctx scope tail e =
         | Hole -> rev:=None::!rev
         | _ ->
             let x=run e in
-            if spread then Traversal.iter apply ctx e.start add x else add x) args;
+            if spread then splice ctx e.start add x else add x) args;
       call tail ctx p fn (List.rev !rev)
   | List [] -> Seq V.empty
   | List [false,e] -> Seq(V.singleton (run e))
@@ -304,7 +305,7 @@ and eval ctx scope tail e =
         let x=run e in
         match x with
         | Seq xs when spread -> V.Builder.splice values xs
-        | _ when spread -> Traversal.iter apply ctx e.start append x
+        | _ when spread -> splice ctx e.start append x
         | _ -> append x) items;
       Seq(V.Builder.finish values)
   | Set items ->
@@ -312,12 +313,16 @@ and eval ctx scope tail e =
       List.iter (fun (spread,e) ->
         let add x=values:=insert !values (key ctx e.start x) x Nil in
         let x=run e in
-        if spread then Traversal.iter apply ctx e.start add x else add x) items;
+        if spread then splice ctx e.start add x else add x) items;
       Members !values
   | Dict entries ->
       Dictionary(List.fold_left (fun t (k,v) ->
         let x=run k in let checked=key ctx k.start x in
         let value=run v in insert t checked x value) empty entries)
+
+and splice ctx p add xs =
+  within ctx p (fun () ->
+    Traversal.iter apply ctx p (fun x -> Memory.tick (); add x) xs)
 
 let boundary f =
   try f () with

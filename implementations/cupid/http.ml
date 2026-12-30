@@ -7,7 +7,7 @@ let starts prefix s = String.starts_with ~prefix s
 let strip prefix s =
   String.sub s (String.length prefix) (String.length s - String.length prefix)
 let digits s = s <> "" && String.for_all (function '0'..'9' -> true | _ -> false) s
-let get_file path = In_channel.with_open_bin path In_channel.input_all |> valid
+let get_file path = In_channel.with_open_bin path Memory.read_all |> valid
 
 let parse_puzzle s =
   match String.split_on_char '/' s with
@@ -46,7 +46,7 @@ let http ~mock ~session url =
       try
         Option.iter (fun token -> Printf.fprintf oc "Cookie: session=%s\n" token) session;
         close_out oc;
-        let body = In_channel.input_all ic in
+        let body = Memory.read_all ic in
         let status = Unix.close_process_full proc in
         if status = Unix.WEXITED 0 then Some body else None
       with ex -> (try ignore (Unix.close_process_full proc) with _ -> ()); raise ex

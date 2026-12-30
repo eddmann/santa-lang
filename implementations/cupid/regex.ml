@@ -14,6 +14,7 @@ and term = {
 }
 
 let scalars s =
+  Memory.room_for (String.length s) 4;
   let rec go i acc =
     if i = String.length s then Array.of_list (List.rev acc)
     else let u, next = Unicode.decode s i in go next (u::acc)
@@ -162,6 +163,7 @@ let run ~all pattern text =
         (fun j m back -> sequence rest j m ok back) retry
   and repeat x times pos captures ok retry =
     decr budget;
+    Memory.tick ();
     if !budget < 0 then raise Exhausted;
     let more back =
       let clean = ref captures in
@@ -191,6 +193,7 @@ let run ~all pattern text =
     | _ -> retry ()
   in
   let rec search i acc =
+    Memory.tick ();
     if i > len then List.rev acc
     else choices alts i Captures.empty
       (fun j m _ ->

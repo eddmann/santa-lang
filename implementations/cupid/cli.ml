@@ -63,7 +63,28 @@ let clock () =
     last:=max !last delta; !last
 
 module J = Yojson.Basic
-let output (v:J.t) = print_endline (J.to_string v)
+(* Write in pieces. A copy of the whole line could need more memory than the
+   program did. *)
+let piece = 65536
+let rec write (v:J.t) = match v with
+  | `Assoc fields ->
+      items '{' '}' (fun (name,x) -> write (`String name); print_char ':'; write x) fields
+  | `List xs -> items '[' ']' write xs
+  | `String s when String.length s>piece ->
+      print_char '"';
+      for i=0 to (String.length s-1)/piece do
+        let start=i*piece in
+        let text=J.to_string (`String (String.sub s start (min piece (String.length s-start)))) in
+        output_substring stdout text 1 (String.length text-2)
+      done;
+      print_char '"'
+  | _ -> print_string (J.to_string v)
+and items : 'a. char -> char -> ('a -> unit) -> 'a list -> unit = fun first last show xs ->
+  print_char first;
+  List.iteri (fun i x -> if i>0 then print_char ','; show x) xs;
+  print_char last
+
+let output v = write v; print_newline ()
 let str x : J.t = `String x
 let value x = str (display x)
 let obj fields : J.t = `Assoc fields
@@ -99,7 +120,9 @@ let run adapter opt now =
   let base,source=load opt.source in
   let started=ref false and events=ref [] in
   let patch ops=if opt.format=Lines then output (`List ops) in
-  let text fmt=Printf.ksprintf (fun s -> if opt.format=Text then print_endline s) fmt in
+  let text fmt=
+    if opt.format=Text then Printf.kfprintf (fun _ -> print_newline ()) stdout fmt
+    else Printf.ifprintf stdout fmt in
   let emit message =
     let event=obj ["message",str message;"timestamp_ms",`Int(now ())] in
     (match opt.format with
@@ -246,6 +269,7 @@ Tinsel tools
         0
     | args ->
         let opt=parse_options args in
+        Memory.limit (lazy (Memory.default ()));
         if opt.version then (
           (match opt.format with
            | Text -> Printf.printf "%s %s\n" reindeer version

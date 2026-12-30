@@ -73,6 +73,7 @@ let step_cost = 8
 let alloc b p =
   require (b.budget>0);
   b.budget<-b.budget-1;
+  Memory.tick ();
   reserve b p;
   (* Only the original extent is filled. Extension gaps are always nil. *)
   let count=min page_size (b.filled-p*page_size) in
@@ -137,6 +138,7 @@ let set b i v =
   if b.dict then (
     if read page j=absent then (
       if b.size=Array.length b.keys then (
+        Memory.room_for b.size 2;
         let a=Array.make (2*b.size) 0 in
         Array.blit b.keys 0 a 0 b.size; b.keys<-a);
       b.keys.(b.size)<-i;

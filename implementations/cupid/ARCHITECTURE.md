@@ -29,7 +29,8 @@ them directly from argument slots. Captures, possible shadowing and
 destructuring retain ordinary binding semantics. Tail calls use a trampoline with explicit dynamic
 break handlers and pending memo writes. The trampoline and the operators also
 turn an exhausted OCaml stack or a refused allocation into `Resource`, located
-at the call or operator that was running. Partials, compositions, operators,
+at the call or operator that was running. The [memory limit](#memory-limit)
+refuses allocations in the same way. Partials, compositions, operators,
 memo wrappers and closures share the same supply rules. Library callbacks
 with exactly the required arguments and no stored slots enter the trampoline
 directly. Holes, partials and variadic extras still use the full supply pass.
@@ -158,6 +159,31 @@ report `Type` for an explicit tag mismatch and `Pattern` for a failed
 structural binding at that node. An `if let` or a `match` arm treats either
 mismatch as an unsuccessful test. Errors from a producer still propagate.
 [services.ml](services.ml) supplies the host primitives.
+
+## Memory limit
+
+OCaml aborts the process when a minor collection cannot get memory, and the
+system may kill it before that. [memory.ml](memory.ml) therefore stops a
+growing program earlier. Every function call counts a tick, as do the native
+loops that build Lists, Sets, Dictionaries, numeric pages and regex state.
+Every 256th tick reads how many words OCaml has ever put in its major heap.
+That count is exact and cheap, and the heap cannot have grown by more. Only
+when it has grown enough to reach the ceiling does Cupid run a minor
+collection and measure the heap itself. Strings and Integers above 16 KiB
+bypass the minor heap, so they are checked one by one. Code that needs a
+large block at once asks for the room first.
+
+The ceiling is seven eighths of the limit and includes garbage. A program
+that gets there first has its heap collected and compacted. It continues if
+its live values take at most five eighths. The gap of a quarter keeps full
+collections rare when a program stays near the limit. Otherwise the check
+raises `Out_of_memory`. It does so in interpreter code, never inside a
+collection, and the nearest call or operator reports it as `Resource`.
+
+Zarith stores Integers in the OCaml heap, so they count like other values.
+GMP allocates its scratch space outside and aborts when it cannot. Cupid asks
+for that space in advance when the operands are large. The CLI writes JSON in
+pieces, because a copy of a long line could need more than was left.
 
 ## Runner and host boundary
 

@@ -11,6 +11,7 @@ let reserved = ["import";"let";"mut";"if";"else";"match";"return";"break";"true"
    buffer first so decoding failures take priority over tokenization. *)
 let coordinates ?file s start =
   let n = String.length s in
+  Memory.room_for n 6;
   let table = Array.make (n+1) origin in
   let rec loop i p =
     table.(i) <- p;
@@ -49,6 +50,7 @@ let lex ?file s =
     | c -> Buffer.add_char acc c; string acc (i+1) in
   let rec scan out newline i =
     let emit kind data j =
+      Memory.tick ();
       scan ({kind;data;pos=pos.(i);newline}::out) false j in
     let punct j = let op = String.sub s i (j-i) in emit op op j in
     if i=n then Array.of_list (List.rev ({kind="eof";data="";pos=pos.(i);newline}::out))

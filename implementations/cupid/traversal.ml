@@ -35,6 +35,7 @@ let rec probe apply ctx p xs =
   | Seq v -> Some(V.get v 0,Seq(drop_front v))
   | Str s ->
       let n=Unicode.next s 0 in
+      Memory.room (String.length s);
       Some(Str(String.sub s 0 n),Str(String.sub s n (String.length s-n)))
   | Members t | Dictionary t ->
       (match Order.min_binding_opt t.entries with
@@ -43,13 +44,13 @@ let rec probe apply ctx p xs =
            let rest=remove t (key ctx p k) in
            (match xs with Members _ -> Some(k,Members rest)
             | _ -> Some(list [k;v],Dictionary rest)))
-  | Interval(a,None,_) -> Some(Int a,Interval(Z.succ a,None,false))
+  | Interval(a,None,_) -> Some(whole a,Interval(Z.succ a,None,false))
   | Interval(a,Some b,c) ->
       let n=length a b c in
       if Z.equal n Z.zero then None else
       let tail=if Z.equal n Z.one then Interval(b,Some b,false)
         else Interval(range_item a (Some b) Z.one,Some b,c) in
-      Some(Int a,tail)
+      Some(whole a,tail)
   | Stream s ->
       if V.length s.saved<>0 then
         Some(V.get s.saved 0,Stream{s with saved=drop_front s.saved})
@@ -112,6 +113,9 @@ let rec probe apply ctx p xs =
             row [] [] sources)
   | _ -> error ctx p "Type"
 
+(* Every item of a range that starts at a huge Integer is itself huge. *)
+let items f a = if huge a then (fun x -> f (weigh x)) else f
+
 (* Terminal consumers do not observe intermediate cursors. Thread their
    visitors through each producer instead of allocating a stream and a
    head/tail pair per stage and per item. No traversal state escapes this
@@ -127,12 +131,14 @@ let rec iter apply ctx p f xs =
   | Dictionary t -> Order.iter (fun _ (x,v) -> f (list [x;v])) t.entries
   | Interval(a,Some b,c) ->
       let dir=if Z.lt b a then -1 else 1 in
+      let f=items f a in
       let rec walk x =
         if not (Z.equal x b) then (
           f (Int x); walk (if dir=1 then Z.succ x else Z.pred x))
         else if c then f (Int x) in
       walk a
   | Interval(a,None,_) ->
+      let f=items f a in
       let rec walk x = f (Int x); walk (Z.succ x) in walk a
   | Stream s ->
       V.iter f s.saved;
@@ -233,6 +239,7 @@ let segments s =
         let offsets=
           if single_bytes s then None
           else (
+            Memory.room_for (String.length s+1) 1;
             let v=Array.make (String.length s+1) 0 and n=ref 0 in
             Unicode.iter_units s (fun i len -> incr n; v.(!n)<-i+len);
             Some (Array.sub v 0 (!n+1))) in
@@ -243,7 +250,10 @@ let segments s =
 let unit_count s = function None -> String.length s | Some v -> Array.length v-1
 let substring s offsets lo hi =
   let idx i=match offsets with None -> i | Some v -> v.(i) in
-  if hi<=lo then Str "" else Str(String.sub s (idx lo) (idx hi - idx lo))
+  if hi<=lo then Str "" else (
+    let start=idx lo in
+    let n=idx hi-start in
+    Memory.room n; Str(String.sub s start n))
 let index apply ctx p xs k =
   let position v i =
     let n=Z.of_int (V.length v) in
@@ -273,9 +283,10 @@ let index apply ctx p xs k =
       (* Only the last -i elements can contribute, even for a producer
          with observable effects at End. Grow on demand for large indices. *)
       let suffix=Queue.create () and keep=Z.neg i in
-      iter apply ctx p (fun x ->
+      within ctx p (fun () -> iter apply ctx p (fun x ->
+        Memory.tick ();
         if Z.equal (Z.of_int (Queue.length suffix)) keep then ignore(Queue.take suffix);
-        Queue.add x suffix) xs;
+        Queue.add x suffix) xs);
       if Z.equal (Z.of_int (Queue.length suffix)) keep then Queue.peek suffix else Nil
   | Stream _,Int i ->
       let left=ref i in

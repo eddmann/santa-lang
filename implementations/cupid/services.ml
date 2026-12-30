@@ -20,6 +20,7 @@ let from_text s =
   if l>=r then Nil else
   let start=if s.[l]='+' || s.[l]='-' then l+1 else l in
   if start>=r || not (digits start) then Nil else
+  let ()=Memory.room (4*(r-start)) in
   let x=Z.of_string_base 10 (String.sub s start (r-start)) in
   Int(if s.[l]='-' then Z.neg x else x)
 
@@ -63,6 +64,7 @@ let invoke apply ctx p name args =
       if not ok then error ctx p code;
       Nil
   | "split",[Str sep;Str s] ->
+      Memory.room (String.length s);
       let out=V.Builder.create V.empty in
       iter_split sep s (fun i n -> V.Builder.add out (Str(String.sub s i n)));
       Seq(V.Builder.finish out)
@@ -74,7 +76,9 @@ let invoke apply ctx p name args =
        with Regex.Invalid -> error ctx p "Regex" | Regex.Exhausted -> error ctx p "Resource")
   | "read",[Str path] -> opt_str (ctx.store.read path)
   | "puts",xs ->
-      if xs<>[] then ctx.store.emit (String.concat " " (List.map text xs));
+      let words=List.map text xs in
+      Memory.room (List.fold_left (fun n s -> n+String.length s) 0 words);
+      if xs<>[] then ctx.store.emit (String.concat " " words);
       Nil
   | op,[x;y] when List.mem op Parser.operators -> operator ctx p op x y
   | _ -> error ctx p "Type"

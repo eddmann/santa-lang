@@ -17,7 +17,7 @@ let push ctx p x = function
        | Seq v when V.length v=2 ->
            let k=V.get v 0 in Dictionary(insert t (key ctx p k) k (V.get v 1))
        | _ -> error ctx p "Pattern")
-  | Str s -> Str(s ^ text x)
+  | Str s -> Str(concat s (text x))
   | _ -> error ctx p "Type"
 
 let into apply ctx p target xs =
@@ -25,9 +25,9 @@ let into apply ctx p target xs =
   | Seq a,Seq b -> Seq(V.append a b)
   | Str s,_ ->
       let buf=Buffer.create 80 in
-      Buffer.add_string buf s;
-      iter apply ctx p (fun x -> Buffer.add_string buf (text x)) xs;
-      Str(Buffer.contents buf)
+      Memory.add buf s;
+      iter apply ctx p (fun x -> Memory.add buf (text x)) xs;
+      Str(Memory.contents buf)
   | Seq v,_ ->
       let out=V.Builder.create v in
       iter apply ctx p (V.Builder.add out) xs;
@@ -77,7 +77,9 @@ let sum apply ctx p xs =
   let whole=ref Z.zero and real=ref 0. and promoted=ref false in
   visit apply ctx p (function
     | Int i ->
-        if not !promoted then whole:=Z.add !whole i;
+        if not !promoted then (
+          whole:=Z.add !whole i;
+          if huge i then Memory.check 0);
         real:= !real +. Z.to_float i
     | Dec v -> promoted:=true; real:= !real +. v
     | _ -> error ctx p "Type") xs;
@@ -124,19 +126,20 @@ let edit ctx p v i change =
 let join apply ctx p sep xs =
   let buf=Buffer.create 80 and first=ref true in
   iter apply ctx p (fun x ->
-    if !first then first:=false else Buffer.add_string buf sep;
-    Buffer.add_string buf (text x)) xs;
-  Str(Buffer.contents buf)
+    if !first then first:=false else Memory.add buf sep;
+    Memory.add buf (text x)) xs;
+  Str(Memory.contents buf)
 
 (* Reuse the primitive's literal split boundaries. Empty patterns also
    insert at the leading and trailing boundaries, once for empty input. *)
 let replace old replacement s =
+  Memory.room (String.length s);
   let buf=Buffer.create (String.length s) and first=ref (old<>"") in
   Services.iter_split old s (fun i n ->
-    if !first then first:=false else Buffer.add_string buf replacement;
-    Buffer.add_substring buf s i n);
-  if old="" then Buffer.add_string buf replacement;
-  Str(Buffer.contents buf)
+    if !first then first:=false else Memory.add buf replacement;
+    Memory.add_sub buf s i n);
+  if old="" then Memory.add buf replacement;
+  Str(Memory.contents buf)
 
 let chunk ctx p n xs =
   if Z.sign n<=0 then error ctx p "Domain";
@@ -152,6 +155,7 @@ let chunk ctx p n xs =
            emit (Seq(V.slice v i stop)); loop stop) in
        loop 0
    | Str s ->
+       Memory.room (String.length s);
        let start=ref 0 and count=ref 0 in
        let width=clipped (Z.of_int (String.length s)) n in
        let flush stop =
@@ -187,7 +191,9 @@ let sort apply ctx p f v =
         start:=stop
       done;
       pass dst src (width*2))
-  in pass (V.to_array v) (Array.make n Nil) 1
+  in
+  Memory.room_for n 2;
+  pass (V.to_array v) (Array.make n Nil) 1
 
 let run apply ctx p name args =
   let empty_list=Seq V.empty in
@@ -252,6 +258,7 @@ let run apply ctx p name args =
   | "reverse",[Seq v] -> Some(Seq(V.reverse v))
   | "reverse",[Str s] ->
       let n=String.length s in
+      Memory.room n;
       let out=Bytes.create n in
       Unicode.iter_units s (fun i len -> Bytes.blit_string s i out (n-i-len) len);
       Some(Str(Bytes.to_string out))

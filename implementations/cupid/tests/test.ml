@@ -744,8 +744,84 @@ let failed_output binary =
         failwith (Printf.sprintf "%s: status %d, %s" arguments status (String.concat "|" lines)))
       ["-e 1";"-v";"-h";"-o json -e 1";"-o jsonl -e 1";"-e '1.. |> each(puts)'"]
 
+(* A growing program must end in Resource, keep its earlier output and stay
+   within the budget. A dying process would report another status. *)
+let memory_limit binary =
+  let run ?(mib=64) arguments =
+    let out=Filename.temp_file "cupid" ".out" and errors=Filename.temp_file "cupid" ".err" in
+    let status=Sys.command (Printf.sprintf "SANTA_CUPID_MEMORY=%d %s %s >%s 2>%s"
+      mib (Filename.quote binary) arguments (Filename.quote out) (Filename.quote errors)) in
+    let read path=
+      let text=In_channel.with_open_bin path In_channel.input_all in Sys.remove path; text in
+    let printed=read out in
+    status,printed,read errors in
+  let expect name wanted actual=
+    if wanted<>actual then
+      failwith (Printf.sprintf "%s should give %s, got %s" name wanted actual) in
+  let message="Storage or recursion limit exceeded" in
+  let stops source =
+    let status,out,errors=run ("-e "^Filename.quote ({|puts("kept"); |}^source)) in
+    if status<>2 || out<>"kept\n" || not (String.starts_with ~prefix:"Resource at " errors) then
+      failwith (Printf.sprintf "%s: status %d, %s%s" source status out errors) in
+  List.iter stops [
+    "[..1..]";
+    "(1..)[-10000000000]";
+    "let [..xs, x]=map(id, 1..)";
+    "set(1..)";
+    {|1.. |> join(",")|};
+    "fold([], |xs, x| push(x, xs), 1..)";
+    "fold(#{}, |d, x| assoc(x, x, d), 1..)";
+    {|let f=|s| f(s + s); f("ab")|};
+    "fold(3, |n, _| n * n, 1..)";
+    (* A hundred Integers of a megabyte each hardly touch the minor heap. *)
+    "let n=bit_shift_left(1, 10000000); 1.. |> map(|i| n + i) |> list";
+    "let f=memoize(|n| [n]); 1.. |> each(|n| f(n))";
+    "1.. |> map(|x| |y| x + y) |> list";
+    "fold(1.., |xs, _| map(|x| x + 1, xs), 1..)";
+    "let mut d=#{}; 0..100000000 |> each(|i| { d=assoc(i % 60000000, i, d) })";
+    "let f=|xs, n| { if n == 0 { return size(xs) }; f(xs + [n], n - 1) }; f([], 60000000)";
+    "[1, 2] * 100000000000";
+    "sort(<, [1, 2] * 100000000000)";
+    "{[0] * 100000000000}";
+    "{[1, 2] * 2305843009213693951}";
+    {|"ab" * 100000000000|};
+    {|regex_match("(a|b)*c", "a" * 1000000)|}];
+  let list_at=Printf.sprintf "Resource at %s: %s\n" in
+  let check name arguments out errors =
+    let status,printed,reported=run arguments in
+    expect name "2" (string_of_int status);
+    expect name out printed; expect name errors reported in
+  check "position" "-e '\n1.. |> list'" "" (list_at "2:5" message^"  in <top-level> at 2:5\n");
+  check "part_two" "-e 'let f=|xs| list(xs)\npart_one: 1\npart_two: f(2..)'" "part_one: 1\n"
+    (list_at "1:12" message^"  in f at 1:12\n  in <top-level> at 3:11\n");
+  check "test" "-t -e 'part_one: if input { list(1..) } else { 0 }\ntest: { input: 0; part_one: 0 }\ntest: { input: 1; part_one: 0 }'"
+    "Test 1: pass\n" (list_at "1:22" message^"  in <top-level> at 1:22\n");
+  let module_file=Filename.temp_file "cupid" ".santa" in
+  let entry=Filename.temp_file "cupid" ".santa" in
+  let write path text=Out_channel.with_open_bin path (fun oc -> output_string oc text) in
+  let name=Filename.basename module_file in
+  write module_file "1.. |> list";
+  write entry (Printf.sprintf "import \"./%s\"" name);
+  check "import" (Filename.quote entry) ""
+    (list_at (name^":1:5") message^"  in <top-level> at "^name^":1:5\n");
+  Sys.remove module_file; Sys.remove entry;
+  let error={|"code":"Resource","message":"Storage or recursion limit exceeded","location":{"line":1,"column":5},"stack":[{"function":"<top-level>","line":1,"column":5}]}|} in
+  check "json" "-o json -e '1.. |> list'" ({|{"type":"error",|}^error^"\n") "";
+  let _,lines,_=run "-o jsonl -e '1.. |> list'" in
+  let last=({|[{"op":"replace","path":"/status","value":"error"},{"op":"add","path":"/error","value":{|}^error^"}]\n") in
+  if not (String.ends_with ~suffix:last lines) then expect "jsonl" last lines;
+  (* Garbage does not count, and a larger budget lets the same program end. *)
+  let passes ?mib source answer =
+    let status,out,errors=run ?mib ("-e "^Filename.quote source) in
+    expect source ("0 "^answer^"\n") (Printf.sprintf "%d %s%s" status out errors) in
+  passes {|let xs=list(0..500000); fold(0, |n, _| n + size("x" * 1000000), 0..300) + size(xs)|} "300500000";
+  let source="0..3000000 |> list |> size" in
+  stops source;
+  passes ~mib:256 source "3000000"
+
 let () =
   failed_output Sys.argv.(1);
+  memory_limit Sys.argv.(1);
   resources ();
   loop_costs ();
   boundaries ();

@@ -185,16 +185,38 @@ let require_fn ctx p = function Fn f -> f | _ -> error ctx p "Type"
 (* Host limits surface as exceptions. Report them where the work began, with
    the Santa frames that led there. *)
 let resource ctx p = error ctx p "Resource"
+let within ctx p f = try f () with Stack_overflow | Out_of_memory -> resource ctx p
+
+(* Large Strings and Integers bypass the minor heap, and a few outweigh many
+   small steps. Count them towards the memory budget as they appear. *)
+let huge i = not (Obj.is_int (Obj.repr i)) && Z.size i*Memory.word>Memory.large
+let whole i = if huge i then Memory.check 0; Int i
+
+(* GMP aborts the process when it cannot allocate. Its scratch space for a
+   product, a division or a conversion is several times its operands. *)
+let scratch i = if huge i then Memory.room_for (Z.size i) 8
+let digits i = scratch i; Z.to_string i
+
+let weigh x =
+  (match x with
+   | Str s when String.length s>Memory.large -> Memory.check 0
+   | Int i when huge i -> Memory.check 0
+   | _ -> ());
+  x
 
 let rec project ctx p = function
   | Nil -> KNil | Bool b -> KBool b | Int n -> KInt n | Dec d -> KDec d
   | Str s -> KStr s | Seq xs -> KList (List.map (project ctx p) (V.to_list xs))
-  | Members t -> KSet (List.map fst (Keys.bindings t.index))
+  | Members t ->
+      Memory.room_for t.count 9;
+      KSet (List.map fst (Keys.bindings t.index))
   | _ -> error ctx p "Hash"
-let key ctx p x = try project ctx p x with Stack_overflow -> resource ctx p
+let key ctx p x =
+  try project ctx p x with Stack_overflow | Out_of_memory -> resource ctx p
 
 let empty = {index=Keys.empty;entries=Order.empty;next=0;count=0}
 let insert t k x v =
+  Memory.tick ();
   match Keys.find_opt k t.index with
   | Some i ->
       let first,_=Order.find i t.entries in
@@ -265,33 +287,37 @@ let decimal_string d =
     else String.sub s 0 k^"."^String.sub s k (-e) in
   if d<0. then "-"^unsigned else unsigned
 
+let escape = function
+  | '"' -> "\\\"" | '\\' -> "\\\\" | '\n' -> "\\n" | '\r' -> "\\r"
+  | '\t' -> "\\t" | '\b' -> "\\b" | _ -> "\\f"
 let add_quoted b s =
-  Buffer.add_char b '"';
-  String.iter (function
-    | '"' -> Buffer.add_string b "\\\""
-    | '\\' -> Buffer.add_string b "\\\\"
-    | '\n' -> Buffer.add_string b "\\n"
-    | '\r' -> Buffer.add_string b "\\r"
-    | '\t' -> Buffer.add_string b "\\t"
-    | '\b' -> Buffer.add_string b "\\b"
-    | '\012' -> Buffer.add_string b "\\f"
-    | c -> Buffer.add_char b c) s;
-  Buffer.add_char b '"'
+  let start=ref 0 in
+  Memory.add b "\"";
+  for i=0 to String.length s-1 do
+    match s.[i] with
+    | '"' | '\\' | '\n' | '\r' | '\t' | '\b' | '\012' as c ->
+        Memory.add_sub b s !start (i- !start);
+        Memory.add b (escape c);
+        start:=i+1
+    | _ -> ()
+  done;
+  Memory.add_sub b s !start (String.length s- !start);
+  Memory.add b "\""
 
 (* One buffer serves all levels. Joining the text of each level would copy
    the innermost items once per enclosing collection. *)
 let rec add_display b x =
-  let add=Buffer.add_string b in
+  let add=Memory.add b in
   let items opening iter show =
     let first=ref true in
     add opening;
     iter (fun x -> if !first then first:=false else add ", "; show x) in
   match x with
-  | Nil -> add "nil" | Bool x -> add (string_of_bool x) | Int i -> add (Z.to_string i)
+  | Nil -> add "nil" | Bool x -> add (string_of_bool x) | Int i -> add (digits i)
   | Dec d -> add (decimal_string d) | Str s -> add_quoted b s
   | Interval(lo,hi,c) ->
-      add (Z.to_string lo); add (if c then "..=" else "..");
-      Option.iter (fun hi -> add (Z.to_string hi)) hi
+      add (digits lo); add (if c then "..=" else "..");
+      Option.iter (fun hi -> add (digits hi)) hi
   | Fn _ -> add "<Function>" | Stream _ -> add "<LazySequence>"
   | Seq xs -> items "[" (fun f -> V.iter f xs) (add_display b); add "]"
   | Members t ->
@@ -300,8 +326,12 @@ let rec add_display b x =
       items "#{" (fun f -> Order.iter (fun _ kv -> f kv) t.entries)
         (fun (k,v) -> add_display b k; add ": "; add_display b v);
       add "}"
-let display x = let b=Buffer.create 80 in add_display b x; Buffer.contents b
-let text = function Str s -> s | x -> display x
+let display x = let b=Buffer.create 80 in add_display b x; Memory.contents b
+let text = function Str s -> s | Int i -> digits i | x -> display x
+let concat a b =
+  Memory.tick ();
+  Memory.room (String.length a+String.length b);
+  a^b
 
 let finite ctx p x =
   if not (Float.is_finite x) then error ctx p "Numeric";
@@ -319,16 +349,17 @@ let repeat ctx p append zero xs n =
     if Z.equal n Z.one then acc else loop acc (append power power) (Z.shift_right n 1)
   in loop zero xs n
 
-(* GMP aborts the process when it cannot allocate, so bound the operations
-   that can demand an arbitrarily large result. *)
+(* Bound the operations that can demand an arbitrarily large result. *)
 let max_bits = 1 lsl 28
 let multiply ctx p a b =
   if not (Z.fits_int a && Z.fits_int b) && Z.numbits a+Z.numbits b>max_bits then resource ctx p;
+  scratch a; scratch b;
   Z.mul a b
+let divide a b = scratch a; Z.fdiv a b
 let shift_left ctx p a n =
   if Z.sign a=0 then a
   else if Z.gt n (Z.of_int (max_bits-Z.numbits a)) then resource ctx p
-  else Z.shift_left a (Z.to_int n)
+  else (Memory.room (Z.to_int n/8); Z.shift_left a (Z.to_int n))
 
 (* Allocate the result at once. Doubling would fill most of the memory before
    an oversized request could fail. *)
@@ -338,6 +369,7 @@ let repeat_text ctx p s n =
   if Z.gt (Z.mul (Z.of_int size) n) (Z.of_int Sys.max_string_length) then resource ctx p;
   if size=0 then "" else
   let total=size*Z.to_int n in
+  Memory.room total;
   let out=Bytes.create total in
   let rec fill known =
     if known<total then (
@@ -353,8 +385,8 @@ let operator ctx p op a b =
   | "<=",_,_ -> Bool(order ctx p a b <= 0)
   | ">",_,_ -> Bool(order ctx p a b > 0)
   | ">=",_,_ -> Bool(order ctx p a b >= 0)
-  | "+", Str s,x -> Str(s^text x)
-  | "+", Seq a,Seq b -> Seq(V.append a b)
+  | "+", Str s,x -> Str(concat s (text x))
+  | "+", Seq a,Seq b -> Memory.tick (); Seq(V.append a b)
   | "+", Members a,Members b -> Members(merge ctx p a b)
   | "+", Dictionary a,Dictionary b -> Dictionary(merge ctx p a b)
   | "-", Members a,Members b -> Members(Keys.fold (fun k _ a -> remove a k) b.index a)
@@ -364,11 +396,11 @@ let operator ctx p op a b =
   | "*", Seq xs, Int n -> Seq(repeat ctx p V.append V.empty xs n)
   | "*", Str s, Int n -> Str(repeat_text ctx p s n)
   | ("/"|"%"),Int _,Int b when Z.equal b Z.zero -> error ctx p "ZeroDivision"
-  | "+",Int a,Int b -> Int(Z.add a b)
-  | "-",Int a,Int b -> Int(Z.sub a b)
-  | "*",Int a,Int b -> Int(multiply ctx p a b)
-  | "/",Int a,Int b -> Int(Z.fdiv a b)
-  | "%",Int a,Int b -> Int(Z.sub a (Z.mul b (Z.fdiv a b)))
+  | "+",Int a,Int b -> whole (Z.add a b)
+  | "-",Int a,Int b -> whole (Z.sub a b)
+  | "*",Int a,Int b -> whole (multiply ctx p a b)
+  | "/",Int a,Int b -> whole (divide a b)
+  | "%",Int a,Int b -> whole (Z.sub a (Z.mul b (divide a b)))
   | ("+"|"-"|"*"|"/"),(Int _|Dec _),(Int _|Dec _) ->
       if op="/" && not (truth b) then error ctx p "ZeroDivision";
       let x=as_float ctx p a in let y=as_float ctx p b in

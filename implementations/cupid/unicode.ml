@@ -70,6 +70,7 @@ let units s =
 (* SpecialCasing's only locale-independent conditional rule is Final_Sigma. *)
 let convert lower table s =
   let n = String.length s in
+  Memory.room n;
   let out = Buffer.create n in
   let rec cased_after i =
     if i >= n then false
@@ -78,16 +79,17 @@ let convert lower table s =
       if has p 512 then cased_after next else has p 256
   in
   let rec loop i cased_before =
-    if i = n then Buffer.contents out
+    if i = n then Memory.contents out
     else
       let u, next = decode s i in
       let cp = Uchar.to_int u in
       let p = props u in
+      Memory.extend out 4;
       (if lower && cp = 0x3a3 && cased_before && not (cased_after next)
        then Buffer.add_utf_8_uchar out (Uchar.of_int 0x3c2)
        else
          let k,v = lookup table cp in
-         if k = cp then Buffer.add_string out v
+         if k = cp then Memory.add out v
          else Buffer.add_utf_8_uchar out u);
       loop next (if has p 512 then cased_before else has p 256)
   in loop 0 false

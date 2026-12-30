@@ -7,7 +7,7 @@ let statement = {inside with body=true}
 let operators = ["+";"-";"*";"/";"%";"==";"!=";"<";"<=";">";">="]
 let tags = ["Nil";"Boolean";"Integer";"Decimal";"String";"List";"Set";"Dictionary";
             "BoundedRange";"UnboundedRange";"LazySequence";"Function"]
-let make loc node = {start=loc;loc;node}
+let make loc node = Memory.tick (); {start=loc;loc;node}
 let int s = Z.of_string_base 10 s
 
 let unavailable p path = raise (Static ("Import",p,"No resolver for "^path))

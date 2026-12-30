@@ -85,6 +85,7 @@ let decompose apply ctx matching pat root =
             match probe apply ctx pat.at subject.rest with
             | None -> subject.ended<-true
             | Some(value,tail) ->
+                Memory.tick ();
                 subject.items<-V.push subject.items value; subject.rest<-tail in
         let count ()=V.length subject.items in
         let test i pat value = match pat.pat with
@@ -125,14 +126,17 @@ let decompose apply ctx matching pat root =
                  Option.iter (fun name ->
                    let size=Z.max Z.zero (Z.sub stop start) in
                    if not (Z.fits_int size) then error ctx pat.at "Resource";
-                   let values=List.init (Z.to_int size)
-                     (fun j -> item (Z.add start (Z.of_int j))) in
-                   add name (list values)) name;
+                   let values=V.Builder.create V.empty in
+                   within ctx pat.at (fun () ->
+                     for j=0 to Z.to_int size-1 do
+                       V.Builder.add values (weigh (item (Z.add start (Z.of_int j))))
+                     done);
+                   add name (Seq (V.Builder.finish values))) name;
                  List.iteri (fun j pat ->
                    let i=Z.add stop (Z.of_int j) in
                    visit pat (view (if Z.lt i start then Nil else item i))) suffix
              | _ ->
-                 while not subject.ended do pull () done;
+                 within ctx pat.at (fun () -> while not subject.ended do pull () done);
                  array_suffix subject.items)
   in
   try visit pat root; Ok !pairs with Mismatch p -> Result.Error p

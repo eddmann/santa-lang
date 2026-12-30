@@ -75,6 +75,7 @@ let block a i n =
   if n=0 then Empty else if n=1 then One a.(i) else Leaf(Array.sub a i n)
 
 let of_array a =
+  Memory.room_for (Array.length a) 1;
   let rec build i n =
     if n<=width then block a i n
     else let k=n/2 in node (build i k) (build (i+k) (n-k))
@@ -128,8 +129,10 @@ let rec set tree i x = match tree with
 
 let rec reverse = function
   | Join(n,h,l,r) -> Join(n,h,reverse r,reverse l)
-  | Leaf a -> let n=Array.length a in Leaf(Array.init n (fun i -> a.(n-1-i)))
-  | Page(start,n,f) -> Leaf(Array.init n (fun i -> f (start+n-1-i)))
+  | Leaf a ->
+      Memory.tick ();
+      let n=Array.length a in Leaf(Array.init n (fun i -> a.(n-1-i)))
+  | Page(start,n,f) -> Memory.tick (); Leaf(Array.init n (fun i -> f (start+n-1-i)))
   | v -> v
 
 let rec iter f = function
@@ -141,6 +144,7 @@ let rec iter f = function
   | Join(_,_,l,r) -> iter f l; iter f r
 
 let to_list tree =
+  Memory.room_for (length tree) 3;
   let rec loop tree acc = match tree with
     | Empty -> acc
     | One x -> x::acc
@@ -155,6 +159,7 @@ let to_list tree =
 let to_array = function
   | Empty -> [||]
   | v ->
+      Memory.room_for (length v) 1;
       let a=Array.make (length v) (get v 0) and i=ref 0 in
       iter (fun x -> a.(!i)<-x; incr i) v; a
 
@@ -179,6 +184,7 @@ module Builder = struct
     if b.n=0 then b.buf<-Array.make width x else b.buf.(b.n)<-x;
     b.n<-b.n+1;
     if b.n=width then (
+      Memory.tick ();
       b.out<-append b.out (Leaf b.buf);
       b.buf<-[||]; b.n<-0)
   (* Share a long vector instead of copying its items. *)

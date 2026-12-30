@@ -150,23 +150,31 @@ interpreter 64 MiB of stack, which holds about 200,000 simple nested calls,
 fewer when calls pass through library callbacks. Exhausting it with runaway
 recursion, deeply nested values or nested syntax also raises `Resource`.
 Text diagnostics then show both ends of the stack, structured results all
-of it. Apart from that the runtime is subject to available memory, OCaml
-string and array sizes and native indices for materialized collections. It
-sets no heap limit of its own. When the system refuses memory during a
-collection, OCaml aborts the process. Lazy traversal and tail recursion can
-still run
-indefinitely. Regex searches allow 1,024 nested groups and ten million
-repetition transitions per search. Exceeding these explicit regex limits
-raises Resource. The implementation adds no language extensions, REPL or
-extra section handlers.
+of it.
+
+A program that needs too much memory also ends in `Resource`. The limit is
+4 GiB, or less where the machine has under 8 GiB or a container or
+`ulimit -v` allows less. Set `SANTA_CUPID_MEMORY` to a number of MiB to
+change it. Values can take at least five eighths of it. The rest leaves room
+for garbage between collections. The stack comes on top. For embedding, pass
+a limit in bytes to `Santa_lang.Memory.limit`, such as `lazy (256*1024*1024)`.
+Without that call there is none. The limit covers evaluation and parsing.
+Reading an endless source file still fills the machine. OCaml string and
+array sizes and native indices bound materialized collections as well.
+
+Lazy traversal and tail recursion can still run indefinitely. Regex searches
+allow 1,024 nested groups and ten million repetition transitions per search.
+Exceeding these explicit regex limits raises Resource. The implementation
+adds no language extensions, REPL or extra section handlers.
 
 ## Verification
 
 `make check` runs independent OCaml regression tests for numeric round
 trips, persistent storage, closures, transfers, source-level library
 behavior, sequence tails, errors, section rejection and nested snapshot
-isolation. Differential tests also compare the specialized library against
-the ordinary Santa source. The tests inspect the cursor produced by
+isolation. Other tests run `santa` with a limit of 64 MiB on programs that
+grow without end. Differential tests also compare the specialized library
+against the ordinary Santa source. The tests inspect the cursor produced by
 `map(id, 1..=3)` to check that the two modes use distinct paths. The
 production binaries do not depend on the conformance suite or Python.
 
