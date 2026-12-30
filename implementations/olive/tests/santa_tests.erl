@@ -78,6 +78,40 @@ nested_trials_test_() ->
         ?assertMatch([_],santa_parse:program(Groups))
     end}.
 
+%% Native code and the Santa definitions blame the same call and argument.
+messages_test() ->
+    {ok,Library}=file:read_file("../../stdlib/standard.santa"),
+    Reference=santa_compile:load(santa_fixture_library,Library,library),
+    [begin
+        M=santa_compile:load(santa_test_program,unicode:characters_to_binary(S),core),
+        {Run,[],[]}=M:plan(),
+        santa_rt:init(Lib,true),
+        Error=try Run() catch throw:{language,E} -> santa_message:complete(E,santa_message:sources(M)) end,
+        ?assertEqual({S,unicode:characters_to_binary(Text)},{S,maps:get(message,Error)})
+    end || {S,Text} <- [
+        {"let xs=map(lines,1..); xs[0]","`map` got a value of the wrong type."},
+        {"[1] |> map(|x| lines(x))","`lines` needs a String, but got an Integer."},
+        {"let all=list(_); all(nil)","`list` needs a collection or sequence, but got nil."},
+        {"let all=list(_); all(1,2)","`list` takes 1 argument, but got 2."},
+        {"first(5)","`first` needs a sequence, but got an Integer."},
+        {"zip([1],[2],nil)","`zip` needs a sequence, but got nil."},
+        {"map(require(false),[\"Domain\"])","`map` got a value out of range."},
+        {"iterate(_+nil,1) |> take(2)","Cannot use `+` on an Integer and nil."},
+        {"[1] |> fold(\"a\",-)","Cannot use `-` on a String and an Integer."},
+        {"5[0]","Cannot look up an Integer in an Integer."},
+        {"[..5]","Cannot spread an Integer."},
+        {"let UnboundedRange(r)=1..2","Expected an open range, but got a bounded range."},
+        {"let m=memoize(|x| x); m(1,2)","`m` takes 1 argument, but got 2."},
+        {"read(1)","`read` needs a String, but got an Integer."},
+        {"putz(1)","Unknown name `putz`. Did you mean `puts`?"},
+        {"let f=|| x; let y=[f()]; let x=1","Unknown name `x`."}],
+        Lib <- [santa_standard,Reference]],
+    [?assertMatch({S,{error,#{message:=Text}}},{S,santa:eval(unicode:characters_to_binary(S))}) || {S,Text} <- [
+        {"\"a\n\" 1_0",<<"Did not expect `1_0` here.">>},
+        {"let \"é\\\"\nb\"=1",<<"Did not expect `\"é\\\"` here."/utf8>>},
+        {"totl; let total=1",<<"Unknown name `totl`. Did you mean `total`?">>},
+        {"import \"./a.santa\"",<<"Cannot import \"./a.santa\".">>}]].
+
 section_order_test() ->
     Section=fun(S) ->
         {error,#{code:='Section',location:=#{column:=C}}}=santa:compile(S,runner),C

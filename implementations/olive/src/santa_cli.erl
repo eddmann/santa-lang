@@ -117,19 +117,25 @@ dispatch(O,_,_) when is_map_key(help,O);
                      is_map_key(path,O),is_map_key(eval,O) -> invalid();
 dispatch(O,Fmt,C) ->
     try
-        {Module,Base}=case santa_limit:run(fun() -> load(O,C) end) of
+        {Input,Base}=input(O,C),
+        Module=case santa_limit:run(fun() -> load(Input,C) end) of
             {ok,Loaded} -> Loaded;
-            {exhausted,_} -> throw({static,'Resource',{1,1}})
+            {exhausted,_} -> santa_message:static(source(Input),fun() -> throw({static,'Resource',{1,1}}) end)
         end,
         put(santa_base,Base),
         Standard=standard(C),
         Host=maps:get(mode,C)=/=core,
         Result=santa_runner:run(Module,O#{host=>Host,standard=>Standard}),
-        output(Result,Fmt)
+        output(Result,Fmt,maps:get(path,O,none),Module)
     catch
-        throw:{static,Code,P} ->
-            Error=santa_rt:diagnostic(Code,P,[]),
-            case Fmt of text -> text(Error);_ -> json(Error) end,2
+        throw:{static,Reason,P} ->
+            Error=santa_rt:diagnostic(Reason,P,[]),
+            case Fmt of
+                text ->
+                    Name=maps:get(file,maps:get(location,Error),entry),
+                    failure(Error,maps:get(path,O,none),#{Name=>element(3,Reason)});
+                _ -> json(Error)
+            end,2
     end.
 
 %% The warm bridge supplies a preloaded module. The section-free binary
@@ -142,16 +148,14 @@ standard(#{mode:=core}) ->
     end;
 standard(_) -> santa_standard.
 
-load(_,#{prepared:=Base}) -> {santa_program,Base};
-load(O,#{compiled:=File,cwd:=Cwd}) ->
+%% What to run, and the directory for relative reads.
+input(_,#{prepared:=Base}) -> {loaded,Base};
+input(O,#{compiled:=File,cwd:=Cwd}) ->
     case is_map_key(eval,O) orelse is_map_key(path,O) of true -> invalid();false -> ok end,
     Path=filename:absname(File,Cwd),
-    case code:load_binary(santa_program,binary_to_list(Path),read_file(Path)) of
-        {module,santa_program} -> {santa_program,filename:dirname(Path)};
-        _ -> usage(<<"Cannot load compiled program">>)
-    end;
-load(O,#{cwd:=Cwd,mode:=Mode,stdin:=Input}) ->
-    {S,Base}=case O of
+    {{beam,Path},filename:dirname(Path)};
+input(O,#{cwd:=Cwd,stdin:=Input}) ->
+    case O of
         #{eval:=Source} -> {Source,Cwd};
         #{path:=Path} ->
             %% filename:absname/2 would drop a trailing slash.
@@ -160,8 +164,18 @@ load(O,#{cwd:=Cwd,mode:=Mode,stdin:=Input}) ->
             Full=filename:absname(Path,Cwd),
             {{file,Full,read_file(Full)},filename:dirname(Full)};
         _ -> {Input(),Cwd}
-    end,
-    {santa_compile:load(santa_program,S,Mode),Base}.
+    end.
+source({file,_,S}) -> S;
+source(S) when is_binary(S) -> S;
+source(_) -> <<>>.
+
+load(loaded,_) -> santa_program;
+load({beam,Path},_) ->
+    case code:load_binary(santa_program,binary_to_list(Path),read_file(Path)) of
+        {module,santa_program} -> santa_program;
+        _ -> usage(<<"Cannot load compiled program">>)
+    end;
+load(Source,#{mode:=Mode}) -> santa_compile:load(santa_program,Source,Mode).
 read_file(Path) ->
     case file:read_file(Path) of
         {ok,S} -> S;
@@ -171,11 +185,12 @@ read_file(Path) ->
 write(Channel,Bytes) -> (get(santa_send))(Channel,iolist_to_binary(Bytes)).
 json(Obj) -> write(out,[json:encode(Obj),$\n]).
 
-output(Result,Fmt) ->
-    case Fmt of
-        jsonl -> ok;
-        json -> json(Result);
-        text -> text(Result)
+output(Result,Fmt,File,Module) ->
+    case {Fmt,Result} of
+        {jsonl,_} -> ok;
+        {json,_} -> json(Result);
+        {text,#{type:=error}} -> failure(Result,File,santa_message:sources(Module));
+        {text,_} -> text(Result)
     end,
     case Result of
         #{type:=error} -> 2;
@@ -200,15 +215,10 @@ text({test,#{index:=I}=Test}) ->
 text(#{type:=solution}) -> ok;
 text(#{type:=test,summary:=Counts}) ->
     write(out,[[[atom_to_binary(K)," ",integer_to_binary(maps:get(K,Counts)),"  "]
-                || K <- [total,passed,failed,skipped]],$\n]);
-text(#{type:=error,code:=Code,message:=Msg,location:=Loc,stack:=Stack}) ->
-    write(err,[atom_to_binary(Code)," at ",location(Loc),"  ",Msg,$\n,
-               [["  in ",maps:get(function,S)," at ",location(S),$\n]||S<-Stack]]).
+                || K <- [total,passed,failed,skipped]],$\n]).
+failure(Error,File,Sources) -> write(err,santa_message:report(Error,File,Sources)).
 label(part_one) -> "Part one";
 label(part_two) -> "Part two".
-location(#{line:=L,column:=C}=Loc) ->
-    File=case Loc of #{file:=Name} -> [Name,$:]; _ -> [] end,
-    [File,integer_to_binary(L),$:,integer_to_binary(C)].
 
 help(Mode) ->
     Tools=case Mode of

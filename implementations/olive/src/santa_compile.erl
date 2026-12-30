@@ -10,8 +10,12 @@ compile(Module,Source,Mode) ->
                                no_spawn_compiler_process]) of
         {ok,Module,Bin,_} -> Bin;
         %% The BEAM format bounds registers, arities and literals per function.
-        _ -> throw({static,'Resource',{1,1}})
+        _ -> santa_message:static(source(Source),fun() -> throw({static,'Resource',{1,1}}) end)
     end.
+
+source({file,_,S}) -> S;
+source({resolved,{_,_,#{entry:=S}}}) -> S;
+source(S) -> S.
 
 load(Module,Source,Mode) ->
     Beam=compile(Module,Source,Mode),
@@ -30,7 +34,7 @@ build(In,Out) ->
     file:write_file(Out,compile(Module,Input,Mode)).
 
 forms(Module,Source,Mode) ->
-    {Items,Modules}=santa_imports:resolve(Source,Mode),
+    {Items,Modules,Sources}=santa_imports:resolve(Source,Mode),
     {Setup,Parts,Tests}=santa_sections:plan(Items),
     put(santa_library, Mode=:=library),
     %% A conformance override is ordinary Santa even when byte-identical.
@@ -40,13 +44,15 @@ forms(Module,Source,Mode) ->
     Plan=tuple([program(Setup,Modules),suites(Parts),
                 pieces([tuple([lit(Slow),setup(Helpers),suites(Assertions)])
                         || {Slow,Helpers,Assertions} <- Tests])]),
-    [{attribute,1,module,Module},{attribute,1,export,[{plan,0}]},
-     {function,1,plan,0,[clause([],Plan)]}].
+    [{attribute,1,module,Module},{attribute,1,export,[{plan,0}]}]++
+    %% Report an error of a compiled program with its source line.
+    [{attribute,1,santa_sources,Sources} || Mode=/=library]++
+    [{function,1,plan,0,[clause([],Plan)]}].
 
 %% Keep an edited library runnable, but flag a stale optimization guard.
 canonical_source(Source) ->
     case binary:encode_hex(crypto:hash(sha256,Source),lowercase) of
-        <<"b6bfd897ef40be5496cdca9ad29b73a2d776a78e12a115448b4a1a18d653cebc">> -> true;
+        <<"ec198da6df9005409fde0ee6adf0aef3b12f9ff3d6d9fc1cd6ca4ba58d55d92e">> -> true;
         Digest ->
             io:format(standard_error,
                       "Olive: unrecognized standard library (~s). "

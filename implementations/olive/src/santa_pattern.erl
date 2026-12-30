@@ -7,36 +7,46 @@ bind({bind,_,N},V) -> #{N=>V};
 bind({wild,_},_) -> #{};
 bind(P,V) ->
     try visit(P,V,bind,[],#{})
-    catch throw:{mismatch,Code,Pos} -> santa_rt:fail(Code,santa_rt:origin(Pos)) end.
+    catch throw:{mismatch,Code,Pos,Wanted,X} ->
+        case santa_rt:origin(Pos) of
+            {lib,_,_}=Site -> santa_rt:fail(Code,Site);
+            Site -> santa_rt:say(Code,Site,santa_message:mismatch(Wanted,X))
+        end
+    end.
 test(P,V,Mode) ->
     try visit(P,V,Mode,[],#{})
-    catch throw:{mismatch,_,_} -> failed end.
-check(true,_) -> ok;
-check(false,P) -> throw({mismatch,'Pattern',P}).
+    catch
+        throw:mismatch -> failed;
+        throw:{mismatch,_,_,_,_} -> failed
+    end.
+check(true) -> ok;
+check(false) -> throw(mismatch).
+%% Only these can fail in a required binding, which describes the value.
+mismatch(Code,P,Wanted,X) -> throw({mismatch,Code,P,Wanted,X}).
 
 visit(none,_,_,_,B) -> B;
 visit({wild,_},_,_,_,B) -> B;
 visit({bind,_,N},X,_,_,B) -> B#{N=>X};
-visit({lit,P,C},X,_,_,B) -> check(santa_value:equal(X,C),P),B;
+visit({lit,_,C},X,_,_,B) -> check(santa_value:equal(X,C)),B;
 visit({tag,P,Tag,Pat},X,M,Path,B) ->
     case santa_value:type(X) of
         Tag -> visit(Pat,X,M,Path,B);
-        _ -> throw({mismatch,'Type',P})
+        _ -> mismatch('Type',P,Tag,X)
     end;
-visit({interval,P,A,End,Incl},X,_,_,B) ->
+visit({interval,_,A,End,Incl},X,_,_,B) ->
     Valid=if
         not is_integer(X) -> false;
         End=:=absent -> X>=A;
         End>=A -> X>=A andalso (X<End orelse (Incl andalso X=:=End));
         true -> X=<A andalso (X>End orelse (Incl andalso X=:=End))
     end,
-    check(Valid,P),B;
+    check(Valid),B;
 visit({fields,P,Fields,Rest},X,M,Path,B) ->
-    check(is_tuple(X) andalso element(1,X)=:=dict,P),
+    case X of {dict,_,_} -> ok; _ -> mismatch('Pattern',P,<<"Dictionary">>,X) end,
     B1=lists:foldl(fun({K,Pat},Acc) ->
         V=case santa_value:lookup(X,K) of
             {ok,{_,Y}} -> Y;
-            error -> check(M=:=bind,P),nil
+            error -> check(M=:=bind),nil
         end,
         visit(Pat,V,M,[K|Path],Acc)
     end,B,Fields),
@@ -47,23 +57,23 @@ visit({fields,P,Fields,Rest},X,M,Path,B) ->
 visit({bracket,P,Pre,Rest,Post},X,M,Path,B) ->
     case X of
         L when M=/=bind, (is_list(L) orelse element(1,L)=:=slots) ->
-            check(fits(L,length(Pre)+length(Post),Rest),P);
+            check(fits(L,length(Pre)+length(Post),Rest));
         {slots,_,_} -> ok;
         L when is_list(L) -> ok;
         {range,_,_,_} -> ok;
         {lazy,_,_} -> ok;
-        _ -> check(false,P)
+        _ -> mismatch('Pattern',P,<<"List">>,X)
     end,
     {T,I,B1}=prefix(Pre,X,0,M,Path,B,P),
     case {Rest,Post} of
         {none,[]} when M=:=bind -> B1;
-        {none,[]} -> check(pull(T,I,M,Path,P)=:=done,P),B1;
+        {none,[]} -> check(pull(T,I,M,Path,P)=:=done),B1;
         {{wild,_},[]} -> B1;
         {{bind,_,N1},[]} -> B1#{N1=>tail(T,I,M,Path)};
         _ ->
             Values=remaining(T,I,M,Path,[],P),
             Count=length(Values)-length(Post),
-            check(Count>=0 orelse M=:=bind,P),
+            check(Count>=0 orelse M=:=bind),
             {Mid,Last}=lists:split(max(0,Count),Values),
             B2=visit(Rest,Mid,M,Path,B1),
             Pad=lists:duplicate(max(0,-Count),nil),
@@ -82,7 +92,7 @@ prefix([],Xs,I,_,_,B,_) -> {Xs,I,B};
 prefix([P|Ps],Xs,I,M,Path,B,At) ->
     {H,T}=case pull(Xs,I,M,Path,At) of
         done ->
-            check(M=:=bind,element(2,P)),
+            check(M=:=bind),
             {nil,exhausted(Xs)};
         Pair -> Pair
     end,

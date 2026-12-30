@@ -8,7 +8,7 @@
 check(Items,Mode) ->
     case violations(Items,Mode,names(Items)) of
         [] -> ok;
-        Found -> throw({static,'Section',lists:min(Found)})
+        Found -> {P,Text}=hd(lists:keysort(1,Found)),throw({static,{'Section',Text},P})
     end.
 
 names(Items) -> [N || {section,_,_,N,_} <- Items].
@@ -21,16 +21,24 @@ violations(Items,Mode,Solutions) ->
     end,[],Items),
     lists:append(Found).
 
-section(P,Attr,<<"test">>,{block,_,Body},runner,Solutions,_) when Attr=:=none;Attr=:= <<"slow">> ->
-    Missing=[P || [N || N <- names(Body),lists:member(N,?PARTS)]=:=[]],
-    Missing++violations(Body,test,Solutions);
-section(P,none,N,E,Mode,Solutions,Repeated) when Mode=:=runner;Mode=:=test ->
-    Known=N=:= <<"input">> orelse
-        (lists:member(N,?PARTS) andalso (Mode=:=runner orelse lists:member(N,Solutions))),
-    [P || Repeated orelse not Known]++nested(E);
-section(P,_,_,_,_,_,_) -> [P].
+%% The first rule that a section breaks describes it.
+section(P,Attr,<<"test">>,E,runner,Solutions,_) ->
+    [{P,marked()} || Attr=/=none,Attr=/= <<"slow">>]++case E of
+        {block,_,Body} ->
+            Empty=[N || N <- names(Body),lists:member(N,?PARTS)]=:=[],
+            [{P,<<"This test has nothing to check.">>} || Empty]++violations(Body,test,Solutions);
+        _ -> [{P,<<"`test` needs a block in braces.">>}]
+    end;
+section(P,Attr,N,E,Mode,Solutions,Repeated)
+  when Mode=/=core,(N=:= <<"input">> orelse N=:= <<"part_one">> orelse N=:= <<"part_two">>) ->
+    Unsolved=Mode=:=test andalso N=/= <<"input">> andalso not lists:member(N,Solutions),
+    [{P,marked()} || Attr=/=none]++
+        [{P,<<"`",N/binary,"` appears twice.">>} || Repeated]++
+        [{P,<<"There is no `",N/binary,"` to test.">>} || Unsolved]++nested(E);
+section(P,_,N,_,_,_,_) -> [{P,santa_message:misplaced(N)}].
+marked() -> <<"Only `test` can be marked, and only as `@slow`.">>.
 
-nested({section,P,_,_,_}) -> [P];
+nested({section,P,_,N,_}) -> [{P,santa_message:misplaced(N)}];
 nested(T) when is_tuple(T) -> nested(tuple_to_list(T));
 nested(L) when is_list(L) -> lists:flatmap(fun nested/1,L);
 nested(_) -> [].

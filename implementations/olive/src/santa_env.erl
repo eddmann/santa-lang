@@ -26,29 +26,31 @@ location(N,P) ->
         #{N:=Value} -> Value;
         _ ->
             case maps:get(N,Fwd,blocked) of
-                blocked -> santa_rt:fail('Name',P);
+                blocked -> santa_rt:say('Name',P,["Unknown name `",N,"`."]);
                 Slot -> Slot
             end
     end.
 read(N,P) ->
     case location(N,P) of
-        {cell,Ref,_} -> checked(Ref,P);
+        {cell,Ref,_} -> checked(Ref,N,P);
         standard -> santa_rt:service(memoize,1);
         V -> V
     end.
-checked(Ref,P) ->
+checked(Ref,N,P) ->
     case fetch(Ref) of
-        uninitialized -> santa_rt:fail('Name',P);
+        uninitialized -> santa_rt:say('Name',P,["`",N,"` has no value yet."]);
         {numeric_table,_,_}=T -> store(Ref,santa_numeric:freeze(T));
         V -> V
     end.
 writable(N,P) ->
     case location(N,P) of
         {cell,Ref,Mut} ->
-            checked(Ref,P),
-            if Mut -> Ref; true -> santa_rt:fail('Immutable',P) end;
-        _ -> santa_rt:fail('Immutable',P)
+            checked(Ref,N,P),
+            if Mut -> Ref; true -> immutable(N,P) end;
+        _ -> immutable(N,P)
     end.
+immutable(N,P) ->
+    santa_rt:say('Immutable',P,["Cannot change `",N,"`. Declare it with `let mut` to allow that."]).
 assign(Ref,X) -> store(Ref,X).
 
 install(N,V) ->

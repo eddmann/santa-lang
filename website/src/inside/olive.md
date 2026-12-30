@@ -44,7 +44,7 @@ Although `double` has one Santa parameter, the generated Erlang function takes t
 
 Now consider `map(double)`. The dispatcher knows that `map` needs two arguments. It saves the function and a list of slots equivalent to `[double, hole]`. The pipe provides the range, `fill` replaces the hole and the dispatcher can enter `map`. Keeping the slots as data lets a partial application outlive the call that created it.
 
-@source src/santa_rt.erl|drive({fn,_,_,{partial,Original,Stored}},Args,P,Parents,Pending) ->|12
+@source src/santa_rt.erl|drive({fn,_,{_,Max},{partial,Original,Stored}}=F,Args,P,Parents,Pending) ->|13
 
 ## Let two patterns share one observation
 
