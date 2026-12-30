@@ -276,7 +276,7 @@ show(F) when is_float(F) -> fixed(float_to_binary(F,[short]));
 show(S) when is_binary(S) -> [$",escape(S),$"];
 show({slots,_,_}=S) -> show(santa_slots:list(S));
 show(L) when is_list(L) -> ["[",join([show(X)||X<-L]),"]"];
-show({set,_,_}=S) -> ["{",join([show(K)||{K,_}<-entries(S)]),"}"];
+show({set,_,_}=S) -> ["#[",join([show(K)||{K,_}<-entries(S)]),"]"];
 show({dict,_,_}=D) -> ["#{",join([[show(K),": ",show(V)]||{K,V}<-entries(D)]),"}"];
 show({range,A,absent,_}) -> [show(A),".."];
 show({range,A,B,I}) -> [show(A),case I of true -> "..=";false -> ".." end,show(B)];
