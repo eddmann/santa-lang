@@ -257,14 +257,15 @@ pub(super) fn mismatch(pattern: &Pat, value: &V) -> Flow {
         Pat::Dict(..) => ("Pattern", "Dictionary"),
         _ => ("Pattern", "List"),
     };
-    // Both kinds of range read "a range", which would explain nothing here.
+    // Both kinds of range read "a range", which explains nothing if one kind
+    // is met where the other is expected.
     let name = |tag| match tag {
         "BoundedRange" => "a bounded range",
         "UnboundedRange" => "an open range",
         _ => phrase(tag),
     };
     let got = value.tag();
-    let (wanted, got) = if wanted.ends_with("Range") {
+    let (wanted, got) = if wanted.ends_with("Range") && got.ends_with("Range") {
         (name(wanted), name(got))
     } else {
         (phrase(wanted), phrase(got))

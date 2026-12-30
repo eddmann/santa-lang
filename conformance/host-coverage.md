@@ -4,12 +4,12 @@ These fixtures target [santa-lang 2.0](../language/specification.md), conformanc
 
 | Profile | Added by this layer | Cumulative |
 | --- | ---: | ---: |
-| Core | 5,067 | 5,067 |
-| Runner | 464 | 5,531 |
-| CLI | 429 | 5,960 |
-| CLI with an instrumented HTTPS transport | 11 | 5,971 |
+| Core | 5,068 | 5,068 |
+| Runner | 464 | 5,532 |
+| CLI | 429 | 5,961 |
+| CLI with an instrumented HTTPS transport | 11 | 5,972 |
 
-A separate section-free adapter adds three `coreapi.` checks to Core only. The combined inventory is 5,974 cases.
+A separate section-free adapter adds three `coreapi.` checks to Core only. The combined inventory is 5,975 cases.
 
 For a focused run or to inspect the generated Santa programs, use the group selector. For a conformance claim run the complete relevant profile and record any limitations.
 

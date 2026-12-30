@@ -965,7 +965,7 @@ A diagnostic says what went wrong in the words below. The same text is the `mess
 | Resource | Free wording. |
 
 * T is the token at the error position, or the single scalar there if the source cannot be split into tokens at that point. Of a token that spans lines use the first line. For Import it is the path as written, with its quotes.
-* A type reads nil, a Boolean, an Integer, a Decimal, a String, a List, a Set, a Dictionary, a range, a lazy sequence or a function. A pattern names its own tag this way, except that a test for one kind of range calls both kinds by name, a bounded range and an open range.
+* A type reads nil, a Boolean, an Integer, a Decimal, a String, a List, a Set, a Dictionary, a range, a lazy sequence or a function. A pattern names its own tag this way, except that a test for one kind of range that meets the other names them, a bounded range and an open range.
 * A library argument needs what its signature in §9 accepts. Number reads a number, Iterable a collection or sequence, Sequence a sequence and Lazy a lazy sequence. Join alternatives as in "a List, Set or Dictionary". The function `read` needs a String. Report the first argument that does not fit. If all of them fit, use the message for elsewhere.
 * A failure of `require` called by the program reads "A `require` check failed." Inside the library the message names the function that the program called.
 * In Arity, N is the name used in a stack frame (§11.3), an operator or a library name. Any other function reads "This function". Count the arguments this call can still accept and those it supplies, placeholders included. Write "1 argument" and "no arguments".
