@@ -60,7 +60,7 @@ A lazy stream created with `unfold` remembers the current seed, a step function 
 
 The distinction between nil and `[nil, next]` matters. The latter really does emit an item. The VM builds a new stream with the next seed, leaving the previous stream available for another traversal. In source mode, mapping over a range builds just such a producer. In the default VM, a specialised pipeline keeps the callback and the remaining range. Both paths wait for a request before calling `double`.
 
-@source src/pattern.rs|Stream::Unfold(seed, f, origin) =>|12
+@source src/pattern.rs|Stream::Unfold(seed, f, origin, name) =>|13
 
 ## Find a path back to a cell
 

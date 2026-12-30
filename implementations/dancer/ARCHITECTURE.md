@@ -58,6 +58,16 @@ A saturated call to the original `assoc` directly followed by an assignment can 
 
 General concatenation and rotation use ordered pushes to avoid a tree merge failure in im-rc 15.1. This can make large right operands more expensive. Converting a List to a List reuses its immutable value. Text slices keep unit offsets and detach below one eighth of a backing string of at least 64 KiB. Builders for into, join, replace and concrete transforms remain private until completion. Sorting merges pairs in the specified comparison order. Reductions and searches use a local cursor, applying callbacks through the VM and advancing lazy sources only on demand.
 
+## Messages
+
+The specification fixes [the words of a diagnostic](../../language/specification.md#115-messages). Dancer builds a message only when it raises an error. A failed `match` arm or `if let` returns a plain result, so it never builds one.
+
+The code that fails describes the values at hand, such as the operands of `-`. A library function that the program called then replaces a `Type`, `Pattern`, `Domain`, `Empty` or `Regex` message with one about that call. The outermost function does so last. This stops at the first function of the program, so a failure inside a user callback keeps its own words. It covers native code and Santa definitions alike. For a `Type` error [message.rs](src/message.rs) compares the arguments with the embedded [signatures](../../stdlib/arguments.txt). A call consumes its arguments, so the VM packs their types into one machine word before each library call.
+
+Names such as `list` and `first` are partial calls and compositions. After loading the library, the VM labels them with their public names. A sequence keeps the name of the function that made it, but the arguments of that call are gone once it returns.
+
+An error leaves the program together with its sources. Only then does it look for a similar name or quote the offending token. The CLI adds the source line. The browser gets the position and message on one line, since the page shows the source beside it.
+
 ## Memory limit
 
 The CLI installs a [counting allocator](src/memory.rs) that keeps a running total of allocated bytes. It never refuses a request, because Rust aborts the process when an allocation fails. The VM compares the total with a mark after each instruction that can build a value, at the start of each application and in each native loop that collects the items of a stream. Below the mark this costs one comparison.

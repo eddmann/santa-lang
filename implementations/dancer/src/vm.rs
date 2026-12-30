@@ -105,22 +105,45 @@ impl Env {
         }
         env
     }
+    /// Labels the library functions that are not definitions of their own.
+    pub fn publish(&mut self, store: &mut Store) {
+        for (name, place) in &mut self.visible {
+            let value = match place {
+                Place::Frozen(v) => Some(v),
+                Place::Cell(id, _) => store.cells[*id].as_mut(),
+                Place::Service(_) => None,
+            };
+            if let Some(Func(f)) = value {
+                if let Some(labelled) = f.labelled(name) {
+                    *f = labelled;
+                }
+            }
+        }
+    }
     pub fn add_io(&mut self) {
         self.bind("puts".into(), Function::native("puts", 0, true));
         self.bind("read".into(), Function::native("read", 1, false));
     }
 }
 
+#[cold]
+fn missing(env: &Env, n: &str, p: Pos) -> Error {
+    Error::new("Name", p).because(match env.lookup(n) {
+        Some(_) => format!("`{n}` has no value yet."),
+        None => message::unknown(n),
+    })
+}
 impl Store {
     fn fetch(&self, env: &Env, n: &str, p: Pos) -> Result<Value> {
-        match env.lookup(n) {
-            Some(Place::Frozen(v) | Place::Service(v)) => Some(v.clone()),
-            Some(Place::Cell(id, _)) => self.cells[*id].clone(),
+        let value = match env.lookup(n) {
+            Some(Place::Frozen(v) | Place::Service(v)) => Some(v),
+            Some(Place::Cell(id, _)) => self.cells[*id].as_ref(),
             None => None,
+        };
+        match value {
+            Some(v) => Ok(v.clone()),
+            None => Err(missing(env, n, p)),
         }
-        .ok_or_else(|| {
-            Error::new("Name", p).because(format!("unknown or uninitialized binding {n}"))
-        })
     }
 }
 
@@ -132,7 +155,14 @@ struct Limits {
 }
 pub struct Function {
     limits: Limits,
+    label: Option<Rc<Label>>,
     target: Target,
+}
+/// A library function such as `list` is a partial call or a composition. This
+/// holds its public name and how many arguments are stored in it.
+struct Label {
+    name: Name,
+    stored: usize,
 }
 enum Target {
     Code(Rc<Proto>, Rc<Env>, Name),
@@ -152,7 +182,51 @@ impl Drop for Function {
 }
 impl Function {
     fn create(limits: Limits, target: Target) -> Value {
-        Func(Rc::new(Self { limits, target }))
+        Func(Rc::new(Self {
+            limits,
+            label: None,
+            target,
+        }))
+    }
+    /// The name in a stack frame, or that of a library function.
+    fn name(&self) -> Option<&str> {
+        match (&self.label, &self.target) {
+            (Some(label), _) => Some(&label.name),
+            (_, Target::Code(_, _, name)) => Some(&**name).filter(|n| *n != "<lambda>"),
+            (_, Target::Service(name)) => Some(name),
+            (_, Target::Memo(_, Func(f))) => f.name(),
+            (_, Target::Partial(f, _)) => f.name(),
+            _ => None,
+        }
+    }
+    /// The same function under its public name, unless it has that name.
+    fn labelled(&self, name: &Name) -> Option<Rc<Self>> {
+        let (stored, target) = match &self.target {
+            _ if self.name() == Some(name) => return None,
+            Target::Partial(f, slots) => {
+                let stored = slots.iter().flatten().count();
+                (stored, Target::Partial(f.clone(), slots.clone()))
+            }
+            Target::Compose(a, b) => (0, Target::Compose(a.clone(), b.clone())),
+            _ => return None,
+        };
+        let name = name.clone();
+        Some(Rc::new(Self {
+            limits: self.limits,
+            label: Some(Rc::new(Label { name, stored })),
+            target,
+        }))
+    }
+    #[cold]
+    fn excess(&self, got: usize, p: Pos) -> Error {
+        let name = self.name();
+        let name = name.map_or("This function".into(), |n| format!("`{n}`"));
+        let takes = match self.limits.max {
+            Some(0) | None => "no arguments".into(),
+            Some(1) => "1 argument".into(),
+            Some(n) => format!("{n} arguments"),
+        };
+        Error::new("Arity", p).because(format!("{name} takes {takes}, but got {got}."))
     }
     fn native(n: &'static str, k: usize, rest: bool) -> Value {
         Self::create(
@@ -186,6 +260,31 @@ enum Exit {
     Done(Value),
     Tail(Value, Slots, Pos),
 }
+/// Whom to name when a library function fails.
+#[derive(Default)]
+struct Culprit {
+    // The public name of the labelled function whose target runs next.
+    label: Option<Rc<Label>>,
+    // The library function that left through a tail call. The program sees any
+    // failure as one of that function until a user function starts.
+    left: Option<(Name, message::Kinds)>,
+}
+impl Culprit {
+    #[inline(never)]
+    fn named(&self, own: &Name, given: message::Kinds) -> (Name, message::Kinds) {
+        match (&self.left, &self.label) {
+            (Some(left), _) => left.clone(),
+            (_, Some(label)) => (label.name.clone(), given >> (4 * label.stored)),
+            _ => (own.clone(), given),
+        }
+    }
+    #[cold]
+    #[inline(never)]
+    fn blame(&self, e: Error, own: &str, given: message::Kinds) -> Error {
+        let (name, given) = self.named(&own.into(), given);
+        e.blame(&name, given)
+    }
+}
 pub struct Vm<'a> {
     modules: Vec<Rc<Proto>>,
     standard: Env,
@@ -199,6 +298,9 @@ pub struct Vm<'a> {
     library_shortcuts: usize,
     quick_calls: usize,
     frames: Vec<(Activation, Env)>,
+    // The library function that runs in Santa for a call of the program. A
+    // sequence made there carries its name.
+    pub(crate) public: Option<(Name, Pos)>,
     // Memory in use after the latest collection.
     settled: isize,
     pub(crate) passes: usize,
@@ -237,6 +339,7 @@ impl<'a> Vm<'a> {
             library_shortcuts: 0,
             quick_calls: 0,
             frames: vec![],
+            public: None,
             settled: 0,
             passes: 0,
             peak: 0,
@@ -412,8 +515,9 @@ impl<'a> Vm<'a> {
                 Op::CheckWrite(d, n) => {
                     self.store.fetch(env, n, p)?;
                     let Some(Place::Cell(id, true)) = env.lookup(n) else {
-                        return Err(Error::new("Immutable", p)
-                            .because(format!("cannot assign to immutable binding {n}")));
+                        return Err(Error::new("Immutable", p).because(format!(
+                            "Cannot change `{n}`. Declare it with `let mut` to allow that."
+                        )));
                     };
                     frame.cells.insert(*d, *id);
                 }
@@ -426,8 +530,10 @@ impl<'a> Vm<'a> {
                     let left = std::mem::take(&mut r[*a]);
                     let right = std::mem::take(&mut r[*b]);
                     r[*d] = if &**op == ">>" {
-                        let shape = left.function(p)?.limits;
-                        right.function(p)?;
+                        let (Func(f), Func(_)) = (&left, &right) else {
+                            return Err(message::misuse("Type", op, &left, &right, p));
+                        };
+                        let shape = f.limits;
                         Function::create(shape, Target::Compose(left, right))
                     } else if &**op == "+" {
                         left.plus(right, p)?
@@ -439,8 +545,12 @@ impl<'a> Vm<'a> {
                     }
                 }
                 Op::Open(d, s) => {
-                    let Int(a) = std::mem::take(&mut r[*s]) else {
-                        return Err(Error::new("Type", p));
+                    let a = match std::mem::take(&mut r[*s]) {
+                        Int(a) => a,
+                        x => {
+                            let text = format!("Cannot use `..` on {}.", message::kind(&x));
+                            return Err(Error::new("Type", p).because(text));
+                        }
                     };
                     r[*d] = Range(Rc::new(value::RangeDesc {
                         start: a,
@@ -604,9 +714,10 @@ impl<'a> Vm<'a> {
                 Op::Return(s) => return Ok(Exit::Done(std::mem::take(&mut r[*s]))),
                 Op::Control(ret, s) => {
                     let mut err = Error::new("Control", p);
-                    if !*ret {
-                        err.payload = Some(r[*s].clone())
+                    if *ret {
+                        return Err(err.because("`return` has no function to leave."));
                     }
+                    err.payload = Some(r[*s].clone());
                     return Err(err);
                 }
             }
@@ -678,6 +789,10 @@ impl<'a> Vm<'a> {
         Ok(())
     }
     fn expand(&mut self, dst: &mut Value, mut src: Value, p: Pos, roots: &dyn Trace) -> Result<()> {
+        if matches!(src, Nil | Bool(_) | Int(_) | Dec(_) | Func(_)) {
+            let text = format!("Cannot spread {}.", message::kind(&src));
+            return Err(Error::new("Type", p).because(text));
+        }
         // A stored List has no effects to interleave. Share or copy it whole.
         if let List(xs) = &src {
             match dst {
@@ -716,12 +831,226 @@ impl<'a> Vm<'a> {
         answer
     }
 
+    // One application and the tail calls that follow it. Separate only so
+    // that every way out leads through the caller.
+    #[inline(always)]
+    fn steps(
+        &mut self,
+        mut f: Value,
+        mut args: Slots,
+        at: &mut Pos,
+        roots: &dyn Trace,
+        writes: &mut Vec<(MemoId, MemoKey)>,
+        boundary: &mut Option<usize>,
+        left: &mut Option<(Name, Pos)>,
+    ) -> Result<Value> {
+        let mut culprit = Culprit::default();
+        loop {
+            let p = *at;
+            self.safepoint(p, &(roots, &*writes, (&f, &args)))?;
+            let fun = f
+                .function(p)
+                .map_err(|e| match &culprit.left {
+                    Some((name, given)) => e.blame(name, *given),
+                    None => e,
+                })?
+                .clone();
+            if fun.limits.max.is_some_and(|m| args.len() > m) {
+                return Err(fun.excess(args.len(), p));
+            }
+            if fun.label.is_some() {
+                culprit.label = fun.label.clone();
+            }
+            if let Target::Partial(target, slots) = &fun.target {
+                let mut supplied = args.into_iter();
+                args = slots.clone();
+                for slot in &mut args {
+                    if slot.is_none() {
+                        if let Some(x) = supplied.next() {
+                            *slot = x
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                args.extend(supplied);
+                f = Func(target.clone());
+                continue;
+            }
+            let Limits { min, max } = fun.limits;
+            if args.len() < min {
+                args.resize(min, None)
+            }
+            let holes = args.iter().filter(|x| x.is_none()).count();
+            if holes != 0 {
+                return Ok(Func(Rc::new(Function {
+                    limits: Limits {
+                        min: holes,
+                        max: max.map(|m| m - args.len() + holes),
+                    },
+                    label: culprit.label.take(),
+                    target: Target::Partial(fun, args),
+                })));
+            }
+            match &fun.target {
+                Target::Partial(..) => unreachable!(),
+                Target::Memo(id, callee) => {
+                    let key = MemoKey::new(&args, p)?;
+                    if let Some(v) = self.store.memo[id.0].get(&key) {
+                        return Ok(v.clone());
+                    }
+                    writes.push((*id, key));
+                    f = callee.clone();
+                }
+                Target::Compose(a, b) => {
+                    let given = match &culprit.label {
+                        Some(_) => message::kinds(args.iter().flatten()),
+                        None => 0,
+                    };
+                    let v = self
+                        .apply(a.clone(), args, p, &(roots, &*writes, b))
+                        .map_err(|e| match &culprit.label {
+                            Some(label) => culprit.blame(e, &label.name, given),
+                            None => e,
+                        })?;
+                    if let Some(label) = &culprit.label {
+                        culprit.left = Some(culprit.named(&label.name, given));
+                        culprit.label = None;
+                    }
+                    f = b.clone();
+                    args = vec![Some(v)];
+                }
+                Target::Service("breakable") if matches!(args[0], Some(Func(_))) => {
+                    *boundary = Some(writes.len());
+                    f = args.pop().unwrap().unwrap();
+                }
+                Target::Service(name) => {
+                    let args: Vec<_> = args.into_iter().flatten().collect();
+                    let maker = culprit.left.as_ref().map(|(name, _)| name);
+                    return self.service(name, &args, maker, p).map_err(|e| {
+                        // A failed check by the program has its own words.
+                        if e.detail.is_some() && culprit.left.is_none() {
+                            return e;
+                        }
+                        culprit.blame(e, name, message::kinds(args.iter()))
+                    });
+                }
+                Target::Code(proto, captured, name) => {
+                    let given = if proto.library {
+                        message::kinds(args.iter().flatten())
+                    } else {
+                        0
+                    };
+                    if self.fast && proto.library {
+                        if let Some(answer) =
+                            self.specialized(name, &mut args, p, &(roots, &*writes))
+                        {
+                            if self.stats {
+                                self.library_shortcuts += 1;
+                            }
+                            return match answer {
+                                Ok(v) => Ok(v),
+                                Err(e) => Err(culprit.blame(e, name, given)),
+                            };
+                        }
+                    }
+                    if self.fast && !proto.library && !self.stress {
+                        if let Some(value) = proto.cache.invoke(proto, captured, &self.store, &args)
+                        {
+                            if self.stats {
+                                self.quick_calls += 1;
+                            }
+                            return Ok(value);
+                        }
+                    }
+                    let (mut frame, mut env) = self
+                        .frames
+                        .pop()
+                        .unwrap_or_else(|| (Activation::new(proto, p), Env::default()));
+                    env.visible.reserve(min + 1);
+                    env.captured = Some(captured.clone());
+                    frame.current.set(p);
+                    frame.regs.resize(proto.regs, Nil);
+                    let origin = proto.library.then_some(p);
+                    // A nested library function shares the site of the call.
+                    let nested = self.public.as_ref().is_some_and(|(_, site)| *site == p);
+                    let hidden = (proto.library && !nested)
+                        .then(|| self.public.replace((culprit.named(name, 0).0, p)));
+                    let result = (|| {
+                        for (i, pat) in proto.params.iter().enumerate() {
+                            if let syntax::P::Name(n) = &pat.1 {
+                                env.bind(n.clone(), args[i].take().unwrap());
+                                continue;
+                            }
+                            if matches!(pat.1, syntax::P::Wild) {
+                                continue;
+                            }
+                            frame.current.set(origin.unwrap_or(pat.0));
+                            self.bind(
+                                pat,
+                                args[i].as_ref().unwrap(),
+                                false,
+                                &mut env,
+                                origin,
+                                &frame.current,
+                                &(roots, &*writes, &args),
+                            )?;
+                        }
+                        if let Some(n) = &proto.rest {
+                            if &**n != "_" {
+                                env.bind(n.clone(), Value::list(args.drain(min..).flatten()));
+                            }
+                        }
+                        self.execute(proto, &mut env, &mut frame, origin, &(roots, &*writes))
+                    })();
+                    if let Some(hidden) = hidden {
+                        self.public = hidden;
+                    }
+                    let site = frame.current.get();
+                    // Borrow the allocations across independent callbacks.
+                    // A parked frame must never keep GC handles or values.
+                    if self.frames.len() < 32
+                        && frame.regs.capacity() <= 4096
+                        && env.visible.capacity() <= 4096
+                    {
+                        frame.regs.clear();
+                        frame.cells.clear();
+                        frame.scopes.clear();
+                        frame.observations.clear();
+                        env.visible.clear();
+                        env.captured = None;
+                        self.frames.push((frame, env));
+                    }
+                    match result {
+                        Ok(Exit::Done(v)) => return Ok(v),
+                        Ok(Exit::Tail(next, params, site)) => {
+                            if proto.library {
+                                culprit.left = Some(culprit.named(name, given));
+                            } else {
+                                *left = Some((name.clone(), site));
+                                culprit.left = None;
+                            }
+                            culprit.label = None;
+                            f = next;
+                            args = params;
+                            *at = site;
+                        }
+                        Err(e) if proto.library => return Err(culprit.blame(e, name, given)),
+                        Err(e) => {
+                            *left = None;
+                            return Err(e.frame(name.clone(), site));
+                        }
+                    }
+                }
+            }
+        }
+    }
     // Tail transfers replace (callee, arguments, site). Memo fills and
     // dynamic break boundaries need no caller register file.
     fn trampoline(
         &mut self,
-        mut f: Value,
-        mut args: Slots,
+        f: Value,
+        args: Slots,
         mut p: Pos,
         roots: &dyn Trace,
     ) -> Result<Value> {
@@ -730,157 +1059,15 @@ impl<'a> Vm<'a> {
         // The user function that left through the latest tail call. It is still
         // responsible for a library call or an application that fails there.
         let mut left = None;
-        let answer = (|| -> Result<Value> {
-            loop {
-                self.safepoint(p, &(roots, &writes, (&f, &args)))?;
-                let fun = f.function(p)?.clone();
-                if let Target::Partial(target, slots) = &fun.target {
-                    let mut supplied = args.into_iter();
-                    args = slots.clone();
-                    for slot in &mut args {
-                        if slot.is_none() {
-                            if let Some(x) = supplied.next() {
-                                *slot = x
-                            } else {
-                                break;
-                            }
-                        }
-                    }
-                    args.extend(supplied);
-                    f = Func(target.clone());
-                    continue;
-                }
-                let Limits { min, max } = fun.limits;
-                if max.is_some_and(|m| args.len() > m) {
-                    return Err(Error::new("Arity", p));
-                }
-                if args.len() < min {
-                    args.resize(min, None)
-                }
-                let holes = args.iter().filter(|x| x.is_none()).count();
-                if holes != 0 {
-                    return Ok(Function::create(
-                        Limits {
-                            min: holes,
-                            max: max.map(|m| m - args.len() + holes),
-                        },
-                        Target::Partial(fun, args),
-                    ));
-                }
-                match &fun.target {
-                    Target::Partial(..) => unreachable!(),
-                    Target::Memo(id, callee) => {
-                        let key = MemoKey::new(&args, p)?;
-                        if let Some(v) = self.store.memo[id.0].get(&key) {
-                            return Ok(v.clone());
-                        }
-                        writes.push((*id, key));
-                        f = callee.clone();
-                    }
-                    Target::Compose(a, b) => {
-                        let v = self.apply(a.clone(), args, p, &(roots, &writes, b))?;
-                        f = b.clone();
-                        args = vec![Some(v)];
-                    }
-                    Target::Service("breakable") => {
-                        boundary = Some(writes.len());
-                        f = args.pop().unwrap().unwrap();
-                    }
-                    Target::Service(name) => {
-                        return self.service(name, args.into_iter().flatten().collect(), p)
-                    }
-                    Target::Code(proto, captured, name) => {
-                        if self.fast && proto.library {
-                            if let Some(answer) =
-                                self.specialized(name, &mut args, p, &(roots, &writes))
-                            {
-                                if self.stats {
-                                    self.library_shortcuts += 1;
-                                }
-                                return answer;
-                            }
-                        }
-                        if self.fast && !proto.library && !self.stress {
-                            if let Some(value) =
-                                proto.cache.invoke(proto, captured, &self.store, &args)
-                            {
-                                if self.stats {
-                                    self.quick_calls += 1;
-                                }
-                                return Ok(value);
-                            }
-                        }
-                        let (mut frame, mut env) = self
-                            .frames
-                            .pop()
-                            .unwrap_or_else(|| (Activation::new(proto, p), Env::default()));
-                        env.visible.reserve(min + 1);
-                        env.captured = Some(captured.clone());
-                        frame.current.set(p);
-                        frame.regs.resize(proto.regs, Nil);
-                        let origin = proto.library.then_some(p);
-                        let result = (|| {
-                            for (i, pat) in proto.params.iter().enumerate() {
-                                if let syntax::P::Name(n) = &pat.1 {
-                                    env.bind(n.clone(), args[i].take().unwrap());
-                                    continue;
-                                }
-                                if matches!(pat.1, syntax::P::Wild) {
-                                    continue;
-                                }
-                                frame.current.set(origin.unwrap_or(pat.0));
-                                self.bind(
-                                    pat,
-                                    args[i].as_ref().unwrap(),
-                                    false,
-                                    &mut env,
-                                    origin,
-                                    &frame.current,
-                                    &(roots, &writes, &args),
-                                )?;
-                            }
-                            if let Some(n) = &proto.rest {
-                                if &**n != "_" {
-                                    env.bind(n.clone(), Value::list(args.drain(min..).flatten()));
-                                }
-                            }
-                            self.execute(proto, &mut env, &mut frame, origin, &(roots, &writes))
-                        })();
-                        let site = frame.current.get();
-                        // Borrow the allocations across independent callbacks.
-                        // A parked frame must never keep GC handles or values.
-                        if self.frames.len() < 32
-                            && frame.regs.capacity() <= 4096
-                            && env.visible.capacity() <= 4096
-                        {
-                            frame.regs.clear();
-                            frame.cells.clear();
-                            frame.scopes.clear();
-                            frame.observations.clear();
-                            env.visible.clear();
-                            env.captured = None;
-                            self.frames.push((frame, env));
-                        }
-                        match result {
-                            Ok(Exit::Done(v)) => return Ok(v),
-                            Ok(Exit::Tail(next, params, site)) => {
-                                if !proto.library {
-                                    left = Some((name.clone(), site));
-                                }
-                                f = next;
-                                args = params;
-                                p = site;
-                            }
-                            Err(e) if proto.library => return Err(e),
-                            Err(e) => {
-                                left = None;
-                                return Err(e.frame(name.clone(), site));
-                            }
-                        }
-                    }
-                }
-            }
-        })();
+        let answer = self.steps(
+            f,
+            args,
+            &mut p,
+            roots,
+            &mut writes,
+            &mut boundary,
+            &mut left,
+        );
         let result = match answer {
             Ok(v) => v,
             Err(e) => {
@@ -900,7 +1087,7 @@ impl<'a> Vm<'a> {
         }
         Ok(result)
     }
-    fn service(&mut self, n: &str, args: Vec<Value>, p: Pos) -> Result<Value> {
+    fn service(&mut self, n: &str, args: &[Value], maker: Option<&Name>, p: Pos) -> Result<Value> {
         Ok(match n {
             "puts" => {
                 if !args.is_empty() {
@@ -935,13 +1122,26 @@ impl<'a> Vm<'a> {
                 _ => return Err(Error::new("Type", p)),
             },
             "memoize" => {
-                let limits = args[0].function(p)?.limits;
+                let Func(f) = &args[0] else {
+                    return Err(Error::new("Type", p));
+                };
+                let limits = f.limits;
                 let id = self.store.cache();
                 Function::create(limits, Target::Memo(id, args[0].clone()))
             }
+            "breakable" => return Err(Error::new("Type", p)),
             "unfold" => {
-                args[1].function(p)?;
-                Lazy(Rc::new(Stream::Unfold(args[0].clone(), args[1].clone(), p)))
+                if !matches!(args[1], Func(_)) {
+                    return Err(Error::new("Type", p));
+                }
+                let public = self.public.as_ref().filter(|(_, site)| *site == p);
+                let name = maker.or(public.map(|(name, _)| name)).cloned();
+                Lazy(Rc::new(Stream::Unfold(
+                    args[0].clone(),
+                    args[1].clone(),
+                    p,
+                    name,
+                )))
             }
             "require" => {
                 let Bool(b) = args[0] else {
@@ -964,7 +1164,9 @@ impl<'a> Vm<'a> {
                     return Err(Error::new("Domain", p));
                 };
                 if !b {
-                    return Err(Error::new(code, p));
+                    // Speaks for a call by the program. A library function that
+                    // uses it takes the blame itself.
+                    return Err(Error::new(code, p).because("A `require` check failed."));
                 }
                 Nil
             }
@@ -989,7 +1191,8 @@ impl<'a> Vm<'a> {
                 n == "regex_match_all",
                 p,
             )?,
-            _ => args[0].binary(n, &args[1], p)?,
+            // An operator speaks for itself wherever it is called.
+            _ => args[0].binary(n, &args[1], p).map_err(Error::settle)?,
         })
     }
 }

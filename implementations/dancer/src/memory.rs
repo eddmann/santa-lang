@@ -105,5 +105,7 @@ pub(crate) fn need(bytes: usize, p: Pos) -> Result<()> {
 #[cold]
 pub(crate) fn exhausted(p: Pos) -> Error {
     let mib = LIMIT.load(Relaxed) >> 20;
-    Error::new("Resource", p).because(format!("memory limit of {mib} MiB exceeded"))
+    Error::new("Resource", p).because(format!(
+        "The program needs more than its {mib} MiB of memory."
+    ))
 }

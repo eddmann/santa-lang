@@ -35,8 +35,18 @@ struct Lexer<'a> {
     rest: &'a str,
     pos: Pos,
     cr: bool,
+    // What was left before the latest token.
+    start: &'a str,
 }
 impl<'a> Lexer<'a> {
+    fn new(text: &'a str, file: u32) -> Self {
+        Self {
+            rest: text,
+            pos: Pos::start(file),
+            cr: false,
+            start: text,
+        }
+    }
     fn advance(&mut self) -> Option<char> {
         let c = self.rest.chars().next()?;
         self.rest = &self.rest[c.len_utf8()..];
@@ -92,6 +102,7 @@ impl<'a> Lexer<'a> {
         loop {
             let pos = self.pos;
             let source = self.rest;
+            self.start = source;
             match self.advance() {
                 None => {
                     return Ok(Token {
@@ -161,26 +172,18 @@ impl<'a> Lexer<'a> {
         }
     }
 }
+fn strip(bytes: &[u8]) -> &[u8] {
+    bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes)
+}
 pub fn lex(bytes: &[u8], file: u32) -> Result<Vec<Token>> {
-    let mut lex = Lexer {
-        rest: "",
-        pos: Pos::start(file),
-        cr: false,
-    };
-    let decoded = std::str::from_utf8(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes));
-    lex.rest = match decoded {
-        Ok(s) => s,
-        Err(e) => {
-            let start = if bytes.starts_with(b"\xef\xbb\xbf") {
-                3
-            } else {
-                0
-            };
-            lex.rest = std::str::from_utf8(&bytes[start..start + e.valid_up_to()]).unwrap();
-            while lex.advance().is_some() {}
-            return Err(Error::new("Syntax", lex.pos));
-        }
-    };
+    let bytes = strip(bytes);
+    let text = std::str::from_utf8(bytes).map_err(|e| {
+        let valid = std::str::from_utf8(&bytes[..e.valid_up_to()]).unwrap();
+        let mut lex = Lexer::new(valid, file);
+        while lex.advance().is_some() {}
+        Error::new("Syntax", lex.pos)
+    })?;
+    let mut lex = Lexer::new(text, file);
     let mut tokens = Vec::new();
     loop {
         let token = lex.next()?;
@@ -190,4 +193,61 @@ pub fn lex(bytes: &[u8], file: u32) -> Result<Vec<Token>> {
             return Ok(tokens);
         }
     }
+}
+
+/// Every token with its spelling, for a diagnostic. A source that cannot be
+/// split has none.
+fn spell(source: &[u8]) -> Option<Vec<(Token, &str)>> {
+    let mut lex = Lexer::new(std::str::from_utf8(strip(source)).ok()?, 0);
+    let mut tokens = vec![];
+    loop {
+        let token = lex.next().ok()?;
+        if token.text.is_empty() {
+            return Some(tokens);
+        }
+        let raw = &lex.start[..lex.start.len() - lex.rest.len()];
+        tokens.push((token, raw));
+    }
+}
+/// The token at a position, as written. Without tokens it is one scalar.
+/// Empty at the end.
+pub fn spelling(source: &[u8], p: Pos) -> &str {
+    let at = |pos: Pos| (pos.line, pos.column) == (p.line, p.column);
+    if let Some(tokens) = spell(source) {
+        let token = tokens.into_iter().find(|(token, _)| at(token.pos));
+        return token.map_or("", |(_, raw)| raw);
+    }
+    let mut lex = Lexer::new(std::str::from_utf8(strip(source)).unwrap_or(""), 0);
+    while !at(lex.pos) && lex.advance().is_some() {}
+    &lex.rest[..lex.rest.chars().next().map_or(0, char::len_utf8)]
+}
+/// The token after the one at a position, as written.
+pub fn following(source: &[u8], p: Pos) -> &str {
+    let mut tokens = spell(source).unwrap_or_default().into_iter();
+    tokens.find(|(token, _)| (token.pos.line, token.pos.column) == (p.line, p.column));
+    tokens.next().map_or("", |(_, raw)| raw)
+}
+/// The names in a source, in order. A colon follows a section label too, but
+/// inside "#{" it follows a key. An attribute is not a name to suggest.
+pub fn names(source: &[u8]) -> Vec<String> {
+    let tokens = spell(source).unwrap_or_default();
+    let mut open = vec![];
+    let mut names = vec![];
+    for (i, (token, _)) in tokens.iter().enumerate() {
+        let near = |i: usize| tokens.get(i).map_or("", |(t, _)| &*t.text);
+        match &*token.text {
+            t @ ("{" | "#{" | "(" | "[" | "#[") => open.push(t),
+            "}" | ")" | "]" => {
+                open.pop();
+            }
+            t if token.name()
+                && near(i.wrapping_sub(1)) != "@"
+                && (near(i + 1) != ":" || open.last() == Some(&"#{")) =>
+            {
+                names.push(t.to_owned())
+            }
+            _ => (),
+        }
+    }
+    names
 }
