@@ -259,6 +259,25 @@ impl Value {
             self.to_string()
         }
     }
+    /// Appends the text of a value. Shared parts can make a display
+    /// exponentially longer than the value itself.
+    pub(crate) fn append_to(&self, out: &mut String, p: Pos) -> Result<()> {
+        struct Writer<'a>(&'a mut String);
+        impl fmt::Write for Writer<'_> {
+            fn write_str(&mut self, s: &str) -> fmt::Result {
+                memory::need(s.len(), Pos::START).map_err(|_| fmt::Error)?;
+                self.0.push_str(s);
+                Ok(())
+            }
+        }
+        use fmt::Write;
+        let mut out = Writer(out);
+        match self {
+            Str(s) => out.write_str(s),
+            x => write!(out, "{x}"),
+        }
+        .map_err(|_| memory::exhausted(p))
+    }
     pub fn order(&self, b: &Self, p: Pos) -> Result<Ordering> {
         fn mixed(i: &BigInt, d: f64) -> Ordering {
             i.cmp(&BigInt::from_f64(d).unwrap())
@@ -284,18 +303,14 @@ impl Value {
     pub fn plus(self, right: Self, p: Pos) -> Result<Self> {
         match (self, right) {
             (Str(s), x) => {
+                memory::need(s.len(), p)?;
                 let mut bytes = s.into_string();
-                if let Str(t) = x {
-                    bytes.push_str(&t)
-                } else {
-                    use fmt::Write;
-                    write!(&mut bytes, "{x}").unwrap()
-                }
+                x.append_to(&mut bytes, p)?;
                 Ok(Value::string(bytes))
             }
             (List(mut a), List(b)) => {
                 let out = Rc::make_mut(&mut a);
-                out.extend_from(&b);
+                out.extend_from(&b, p)?;
                 Ok(List(a))
             }
             (Set(mut a), Set(b)) => {
@@ -328,7 +343,14 @@ impl Value {
             })),
             ("+", Int(a), Int(b)) => Int(a + b),
             ("-", Int(a), Int(b)) => Int(a - b),
-            ("*", Int(a), Int(b)) => Int(a * b),
+            ("*", Int(a), Int(b)) => {
+                // Splitting the operands takes about as much as the product.
+                let words = a.iter_u64_digits().len() + b.iter_u64_digits().len();
+                if words > 4096 {
+                    memory::need(16 * words, p)?;
+                }
+                Int(a * b)
+            }
             ("/" | "%", Int(a), Int(b)) => {
                 if b.is_zero() {
                     return Err(Error::new("ZeroDivision", p));
@@ -362,10 +384,10 @@ impl Value {
                     p,
                 )?
             }
-            ("+", Str(a), b) => Self::string(a.to_string() + &b.text()),
-            ("+", List(_), List(_)) | ("+", Set(_), Set(_)) | ("+", Dict(_), Dict(_)) => {
-                return self.clone().plus(r.clone(), p)
-            }
+            ("+", Str(_), _)
+            | ("+", List(_), List(_))
+            | ("+", Set(_), Set(_))
+            | ("+", Dict(_), Dict(_)) => return self.clone().plus(r.clone(), p),
             ("-", Set(a), Set(b)) => {
                 let mut t = Table::default();
                 for k in &a.order {
@@ -400,6 +422,7 @@ impl Value {
                 if n.saturating_mul(size) > 256 << 20 {
                     return Err(Error::new("Resource", p));
                 }
+                memory::need(n * size, p)?;
                 match a {
                     List(xs) => Self::list((0..n).flat_map(|_| xs.iter().cloned())),
                     Str(s) => Self::string(s.repeat(n)),

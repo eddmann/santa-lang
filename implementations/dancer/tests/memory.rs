@@ -167,6 +167,13 @@ fn suspended_cursors_and_handlers() {
         "let f=|x| { puts(x); if x<2 {x} else {false} }; sum(map(f,0..4))",
         "sum([9007199254740993,-9007199254740992,0.0])",
         "[skip(2,3..=1),skip(3,3..=1),skip(1,3..3)]",
+        "map(uncons,[[],[1,2],\"\",\"añ\",{},{3,1},#{},#{2:nil},4..4,4..2])",
+        "let step=|i|{puts(i);if i<3{[i,i+1]}}; let [x,rest]=uncons(unfold(1,step)); [x,uncons(rest)[0],uncons(rest)[0]]",
+        "let step=|i| 1/(1-i); uncons(unfold(1,step))",
+        "breakable(|| uncons(unfold(1,|i| {break [i]})))",
+        "let f=uncons; f(#{1:2}[1])",
+        "uncons([1],[2])",
+        "let uncons=|xs| [size(xs)]; [uncons([1,2]),first({4,5}),chunk(2,{1,2,3})]",
     ] {compare(src)}
 }
 #[test]
@@ -345,16 +352,16 @@ fn deep_values_need_no_native_stack() {
             "2",
         ),
         (
-            "let f = fold(id, |f, _| || f, 0..N); type(f)",
-            "\"Function\"",
+            "let f = fold(id, |f, _| || f, 0..N); match f { Function(_) { 1 } }",
+            "1",
         ),
         (
-            "let f = fold(id, |f, _| f >> id, 0..N); type(f)",
-            "\"Function\"",
+            "let f = fold(id, |f, _| f >> id, 0..N); match f { Function(_) { 1 } }",
+            "1",
         ),
         (
-            "let s = fold(1.., |s, _| map(id, s), 0..N); type(s)",
-            "\"LazySequence\"",
+            "let s = fold(1.., |s, _| map(id, s), 0..N); match s { LazySequence(_) { 1 } }",
+            "1",
         ),
         (
             "let s = fold([0] * 2000, |s, _| [0] * 2000 |> assoc(3, s), 0..2000); size(s)",

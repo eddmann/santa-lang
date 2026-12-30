@@ -109,6 +109,7 @@ pub mod cli;
 mod imports;
 mod items;
 mod lexer;
+pub mod memory;
 mod parser;
 mod pattern;
 #[cfg(not(target_arch = "wasm32"))]

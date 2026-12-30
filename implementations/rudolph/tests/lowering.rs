@@ -47,10 +47,10 @@ fn known_booleans_and_nil_short_circuit() {
 
 #[test]
 fn compiled_regexes_never_share_match_state() {
-    let source = r#"[regex_match("(a)c|(b)", "xxab"),regex_match("(a)c|(b)", "🌱ac"),regex_match_all("","🌱é")]"#;
+    let source = r#"[regex_match("(a)c|(b)", "xxab"),regex_match("(a)c|(b)", "🌱ac"),regex_match_all("","🌱é"),regex_match("é|x","🌱é"),regex_match("x*","é"),regex_match("x","é")]"#;
     assert_eq!(
         run(source)["value"],
-        r#"[[nil, "b"], ["a", nil], ["", "", ""]]"#
+        r#"[[nil, "b"], ["a", nil], ["", "", ""], ["é"], [""], []]"#
     );
 }
 

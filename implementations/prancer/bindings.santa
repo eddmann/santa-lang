@@ -2,20 +2,21 @@ let #{content, located} = import "./diagnostics.santa"
 let #{digit?, quoted?, identifier?, unquote} = import "./lexer.santa"
 let #{literal} = import "./literals.santa"
 
-let tags = #[
-  "Nil",
-  "Boolean",
-  "Integer",
-  "Decimal",
-  "String",
-  "List",
-  "Set",
-  "Dictionary",
-  "BoundedRange",
-  "UnboundedRange",
-  "LazySequence",
-  "Function",
-]
+// Each tag a pattern can name, with the test for its values.
+let tags = #{
+  "Nil": |x| x == nil,
+  "Boolean": |x| if let Boolean(_) = x { true },
+  "Integer": |x| if let Integer(_) = x { true },
+  "Decimal": |x| if let Decimal(_) = x { true },
+  "String": |x| if let String(_) = x { true },
+  "List": |x| if let List(_) = x { true },
+  "Set": |x| if let Set(_) = x { true },
+  "Dictionary": |x| if let Dictionary(_) = x { true },
+  "BoundedRange": |x| if let BoundedRange(_) = x { true },
+  "UnboundedRange": |x| if let UnboundedRange(_) = x { true },
+  "LazySequence": |x| if let LazySequence(_) = x { true },
+  "Function": |x| if let Function(_) = x { true },
+}
 
 // The names a pattern introduces, for scopes that are not running yet.
 let bound_names = |target| match content(target) {
@@ -144,4 +145,4 @@ let pattern_reader = |cursor, numeric| {
   }
 }
 
-#{integer?, pattern_reader, bound_names}
+#{integer?, tags, pattern_reader, bound_names}

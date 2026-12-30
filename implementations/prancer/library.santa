@@ -30,7 +30,6 @@ let library = #{"memoize": memo_service, "unfold": native(2, 2, blame_unfold)} +
       list,
       set,
       dict,
-      type,
       number?,
       id,
       collection?,
@@ -109,9 +108,7 @@ let library = #{"memoize": memo_service, "unfold": native(2, 2, blame_unfold)} +
 // In bootstrap mode all 72 source definitions come from standard.santa.
 let primitives = #{
   "int": library["int"],
-  "type": library["type"],
   "memoize": library["memoize"],
-  "uncons": library["uncons"],
   "breakable": library["breakable"],
   "require": library["require"],
   "unfold": library["unfold"],

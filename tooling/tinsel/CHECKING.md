@@ -106,11 +106,11 @@ each position. A match arm is checked only against values it can accept, after
 earlier arms have removed the types they always handle.
 
 A condition narrows the immutable variables it tests, differently for each
-[side](crates/analysis/src/flow.rs). It can compare with a literal, compare
-`type(x)` with a tag, call a library predicate such as `number?`, or test plain
-truth, and combine these with `!`, `&&` and `||`. The facts apply to later
-operands, to the branch or arm that is taken and, if the other branch returns,
-to the code that follows. A side that cannot happen is not checked. Calls fill holes before checking types or domains.
+[side](crates/analysis/src/flow.rs). It can compare with a literal, call a
+library predicate such as `number?`, or test plain truth, and combine these
+with `!`, `&&` and `||`. The facts apply to later operands, to the branch or
+arm that is taken and, if the other branch returns, to the code that follows.
+A side that cannot happen is not checked. Calls fill holes before checking types or domains.
 [Call rules](crates/analysis/src/calls.rs) specialize closures and propagate facts through
 composition. [Collection rules](crates/analysis/src/collections.rs) handle key restrictions,
 shapes and literal dictionary fields.

@@ -3,7 +3,7 @@
 //! still show it if the run is stopped, times out or exhausts memory.
 //! Each instance owns one source buffer and one UTF-8 JSON result. The JS
 //! caller must refresh its memory view after calls that can grow the heap.
-use crate::{Config, Core, Event, Host, Program, STANDARD};
+use crate::{memory, Config, Core, Event, Host, Program, STANDARD};
 use serde_json::json;
 use std::{cell::RefCell, fmt::Write};
 
@@ -29,6 +29,12 @@ pub extern "C" fn result_len() -> usize {
 extern "C" {
     fn print(text: *const u8, len: usize);
 }
+
+// The page allows 256 MiB. Leave room for the stack, for the copies that a
+// result needs and for buffers that move as they grow.
+#[global_allocator]
+static MEMORY: memory::Counted = memory::Counted;
+const LIMIT: usize = 192 << 20;
 
 struct Browser(String);
 
@@ -77,6 +83,7 @@ fn execute(
     len: usize,
     run: impl FnOnce(&[u8], &mut Browser) -> crate::Result<bool>,
 ) -> *const u8 {
+    memory::limit(LIMIT);
     let mut host = Browser(String::new());
     let ok = INPUT.with_borrow(|source| {
         if source.as_ptr() != ptr || len != source.len() {

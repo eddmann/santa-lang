@@ -303,8 +303,8 @@ cover aliases, overflow, snapshots, descending ranges and partial commits.
   library and compiles it to a native object. Startup installs the eleven
   operator values and eleven public services, then executes the 72 Santa
   definitions. After argument saturation, `src/fast.rs` specializes selected
-  calls to those exact closures. This includes indexing, membership, concrete
-  sizes, collection builders, transformations, lazy zip and reductions.
+  calls to those exact closures. This includes `uncons`, indexing, membership,
+  concrete sizes, collection builders, transformations, lazy zip and reductions.
   Unsupported shapes run the compiled definition. Shadowed definitions and
   alternate library sources bypass specialization.
   Other fast paths cover concrete chunks, in-bounds List updates,

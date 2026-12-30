@@ -181,6 +181,9 @@ impl Vm<'_> {
                         }
                         window.push_back(item);
                         source = tail;
+                        if memory::due() {
+                            self.reclaim(p, &(roots, &window, &source))?;
+                        }
                     }
                     if window.len() == len {
                         window.pop_front().unwrap()
@@ -422,6 +425,9 @@ impl Observations {
             {
                 self.saved.push(item);
                 self.tail = Some(tail);
+                if memory::due() {
+                    vm.reclaim(site, &(roots, &*self, v))?;
+                }
             } else {
                 self.end = true
             }

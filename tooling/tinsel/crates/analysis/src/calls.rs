@@ -187,7 +187,6 @@ impl<'a> Analyzer<'a> {
             };
         }
         match name {
-            "type" => sole(first.0).map_or(result, |name| detail(STR, Detail::Text(name))),
             "includes?" | "excludes?" => first
                 .contains(xs)
                 .map_or(result, |found| boolean(found == (name == "includes?"))),
@@ -201,6 +200,8 @@ impl<'a> Analyzer<'a> {
             "get" => self.get(first, xs, at),
             "ints" => element(LIST, ty(INT)),
             "lines" | "split" => element(LIST, ty(STR)),
+            // A group that took no part is nil.
+            "regex_match" => element(LIST, ty(STR | NIL)),
             "range" => element(LAZY, ty(INT)),
             "seq" | "list" => {
                 let out = if name == "seq" { LAZY } else { LIST };

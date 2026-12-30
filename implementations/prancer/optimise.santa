@@ -1,6 +1,7 @@
 let #{callable, operator_values, compose, uninitialized} = import "./calls.santa"
 let #{operators} = import "./operators.santa"
 let #{fail} = import "./diagnostics.santa"
+let #{tags} = import "./bindings.santa"
 
 // Optional optimisation. Skip to the library on a first reading.
 // Prepare simple expression bodies once at lambda creation. Every prepared
@@ -49,6 +50,11 @@ let prepare = |params, body, visible, inherited| {
       let b = lower(no)
       |args| if condition(args) { a(args) } else { b(args) }
     }
+    ["match", subject, arms] {
+      let value = lower(subject)
+      let choose = select(arms)
+      |args| choose(args, value(args))
+    }
     ["lambda", [], inner] {
       let outer = lower(inner)
       |args| callable(0, 0, |_| outer(args))
@@ -93,6 +99,24 @@ let prepare = |params, body, visible, inherited| {
       }
     }
     _ { break nil }
+  }
+
+  // Only patterns that bind no names and never pull an item.
+  let test = |target| match target {
+    ["wild"] { |_| true }
+    ["value", expected] { |x| x == expected }
+    ["tag", tag, ["wild"]] { tags[tag] }
+    _ { break nil }
+  }
+  let select = |arms| match arms {
+    [] { |_, _| nil }
+    [[target, guard, yes], ..more] {
+      let fits? = test(target)
+      let condition = lower(guard)
+      let a = lower(yes)
+      let b = select(more)
+      |args, x| if fits?(x) && condition(args) { a(args) } else { b(args, x) }
+    }
   }
 
   breakable(|| lower(body))

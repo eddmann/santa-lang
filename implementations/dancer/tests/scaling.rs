@@ -66,6 +66,18 @@ fn short_loops_over_large_tables() {
         grows_linearly(program, 8000);
     }
 }
+// The definition in the library copies the rest of the collection each time.
+#[test]
+fn single_steps_through_large_collections() {
+    for start in ["set(0..N)", "dict(zip(0..N, 0..N))"] {
+        for program in [
+            format!("let go = |xs, n| if let [_, rest] = uncons(xs) {{ go(rest, n + 1) }} else {{ n }}; go({start}, 0)"),
+            format!("seq({start}) |> chunk(2) |> size"),
+        ] {
+            grows_linearly(&program, 8000);
+        }
+    }
+}
 #[test]
 fn numbers_in_a_large_filled_list() {
     grows_linearly(

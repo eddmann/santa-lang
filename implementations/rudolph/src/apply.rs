@@ -90,16 +90,7 @@ pub fn services(externals: bool) -> Env {
             Slot::Service(callable(min, max, Target::Builtin(n))),
         );
     };
-    for n in [
-        "int",
-        "type",
-        "memoize",
-        "uncons",
-        "breakable",
-        "upper",
-        "lower",
-        "md5",
-    ] {
+    for n in ["int", "memoize", "breakable", "upper", "lower", "md5"] {
         bind(n, 1, 1)
     }
     for n in [
@@ -160,7 +151,7 @@ impl Context {
                             _ => unreachable!(),
                         };
                     }
-                    Target::Builtin(n) if !matches!(*n, "breakable" | "uncons" | "memoize") => {
+                    Target::Builtin(n) if !matches!(*n, "breakable" | "memoize") => {
                         return self
                             .builtin(n, &args, site)
                             .map_err(|e| self.anchor(e, site))
@@ -406,7 +397,6 @@ impl Context {
                 }
                 _ => return fail("Type"),
             }),
-            "type" => Ok(string(a.tag())),
             "memoize" => {
                 let f = a.fun()?;
                 let id = self.fresh();
@@ -414,7 +404,6 @@ impl Context {
                 self.gc.register(id, &self.store);
                 Ok(callable(f.min, f.max, Target::Memo(id, a.clone())))
             }
-            "uncons" => Ok(self.probe(a)?.map(|(x, xs)| list([x, xs])).unwrap_or(Nil)),
             "unfold" => {
                 args[1].fun()?;
                 Ok(Lazy(Rc::new(Stream {

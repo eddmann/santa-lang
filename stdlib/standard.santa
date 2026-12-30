@@ -40,13 +40,15 @@ let sequence? = |xs| match xs {
 }
 
 // One item and what follows, or nil at the end. The remainder keeps its type.
-// Rebuilding a Set or a Dictionary on every step copies it, so engines step
-// through their own storage instead.
+// A Set and a Dictionary are copied on every step here. Engines step through
+// their own storage instead.
 let uncons = |xs| match xs {
+  [x, ..tail] { [x, tail] }
   String(text) { if text { [text[0], text[1..]] } }
   Set(items) {
-    match [..items] {
-      [x, ..others] { [x, into(#[], others)] }
+    if items {
+      let x = [..items][0]
+      [x, items - #[x]]
     }
   }
   Dictionary(d) {
@@ -54,12 +56,7 @@ let uncons = |xs| match xs {
       [entry, ..others] { [entry, into(#{}, others)] }
     }
   }
-  _ {
-    require(positional?(xs), "Type")
-    match xs {
-      [x, ..tail] { [x, tail] }
-    }
-  }
+  _ { require(positional?(xs), "Type") }
 }
 
 let seq = |xs| {

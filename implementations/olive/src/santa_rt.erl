@@ -13,7 +13,7 @@ init(Standard,Host) ->
     put(santa_frame,#frame{top=true}),
     %% Tail-loop shortcuts can apply even without a named library call.
     put(santa_fast,Standard=:=santa_standard andalso os:getenv("SANTA_OLIVE_FAST")=/="off"),
-    Services=[{int,1},{type,1},{uncons,1},{unfold,2},{breakable,1},{require,2},
+    Services=[{int,1},{unfold,2},{breakable,1},{require,2},
               {split,2},{upper,1},{lower,1},{md5,1},{regex_match,2},{regex_match_all,2}],
     Base=maps:from_list([{atom_to_binary(K),service(K,N)}||{K,N}<-Services]),
     santa_env:init(Base#{<<"memoize">>=>standard}),
@@ -78,7 +78,7 @@ tail(F,Args,P) -> {dispatch,F,Args,site(P)}.
 %% These saturated primitives cannot create locations or change lexical
 %% scope. Keep partial applications and all user code on the normal driver.
 call({fn,_,{1,1},{service,K}},[X]=Args,P)
-  when X=/=hole, (K=:=int orelse K=:=type orelse K=:=md5 orelse K=:=upper orelse K=:=lower) ->
+  when X=/=hole, (K=:=int orelse K=:=md5 orelse K=:=upper orelse K=:=lower) ->
     builtin(K,Args,site(P));
 call({fn,_,{2,2},{operator,Op}},[A,B],P) when A=/=hole,B=/=hole ->
     santa_value:op(Op,A,B,site(P));
@@ -164,7 +164,6 @@ finish(V,[{{cell,Ref,false},K}|Rest]) ->
     santa_env:store(Ref,(santa_env:fetch(Ref))#{K=>V}),
     finish(V,Rest).
 
-builtin(type,[X],_) -> santa_value:type(X);
 builtin(int,[true],_) -> 1;
 builtin(int,[false],_) -> 0;
 builtin(int,[N],_) when is_integer(N) -> N;
@@ -178,8 +177,6 @@ builtin(int,[S],P) when is_binary(S) ->
             try binary_to_integer(santa_unicode:trim(S))
             catch error:system_limit -> fail('Resource',P); error:badarg -> nil end
     end;
-builtin(uncons,[Xs],P) ->
-    case santa_value:probe(Xs,P) of done -> nil; {X,T} -> [X,T] end;
 builtin(unfold,[Seed,{fn,_,_,_}=F],P) -> santa_value:lazy(Seed,F,P);
 builtin(memoize,[{fn,_,Shape,_}=F],_) ->
     Ref=santa_store:new(),santa_env:store(Ref,#{}),{fn,make_ref(),Shape,{memo,Ref,F}};

@@ -1,6 +1,10 @@
 //! Test-only transport. No production binary visits the mock endpoint.
-use santa_dancer::cli;
+use santa_dancer::{cli, memory};
 use url::{Host, Url};
+
+#[global_allocator]
+static MEMORY: memory::Counted = memory::Counted;
+
 fn loopback(url: &Url) -> bool {
     url.scheme() == "http"
         && matches!(url.host(),Some(Host::Ipv4(ip)) if ip.is_loopback())

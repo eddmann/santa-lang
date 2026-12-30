@@ -53,6 +53,13 @@ files['main.santa'] = 'import "../k.santa"';
 files['../k.santa'] = '7';
 assert.match(run(project).output, /^Import /);
 assert.match(run('import "./k.santa"').output, /^Import /);
+// Steady growth ends in a diagnostic before the module runs out of memory.
+for (const [endless, column] of [
+  ['1.. |> list', 5],
+  ['fold([], |xs, x| push(x, xs), 1..)', 1],
+  ['let f = memoize(|n| [n]); each(f, 1..)', 22],
+]) assert.match(run(`puts("kept"); ${endless}`).output, new RegExp(`^kept\nResource at line 1, column ${14 + column} `));
+assert.equal(run('1 + 1').output, '2');
 // Exhausting the host's stack would end the instance and lose the output.
 assert.deepEqual(run('let f = |n| if n == 0 { 0 } else { 1 + f(n - 1) }; f(300)'), {ok:true, output:'300'});
 for (const deep of [

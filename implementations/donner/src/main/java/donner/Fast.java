@@ -17,6 +17,7 @@ final class Fast {
 
     static Map<String, Fn> operations() {
         Map<String, Fn> ops = new HashMap<>();
+        ops.put("uncons", Fn.of(1, 1, a -> uncons(a[0])));
         ops.put("size", Fn.of(1, 1, a -> size(a[0])));
         ops.put("list", Fn.of(1, 1, a -> Vec.collect(a[0])));
         ops.put("set", Fn.of(1, 1, a -> into(new Bag(), a[0])));

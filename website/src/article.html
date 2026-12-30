@@ -31,7 +31,7 @@
 {% if page=='tinsel' %}{% include 'tinsel.html' %}{% endif %}
 
 {% if page=='library' %}
-<p class="counts"><strong>{{count}} functions.</strong> <a href="#fn-first">{{definitions}} written in Santa</a> and <a href="#fn-uncons">{{count - definitions}} services</a> supplied by each engine.</p>
+<p class="counts"><strong>{{count}} functions.</strong> <a href="#fn-first">{{definitions}} written in Santa</a> and <a href="#fn-int">{{count - definitions}} services</a> supplied by each engine.</p>
 <p>Open a function to try its example. Follow the linked names in its source to see how the pieces fit together.</p>
 <div class="function-filters">
 <div class="query">{{icon('search')}}<input type="search" id="filter" placeholder="Filter {{count}} functions" aria-label="Filter functions"></div>
