@@ -21,7 +21,14 @@ syntax_test() ->
                  santa:eval(<<"3\r\n ",255>>)),
     ?assertMatch({error,#{code:='Syntax'}},santa:eval(<<"if false { let [a,a] = [] }">>)),
     ?assertMatch({error,#{code:='Section'}},santa:eval(<<"1/0; part_two: 1">>)),
-    ?assertEqual(<<"[-2, {3}]">>,value("let a={1\n-2}; [a,{1+\n2}]")).
+    ?assertEqual(<<"[-2, #[3]]">>,value("let a={1\n-2}; [a,#[1+\n2]]")).
+
+brackets_test() ->
+    ?assertEqual(<<"[1, nil, #[1], #[], #[#[1], 2], 0]">>,
+                 value("let x=1; [{x},{},#[x],#[],#[#[x],..[2,2],],-(#[] |> size)]")),
+    ?assertEqual(<<"[#[-1], -2]">>,value("[#[1\n-2],{1\n-2}]")),
+    [?assertEqual({S,{'Syntax',1,C}},{S,at(S)}) || {S,C} <- [
+        {<<"{1, 2}">>,3},{<<"{..[1]}">>,2},{<<"# [1]">>,1},{<<"let #[x] = 1">>,5}]].
 
 binding_errors_test() ->
     ?assertMatch({error,#{code:='Type',location:=#{column:=6}}},
@@ -165,8 +172,8 @@ unicode_test() ->
 sequence_test() ->
     ?assertEqual(<<"true">>,value(
         "(\"e\x{301}\x{1f1e8}\x{1f1e6}\" |> join(\"-\")) == \"e\x{301}-\x{1f1e8}\x{1f1e6}\"")),
-    ?assertEqual(<<"[[3, 1], [2]]">>,value("{3, 1, 3, 2} |> chunk(2)")),
-    ?assertMatch({error,#{code:='Domain'}},santa:eval(<<"chunk(0,{})">>)),
+    ?assertEqual(<<"[[3, 1], [2]]">>,value("#[3, 1, 3, 2] |> chunk(2)")),
+    ?assertMatch({error,#{code:='Domain'}},santa:eval(<<"chunk(0,#[])">>)),
     ?assertMatch({error,#{code:='Type'}},santa:eval(<<"chunk(0,#{})">>)),
     ?assertMatch({error,#{code:='Type'}},santa:eval(<<"join(\"-\",#{})">>)).
 
@@ -383,7 +390,7 @@ indexed_edits_test_() ->
         ?assertMatch({error,#{code:='Resource'}},santa:eval(<<"assoc(4294967296,1,list(0..200))">>)),
         ?assertMatch({error,#{code:='Domain'}},santa:eval(<<"update(-202,id,list(0..200))">>)),
         ?assertEqual(<<"[3, [0, 1, 3, 6]]">>,value(
-            "[scan(0,|a,x| if x==2 { break 3 } else { a+x },[1,2]),scan(0,+,{1,2,3})]"))
+            "[scan(0,|a,x| if x==2 { break 3 } else { a+x },[1,2]),scan(0,+,#[1,2,3])]"))
     end}.
 
 range_skip_test() ->
@@ -394,11 +401,11 @@ range_skip_test() ->
 
 builder_test() ->
     ?assertEqual(<<"[[0, 1], [0, [0, 1]], [0, 1, nil, nil, 9], true, [2, 1]]">>,
-        value("let xs=[0,1]; let d=assoc({2,1},nil,#{}); let has=includes?(d);"
-              "[xs,assoc(-1,xs,xs),assoc(4,9,xs),has({1,2}),list(keys(d)[0])]")),
+        value("let xs=[0,1]; let d=assoc(#[2,1],nil,#{}); let has=includes?(d);"
+              "[xs,assoc(-1,xs,xs),assoc(4,9,xs),has(#[1,2]),list(keys(d)[0])]")),
     ?assertEqual(<<"[77, true, true]">>,value(
         "let test=excludes?(_,1); let includes?=|x,y| 77;"
-        "[includes?({},0),test({2}),includes?({},0)==77]")),
+        "[includes?(#[],0),test(#[2]),includes?(#[],0)==77]")),
     ?assertEqual(<<"[[1, 2, 3, 4], [[1, 3], [2, 4], [2, 1], [2, 3], [4, 3]]]">>,
         value("let mut log=[]; let cmp=|a,b| { log=push([a,b],log); a<b };"
               "[sort(cmp,[3,1,4,2]),log]")),

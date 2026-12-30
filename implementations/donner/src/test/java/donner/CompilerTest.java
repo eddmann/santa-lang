@@ -124,26 +124,45 @@ public final class CompilerTest {
 
     // Collisions make Sets of Sets and memo tables keyed by Sets quadratic.
     private static void hashes() {
-        var subsets = (Values.Bag) Tests.result("0..12 |> fold({{}}, |acc, i| acc + map(|t| t + {i}, acc))");
+        var subsets = (Values.Bag) Tests.result("0..12 |> fold(#[#[]], |acc, i| acc + map(|t| t + #[i], acc))");
         var distinct = new java.util.HashSet<Integer>();
         for (Object key : subsets) distinct.add(key.hashCode());
         if (distinct.size() < 4090) throw new AssertionError(distinct.size() + " hashes for 4096 Sets");
-        var forward = Tests.result("{1, [2, 3], {4}}");
-        var backward = Tests.result("let x = 4; {} + {{x}} + {[2] + [3]} + {1}");
+        var forward = Tests.result("#[1, [2, 3], #[4]]");
+        var backward = Tests.result("let x = 4; #[] + #[#[x]] + #[[2] + [3]] + #[1]");
         equal(forward, backward);
         equal(forward.hashCode(), backward.hashCode());
     }
 
     private static void constants() throws Exception {
-        check("[-1, -0.5, 0.0, [\"a\", nil], {1, 2}, #{[1]: {3}, \"b\": true}]",
-                "[-1, -0.5, -0.0, [\"a\", nil], {1, 2, 1}, #{[1]: {3}, \"b\": false, \"b\": true}]");
-        for (String source : List.of("1\n#{1:2, #{}: 3}", "1\n{1, 2, [#{}]}")) {
+        check("[-1, -0.5, 0.0, [\"a\", nil], #[1, 2], #{[1]: #[3], \"b\": true}]",
+                "[-1, -0.5, -0.0, [\"a\", nil], #[1, 2, 1], #{[1]: #[3], \"b\": false, \"b\": true}]");
+        for (var entry : Map.of("1\n#{1:2, #{}: 3}", 9, "1\n#[1, 2, [#{}]]", 10).entrySet()) {
+            String source = entry.getKey();
             try {
                 roundTrip(source).start(Map.of()).run();
                 throw new AssertionError("Accepted an unhashable constant");
             } catch (Fault error) {
                 equal("Hash", error.code());
-                equal(9, error.pos());
+                equal(entry.getValue(), error.pos());
+            }
+        }
+    }
+
+    private static void brackets() throws Exception {
+        check("[1, nil, #[1], #[], #[#[1], 2], 2, #[-1], -2]", """
+            let x = 1
+            [{x}, {}, #[x], #[], #[#[x], ..[2, 2],], -(#[] |> size) + 2, #[1
+              -2], {1
+              -2}]
+            """);
+        for (var entry : Map.of("{1, 2}", 2, "{..[1]}", 1, "# [1]", 0, "let #[x] = 1", 4).entrySet()) {
+            try {
+                Program.compile(entry.getKey());
+                throw new AssertionError("Accepted " + entry.getKey());
+            } catch (Fault error) {
+                equal("Syntax", error.code());
+                equal(entry.getValue(), error.pos());
             }
         }
     }
@@ -182,6 +201,7 @@ public final class CompilerTest {
         hashes();
         constants();
         diagnostics();
+        brackets();
         standard();
         imports();
         check("5000050000", "let f = |n,s| if n==0 {s} else { f(n-1,s+n) }; f(100000,0)");
@@ -214,7 +234,7 @@ public final class CompilerTest {
             [a, mid, b, other["value"]]
             """);
         check("42", "match 2 { 1..=3 { 42 } _ { nil } }");
-        check("[1, 2]", "let original={2,1}; let first={1,2}; list(first + original)");
+        check("[1, 2]", "let original=#[2,1]; let first=#[1,2]; list(first + original)");
         check("499500", "sum(0..1000)");
         check("1", "breakable(|| { break 1 })");
         check("2", "let f = || { let h=|| g(); let g=|| 2; h() }; let g=|| 3; f()");

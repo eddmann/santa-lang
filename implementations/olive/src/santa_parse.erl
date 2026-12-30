@@ -28,9 +28,9 @@ parse(Tokens) ->
         [P|_] -> throw({static,'Numeric',P})
     end.
 
-%% Telling a Set from a block, or a negated group from an argument list,
-%% takes a trial parse. Keep the outcome per opening delimiter, because a
-%% repeated trial at every level would double the work with each nesting.
+%% Telling a negated group from an argument list takes a trial parse. Keep
+%% the outcome per opening delimiter, because a repeated trial at every level
+%% would double the work with each nesting.
 once(P,Parse) ->
     Result=case get(santa_parsed) of
         #{P:=Known} -> Known;
@@ -157,7 +157,7 @@ range_end([{K,_,_}|_],_) when K=:='||';K=:='==';K=:='!=';K=:='<';K=:='>';K=:='<=
 range_end(S,M) -> operand(S,M).
 operand([{'{',_,_}|_],#mode{required=true}) -> false;
 operand([{K,_,_}|_],_) ->
-    ?LIT(K) orelse ?OP(K) orelse lists:member(K,[name,'_','(','[','{','#{','|','||','if',match,import,'!']).
+    ?LIT(K) orelse ?OP(K) orelse lists:member(K,[name,'_','(','[','{','#[','#{','|','||','if',match,import,'!']).
 
 prefix([{'!',P,_}|T],M) -> unary('!',P,T,M);
 prefix([{'-',P,_}|T]=S,M) ->
@@ -187,7 +187,7 @@ primary_postfix(S,M) ->
     {A,R}=primary(S,M),
     postfix(A,next(R,M),M,false).
 postfix(A,[{'(',_,_}|T],M,_) ->
-    {Args,R}=comma(T,')',fun(S,_)->member(S,arg,?INNER) end),
+    {Args,R}=comma(T,')',fun(S,_)->member(S,arg) end),
     postfix({call,pos(A),A,Args},next(R,M),M,true);
 postfix(A,[{'[',P,_}|T],M,_) ->
     {Key,R}=region(T,?INNER),
@@ -215,23 +215,15 @@ primary([{'(',P,_}|T],_) ->
     {E,R}=grouped(P,skip(T)),
     {{group,P,E},need(')',R)};
 primary([{'[',P,_}|T],_) ->
-    {Items,R}=comma(T,']',fun(S,_)->member(S,list,?INNER) end),
+    {Items,R}=comma(T,']',fun(S,_)->member(S,list) end),
     {{list,P,Items},R};
+primary([{'#[',P,_}|T],_) ->
+    {Items,R}=comma(T,']',fun(S,_)->member(S,set) end),
+    {{set,P,Items},R};
 primary([{'#{',P,_}|T],_) ->
     {Entries,R}=comma(T,'}',fun(S,_)->entry(S) end),
     {{dict,P,Entries},R};
-primary([{'{',P,_}|T]=S,_) ->
-    %% Keep Body boundaries during the first pass over a possible Set.
-    %% If the contents have a statement separator retry as a block.
-    once(P,fun() ->
-        try comma(T,'}',fun(U,_)->member(U,set,#mode{}) end) of
-            {Items,R} -> {{set,P,Items},R}
-        catch throw:{static,'Syntax',SetError} ->
-            %% When both parses fail, retain the furthest offending token.
-            try block(S)
-            catch throw:{static,'Syntax',BlockError} -> bad(max(SetError,BlockError)) end
-        end
-    end);
+primary([{'{',_,_}|_]=S,_) -> block(S);
 primary([{'if',P,_}|T],M) ->
     C=M#mode{required=true},
     {Pat,Init,R}=case skip(T) of
@@ -289,14 +281,14 @@ comma(S,Close,F,A) ->
         [{',',_,_}|R] -> comma(skip(R),Close,F,[V|A]);
         R -> bad(R)
     end.
-member([{'..',P,_}|T],_,M) ->
-    {E,R}=expr(skip(T),M),
+member([{'..',P,_}|T],_) ->
+    {E,R}=expr(skip(T),?INNER),
     case ungroup(E) of
         {placeholder,Q} -> bad(Q);
         _ -> {{spread,P,lift(E)},R}
     end;
-member(S,Kind,M) ->
-    {E,R}=expr(S,M),
+member(S,Kind) ->
+    {E,R}=expr(S,?INNER),
     case {Kind,ungroup(E)} of
         {arg,{placeholder,P}} -> {{lit,P,hole},R};
         _ -> {lift(E),R}

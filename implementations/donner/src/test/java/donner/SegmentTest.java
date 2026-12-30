@@ -23,8 +23,8 @@ final class SegmentTest {
         expect("[4000, 4000]", "let x = 1; let xs = [" + many(n, ", ", i -> "x + " + i) + "]; [size(xs), xs[-1]]");
         expect("[4001, 7]", "let x = 1; let ys = [7]; let xs = ["
                 + many(n, ", ", i -> "x + " + i) + ", ..ys]; [size(xs), xs[-1]]");
-        expect("[3000, 5999]", "let x = 1; let s = {" + many(n, ", ", i -> "x + " + i % 3000)
-                + "}; [size(s), max(..s) + 2999]");
+        expect("[3000, 5999]", "let x = 1; let s = #[" + many(n, ", ", i -> "x + " + i % 3000)
+                + "]; [size(s), max(..s) + 2999]");
         expect("[4000, 3999, [5, 1]]", "let x = 5; let d = #{" + many(n, ", ", i -> i + ": [x, " + i + "]")
                 + "}; [size(d), d[3999][1], d[1]]");
         expect("4000", "let x = 1; max(" + many(n, ", ", i -> "x + " + i) + ")");

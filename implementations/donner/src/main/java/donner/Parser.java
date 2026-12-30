@@ -15,7 +15,7 @@ final class Parser {
     private static final Set<String> TAGS = Set.of("Nil", "Boolean", "Integer", "Decimal",
             "String", "List", "Set", "Dictionary", "BoundedRange", "UnboundedRange",
             "LazySequence", "Function");
-    private static final Set<String> LONG_TOKENS = Set.of("??", "..", "||", "#{", "|>",
+    private static final Set<String> LONG_TOKENS = Set.of("??", "..", "||", "#[", "#{", "|>",
             ">>", "&&", "==", "!=", "<=", ">=");
 
     private record Token(int pos, boolean newline, String kind, String text) {}
@@ -159,7 +159,7 @@ final class Parser {
         Parser p = new Parser(source, base);
         Body program;
         try {
-            program = p.body("eof", new ArrayList<>());
+            program = p.body("eof");
         } catch (StackOverflowError deep) {
             throw new Fault("Resource", p.here().pos);
         }
@@ -200,7 +200,8 @@ final class Parser {
     private static final Context DELIMITED = new Context(false, false, false);
     private static final Context GUARD = DELIMITED.subject(); // inside the match braces
 
-    private Body body(String end, ArrayList<Expr> items) {
+    private Body body(String end) {
+        var items = new ArrayList<Expr>();
         while (true) {
             boolean separator = here().newline;
             while (take(";")) separator = true;
@@ -230,7 +231,7 @@ final class Parser {
             boolean outerDirect = direct;
             owner = declared;
             direct = true;
-            Expr suite = at("{") ? new Block(advance().pos, body("}", new ArrayList<>())) : region(BODY);
+            Expr suite = at("{") ? new Block(advance().pos, body("}")) : region(BODY);
             owner = outer;
             direct = outerDirect;
             return new Ast.Section(t.pos, attr, name, suite);
@@ -239,42 +240,18 @@ final class Parser {
         return region(BODY);
     }
 
-    private Block block() {
-        return new Block(expect("{").pos, inner(new ArrayList<>()));
-    }
-
     // Sections inside an expression's own block are parsed but never legal.
-    private Body inner(ArrayList<Expr> items) {
+    private Block block() {
+        int pos = expect("{").pos;
         boolean outer = direct;
         direct = false;
-        Body body = body("}", items);
+        Body body = body("}");
         direct = outer;
-        return body;
+        return new Block(pos, body);
     }
 
     private Expr suite(Context ctx) {
         return at("{") ? block() : region(ctx);
-    }
-
-    // The first expression is common to a set and a block. Read it once
-    // with statement breaks enabled, then decide by the following token.
-    private Expr brace() {
-        int pos = expect("{").pos;
-        if (take("}")) return new Elements(pos, true, List.of());
-        var statements = new ArrayList<Expr>();
-        if (!at(";") && !section() && !at("return") && !at("break")) {
-            Arg first = arg(BODY, false);
-            if (at(",") || at("}")) {
-                var items = new ArrayList<Arg>();
-                items.add(first);
-                while (take(",") && !at("}")) items.add(arg(BODY, false));
-                expect("}");
-                return new Elements(pos, true, items);
-            }
-            if (first.spread()) throw syntax(here().pos);
-            statements.add(first.value());
-        }
-        return new Block(pos, inner(statements));
     }
 
     // A region takes a mark in the pending parameter list. Nested regions
@@ -360,7 +337,7 @@ final class Parser {
         if (ctx.breaksAt(here())) return false;
         return switch (here().kind) {
             case "import", "name", "string", "integer", "decimal", "true", "false", "nil", "_",
-                    "(", "[", "#{", "if", "match", "|", "||", "!", "+", "-", "*", "/", "%",
+                    "(", "[", "#[", "#{", "if", "match", "|", "||", "!", "+", "-", "*", "/", "%",
                     "==", "!=", "<", "<=", ">", ">=" -> true;
             case "{" -> !ctx.beforeBlock;
             default -> false;
@@ -457,12 +434,12 @@ final class Parser {
                 expect(")");
                 return inner;
             case "|", "||": return lambda(ctx, false);
-            case "{": return brace();
-            case "[":
+            case "{": return block();
+            case "[", "#[":
                 advance();
                 var items = new ArrayList<Arg>();
                 moreArgs(items, "]", false);
-                return new Elements(t.pos, false, items);
+                return new Elements(t.pos, t.kind.equals("#["), items);
             case "#{": return dictionary();
             case "if": return branch(ctx.subject());
             case "match": return match(ctx.subject());
@@ -488,16 +465,16 @@ final class Parser {
 
     private void moreArgs(List<Arg> args, String end, boolean call) {
         while (!at(end)) {
-            args.add(arg(DELIMITED, call));
+            args.add(arg(call));
             if (!take(",")) break;
         }
         expect(end);
     }
 
-    private Arg arg(Context ctx, boolean call) {
+    private Arg arg(boolean call) {
         int pos = here().pos;
         boolean spread = take("..");
-        Expr value = finishArg(holes.size(), here().pos, expr(ctx), call, spread);
+        Expr value = finishArg(holes.size(), here().pos, expr(DELIMITED), call, spread);
         return new Arg(pos, spread, value);
     }
 

@@ -55,7 +55,7 @@ scan([X|_]=S,L,C,A) when ?D(X) ->
     delimiter(U,L,J),
     scan(U,L,J,[{K,{L,C},V}|A]);
 scan(S,L,C,A) ->
-    Ops=["..=","..","??","||","&&","==","!=","<=",">=","|>",">>","#{"],
+    Ops=["..=","..","??","||","&&","==","!=","<=",">=","|>",">>","#[","#{"],
     {Name,R}=case lists:dropwhile(fun(Op)->not lists:prefix(Op,S) end,Ops) of
         [Op|_] -> {Op,lists:nthtail(length(Op),S)};
         [] ->
