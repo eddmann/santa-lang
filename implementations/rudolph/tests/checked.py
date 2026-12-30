@@ -62,7 +62,7 @@ def check_library():
     # names and bodies are identical, but these closures are ineligible for
     # runtime specialization. Compare all visible output including order.
     standard = (Path(__file__).resolve().parents[3] / "stdlib/standard.santa").read_text()
-    shapes = ["[1,2,3]", "{3,1,2}", "#{nil:3,0:2,2:1}", "5..=0", "seq([0,1,2])", "[]"]
+    shapes = ["[1,2,3]", "#[3,1,2]", "#{nil:3,0:2,2:1}", "5..=0", "seq([0,1,2])", "[]"]
     calls = [
         "list(map(_+1,%s))", "list(filter(_>1,%s))",
         "list(filter_map(|x| if x>1 {x},%s))",
@@ -74,17 +74,17 @@ def check_library():
     ]
     cases = [call % xs for xs in shapes for call in calls]
     cases += [
-        'list(zip([0,1],{1,3},"abc"))', "list(zip([1],3..))",
+        'list(zip([0,1],#[1,3],"abc"))', "list(zip([1],3..))",
         "list(map(id,seq(#{1:3,2:nil})))", "list(filter_map(id,seq([0,false,nil,1])))",
         "list(take(7,cycle(2..=0)))", "list(zip(limit(4,repeat(nil)),iterate(_+2,0)))",
         "size(1..=1)", "list(limit(3,zip(1..)))", "list(zip([1..],[[]]))",
         "list(flat_map(|x| [x,x],seq([1,2,3])))", "take(4,map(id,2..=0))",
         "list(limit(3,cycle([])))",
-        'join("·","é🇬🇧!")', "chunk(2,{3,1,3,2})",
-        "number?(0.5)", "sequence?(2..)", "collection?(#{})", "positional?({})",
+        'join("·","é🇬🇧!")', "chunk(2,#[3,1,3,2])",
+        "number?(0.5)", "sequence?(2..)", "collection?(#{})", "positional?(#[])",
         "abs(-9223372036854775808)", "signum(-0.5)", "signum(0.0)",
         "vec_add([3,7.5],[1.2,4])", 'min("c","b","z")', "max(1,1.0,0)",
-        "last({2,3,1})", "last(3..0)", "last(3..3)", 'last("é🚲")',
+        "last(#[2,3,1])", "last(3..0)", "last(3..3)", 'last("é🚲")',
         "chunk(2,[1,2,3])", 'chunk(1,"a\\r\\nb")', "chunk(9223372036854775808,[1])",
         "includes?(7..2,2)", "includes?(7..=2,2)", "includes?(3..3,3)",
         "includes?(4..,4.0)", "excludes?(-2..,-1)", "includes?(1..=1,1)",
@@ -285,7 +285,7 @@ def main():
         f([1,2,3])
     """, collections=1, error="Type")
     check("guards preserve traversal", """
-        [sum(map(id,{1,2})), sum(map(id,#{1:2,2:3})),
+        [sum(map(id,#[1,2])), sum(map(id,#{1:2,2:3})),
          seq([1,2,3]) |> map(|x| {puts(x);x}) |> sum,
          [1,2] |> flat_map(|x| 1..=x) |> sum]
     """, collections=4)
@@ -334,10 +334,10 @@ def main():
         [consume(0,[[1],xs],[3]),visits,a,middle,b,c]
     """)
     check("captured snapshots and nested updates", """
-        let mut seen={1}
+        let mut seen=#[1]
         let before=seen
-        let first=(seen=seen+{2})
-        seen=seen+{3}
+        let first=(seen=seen+#[2])
+        seen=seen+#[3]
         let mut xs=[4]
         let change=|| { xs=[99]; 5 }
         xs=xs+[change()]

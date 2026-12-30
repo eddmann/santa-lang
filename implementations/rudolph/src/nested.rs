@@ -204,7 +204,7 @@ pub(super) fn show(value: &V) -> String {
         if let Some(v) = next.take() {
             match v {
                 List(_) => out.push('['),
-                Set(_) => out.push('{'),
+                Set(_) => out.push_str("#["),
                 Dict(_) => out.push_str("#{"),
                 _ => v.show_scalar(&mut out),
             }
@@ -229,7 +229,7 @@ pub(super) fn show(value: &V) -> String {
             _ => unreachable!(),
         };
         if next.is_none() {
-            out.push(if matches!(parent, List(_)) { ']' } else { '}' });
+            out.push(if matches!(parent, Dict(_)) { '}' } else { ']' });
             open.pop();
         } else if i > 0 {
             out.push_str(separator);

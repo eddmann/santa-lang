@@ -54,18 +54,37 @@ fn static_failure_order() {
 }
 
 #[test]
-fn braces_and_statement_boundaries() {
-    for source in [
-        "{}",
-        "{1 +\n2}",
-        "{1,\n-2}",
-        "{1\n |> identity}",
-        "{(1\n-2)}",
+fn sets_blocks_and_statement_boundaries() {
+    for (source, size) in [
+        ("#[]", 0),
+        ("#[1\n-2]", 1),
+        ("#[x, ..y,\n]", 2),
+        ("#[{}]", 1),
     ] {
-        assert!(matches!(one(source).kind, Kind::Set(_)), "{source}");
+        assert!(
+            matches!(one(source).kind, Kind::Set(xs) if xs.len() == size),
+            "{source}"
+        );
     }
-    for source in ["{1\n-2}", "{1;}", "{return 1}", "{x\r[0]}"] {
-        assert!(matches!(one(source).kind, Kind::Block(_)), "{source}");
+    for (source, size) in [
+        ("{}", 0),
+        ("{x}", 1),
+        ("{1\n-2}", 2),
+        ("{1 +\n2}", 1),
+        ("{return 1}", 1),
+    ] {
+        assert!(
+            matches!(one(source).kind, Kind::Block(xs) if xs.len() == size),
+            "{source}"
+        );
+    }
+    for (source, at) in [
+        ("{1, 2}", 2),
+        ("{..x}", 1),
+        ("# [1]", 0),
+        ("let #[x] = y", 4),
+    ] {
+        assert_eq!(parse(source).unwrap_err().at, at, "{source}");
     }
     assert_eq!(parse("1..\n2\r-\r\n3").unwrap().len(), 4);
     assert!(parse("[1\n2]").is_err());

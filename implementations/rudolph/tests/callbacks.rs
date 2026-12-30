@@ -80,7 +80,7 @@ fn lazy_skip_preserves_pulls_repetition_and_old_snapshots() {
         let next=seen
         let b=list(ys)
         [old,a,next,b,seen,skip(2,4..=2),skip(3,4..=2),skip(7,4..2),
-         skip(2,{3,1,5,4}),take(3,skip(10,5..)),
+         skip(2,#[3,1,5,4]),take(3,skip(10,5..)),
          match skip(0,1..) { LazySequence(_) { true } }]
     "#,
     );

@@ -78,7 +78,7 @@ fn guard_static_integer_calls_and_preserve_dynamic_calls() {
 #[test]
 fn destructuring_registers_and_guarded_collection_updates() {
     let source =
-        "let f=|[a,[b,c]],_| {let d=a+b; d+c}; let mut s={}; s=s+{3}; s=s+{f([1,[2,3]],nil)}";
+        "let f=|[a,[b,c]],_| {let d=a+b; d+c}; let mut s=#[]; s=s+#[3]; s=s+#[f([1,[2,3]],nil)]";
     let ir = compiler::compile(source, false, false).unwrap();
     assert_eq!(ir.matches("call i64 @st_parameter(").count(), 3);
     assert_eq!(ir.matches("call i64 @st_extend(").count(), 1);
