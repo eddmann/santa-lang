@@ -148,6 +148,22 @@ public final class CompilerTest {
         }
     }
 
+    private static void standard() throws Exception {
+        long start = System.nanoTime();
+        check("[99, [1, []], [1, 2], 20000, 20000]", """
+            let step = uncons
+            let uncons = |_| 99
+            let walk = |n, xs| if let [_, tail] = step(xs) { walk(n + 1, tail) } else { n }
+            [uncons([1]), step([1]), take(2, seq([1, 2])),
+             walk(0, set(0..20000)), walk(0, dict(zip(0..20000, 0..)))]
+            """);
+        if (System.nanoTime() - start > 10_000_000_000L) throw new AssertionError("Slow uncons");
+        check("[[\"é\"], [\"\"], [], [nil, \"b\"]]", """
+            [regex_match("é|x", "🌱é"), regex_match("x*", "é"), regex_match("x", "é"),
+             regex_match("(a)|(b)", "b")]
+            """);
+    }
+
     private static void diagnostics() throws Exception {
         Program program = roundTrip("let f = |x| 1 / x; f(0)");
         try {
@@ -166,6 +182,7 @@ public final class CompilerTest {
         hashes();
         constants();
         diagnostics();
+        standard();
         imports();
         check("5000050000", "let f = |n,s| if n==0 {s} else { f(n-1,s+n) }; f(100000,0)");
         check("42", "let f = |x| { let f = id; f(x) }; f(42)");

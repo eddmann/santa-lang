@@ -316,6 +316,7 @@ final class Regex {
             if (match != null) {
                 if (!all) {
                     int[] caps = match.captures;
+                    if (caps.length == 0) return Vec.of(text.substring(start, match.pos));
                     for (int i = 0; i < caps.length; i += 2) {
                         result = result.add(caps[i] < 0 ? NIL : text.substring(caps[i], caps[i + 1]));
                     }
