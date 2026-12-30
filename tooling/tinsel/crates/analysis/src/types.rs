@@ -67,14 +67,6 @@ pub fn display(t: Tags) -> String {
 fn vague(t: Tags) -> bool {
     t.count_ones() > ITER.count_ones()
 }
-/// The tag of a value known to have only one.
-pub fn sole(t: Tags) -> Option<&'static str> {
-    (t.count_ones() == 1).then(|| NAMES[t.trailing_zeros() as usize])
-}
-/// The tag a String spells, if any.
-pub fn spelled(s: &str) -> Tags {
-    NAMES.iter().position(|&n| n == s).map_or(0, |i| 1 << i)
-}
 /// The tags for which a library tag test holds.
 pub fn predicate(name: &str) -> Option<Tags> {
     Some(match name {
