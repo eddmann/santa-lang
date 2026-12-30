@@ -2,6 +2,7 @@
 //! linker only for persistent executables and cached shared objects.
 use super::*;
 use libloading::Library;
+use report::{Place, Report};
 use runner::print;
 use std::{
     env,
@@ -154,6 +155,7 @@ impl Options {
             mock: mode == Mode::Transport,
             format: self.format.clone(),
             start,
+            sources: Default::default(),
             doc: Json::Null,
         }
     }
@@ -350,14 +352,30 @@ fn load_library(path: Option<&Path>) -> D<(Option<Image>, Rc<Module>)> {
     Ok((Some(guard), module))
 }
 
+fn rejected(e: parse::ParseError, at: Place, output: &runner::Output) -> i32 {
+    let report = Report {
+        code: e.code,
+        message: e.message,
+        at,
+        stack: vec![],
+    };
+    runner::report(&report, &output.sources, &output.format)
+}
 fn execute(mode: Mode, start: Instant, native: Option<(usize, usize)>) -> D<i32> {
     let o = Options::parse(mode)?;
     if o.info(mode) {
         return Ok(0);
     }
-    let output = o.output(mode, start);
+    let mut output = o.output(mode, start);
     if let Some((data, code)) = native {
         let module = unsafe { Module::load(data as _, code as _, false) };
+        let mut texts = module.data.texts.iter().cloned();
+        let files = module.data.sources.iter().map(|(_, file)| file.clone());
+        output.sources = report::Sources {
+            entry: module.data.entry.clone(),
+            text: texts.next(),
+            imports: files.zip(texts).collect(),
+        };
         return Ok(runner::run(
             output,
             standard(true),
@@ -367,6 +385,7 @@ fn execute(mode: Mode, start: Instant, native: Option<(usize, usize)>) -> D<i32>
             true,
         ));
     }
+    output.sources.entry = o.file.as_ref().map(|path| path.display().to_string());
     let bytes = if let Some(path) = &o.file {
         fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?
     } else if let Some(text) = o.eval {
@@ -381,12 +400,11 @@ fn execute(mode: Mode, start: Instant, native: Option<(usize, usize)>) -> D<i32>
         Err(e) => {
             let n = e.valid_up_to();
             let pos = schema::site(std::str::from_utf8(&bytes[..n]).unwrap(), n);
-            return Ok(runner::report(
-                &diagnostic("Syntax", "invalid UTF-8", pos, None, vec![]),
-                &o.format,
-            ));
+            let e = parse::ParseError::encoding(n);
+            return Ok(rejected(e, Place::new(pos, None), &output));
         }
     };
+    output.sources.text = Some(source.to_owned());
     let mut listing = String::new();
     let emitting = o.compile.is_some() || o.emit.is_some() || o.listing.is_some();
     let optimized = mode == Mode::Cli && env::var_os("SANTA_RUDOLPH_GENERAL").is_none();
@@ -423,11 +441,14 @@ fn execute(mode: Mode, start: Instant, native: Option<(usize, usize)>) -> D<i32>
             mode != Mode::Core,
         ));
     }
+    let mut imports = vec![];
     let options = compiler::Options {
         core: mode == Mode::Core,
         optimize: emitting || optimized,
         solve_only: solving,
         dump: o.listing.is_some().then_some(&mut listing),
+        embed: emitting.then(|| output.sources.entry.clone()),
+        imports: Some(&mut imports),
         ..Default::default()
     };
     // Without the working directory `../here/x.santa` and `x.santa` differ.
@@ -436,6 +457,7 @@ fn execute(mode: Mode, start: Instant, native: Option<(usize, usize)>) -> D<i32>
     let generated = compiler::lower(source, options, entry.as_deref(), &mut |path| {
         fs::read(path).ok()
     });
+    output.sources.imports = imports;
     let ir = match generated {
         Ok(ir) => ir,
         Err(e) => {
@@ -443,10 +465,8 @@ fn execute(mode: Mode, start: Instant, native: Option<(usize, usize)>) -> D<i32>
                 Some((site, file)) => (*site, Some(file.as_str())),
                 None => (schema::site(source, e.at), None),
             };
-            return Ok(runner::report(
-                &diagnostic(e.code, &e.message, site, file, vec![]),
-                &o.format,
-            ));
+            let at = Place::new(site, file);
+            return Ok(rejected(e, at, &output));
         }
     };
     if emitting {

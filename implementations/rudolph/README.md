@@ -105,7 +105,8 @@ santa --compile ./measure --emit-llvm measure.ll examples/measurements.santa
 Each output switch also works independently. The executable embeds the compiled
 program, compiled library and runtime. It accepts test, slow, output, version
 and help options. No Santa source, compiler or LLVM installation is needed
-to run it. When moving the compiler itself, keep `libsanta_runtime.a` beside
+to run it. It contains the text of the program and its imports, because a
+diagnostic quotes the source line. The LLVM IR contains it too. When moving the compiler itself, keep `libsanta_runtime.a` beside
 `santa` to support linking. On Linux the standalone linker discards unreachable
 sections and removes dependency debug information while keeping symbols
 for sampling. The emitted IR can also be linked manually.

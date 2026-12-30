@@ -26,15 +26,6 @@ pub enum StreamStep {
     Cycle(usize),
 }
 
-fn stream(seed: V, step: StreamStep, site: Site) -> V {
-    Lazy(Rc::new(Stream {
-        seed,
-        step,
-        site,
-        ended: false,
-        prefix: Default::default(),
-    }))
-}
 fn lazy(x: &V) -> bool {
     matches!(x, Lazy(_) | Range(..))
 }
@@ -66,6 +57,23 @@ impl Transform {
     }
 }
 impl StreamStep {
+    /// The function that makes such a stream when the program calls it.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::User(_) => "unfold",
+            Self::View => "seq",
+            Self::Map(Transform::Map, _) => "map",
+            Self::Map(Transform::Filter, _) => "filter",
+            Self::Map(Transform::FilterMap, _) => "filter_map",
+            Self::Map(Transform::Transform, _) => "transform",
+            Self::Flatten(..) => "flat_map",
+            Self::Limit(_) => "limit",
+            Self::Skip(_) => "skip",
+            Self::Zip => "zip",
+            Self::Iterate(..) => "iterate",
+            Self::Cycle(_) => "cycle",
+        }
+    }
     // This method advances only the cloned continuation, never the source.
     pub fn advance(&mut self, ctx: &mut Context, seed: &mut V, site: Site) -> R<Option<V>> {
         match self {
@@ -150,6 +158,16 @@ impl StreamStep {
 // A private consumer can advance an owned value directly. Public uncons
 // and saved pattern remainders continue to return persistent tails.
 impl Context {
+    pub fn stream(&self, seed: V, step: StreamStep, site: Site) -> V {
+        Lazy(Rc::new(Stream {
+            seed,
+            step,
+            site,
+            ended: false,
+            prefix: Default::default(),
+            owner: self.public.clone(),
+        }))
+    }
     pub fn pull(&mut self, xs: &mut V) -> R<Option<V>> {
         match xs {
             List(xs) => Ok(xs.pop_front()),
@@ -197,7 +215,7 @@ impl Context {
         self.depth += 1;
         let r = tail.step.advance(self, &mut tail.seed, tail.site);
         self.depth -= 1;
-        r.map_err(|e| self.anchor(e, tail.site))
+        r.map_err(|e| self.delayed(e, tail))
     }
 }
 
@@ -286,7 +304,7 @@ impl Context {
     fn transform(&mut self, kind: Transform, f: &V, xs: &V, site: Site) -> R<V> {
         f.fun()?;
         if lazy(xs) {
-            return Ok(stream(xs.clone(), StreamStep::Map(kind, f.clone()), site));
+            return Ok(self.stream(xs.clone(), StreamStep::Map(kind, f.clone()), site));
         }
         let callback = Callback::new(f);
         if let Dict(entries) = xs {
@@ -347,13 +365,14 @@ impl Context {
         let endpoint = if *inclusive { last } else { last - step };
         self.depth += 1;
         self.stack.push((name.clone(), site));
+        let public = self.public.take();
         let mut frame = Frame::new(self, module.clone(), env.clone(), forward.clone(), site);
         frame.slots = slots.clone();
         let result = loop {
             let parent = frame.ctx.gc.enter(frame.ctx.next);
             let r = frame
                 .visit_integer(*id, &mut i, endpoint)
-                .map_err(|e| frame.ctx.anchor(e, site));
+                .map_err(|e| frame.ctx.anchor(e, site).seal());
             frame.ctx.gc.exit(parent, &mut frame.ctx.store, &r, None);
             match r {
                 Err(Flow::Break(..)) => break Ok(Nil),
@@ -366,6 +385,7 @@ impl Context {
             i += step;
         };
         self.stack.pop();
+        self.public = public;
         self.depth -= 1;
         Some(result)
     }
@@ -539,10 +559,10 @@ impl Context {
                 }
             }
             ("skip", [Int(n), Range(a, None, _)]) if !n.is_negative() => {
-                stream(Range(a + n, None, false), StreamStep::View, site)
+                self.stream(Range(a + n, None, false), StreamStep::View, site)
             }
             ("skip", [Int(n), xs @ Lazy(_)]) if !n.is_negative() => {
-                stream(xs.clone(), StreamStep::Skip(n.clone()), site)
+                self.stream(xs.clone(), StreamStep::Skip(n.clone()), site)
             }
             ("skip", [Int(n), Set(xs)]) if !n.is_negative() => {
                 let count = n.to_usize().unwrap_or(usize::MAX);
@@ -728,12 +748,12 @@ impl Context {
                 self.collect_into(target.clone(), source)?
             }
             ("seq", [xs]) if sequence(xs) || matches!(xs, Dict(_)) => {
-                stream(xs.clone(), StreamStep::View, site)
+                self.stream(xs.clone(), StreamStep::View, site)
             }
             ("limit", [Int(n), xs])
                 if !n.is_negative() && (sequence(xs) || matches!(xs, Dict(_))) =>
             {
-                stream(xs.clone(), StreamStep::Limit(n.clone()), site)
+                self.stream(xs.clone(), StreamStep::Limit(n.clone()), site)
             }
             ("take", [Int(n), xs]) if !n.is_negative() && sequence(xs) && !matches!(xs, Str(_)) => {
                 if let Some(packed) =
@@ -758,7 +778,7 @@ impl Context {
             ("flat_map", [f, xs]) => {
                 f.fun()?;
                 if lazy(xs) {
-                    stream(xs.clone(), StreamStep::Flatten(f.clone(), list([])), site)
+                    self.stream(xs.clone(), StreamStep::Flatten(f.clone(), list([])), site)
                 } else {
                     let callback = Callback::new(f);
                     let mut outer = Cursor::new(xs, true);
@@ -779,7 +799,7 @@ impl Context {
             ("zip", columns) if columns.iter().all(sequence) => {
                 // Keep columns mutable behind a persistent seed even for short rows.
                 let seed = List(Items::plain(columns.iter().cloned().collect()));
-                let s = stream(seed, StreamStep::Zip, site);
+                let s = self.stream(seed, StreamStep::Zip, site);
                 if columns.iter().any(lazy) {
                     s
                 } else {
@@ -788,7 +808,7 @@ impl Context {
             }
             ("iterate", [f, x]) => {
                 f.fun()?;
-                stream(x.clone(), StreamStep::Iterate(f.clone(), false), site)
+                self.stream(x.clone(), StreamStep::Iterate(f.clone(), false), site)
             }
             ("cycle", [xs]) if sequence(xs) => {
                 let items = if matches!(xs, List(_)) {
@@ -796,7 +816,7 @@ impl Context {
                 } else {
                     self.collect_into(list([]), xs)?
                 };
-                stream(items, StreamStep::Cycle(0), site)
+                self.stream(items, StreamStep::Cycle(0), site)
             }
             ("fold", [seed, f, xs]) => self.reduction(Some(seed), f, xs, false, site)?,
             ("reduce", [f, xs]) => self.reduction(None, f, xs, false, site)?,

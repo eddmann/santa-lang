@@ -116,22 +116,26 @@ impl V {
             self.show()
         }
     }
-    pub fn tag(&self) -> &'static str {
+    /// The position of the tag in the table of names. Zero is no argument.
+    pub fn code(&self) -> u64 {
         match self {
-            Nil => "Nil",
-            Bool(_) => "Boolean",
-            Int(_) => "Integer",
-            Dec(_) => "Decimal",
-            Str(_) => "String",
-            List(_) => "List",
-            Set(_) => "Set",
-            Dict(_) => "Dictionary",
-            Range(_, Some(_), _) => "BoundedRange",
-            Range(_, None, _) => "UnboundedRange",
-            Lazy(_) => "LazySequence",
-            Fun(_) => "Function",
+            Nil => 1,
+            Bool(_) => 2,
+            Int(_) => 3,
+            Dec(_) => 4,
+            Str(_) => 5,
+            List(_) => 6,
+            Set(_) => 7,
+            Dict(_) => 8,
+            Range(_, Some(_), _) => 9,
+            Range(_, None, _) => 10,
+            Lazy(_) => 11,
+            Fun(_) => 12,
             Hole => unreachable!(),
         }
+    }
+    pub fn tag(&self) -> &'static str {
+        report::TAGS[self.code() as usize]
     }
     pub fn truth(&self) -> bool {
         match self {

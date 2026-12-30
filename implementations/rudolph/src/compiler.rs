@@ -35,6 +35,10 @@ pub(crate) struct Options<'a> {
     // A one-shot solution validates tests but omits machine code for assertions.
     pub solve_only: bool,
     pub dump: Option<&'a mut String>,
+    /// Receives the text of each import by the path in its diagnostics.
+    pub imports: Option<&'a mut Vec<(String, String)>>,
+    /// Embed the sources, with the name of the entry if it has one.
+    pub embed: Option<Option<String>>,
 }
 
 pub fn compile(source: &str, library: bool, core: bool) -> Result<String, ParseError> {
@@ -92,6 +96,8 @@ pub(crate) fn lower(
         optimize,
         solve_only,
         mut dump,
+        imports: texts,
+        embed,
     } = options;
     let (ast, imports) = parse_unit(source, 0)?;
     let positions = Positions::new(source);
@@ -104,8 +110,20 @@ pub(crate) fn lower(
         ..Default::default()
     };
     parameters::Plan::scan(&ast, &mut c, core || library)?;
-    imports::Linker::new(entry, source.len(), positions.count(), read)
-        .resolve(&mut c, entry, imports, 0)?;
+    let mut linker = imports::Linker::new(entry, source.len(), positions.count(), read);
+    let linked = linker.resolve(&mut c, entry, imports, 0);
+    let files = linker.texts;
+    if let (Ok(()), Some(name)) = (&linked, embed) {
+        c.data.entry = name;
+        c.data.texts = vec![source.to_owned()];
+        c.data
+            .texts
+            .extend(files.iter().map(|(_, text)| text.clone()));
+    }
+    if let Some(texts) = texts {
+        *texts = files;
+    }
+    linked?;
     let first_entry_body = c.code.len();
     if optimize {
         c.optimized = true;

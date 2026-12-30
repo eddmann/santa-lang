@@ -27,6 +27,7 @@ struct Reservation {
 pub struct Frame<'a> {
     pub ctx: &'a mut Context,
     module: Rc<Module>,
+    function: usize,
     pub env: Env,
     forward: Env,
     pub(super) slots: Option<Rc<[Option<Slot>]>>,
@@ -56,6 +57,7 @@ impl<'a> Frame<'a> {
         Self {
             ctx,
             module,
+            function: 0,
             env,
             forward,
             slots: None,
@@ -73,6 +75,7 @@ impl<'a> Frame<'a> {
         }
     }
     pub fn run(&mut self, id: usize) -> R<V> {
+        self.function = id;
         let code = self.module.code[id];
         let reg = unsafe { code(self) };
         if reg == 0 {
@@ -86,6 +89,7 @@ impl<'a> Frame<'a> {
     pub fn visit_integer(&mut self, id: usize, i: &mut i64, endpoint: i64) -> R<V> {
         self.endpoint = endpoint;
         self.completed = *i;
+        self.function = id;
         self.induction = Some((*i as usize) | (1 << 63));
         self.regs.clear();
         self.probes.clear();
@@ -228,13 +232,17 @@ impl<'a> Frame<'a> {
             .env
             .get(name)
             .or_else(|| self.forward.get(name))
-            .ok_or(Flow::Code("Name"))?;
+            .ok_or_else(|| report::unknown(name))?;
         if let Slot::Cell(id, _) = slot {
             if !self.ctx.store.cells.contains_key(id) {
-                return fail("Name");
+                return Err(report::uninitialized(name));
             }
         }
         Ok(slot)
+    }
+    /// The name behind an indexed capture.
+    fn captured_name(&self, i: usize) -> &str {
+        &self.module.data.functions[self.function].slots[i]
     }
     fn reserve(&mut self, i: usize, flags: usize) {
         if flags & 2 != 0 && !matches!(self.env.get("memoize"), Some(Slot::Service(_))) {
@@ -485,6 +493,23 @@ impl<'a> Frame<'a> {
         self.ctx.store.cells.insert(slot, result.clone());
         Ok(self.reg(result))
     }
+    /// Leave through the common unwind block.
+    #[inline(always)]
+    fn leave(&mut self, flow: Flow) -> R<usize> {
+        self.abrupt = Some(flow);
+        Ok(0)
+    }
+    #[cold]
+    #[inline(never)]
+    fn fail(&mut self, e: Flow, site: Site) -> usize {
+        let e = if self.module.data.library {
+            e.private()
+        } else {
+            e
+        };
+        self.abrupt = Some(self.ctx.anchor(e, site));
+        0
+    }
     fn args(&mut self, i: usize) -> Vec<V> {
         let List(xs) = self.argument(i) else {
             unreachable!()
@@ -510,7 +535,7 @@ macro_rules! runtime {
                 $f.ctx.caller_site=caller;
                 match result{
                     Ok(r)=>r,
-                    Err(e)=>{$f.abrupt=Some($f.ctx.anchor(e,$site));0}
+                    Err(e)=>$f.fail(e,$site)
                 }
             }
         )*
@@ -665,8 +690,8 @@ runtime! {
         Ok(FIRST+f.pinned-1)
     }
     st_capture(f,s,a,b,c){
-        let v=match f.captured(a)?{
-            Slot::Cell(i,_)=>f.ctx.store.cells.get(i).ok_or(Flow::Code("Name"))?,
+        let v=match f.captured(a).map_err(|_|report::unknown(f.captured_name(a)))?{
+            Slot::Cell(i,_)=>f.ctx.store.cells.get(i).ok_or_else(||report::uninitialized(f.captured_name(a)))?,
             Slot::Value(v)|Slot::Service(v)=>v,
         };
         if let Some(i)=Frame::immediate(v){return Ok(i)}
@@ -675,9 +700,16 @@ runtime! {
         Ok(FIRST+f.regs.len()-1)
     }
     st_location(f,s,a,b,c){
-        match f.captured(a)?{
-            Slot::Cell(i,_) if !f.ctx.store.cells.contains_key(i)=>fail("Name"),
-            Slot::Cell(i,true)=>Ok(*i),_=>fail("Immutable")
+        match f.captured(a) {
+            Ok(Slot::Cell(i,true)) if f.ctx.store.cells.contains_key(i)=>Ok(*i),
+            slot=>{
+                let name=f.captured_name(a);
+                Err(match slot {
+                    Err(_)=>report::unknown(name),
+                    Ok(Slot::Cell(i,_)) if !f.ctx.store.cells.contains_key(i)=>report::uninitialized(name),
+                    Ok(_)=>report::immutable(name)
+                })
+            }
         }
     }
     st_import(f,s,a,b,c){
@@ -693,13 +725,16 @@ runtime! {
         Ok(FIRST+f.regs.len()-1)
     }
     st_writable(f,s,a,b,c){
-        match f.slot(&f.module.data.names[a])?{Slot::Cell(i,true)=>Ok(*i),_=>fail("Immutable")}
+        let name=&f.module.data.names[a];
+        match f.slot(name)?{Slot::Cell(i,true)=>Ok(*i),_=>Err(report::immutable(name))}
     }
     st_extend(f,s,a,b,c){
         let rhs=f.argument(b);
         f.ctx.gc.write(a);
         let left=f.ctx.store.cells.get_mut(&a).unwrap();
-        if !left.extend_collection(&rhs){*left=binary("+",left,&rhs)?;}
+        if !left.extend_collection(&rhs){
+            *left=binary("+",left,&rhs).map_err(|e|e.operands("+",left,&rhs))?;
+        }
         let result=left.clone();
         Ok(f.reg(result))
     }
@@ -738,7 +773,8 @@ runtime! {
         let v=f.ctx.fixed(f.val(a),args,s)?;Ok(f.reg(v))
     }
     st_transfer3(f,s,a,b,c,d){
-        Err(Flow::Tail(f.val(a),vec![f.argument(b),f.argument(c),f.argument(d)],s))
+        let args=vec![f.argument(b),f.argument(c),f.argument(d)];
+        f.leave(Flow::Tail(f.val(a),args,s))
     }
     st_assoc_pipe(f,s,a,b,c){let source=f.argument(c);f.assoc_assign(a,f.val(b),[source],s)}
     st_reserve(f,s,a,b,c){f.reserve(a,b);Ok(1)}
@@ -807,6 +843,9 @@ runtime! {
             xs.extend(ys);
             return Ok(a);
         }
+        if !matches!(source,List(_)|Set(_)|Dict(_)|Str(_)|Range(..)|Lazy(_)) {
+            return Err(report::not_iterable(&source));
+        }
         let mut xs=fast::Cursor::new(&source,false);
         while let Some(x)=xs.next(f.ctx)?{f.regs[a - FIRST].push(x)?;}
         Ok(a)
@@ -814,9 +853,16 @@ runtime! {
     st_hash(f,s,a,b,c){f.val(a).hashable()?;Ok(a)}
     st_put(f,s,a,b,c){let (k,v)=(f.argument(b),f.argument(c));f.regs[a - FIRST].put(k,v);Ok(a)}
     st_range(f,s,a,b,c){
-        let start=f.val(a).int()?.clone();
-        let end=if b==0{None}else{Some(f.val(b).int()?.clone())};
-        Ok(f.reg(Range(start,end,c!=0)))
+        let start=f.val(a);
+        let end=(b!=0).then(||f.val(b));
+        let op=if c==0 {".."} else {"..="};
+        let range=match (&start,&end) {
+            (Int(x),None)=>Range(x.clone(),None,c!=0),
+            (Int(x),Some(Int(y)))=>Range(x.clone(),Some(y.clone()),c!=0),
+            (_,None)=>return Err(Flow::Code("Type").operand(op,&start)),
+            (_,Some(end))=>return Err(Flow::Code("Type").operands(op,&start,end)),
+        };
+        Ok(f.reg(range))
     }
     // A scan borrows its input for the entire loop. Nil rejects the
     // representation without consuming it or invoking a lazy producer.
@@ -839,15 +885,18 @@ runtime! {
             return Ok(f.reg(items.get(i).unwrap_or(Nil)));
         }
         let key=f.argument(b);
-        let result=f.ctx.get(&xs,&key)?;
+        let result=f.ctx.get(&xs,&key).map_err(|e|e.subscript(&xs,&key))?;
         Ok(f.reg(result))
     }
-    st_get(f,s,a,b,c){let (xs,key)=(f.argument(a),f.argument(b));let v=f.ctx.get(&xs,&key)?;Ok(f.reg(v))}
+    st_get(f,s,a,b,c){let (xs,key)=(f.argument(a),f.argument(b));let v=f.ctx.get(&xs,&key).map_err(|e|e.subscript(&xs,&key))?;Ok(f.reg(v))}
     st_truth(f,s,a,b,c){Ok(2+f.truth(a) as usize)}
     st_not(f,s,a,b,c){Ok(3-f.truth(a) as usize)}
     st_nil(f,s,a,b,c){Ok(2+(a==1) as usize)}
     st_neg(f,s,a,b,c){
-        let v=match &f.val(a){Int(x)=>Int(-x),Dec(x)=>decimal(-x)?,_=>return fail("Type")};
+        let v=match &f.val(a){
+            Int(x)=>Int(-x),Dec(x)=>decimal(-x)?,
+            other=>return Err(Flow::Code("Type").operand("-",other))
+        };
         Ok(f.reg(v))
     }
     st_binary(f,s,a,b,c){
@@ -855,7 +904,8 @@ runtime! {
         let right=f.argument(c);
         let op=&f.module.data.names[a];
         if op=="+" && left.extend_collection(&right) {return Ok(f.reg(left));}
-        Ok(f.reg(binary(op,&left,&right)?))
+        let value=binary(op,&left,&right).map_err(|e|e.operands(op,&left,&right))?;
+        Ok(f.reg(value))
     }
     st_parameter(f,s,a,b,c){
         if let Some(word)=f.induction {return Ok(word)}
@@ -872,11 +922,11 @@ runtime! {
         let producer=f.val(producer);
         let sink=f.val(sink);
         f.ctx.caller_site=at;
-        if let Some(result)=f.ctx.fused(&producer,&args,&sink,at) {
+        if let Some(result)=f.ctx.fused(&producer,&args,&sink,at,s) {
             return Ok(f.reg(result?));
         }
         let intermediate=f.ctx.apply(producer,args,at)?;
-        if tail!=0 {return Err(Flow::Tail(sink,vec![intermediate],s))}
+        if tail!=0 {return f.leave(Flow::Tail(sink,vec![intermediate],s))}
         f.ctx.caller_site=s;
         let result=f.ctx.apply(sink,vec![intermediate],s)?;
         Ok(f.reg(result))
@@ -890,9 +940,12 @@ runtime! {
         };
         Ok(f.reg(value))
     }
-    st_transfer(f,s,a,b,c){Err(Flow::Tail(f.val(a),f.short_args(b,c),s))}
+    st_transfer(f,s,a,b,c){let args=f.short_args(b,c);f.leave(Flow::Tail(f.val(a),args,s))}
     st_invoke(f,s,a,b,c){let args=f.args(b);let v=f.ctx.apply(f.val(a),args,s)?;Ok(f.reg(v))}
-    st_tail(f,s,a,b,c){Err(Flow::Tail(f.val(a),f.args(b),s))}
-    st_return(f,s,a,b,c){Err(Flow::Return(f.val(a),s))}
-    st_break(f,s,a,b,c){Err(Flow::Break(f.val(a),f.ctx.diagnostic("Control",s)))}
+    st_tail(f,s,a,b,c){let args=f.args(b);f.leave(Flow::Tail(f.val(a),args,s))}
+    st_return(f,s,a,b,c){f.leave(Flow::Return(f.val(a),s))}
+    st_break(f,s,a,b,c){
+        let fault=f.ctx.escaped(s);
+        f.leave(Flow::Break(f.val(a),fault))
+    }
 }

@@ -14,6 +14,7 @@ pub struct Output {
     pub mock: bool,
     pub format: String,
     pub start: Instant,
+    pub sources: report::Sources,
     pub doc: Json,
 }
 /// Print one line. Once the output is full or its reader has gone, no later
@@ -33,32 +34,11 @@ pub fn complain(text: impl std::fmt::Display) {
 fn replace(path: &str, value: Json) -> Json {
     json!({"op":"replace","path":path,"value":value})
 }
-fn position(place: &Json) -> String {
-    let file = place["file"].as_str().map(|f| format!("{f}:"));
-    format!(
-        "{}{}:{}",
-        file.unwrap_or_default(),
-        place["line"],
-        place["column"]
-    )
-}
-pub fn report(err: &Json, format: &str) -> i32 {
+pub(super) fn report(report: &report::Report, sources: &report::Sources, format: &str) -> i32 {
     if format == "text" {
-        complain(format_args!(
-            "{} at {} — {}",
-            err["code"].as_str().unwrap(),
-            position(&err["location"]),
-            err["message"].as_str().unwrap()
-        ));
-        for frame in err["stack"].as_array().unwrap() {
-            complain(format_args!(
-                "  {} at {}",
-                frame["function"].as_str().unwrap(),
-                position(frame)
-            ));
-        }
+        complain(report.text(sources))
     } else {
-        print(err)
+        print(report.json())
     }
     2
 }
@@ -130,7 +110,7 @@ impl Output {
         }
         self.status("/status")
     }
-    fn finish(&mut self, r: R<Vec<Json>>) -> i32 {
+    fn finish(&mut self, r: Result<Vec<Json>, report::Report>) -> i32 {
         match r {
             Ok(mut ops) => {
                 ops.push(replace("/status", json!("complete")));
@@ -144,10 +124,11 @@ impl Output {
                     0
                 }
             }
-            Err(Flow::Error(mut err)) => {
+            Err(error) => {
                 if self.format != "jsonl" {
-                    return report(&err, &self.format);
+                    return report(&error, &self.sources, &self.format);
                 }
+                let mut err = error.json();
                 err.as_object_mut().unwrap().remove("type");
                 self.patch(vec![
                     replace("/status", json!("error")),
@@ -155,7 +136,6 @@ impl Output {
                 ]);
                 2
             }
-            _ => unreachable!(),
         }
     }
 }
@@ -180,7 +160,10 @@ impl Context {
             .exit(parent, &mut f.ctx.store, &result, Some(&f.env));
         match result {
             Ok(v) => Ok((f.env, v)),
-            Err(Flow::Return(_, s)) => Err(Flow::Error(f.ctx.diagnostic("Control", s))),
+            Err(Flow::Return(_, s)) => {
+                let error = report::said("Control", "`return` has no function to leave.");
+                Err(f.ctx.anchor(error, s))
+            }
             Err(Flow::Break(_, err)) => Err(Flow::Error(err)),
             Err(e) => Err(e),
         }
@@ -312,6 +295,8 @@ pub fn run(
 ) -> i32 {
     let mut ctx = Context {
         sources: module.data.sources.clone(),
+        library: Env::default(),
+        public: None,
         standard: Env::default(),
         module_cells: vec![],
         regex: Default::default(),
@@ -326,9 +311,12 @@ pub fn run(
     };
     let standard = match ctx.suite(&library, library.data.root.setup, &services(externals)) {
         Ok((env, _)) => env,
-        Err(Flow::Error(e)) => return report(&e, &ctx.output.format),
+        Err(Flow::Error(e)) => {
+            return report(&ctx.report(*e), &ctx.output.sources, &ctx.output.format)
+        }
         Err(_) => unreachable!(),
     };
+    ctx.library = standard.clone();
     if !module.data.modules.is_empty() {
         ctx.standard = standard.clone();
         let imports = Rc::make_mut(&mut ctx.standard);
@@ -345,5 +333,9 @@ pub fn run(
         ctx.run_solution(&module, &standard)
     };
     ctx.gc.report(&ctx.store);
+    let r = r.map_err(|e| match e {
+        Flow::Error(fault) => ctx.report(*fault),
+        _ => unreachable!(),
+    });
     ctx.output.finish(r)
 }

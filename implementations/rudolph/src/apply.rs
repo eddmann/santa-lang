@@ -119,6 +119,19 @@ pub fn services(externals: bool) -> Env {
     }
     Rc::new(env)
 }
+/// A library call whose Santa body is running, for the words of an error. Its
+/// arguments may be gone by then.
+struct Public {
+    fun: Rc<Callable>,
+    via: Option<Rc<Callable>>,
+    given: report::Kinds,
+}
+/// What an error passes when it leaves a chain of tail calls.
+#[derive(Default)]
+struct Chain {
+    public: Option<Public>,
+    user: bool,
+}
 impl Context {
     /// Common saturated calls need no heap argument vector. Retain the
     /// same depth, diagnostics and reclamation region as normal dispatch.
@@ -149,12 +162,13 @@ impl Context {
                             2 => self.invoke(target, [next(), next()], site),
                             3 => self.invoke(target, [next(), next(), next()], site),
                             _ => unreachable!(),
-                        };
+                        }
+                        .map_err(|e| self.relabel(e, f));
                     }
                     Target::Builtin(n) if !matches!(*n, "breakable" | "memoize") => {
-                        return self
-                            .builtin(n, &args, site)
-                            .map_err(|e| self.anchor(e, site))
+                        return self.builtin(n, &args, site).map_err(|e| {
+                            self.blame(self.anchor(e, site), f, None, report::Kinds::of(&args))
+                        })
                     }
                     Target::Closure {
                         module,
@@ -178,13 +192,17 @@ impl Context {
                             self.depth -= 1;
                             match result {
                                 Ok(Some(v)) => return Ok(v),
-                                Err(e) => return Err(self.anchor(e, site)),
+                                Err(e) => {
+                                    let given = report::Kinds::of(&args);
+                                    return Err(self.blame(self.anchor(e, site), f, None, given));
+                                }
                                 Ok(None) => {}
                             }
                         } else if !module.data.library && module.data.functions[*id].flat {
                             self.depth += 1;
                             self.stack.push((name.clone(), self.caller_site));
                             let parent = self.gc.enter(self.next);
+                            let public = self.public.is_some().then(|| self.public.take());
                             let mut frame = Frame::new(
                                 self,
                                 module.clone(),
@@ -195,7 +213,10 @@ impl Context {
                             frame.slots = slots.clone();
                             let result = frame
                                 .callback(*id, args)
-                                .map_err(|e| frame.ctx.anchor(e, site));
+                                .map_err(|e| frame.ctx.anchor(e, site).seal());
+                            if let Some(public) = public {
+                                self.public = public;
+                            }
                             self.gc.exit(parent, &mut self.store, &result, None);
                             self.stack.pop();
                             self.depth -= 1;
@@ -220,19 +241,43 @@ impl Context {
         let base = self.stack.len();
         let mut at = site;
         let caller = self.caller_site;
+        let public = self.public.clone();
+        let mut chain = Chain::default();
         let result = self
-            .dispatch(fun, args, &mut at, base)
-            .map_err(|e| self.anchor(e, at));
+            .dispatch(fun, args, &mut at, base, &mut chain)
+            .map_err(|e| self.leave(e, at, chain));
+        if public.is_some() || self.public.is_some() {
+            self.public = public;
+        }
         self.gc.exit(parent, &mut self.store, &result, None);
         self.stack.truncate(base);
         self.caller_site = caller;
         self.depth -= 1;
         result
     }
-    fn dispatch(&mut self, fun: V, args: Vec<V>, at: &mut Site, base: usize) -> R<V> {
+    #[cold]
+    fn leave(&self, e: Flow, at: Site, chain: Chain) -> Flow {
+        let mut e = self.anchor(e, at);
+        if let Some(call) = chain.public {
+            e = self.blame(e, &call.fun, call.via.as_ref(), call.given);
+        }
+        if chain.user {
+            e.seal()
+        } else {
+            e
+        }
+    }
+    fn dispatch(
+        &mut self,
+        fun: V,
+        args: Vec<V>,
+        at: &mut Site,
+        base: usize,
+        chain: &mut Chain,
+    ) -> R<V> {
         let mut pending = Vec::new();
         let mut handler = None;
-        let result = match self.transfer(fun, args, at, base, &mut pending, &mut handler) {
+        let result = match self.transfer(fun, args, at, base, &mut pending, &mut handler, chain) {
             Err(Flow::Break(v, site)) => {
                 let Some(outside) = handler else {
                     return Err(Flow::Break(v, site));
@@ -262,6 +307,7 @@ impl Context {
     /// result. `handler` is their number when the last `breakable` was entered.
     /// Every call after that one belongs to it, and an earlier `breakable`
     /// would only pass its result on.
+    #[allow(clippy::too_many_arguments)]
     fn transfer(
         &mut self,
         mut fun: V,
@@ -270,10 +316,19 @@ impl Context {
         base: usize,
         pending: &mut Vec<(usize, V)>,
         handler: &mut Option<usize>,
+        chain: &mut Chain,
     ) -> R<V> {
         let caller = self.caller_site;
+        // The partial that the current call applied.
+        let mut via = None;
         loop {
-            let f = fun.fun()?.clone();
+            let f = match fun {
+                Fun(f) => f,
+                other => return Err(report::not_callable(&other)),
+            };
+            if args.len() > f.max {
+                return Err(self.arity(&f, args.len()));
+            }
             if let Target::Partial(target, slots) = &f.target {
                 let mut filled = slots.clone();
                 let mut new = args.into_iter();
@@ -289,26 +344,24 @@ impl Context {
                 filled.extend(new);
                 args = filled;
                 fun = target.clone();
+                via.get_or_insert(f);
                 continue;
-            }
-            if args.len() > f.max {
-                return fail("Arity");
             }
             if args.len() < f.min {
                 args.resize(f.min, Hole)
             }
             let h = args.iter().filter(|x| matches!(x, Hole)).count();
             if h != 0 {
-                return Ok(callable(
-                    h,
-                    f.max - args.len() + h,
-                    Target::Partial(fun, args),
-                ));
+                let max = f.max - args.len() + h;
+                return Ok(callable(h, max, Target::Partial(Fun(f), args)));
             }
             match &f.target {
                 Target::Partial(..) => unreachable!(),
                 Target::Compose(a, b) => {
-                    let v = self.apply(a.clone(), args, *at)?;
+                    let given = report::Kinds::of(&args);
+                    let v = self
+                        .apply(a.clone(), args, *at)
+                        .map_err(|e| self.blame(e, &f, None, given))?;
                     fun = b.clone();
                     args = vec![v];
                 }
@@ -321,11 +374,15 @@ impl Context {
                     pending.push((*k, key));
                     fun = target.clone();
                 }
-                Target::Builtin("breakable") => {
+                Target::Builtin("breakable") if matches!(args[0], Fun(_)) => {
                     *handler = Some(pending.len());
                     fun = args.pop().unwrap();
                 }
-                Target::Builtin(n) => return self.builtin(n, &args, *at),
+                Target::Builtin(n) => {
+                    return self
+                        .builtin(n, &args, *at)
+                        .map_err(|e| self.failed(e, *at, &f, via.as_ref(), &args, chain))
+                }
                 Target::Closure {
                     module,
                     id,
@@ -339,15 +396,37 @@ impl Context {
                     // No source-name assumptions about user code or alternate
                     // libraries. Only canonical closures are eligible.
                     if module.specialize_library && *origin == 0 {
-                        if let Some(v) = self.standard_fast(name, &mut args, *at)? {
+                        let fast = self
+                            .standard_fast(name, &mut args, *at)
+                            .map_err(|e| self.failed(e, *at, &f, via.as_ref(), &args, chain));
+                        if let Some(v) = fast? {
                             return Ok(v);
                         }
                     }
                     if !module.data.library {
                         self.stack.truncate(base);
                         self.stack.push((name.clone(), caller));
-                    } else if *origin != 0 {
-                        *at = *origin;
+                        if self.public.is_some() {
+                            self.public = None;
+                        }
+                        chain.user = true;
+                        if chain.public.is_some() {
+                            chain.public = None;
+                        }
+                    } else {
+                        if *origin != 0 {
+                            *at = *origin;
+                        }
+                        if self.public.is_none() {
+                            self.public = Some(Rc::new(name.clone()));
+                        }
+                        if chain.public.is_none() {
+                            chain.public = Some(Public {
+                                fun: f.clone(),
+                                via: via.take(),
+                                given: report::Kinds::of(&args),
+                            });
+                        }
                     }
                     let mut frame =
                         Frame::new(self, module.clone(), env.clone(), forward.clone(), *at);
@@ -365,12 +444,29 @@ impl Context {
                             fun = next;
                             args = xs;
                             *at = site;
+                            via = None;
                         }
                         Err(f) => return Err(f),
                     }
                 }
             }
         }
+    }
+    #[cold]
+    fn failed(
+        &self,
+        e: Flow,
+        at: Site,
+        fun: &Rc<Callable>,
+        via: Option<&Rc<Callable>>,
+        args: &[V],
+        chain: &Chain,
+    ) -> Flow {
+        let e = self.anchor(e, at);
+        if chain.public.is_some() {
+            return e;
+        }
+        self.blame(e, fun, via, report::Kinds::of(args))
     }
     fn builtin(&mut self, n: &str, args: &[V], site: Site) -> R<V> {
         if n == "puts" {
@@ -397,6 +493,7 @@ impl Context {
                 }
                 _ => return fail("Type"),
             }),
+            "breakable" => fail("Type"),
             "memoize" => {
                 let f = a.fun()?;
                 let id = self.fresh();
@@ -406,13 +503,7 @@ impl Context {
             }
             "unfold" => {
                 args[1].fun()?;
-                Ok(Lazy(Rc::new(Stream {
-                    ended: false,
-                    site,
-                    seed: a.clone(),
-                    step: StreamStep::User(args[1].clone()),
-                    prefix: Default::default(),
-                })))
+                Ok(self.stream(a.clone(), StreamStep::User(args[1].clone()), site))
             }
             "require" => {
                 let Bool(ok) = a else { return fail("Type") };
@@ -435,7 +526,7 @@ impl Context {
                 if *ok {
                     Ok(Nil)
                 } else {
-                    fail(code)
+                    Err(report::required(code))
                 }
             }
             "upper" => Ok(string(unicode::upper(a.string()?))),
@@ -468,7 +559,7 @@ impl Context {
             "read" => Ok(http::read(a.string()?, &self.output.base, self.output.mock)
                 .map(string)
                 .unwrap_or(Nil)),
-            _ => binary(n, a, &args[1]),
+            _ => binary(n, a, &args[1]).map_err(|e| e.operands(n, a, &args[1])),
         }
     }
 }

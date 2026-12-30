@@ -7,10 +7,7 @@ type Names = HashSet<String>;
 
 fn bind_name(name: Token<'_>, names: &mut Names) -> Result<String> {
     if !names.insert(name.raw.to_owned()) {
-        return Err(ParseError::syntax(
-            name.start,
-            "duplicate binding in pattern",
-        ));
+        return Err(ParseError::syntax(name.start));
     }
     Ok(name.raw.to_owned())
 }
@@ -38,11 +35,11 @@ impl Parser<'_> {
         let mut has_rest = false;
         while !self.eat(close) {
             if has_rest && close == "|" {
-                return Err(self.error("rest parameter must come last"));
+                return Err(self.error());
             }
             positions.push(if self.cur().raw == ".." {
                 if has_rest {
-                    return Err(self.error("duplicate rest in list pattern"));
+                    return Err(self.error());
                 }
                 has_rest = true;
                 self.rest(names)?
@@ -77,7 +74,7 @@ impl Parser<'_> {
         let mut keys = HashSet::new();
         while !self.eat("}") {
             if rest.is_some() {
-                return Err(self.error("dictionary rest must come last"));
+                return Err(self.error());
             }
             if self.cur().raw == ".." {
                 rest = Some(Box::new(self.rest(names)?));
@@ -86,13 +83,10 @@ impl Parser<'_> {
                 let key = match token.class {
                     Class::Str => self.bump().string(),
                     Class::Name => self.bump().raw.to_owned(),
-                    _ => return Err(self.error("expected a name or quoted key")),
+                    _ => return Err(self.error()),
                 };
                 if !keys.insert(key.clone()) {
-                    return Err(ParseError::syntax(
-                        token.start,
-                        "duplicate dictionary key in pattern",
-                    ));
+                    return Err(ParseError::syntax(token.start));
                 }
                 let value = if token.class == Class::Name && self.cur().raw != ":" {
                     Pattern {
@@ -151,7 +145,7 @@ impl Parser<'_> {
                             | "LazySequence"
                             | "Function"
                     ) {
-                        return Err(ParseError::syntax(first.start, "unknown tag in pattern"));
+                        return Err(ParseError::syntax(first.start));
                     }
                     let child = self.pattern(matching, names)?;
                     self.require(")")?;
@@ -171,7 +165,7 @@ impl Parser<'_> {
                             {
                                 let negative = self.eat("-");
                                 if self.cur().class != Class::Int {
-                                    return Err(self.error("expected integer range endpoint"));
+                                    return Err(self.error());
                                 }
                                 let Literal::Int(value) = self.literal(negative)? else {
                                     unreachable!()
@@ -185,7 +179,7 @@ impl Parser<'_> {
                     other => Pat::Lit(other),
                 }
             }
-            _ => return Err(self.error("expected a binding pattern")),
+            _ => return Err(self.error()),
         };
         Ok(Pattern {
             start: first.start,

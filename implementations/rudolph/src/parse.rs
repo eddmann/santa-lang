@@ -102,14 +102,54 @@ use self::lex::{Class, Token};
 type Result<T> = std::result::Result<T, ParseError>;
 
 impl ParseError {
-    fn syntax(at: usize, message: impl Into<String>) -> Self {
+    // Only the position matters here. [`explain`] finds the words.
+    fn syntax(at: usize) -> Self {
         Self {
             site: None,
             code: "Syntax",
             at,
-            message: message.into(),
+            message: String::new(),
         }
     }
+    pub(crate) fn encoding(at: usize) -> Self {
+        Self {
+            message: "The program is not valid UTF-8.".into(),
+            ..Self::syntax(at)
+        }
+    }
+}
+
+/// Name the token at a syntax error, or the single scalar where scanning
+/// stopped. Only the first line of a longer token appears.
+fn explain(mut error: ParseError, source: &str, tokens: &[Token]) -> ParseError {
+    if error.code == "Syntax" {
+        let token = tokens.iter().find(|token| token.start == error.at);
+        let scalar = source[error.at..].chars().next().map(String::from);
+        let raw = token.map_or(scalar.as_deref().unwrap_or(""), |token| token.raw);
+        error.message = match raw.lines().next() {
+            Some(line) => format!("Did not expect `{line}` here."),
+            None => "The program ends too early.".into(),
+        };
+    }
+    error
+}
+
+/// A token as a diagnostic quotes it. An unreadable source has none.
+#[allow(dead_code)] // The build script never reports a program's errors.
+pub(crate) struct Word<'s> {
+    pub raw: &'s str,
+    pub start: usize,
+    pub name: bool,
+}
+#[allow(dead_code)]
+pub(crate) fn tokens(source: &str) -> Vec<Word<'_>> {
+    let word = |token: Token<'_>| Word {
+        raw: &source[token.start..token.end],
+        start: token.start,
+        name: token.class == Class::Name,
+    };
+    let tokens = lex::scan(source).unwrap_or_default();
+    tokens.into_iter().map(word).collect()
 }
 
 /// Parsing (including pattern validation) must succeed before reporting an
@@ -119,11 +159,15 @@ pub fn parse(source: &str) -> Result<Program> {
     Ok(parse_unit(source, 0)?.0)
 }
 
-pub(crate) fn parse_unit(source: &str, base: usize) -> Result<(Program, Vec<(usize, String)>)> {
-    let mut tokens = lex::scan(source).map_err(|mut e| {
+/// An import site, the decoded path and the path as written.
+pub(crate) type Import = (usize, String, String);
+
+pub(crate) fn parse_unit(source: &str, base: usize) -> Result<(Program, Vec<Import>)> {
+    let shift = |mut e: ParseError| {
         e.at += base;
         e
-    })?;
+    };
+    let mut tokens = lex::scan(source).map_err(|e| shift(explain(e, source, &[])))?;
     if base != 0 {
         for token in &mut tokens {
             token.start += base;
@@ -137,13 +181,23 @@ pub(crate) fn parse_unit(source: &str, base: usize) -> Result<(Program, Vec<(usi
         overflow: None,
         depth: 0,
     };
-    let mut program = parser.body("")?;
+    let mut program = match parser.body("") {
+        Ok(program) => program,
+        Err(mut e) => {
+            // Name the token in the file's own offsets.
+            e.at -= base;
+            for token in &mut parser.tokens {
+                token.start -= base;
+            }
+            return Err(shift(explain(e, source, &parser.tokens)));
+        }
+    };
     if let Some(at) = parser.overflow {
         return Err(ParseError {
             site: None,
             code: "Numeric",
             at,
-            message: "decimal outside finite range".into(),
+            message: "This number is out of range.".into(),
         });
     }
     expand::program(&mut program);
@@ -151,7 +205,7 @@ pub(crate) fn parse_unit(source: &str, base: usize) -> Result<(Program, Vec<(usi
 }
 
 struct Parser<'s> {
-    imports: Vec<(usize, String)>,
+    imports: Vec<Import>,
     tokens: Vec<Token<'s>>,
     i: usize,
     overflow: Option<usize>,
@@ -246,8 +300,8 @@ impl<'s> Parser<'s> {
         self.tokens[self.i - 1].end
     }
 
-    fn error(&self, message: impl Into<String>) -> ParseError {
-        ParseError::syntax(self.cur().start, message)
+    fn error(&self) -> ParseError {
+        ParseError::syntax(self.cur().start)
     }
 
     fn bump(&mut self) -> Token<'s> {
@@ -270,7 +324,7 @@ impl<'s> Parser<'s> {
         if self.eat(raw) {
             Ok(())
         } else {
-            Err(self.error(format!("expected '{raw}'")))
+            Err(self.error())
         }
     }
 
@@ -278,7 +332,7 @@ impl<'s> Parser<'s> {
         if self.cur().class == Class::Name {
             Ok(self.bump())
         } else {
-            Err(self.error("expected a name"))
+            Err(self.error())
         }
     }
 
@@ -309,13 +363,13 @@ impl<'s> Parser<'s> {
                     Literal::Decimal(if n == 0.0 { 0.0 } else { n })
                 }
             }
-            _ if negative => return Err(self.error("expected a numeric literal")),
+            _ if negative => return Err(self.error()),
             Class::Str => Literal::Str(token.string()),
             _ => match token.raw {
                 "nil" => Literal::Nil,
                 "true" => Literal::Bool(true),
                 "false" => Literal::Bool(false),
-                _ => return Err(self.error("expected a literal")),
+                _ => return Err(self.error()),
             },
         };
         self.bump();
@@ -334,10 +388,10 @@ impl<'s> Parser<'s> {
                 return Ok(body);
             }
             if self.cur().raw.is_empty() {
-                return Err(self.error(format!("expected '{close}'")));
+                return Err(self.error());
             }
             if !body.is_empty() && !separator {
-                return Err(self.error("expected a statement separator"));
+                return Err(self.error());
             }
             body.push(self.item()?);
         }
@@ -392,7 +446,7 @@ impl<'s> Parser<'s> {
                 site: None,
                 code: "Resource",
                 at: self.cur().start,
-                message: "syntax nesting exceeds 256".into(),
+                message: "The program is nested too deeply.".into(),
             });
         }
         Ok(())
@@ -551,10 +605,12 @@ impl<'s> Parser<'s> {
             "import" => {
                 self.bump();
                 if self.cur().class != Class::Str {
-                    return Err(self.error("expected a literal import path"));
+                    return Err(self.error());
                 }
-                let path = self.bump().string();
-                self.imports.push((first.start, path.clone()));
+                let written = self.bump();
+                let path = written.string();
+                self.imports
+                    .push((first.start, path.clone(), written.raw.to_owned()));
                 Kind::Import(path)
             }
             "if" => return self.conditional(context),
@@ -564,7 +620,7 @@ impl<'s> Parser<'s> {
             _ if operator(first.raw) => Kind::Operator(self.bump().raw.to_owned()),
             "true" | "false" | "nil" => Kind::Lit(self.literal(false)?),
             _ if first.class != Class::Fixed => Kind::Lit(self.literal(false)?),
-            _ => return Err(self.error("expected an expression")),
+            _ => return Err(self.error()),
         };
         Ok(self.node(first.start, kind))
     }
@@ -710,7 +766,7 @@ impl<'s> Parser<'s> {
         let spread = self.eat("..");
         let expr = self.expr(NESTED)?;
         if spread && matches!(expr.kind, Kind::Hole) {
-            return Err(ParseError::syntax(expr.at, "cannot spread a placeholder"));
+            return Err(ParseError::syntax(expr.at));
         }
         Ok(Arg {
             start,
@@ -746,7 +802,7 @@ impl<'s> Parser<'s> {
                     key,
                 )
             } else {
-                return Err(self.error("expected ':' after dictionary key"));
+                return Err(self.error());
             };
             entries.push(pair);
             if !self.eat(",") {
