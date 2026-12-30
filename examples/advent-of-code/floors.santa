@@ -1,7 +1,11 @@
 // Advent of Code 2015, Day 1
 input: "()())"
 
-let moves = |ch| if ch == "(" { 1 } else { -1 }
+let moves = |ch| match ch {
+  "(" { 1 }
+  ")" { -1 }
+  _ { 0 }
+}
 
 part_one: input |> map(moves) |> sum
 
@@ -14,7 +18,7 @@ part_two: {
 }
 
 test: {
-  input: "()())"
+  input: "()())\n"
   part_one: -1
   part_two: 5
 }
