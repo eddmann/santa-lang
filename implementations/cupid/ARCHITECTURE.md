@@ -187,6 +187,23 @@ GMP allocates its scratch space outside and aborts when it cannot. Cupid asks
 for that space in advance when the operands are large. The CLI writes JSON in
 pieces, because a copy of a long line could need more than was left.
 
+## Messages
+
+An error carries its finished text (§11.5), so nothing about messages runs
+before one is raised. A failed `match` arm or `if let` raises a separate
+exception with the pattern and value, and only a mandatory binding turns that
+into words. The [parser](parser.ml) quotes the offending token as written.
+
+A call from the program into the library records the public name and the
+arguments. [value.ml](value.ml) compares them with the embedded
+`stdlib/arguments.txt` when that call fails with `Type`. This covers native
+code and Santa definitions alike. A partial such as `list` carries a label
+with its public name and the number of arguments stored in it. A stream keeps
+the name of its constructor, but no arguments once that call has returned.
+
+[diagnostic.ml](diagnostic.ml) adds what needs the source text. It looks for a
+similar name and marks the token in the line shown by the text format.
+
 ## Runner and host boundary
 
 [runner.ml](runner.ml) validates sections and executes setup, independent

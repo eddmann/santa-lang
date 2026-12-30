@@ -32,13 +32,13 @@ let remainder apply ctx p v count =
 
 (* Keep the exact node that failed. Conditional matches simply discard it,
    while mandatory bindings use its kind and location for diagnostics. *)
-exception Mismatch of pattern
+exception Mismatch of pattern * value
 let decompose apply ctx matching pat root =
   let pairs=ref [] in
   let add name x=pairs:=(name,x)::!pairs in
   let rec visit pat subject =
     let x=subject.original in
-    let fail ()=raise (Mismatch pat) in
+    let fail ()=raise (Mismatch(pat,x)) in
     match pat.pat with
     | Bind n -> add n x
     | Wild -> ()
@@ -125,7 +125,7 @@ let decompose apply ctx matching pat root =
                  let item i=Int(range_item a (Some b) i) in
                  Option.iter (fun name ->
                    let size=Z.max Z.zero (Z.sub stop start) in
-                   if not (Z.fits_int size) then error ctx pat.at "Resource";
+                   if not (Z.fits_int size) then resource ctx pat.at;
                    let values=V.Builder.create V.empty in
                    within ctx pat.at (fun () ->
                      for j=0 to Z.to_int size-1 do
@@ -139,10 +139,19 @@ let decompose apply ctx matching pat root =
                  within ctx pat.at (fun () -> while not subject.ended do pull () done);
                  array_suffix subject.items)
   in
-  try visit pat root; Ok !pairs with Mismatch p -> Result.Error p
+  try visit pat root; Ok !pairs with Mismatch(p,x) -> Result.Error(p,x)
 
 let binding apply ctx pat x =
   match decompose apply ctx false pat (view x) with
   | Ok pairs -> pairs
-  | Error failed ->
-      error ctx failed.at (match failed.pat with Tag _ -> "Type" | _ -> "Pattern")
+  | Error({pat;at},x) ->
+      let code,wanted=match pat with
+        | Tag(name,_) -> "Type",name
+        | Fields _ -> "Pattern","Dictionary" | _ -> "Pattern","List" in
+      if ctx.library<>None then error ctx at code else
+      (* Both kinds of range read "a range", which explains nothing here. *)
+      let wanted,got=match wanted,x with
+        | "UnboundedRange",Interval(_,Some _,_) -> "an open range","a bounded range"
+        | "BoundedRange",Interval(_,None,_) -> "a bounded range","an open range"
+        | _ -> phrase wanted,kind x in
+      error ctx at code ~message:(Printf.sprintf "Expected %s, but got %s." wanted got)

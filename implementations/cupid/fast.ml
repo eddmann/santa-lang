@@ -5,9 +5,6 @@ open Value
 open Traversal
 
 let lazy_input = function Interval _ | Stream _ -> true | _ -> false
-let iterable = function
-  | Seq _ | Members _ | Dictionary _ | Str _ | Interval _ | Stream _ -> true
-  | _ -> false
 
 let push ctx p x = function
   | Seq v -> Seq(V.push v x)
@@ -120,7 +117,7 @@ let edit ctx p v i change =
     Seq(V.set v j (change (V.get v j))))
   else (
     let x=change Nil in
-    let padding=repeat ctx p V.append V.empty (V.singleton Nil) (Z.sub i n) in
+    let padding=repeat V.append V.empty (V.singleton Nil) (Z.sub i n) in
     Seq(V.push (V.append v padding) x))
 
 let join apply ctx p sep xs =
@@ -230,7 +227,7 @@ let run apply ctx p name args =
       let n=V.length v in
       let j=normalize (Z.of_int n) i in
       if Z.sign j<0 then error ctx p "Domain";
-      if Z.geq j (Z.of_int max_int) then error ctx p "Resource";
+      if Z.geq j (Z.of_int max_int) then resource ctx p;
       let j=Z.to_int j in
       Some(Seq(if j<n then V.set v j x
         else V.push (V.append v (V.make (j-n) Nil)) x))
@@ -294,7 +291,7 @@ let run apply ctx p name args =
       let compare v=match !best with
         | None -> best:=Some v
         | Some current ->
-            let cmp=order ctx p v current in
+            let cmp=try order v current with Incomparable -> error ctx p "Type" in
             if (if name="min" then cmp<0 else cmp>0) then best:=Some v in
       (match x,more with
        | Str _,[] -> error ctx p "Type"

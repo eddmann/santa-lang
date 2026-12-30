@@ -320,7 +320,7 @@ let binary apply ctx p fn =
   let general a b=apply ctx p fn [a;b] in
   match fn with
   | Fn {slots=[];target=Primitive op;_} when List.mem op Parser.operators ->
-      operator ctx p op
+      operator true ctx p op
   | Fn {slots=[];target=User ({direct=true;standard=false;params=[_;_];_} as c);_} ->
       (try
          let x=ref nil and y=ref nil and active=ref true in

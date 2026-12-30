@@ -15,13 +15,16 @@ let root ?(bundled=false) visible = {visible;slots=[];bundled;inherited=Names.em
 let cell ?(born=base_epoch) writable contents = {contents;delayed=None;writable;builtin=false;saved_in=born}
 let extend ?(born=base_epoch) env writable pairs =
   List.fold_left (fun e (n,v) -> Names.add n (cell ~born writable (Some v)) e) env pairs
+(* Look for a similar name only when the error is reported. *)
+let unknown name = Printf.sprintf "Unknown name `%s`." name
 let resolve ctx scope p name =
   let c=match Names.find_opt name scope.visible with
     | Some c -> Some c
     | None -> Option.join (Names.find_opt name scope.inherited) in
   match c,Option.bind c read_cell with
   | Some c,Some v -> c,v
-  | _ -> error ctx p "Name" ~message:("Unbound name "^name)
+  | None,_ -> error ctx p "Name" ~message:(unknown name)
+  | _ -> error ctx p "Name" ~message:(Printf.sprintf "`%s` has no value yet." name)
 let lookup ctx scope p n = snd (resolve ctx scope p n)
 
 let lambda ctx scope title self params body {refs;direct} =
@@ -67,6 +70,22 @@ let reserve store items =
 exception Return_value of value
 exception Tail of context * pos * value * value option list
 
+let rec name_of (f:callable) = match f.label,f.target with
+  | Some(name,_),_ | None,Primitive name -> Some name
+  | None,User {title;_} when title<>"<lambda>" -> Some title
+  | None,Memo(Fn f,_) -> name_of f
+  | _ -> None
+let excess ctx p (f:callable) max got =
+  let left=max-List.length (List.filter Option.is_some f.slots) in
+  error ctx p "Arity" ~message:(Printf.sprintf "%s takes %s, but got %d."
+    (Option.fold ~none:"This function" ~some:(Printf.sprintf "`%s`") (name_of f))
+    (match left with 0 -> "no arguments" | 1 -> "1 argument" | n -> Printf.sprintf "%d arguments" n) got)
+let cannot_use ctx p op x =
+  error ctx p "Type" ~message:(Printf.sprintf "Cannot use `%s` on %s." op (kind x))
+let not_callable ctx p x =
+  if ctx.library=None then error ctx p "Type" ~message:(Printf.sprintf "Cannot call %s." (kind x))
+  else error ctx p "Type"
+
 let supply ctx p (f:callable) actual =
   match f.slots,f.minimum,actual with
   | [],0,[] -> Ok []
@@ -81,7 +100,9 @@ let supply ctx p (f:callable) actual =
         | x::rest,_ -> fill (x::acc) rest args in
       let slots=fill [] f.slots actual in
       let n=List.length slots in
-      if Option.fold ~none:false ~some:(fun max -> n>max) f.maximum then error ctx p "Arity";
+      (match f.maximum with
+       | Some max when n>max -> excess ctx p f max (List.length actual)
+       | _ -> ());
       if n<f.minimum then Result.Error (Fn{f with slots=slots @ List.init (f.minimum-n) (fun _ -> None)})
       else if List.exists Option.is_none slots then Result.Error (Fn{f with slots})
       else Ok (List.map Option.get slots)
@@ -118,7 +139,7 @@ and call tail ctx p fn slots =
   if tail then raise (Tail(ctx,p,fn,slots));
   dispatch [] false ctx p fn slots
 and dispatch pending tail ctx p fn args =
-  let f=require_fn ctx p fn in
+  let f=match fn with Fn f -> f | x -> not_callable ctx p x in
   match supply ctx p f args with
   | Error partial -> finish ctx.store pending partial
   | Ok args -> ready pending tail ctx p f args
@@ -136,9 +157,10 @@ and step tail ctx p (f:callable) args =
   Memory.tick ();
   match f.target,args with
   | Module force,_ -> Done (force ctx)
-  | Primitive "breakable",_ -> Protect (List.hd args)
-  | Primitive n,_ -> Done (weigh (Services.invoke ctx p n args))
+  | Primitive "breakable",[Fn _ as body] -> Protect body
+  | Primitive n,_ -> Done (weigh (Services.invoke ctx p f n args))
   | Compose(a,b),_ ->
+      let ctx=if f.label=None then ctx else enter_library ctx p f args in
       let v=apply ctx p a args in Again(ctx,p,tail,b,[Some v])
   | Memo(target,cache),_ ->
       let k=KList (List.map (key ctx p) args) in
@@ -146,7 +168,7 @@ and step tail ctx p (f:callable) args =
        | Some x -> Done x
        | None -> Cache(cache,k,target,actuals args))
   | User closure,_ ->
-      let local=if closure.standard then enter_library ctx p
+      let local=if closure.standard then enter_library ctx p f args
         else (
           let callers=if tail && ctx.library=None && ctx.current<>"<top-level>"
             then ctx.callers else (ctx.current,caller ctx p)::ctx.callers in
@@ -215,7 +237,8 @@ and eval ctx scope tail e =
   | Let(mut,pat,init) -> declare ctx scope None mut pat init
   | Assign(n,rhs) ->
       let c,_=resolve ctx scope p n in
-      if not c.writable then error ctx p "Immutable" ~message:("Cannot assign to "^n);
+      if not c.writable then error ctx p "Immutable" ~message:(
+        Printf.sprintf "Cannot change `%s`. Declare it with `let mut` to allow that." n);
       let value=run rhs in
       write_cell ctx.store c value; value
   | Block [({node=Let _;_} as item)] -> body ctx {scope with later=Names.empty} tail [item]
@@ -223,7 +246,7 @@ and eval ctx scope tail e =
   | Block items -> body ctx {scope with later=Names.empty} tail items
   | Return operand ->
       let v=eval ctx scope scope.in_function operand in
-      if not scope.in_function then error ctx p "Control" ~message:"Return outside a function";
+      if not scope.in_function then error ctx p "Control" ~message:"`return` has no function to leave.";
       raise (Return_value v)
   | Break operand ->
       let v=run operand in raise (Break_value(v,ctx,p))
@@ -253,11 +276,14 @@ and eval ctx scope tail e =
        | "!",v -> Bool(not (truth v))
        | "-",Int i -> whole (Z.neg i)
        | "-",Dec d -> decimal ctx p (-.d)
-       | _ -> error ctx p "Type")
+       | _,v -> cannot_use ctx p op v)
   | Range(a,b,c) ->
       let x=run a in let y=Option.map run b in
-      let start=require_int ctx p x in
-      Interval(start,Option.map (require_int ctx p) y,c)
+      (match x,y with
+       | Int start,None -> Interval(start,None,c)
+       | Int start,Some(Int stop) -> Interval(start,Some stop,c)
+       | _,None -> cannot_use ctx p ".." x
+       | _,Some y -> misuse false ctx p (if c then "..=" else "..") x y "Type")
   | Binary(a,op,b) ->
       let x=run a in
       (match op with
@@ -266,9 +292,11 @@ and eval ctx scope tail e =
        | "||" -> Bool(truth x || truth (run b))
        | "|>" -> let fn=run b in call tail ctx p fn [Some x]
        | ">>" ->
-           let y=run b in let f=require_fn ctx p x in
-           ignore (require_fn ctx p y); wrapper (Compose(x,y)) f
-       | _ -> let y=run b in operator ctx p op x y)
+           let y=run b in
+           (match x,y with
+            | Fn f,Fn _ -> wrapper (Compose(x,y)) f
+            | _ -> misuse false ctx p op x y "Type")
+       | _ -> let y=run b in operator false ctx p op x y)
   | Infix(a,n,site,b) ->
       let x=run a in let fn=lookup ctx scope site n in let y=run b in
       call tail ctx p fn [Some x;Some y]
@@ -321,12 +349,14 @@ and eval ctx scope tail e =
         let value=run v in insert t checked x value) empty entries)
 
 and splice ctx p add xs =
+  if not (iterable xs) && ctx.library=None then
+    error ctx p "Type" ~message:(Printf.sprintf "Cannot spread %s." (kind xs));
   within ctx p (fun () ->
     Traversal.iter apply ctx p (fun x -> Memory.tick (); add x) xs)
 
 let boundary f =
   try f () with
-  | Break_value(_,ctx,p) -> error ctx p "Control" ~message:"Break outside breakable"
+  | Break_value(_,ctx,p) -> error ctx p "Control" ~message:"`break` has nothing to stop."
 
 let setup ?(bundled=false) ctx env items =
   let scope=root ~bundled env in
@@ -336,5 +366,12 @@ let setup ?(bundled=false) ctx env items =
 let suite ctx env e = boundary (fun () -> eval ctx (root env) false e)
 let bootstrap ?(optimized=true) ctx source =
   let items=Parser.parse source in
-  let _,env=setup ~bundled:(optimized && source=Standard.source) (enter_library ctx origin) (Services.initial ()) items in
+  let site={origin={anchor=origin;name=""};caller=origin;given=[]} in
+  let _,env=setup ~bundled:(optimized && source=Standard.source)
+    {ctx with library=Some site} (Services.initial ()) items in
+  Names.iter (fun name cell -> match cell.contents with
+    | Some (Fn f) when name_of f<>Some name ->
+        let stored=List.length (List.filter Option.is_some f.slots) in
+        cell.contents<-Some (Fn {f with label=Some(name,stored)})
+    | _ -> ()) env;
   env

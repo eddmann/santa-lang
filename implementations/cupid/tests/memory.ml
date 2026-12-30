@@ -42,7 +42,7 @@ let measure standard branch retain n =
          V.iter (function
            | Seq pair ->
                let state=Eval.apply ctx Syntax.origin (V.get pair 0) [] in
-               let i=Z.pred (require_int ctx Syntax.origin state) in
+               let i=match state with Int i -> Z.pred i | _ -> assert false in
                let cached=Eval.apply ctx Syntax.origin (V.get pair 1) [Int i] in
                assert (equal cached (Int(Z.succ (Z.mul i (Z.of_int 2)))))
            | _ -> assert false) v
