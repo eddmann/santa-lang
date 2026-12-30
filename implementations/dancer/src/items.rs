@@ -1,7 +1,9 @@
 //! Interchangeable persistent List representations. Never use a tree
 //! merge for concatenation. im-rc 15.1 can panic after many small merges.
 use super::{
+    memory,
     value::discard,
+    Pos, Result,
     Value::{self, *},
 };
 use im_rc::{OrdMap, Vector};
@@ -451,10 +453,10 @@ impl Items {
             _ => self.general().push_front(x),
         }
     }
-    pub fn extend_from(&mut self, other: &Self) {
+    pub fn extend_from(&mut self, other: &Self, p: Pos) -> Result<()> {
         if self.is_empty() {
             *self = other.clone();
-            return;
+            return Ok(());
         }
         // For a short prefix and a long tail, share the tail's storage and
         // prepend in reverse. This also keeps queue operations bounded.
@@ -464,7 +466,7 @@ impl Items {
                 joined.push_front(self[i].clone());
             }
             *self = joined;
-            return;
+            return Ok(());
         }
         // Keep bulk conversions within the numeric loop's storage budget.
         let len = self.len().saturating_add(other.len());
@@ -477,7 +479,7 @@ impl Items {
                     a.insert(*n + i, v.clone());
                 }
                 *n += m;
-                return;
+                return Ok(());
             }
         }
         // Bulk growth avoids one persistent override per appended number.
@@ -487,17 +489,24 @@ impl Items {
             && other.len() >= self.len() / 2
             && matches!(other, Self::Filled(..) | Self::Packed { .. })
         {
+            memory::need(4 * len, p)?;
             let mut values = Vec::with_capacity(len);
             if self.append_numbers(&mut values).is_some()
                 && other.append_numbers(&mut values).is_some()
             {
                 *self = Self::packed(values);
-                return;
+                return Ok(());
             }
         }
+        let size = match (&*self, other) {
+            (Self::Bytes(..), Self::Bytes(..)) => 1,
+            _ => size_of::<Value>(),
+        };
+        memory::need(other.len() * size, p)?;
         for x in other.iter() {
             self.push_back(x.clone());
         }
+        Ok(())
     }
     pub fn slice(&self, a: usize, b: usize) -> Self {
         match self {
@@ -643,14 +652,14 @@ mod tests {
                     }
                     6 => {
                         let mut front = Items::from_iter([x.clone()]);
-                        front.extend_from(&items);
+                        front.extend_from(&items, Pos::START).unwrap();
                         items = front;
                         model.insert(0, x);
                     }
                     _ => {
                         let (other, tail) = versions[random(versions.len())].clone();
                         if n + tail.len() < 6000 {
-                            items.extend_from(&other);
+                            items.extend_from(&other, Pos::START).unwrap();
                             model.extend(tail);
                         }
                     }

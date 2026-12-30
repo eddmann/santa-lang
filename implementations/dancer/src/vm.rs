@@ -201,6 +201,8 @@ pub struct Vm<'a> {
     library_shortcuts: usize,
     quick_calls: usize,
     frames: Vec<(Activation, Env)>,
+    // Memory in use after the latest collection.
+    settled: isize,
     pub(crate) passes: usize,
     peak: usize,
     reclaimed: usize,
@@ -237,16 +239,38 @@ impl<'a> Vm<'a> {
             library_shortcuts: 0,
             quick_calls: 0,
             frames: vec![],
+            settled: 0,
             passes: 0,
             peak: 0,
             reclaimed: 0,
         }
     }
     #[inline]
-    fn safepoint(&mut self, roots: &dyn Trace) {
+    fn safepoint(&mut self, p: Pos, roots: &dyn Trace) -> Result<()> {
         if self.collect && (self.stress || self.store.due()) {
             self.sweep(roots);
         }
+        if memory::due() {
+            self.reclaim(p, roots)?;
+        }
+        Ok(())
+    }
+    /// Raises Resource if the program holds too much memory. Every value that
+    /// is still needed must be reachable from the roots. Call it when
+    /// memory::due says so, after each step of a loop that keeps its results.
+    #[cold]
+    pub(crate) fn reclaim(&mut self, p: Pos, roots: &dyn Trace) -> Result<()> {
+        // Most memory is counted by reference. Only slots need a collection,
+        // and only a growing program is worth another one.
+        let grown = memory::used() - self.settled >= memory::step();
+        if self.collect && (self.stress || self.store.live() > 0 && grown) {
+            self.sweep(roots);
+        }
+        memory::proceed(p)?;
+        if self.stress {
+            memory::watch();
+        }
+        Ok(())
     }
     #[cold]
     fn sweep(&mut self, roots: &dyn Trace) {
@@ -254,6 +278,7 @@ impl<'a> Vm<'a> {
         self.peak = self.peak.max(self.store.capacity());
         self.store.collect(&(roots, &self.standard));
         self.reclaimed += before - self.store.live();
+        self.settled = memory::used();
         self.passes += 1;
     }
     pub fn install(&mut self, modules: &[Rc<Proto>], standard: &Env) {
@@ -265,21 +290,21 @@ impl<'a> Vm<'a> {
     }
     pub fn run(&mut self, code: &Proto, env: &mut Env) -> Result<Value> {
         let mut frame = Activation::new(code, Pos::START);
-        match self.execute(code, env, &mut frame, None, &()) {
-            Ok(Exit::Done(v)) => {
+        let result = self.execute(code, env, &mut frame, None, &());
+        let site = frame.current.get();
+        result
+            .and_then(|exit| {
+                let Exit::Done(v) = exit else { unreachable!() };
                 if self.collect && self.stats {
                     self.sweep(&(&*env, &v))
-                } else {
-                    self.safepoint(&(&*env, &v))
                 }
+                self.safepoint(site, &(&*env, &v))?;
                 Ok(v)
-            }
-            Ok(Exit::Tail(..)) => unreachable!(),
-            Err(mut e) => {
+            })
+            .map_err(|mut e| {
                 e.payload = None;
-                Err(e.frame("<top-level>".into(), frame.current.get()))
-            }
-        }
+                e.frame("<top-level>".into(), site)
+            })
     }
     fn close(
         &mut self,
@@ -410,6 +435,9 @@ impl<'a> Vm<'a> {
                         left.plus(right, p)?
                     } else {
                         left.binary(op, &right, p)?
+                    };
+                    if memory::due() {
+                        self.reclaim(p, &(roots, &*env, &*frame))?;
                     }
                 }
                 Op::Open(d, s) => {
@@ -450,17 +478,27 @@ impl<'a> Vm<'a> {
                     } else {
                         Self::append(&mut r[*d], value, p)?
                     }
+                    if memory::due() {
+                        self.reclaim(p, &(roots, &*env, &*frame))?;
+                    }
                 }
                 Op::Dict(d) => r[*d] = Dict(Rc::default()),
                 Op::Put(d, k, v) => {
                     let (key, v) = (std::mem::take(&mut r[*k]), std::mem::take(&mut r[*v]));
                     let Dict(t) = &mut r[*d] else { unreachable!() };
                     Rc::make_mut(t).insert(key, v);
+                    if memory::due() {
+                        self.reclaim(p, &(roots, &*env, &*frame))?;
+                    }
                 }
                 Op::Expand(d, s) => {
                     let mut items = List(Rc::default());
                     let source = std::mem::take(&mut r[*s]);
                     self.expand(&mut items, source, p, &(roots, &*env, &*frame))?;
+                    // The call will store each argument on its own.
+                    if let List(xs) = &items {
+                        memory::need(xs.len() * size_of::<Value>(), p)?;
+                    }
                     frame.regs[*d] = items;
                 }
                 Op::Enter => frame.scopes.push(env.visible.len()),
@@ -554,6 +592,9 @@ impl<'a> Vm<'a> {
                         }
                     }
                     frame.regs[*d] = self.apply(callee, slots, p, &(roots, &*env, &*frame))?;
+                    if memory::due() {
+                        self.reclaim(p, &(roots, &*env, &*frame))?;
+                    }
                 }
                 Op::Tail(f, args) => {
                     return Ok(Exit::Tail(
@@ -643,7 +684,7 @@ impl<'a> Vm<'a> {
         if let List(xs) = &src {
             match dst {
                 List(out) if out.is_empty() => *dst = src,
-                List(out) => Rc::make_mut(out).extend_from(xs),
+                List(out) => Rc::make_mut(out).extend_from(xs, p)?,
                 _ => {
                     for x in xs.iter() {
                         Self::append(dst, x.clone(), p)?
@@ -654,7 +695,10 @@ impl<'a> Vm<'a> {
         }
         while let Some((item, tail)) = self.probe(&src, p, &(roots, &*dst))? {
             Self::append(dst, item, p)?;
-            src = tail
+            src = tail;
+            if memory::due() {
+                self.reclaim(p, &(roots, &src, &*dst))?;
+            }
         }
         Ok(())
     }
@@ -690,7 +734,7 @@ impl<'a> Vm<'a> {
         let mut left = None;
         let answer = (|| -> Result<Value> {
             loop {
-                self.safepoint(&(roots, &writes, (&f, &args)));
+                self.safepoint(p, &(roots, &writes, (&f, &args)))?;
                 let fun = f.function(p)?.clone();
                 if let Target::Partial(target, slots) = &fun.target {
                     let mut supplied = args.into_iter();
@@ -858,6 +902,7 @@ impl<'a> Vm<'a> {
             }
         };
         for (id, key) in writes.into_iter().rev() {
+            memory::need(0, p)?;
             Rc::make_mut(&mut self.store.memo[id.0]).insert(key, result.clone());
         }
         Ok(result)
@@ -866,8 +911,14 @@ impl<'a> Vm<'a> {
         Ok(match n {
             "puts" => {
                 if !args.is_empty() {
-                    self.host
-                        .puts(args.iter().map(Value::text).collect::<Vec<_>>().join(" "))
+                    let mut line = String::new();
+                    for (i, x) in args.iter().enumerate() {
+                        if i != 0 {
+                            line.push(' ')
+                        }
+                        x.append_to(&mut line, p)?
+                    }
+                    self.host.puts(line)
                 }
                 Nil
             }
@@ -933,6 +984,7 @@ impl<'a> Vm<'a> {
                 let sep = args[0].as_string(p)?;
                 let s = args[1].as_string(p)?;
                 if sep.is_empty() {
+                    memory::need(s.count() * size_of::<Value>(), p)?;
                     Value::list((0..s.count()).map(|i| Str(s.slice(i, i + 1))))
                 } else {
                     Value::list(s.split(&**sep).map(Value::string))

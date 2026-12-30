@@ -689,7 +689,10 @@ impl Plan {
         let mut materialize = |word: Word| match word {
             Map(i, ver, 0) => {
                 let w = work[i].take()?;
-                if w.version != ver {
+                // The ordinary interpreter stops at the limit before it has
+                // boxed all the keys of a dictionary.
+                let keys = memory::need(w.keys.len() * size_of::<Value>(), Pos::START);
+                if w.version != ver || keys.is_err() {
                     return None;
                 }
                 Some(w.finish())

@@ -1,5 +1,8 @@
-use santa_dancer::cli;
+use santa_dancer::{cli, memory};
 use std::process::{Command, ExitCode};
+
+#[global_allocator]
+static MEMORY: memory::Counted = memory::Counted;
 
 fn main() -> ExitCode {
     if matches!(

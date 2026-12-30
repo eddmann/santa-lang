@@ -243,6 +243,7 @@ fn attempt<'a>(
     }];
     'search: while let Some(mut path) = pending.pop() {
         while let Some(task) = path.todo.pop() {
+            memory::need(0, p)?;
             if pending.len() > 1_000_000 {
                 return Err(Error::new("Resource", p));
             }

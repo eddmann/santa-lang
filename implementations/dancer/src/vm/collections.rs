@@ -6,7 +6,6 @@ use super::*;
 use crate::items::Items;
 use num_integer::Integer;
 use num_traits::{Signed, ToPrimitive, Zero};
-use std::fmt::Write;
 
 fn failure(p: Pos) -> Error {
     Error::new("Type", p)
@@ -56,14 +55,6 @@ fn edit(xs: &mut Value, k: Value, v: Value, p: Pos) -> Result<()> {
     Ok(())
 }
 
-fn append_text(out: &mut String, x: &Value) {
-    if let Str(s) = x {
-        out.push_str(s)
-    } else {
-        write!(out, "{x}").unwrap()
-    }
-}
-
 struct Builder {
     out: Value,
     text: Option<String>,
@@ -83,6 +74,7 @@ impl Builder {
         Ok(Self { out: target, text })
     }
     fn put(&mut self, x: Value, p: Pos) -> Result<()> {
+        memory::need(0, p)?;
         match &mut self.out {
             Dict(t) => {
                 let List(pair) = x else {
@@ -94,7 +86,7 @@ impl Builder {
                 pair[0].check_hash(p)?;
                 Rc::make_mut(t).insert(pair[0].clone(), pair[1].clone());
             }
-            Str(_) => append_text(self.text.as_mut().unwrap(), &x),
+            Str(_) => x.append_to(self.text.as_mut().unwrap(), p)?,
             _ => Vm::append(&mut self.out, x, p)?,
         }
         Ok(())
@@ -387,8 +379,8 @@ impl Vm<'_> {
                 }
                 let split = items.len() - offset;
                 let mut tail = items.skip(split);
-                tail.extend_from(&items.take(split));
-                return Some(Ok(List(Rc::new(tail))));
+                let joined = tail.extend_from(&items.take(split), p);
+                return Some(joined.map(|()| List(Rc::new(tail))));
             }
             "vec_add" => {
                 let (List(xs), List(ys)) = (a, b?) else {
@@ -396,6 +388,9 @@ impl Vm<'_> {
                 };
                 if xs.len() != ys.len() {
                     return Some(Err(Error::new("Domain", p)));
+                }
+                if let Err(e) = memory::need(xs.len() * size_of::<Value>(), p) {
+                    return Some(Err(e));
                 }
                 return Some(
                     xs.iter()
@@ -430,6 +425,9 @@ impl Vm<'_> {
                         let Some(bits) = y.to_usize().filter(|&n| n < 1 << 31) else {
                             return Some(Err(Error::new("Resource", p)));
                         };
+                        if let Err(e) = memory::need(bits / 8 + (x.bits() / 8) as usize, p) {
+                            return Some(Err(e));
+                        }
                         x << bits
                     }
                 };
@@ -439,6 +437,15 @@ impl Vm<'_> {
                 let (Str(old), Str(new), Str(s)) = (a, b?, args[2].as_ref()?) else {
                     return None;
                 };
+                // Each match can become a long text. Count them only if the
+                // most there could be would not fit.
+                let need =
+                    |n: usize| memory::need(s.len().saturating_add(n.saturating_mul(new.len())), p);
+                let fits = need(s.len() / old.len().max(1) + 1)
+                    .or_else(|_| need(s.matches(&**old).count()));
+                if let Err(e) = fits {
+                    return Some(Err(e));
+                }
                 if !old.is_empty() {
                     return Some(Ok(Value::string(s.replace(&**old, new))));
                 }
@@ -481,7 +488,7 @@ impl Vm<'_> {
                 if a.is_empty() {
                     return Ok(src);
                 }
-                Rc::make_mut(a).extend_from(b);
+                Rc::make_mut(a).extend_from(b, p)?;
                 return Ok(dst);
             }
             (List(a), Range(r)) if a.is_empty() => {
@@ -491,6 +498,7 @@ impl Vm<'_> {
                     r.len().and_then(|n| n.to_usize()),
                 ) {
                     if (1024..=1 << 26).contains(&count) && start.min(end) > EMPTY {
+                        memory::need(4 * count, p)?;
                         let step = if end < start { -1 } else { 1 };
                         let data = (0..count).map(|i| start + step * i as i32).collect();
                         return Ok(List(Rc::new(Items::packed(data))));
@@ -498,7 +506,7 @@ impl Vm<'_> {
                 }
             }
             (List(a), Set(t)) => {
-                Rc::make_mut(a).extend_from(&Items::General(t.order.clone()));
+                Rc::make_mut(a).extend_from(&Items::General(t.order.clone()), p)?;
                 return Ok(dst);
             }
             (Set(a), Set(_)) if a.order.is_empty() => return Ok(src),
@@ -531,13 +539,16 @@ impl Vm<'_> {
                 while let Some((item, tail)) = self.probe(&cursor, p, &(roots, &out))? {
                     out.put(item, p)?;
                     cursor = tail;
+                    if memory::due() {
+                        self.reclaim(p, &(roots, &out, &cursor))?;
+                    }
                 }
             }
         }
         Ok(out.finish())
     }
     fn join(&mut self, sep: Value, src: Value, p: Pos, roots: &dyn Trace) -> Result<Value> {
-        let sep = sep.as_string(p)?;
+        sep.as_string(p)?;
         if matches!(src, Dict(_)) {
             return Err(failure(p));
         }
@@ -548,9 +559,9 @@ impl Vm<'_> {
         let mut text = String::new();
         for (i, x) in items.iter().enumerate() {
             if i != 0 {
-                text.push_str(sep)
+                sep.append_to(&mut text, p)?
             }
-            append_text(&mut text, x)
+            x.append_to(&mut text, p)?
         }
         Ok(Value::string(text))
     }
@@ -625,6 +636,7 @@ impl Vm<'_> {
         if xs.len() < 2 {
             return Ok(List(xs));
         }
+        memory::need(2 * xs.len() * size_of::<Value>(), p)?;
         let mut a: Vec<_> = xs.iter().cloned().collect();
         drop(xs);
         let n = a.len();
@@ -839,7 +851,10 @@ impl Vm<'_> {
                 Int(_) => (),
                 _ => return Err(failure(p)),
             }
-            items.push(item)
+            items.push(item);
+            if memory::due() {
+                self.reclaim(p, &(roots, &cursor.source))?;
+            }
         }
         if !decimal {
             let mut sum = BigInt::zero();
