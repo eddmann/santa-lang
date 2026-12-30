@@ -123,7 +123,7 @@ fn error(err: &Error) -> Json {
         frame["function"] = json!(&**name);
         frame
     });
-    json!({"code":err.code,"message":err.to_string(),
+    json!({"code":err.code,"message":err.message(),
         "location":locate(&err.pos),"stack":frames.collect::<Vec<_>>()})
 }
 // Without a reader or space for its output a program has nothing left to do,
@@ -140,13 +140,10 @@ fn print(text: std::fmt::Arguments) {
 fn line(text: impl std::fmt::Display) {
     print(format_args!("{text}\n"))
 }
-fn diagnostic(e: &Error, format: Format) {
-    if format == Format::Text {
-        eprintln!("{e}");
-        for (n, p) in &e.stack {
-            let file = e.file(*p).map_or(String::new(), |f| format!("{f}:"));
-            eprintln!("  in {n} at {file}{}:{}", p.line, p.column)
-        }
+fn diagnostic(e: &Error, opts: &Options) {
+    if opts.format == Format::Text {
+        let entry = opts.path.as_ref().map(|p| p.to_string_lossy());
+        eprint!("{}", e.report(entry.as_deref()));
     } else {
         let mut obj = error(e);
         obj["type"] = json!("error");
@@ -194,6 +191,7 @@ const ORDINALS: [&str; 2] = ["one", "two"];
 
 struct Reporter<'a> {
     reader: Reader<'a>,
+    opts: &'a Options,
     format: Format,
     start: Instant,
     root: Json,
@@ -230,7 +228,7 @@ impl Reporter<'_> {
                 .push(json!({"op":"add","path":"/error","value":error(err)}));
             self.flush()
         } else {
-            diagnostic(err, self.format)
+            diagnostic(err, self.opts)
         }
     }
 }
@@ -396,7 +394,7 @@ fn invoke(entry: Entry, route: Route, start: Instant) -> u8 {
                 return 0;
             }
             Err(e) => {
-                diagnostic(&e, format);
+                diagnostic(&e, &opts);
                 return 2;
             }
         }
@@ -407,7 +405,7 @@ fn invoke(entry: Entry, route: Route, start: Instant) -> u8 {
     }) {
         Ok(program) => program,
         Err(e) => {
-            diagnostic(&e, format);
+            diagnostic(&e, &opts);
             return 2;
         }
     };
@@ -435,6 +433,7 @@ fn invoke(entry: Entry, route: Route, start: Instant) -> u8 {
     let root = template(&program, &opts);
     let mut reporter = Reporter {
         reader: Reader { base, route },
+        opts: &opts,
         root,
         format,
         start,

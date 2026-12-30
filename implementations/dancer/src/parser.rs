@@ -40,6 +40,10 @@ fn syntax(p: Pos) -> Error {
     Error::new("Syntax", p)
 }
 
+fn deep(p: Pos) -> Error {
+    Error::new("Resource", p).because("The program is nested too deeply.")
+}
+
 /// Operands and patterns may enclose each other this deep.
 const MAX_NESTING: usize = 512;
 /// The longest chain of operators, suffixes, declarations or alternatives.
@@ -111,9 +115,7 @@ impl Parser {
         }
     }
     fn need(&mut self, s: &str) -> Result<()> {
-        self.eat(s)
-            .then_some(())
-            .ok_or_else(|| syntax(self.pos()).because(format!("expected {s:?}")))
+        self.eat(s).then_some(()).ok_or_else(|| syntax(self.pos()))
     }
     fn name(&mut self) -> Result<Name> {
         if self.now().name() {
@@ -214,7 +216,7 @@ impl Parser {
     }
     fn nest<T>(&mut self, parse: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         if self.depth == MAX_NESTING {
-            return Err(Error::new("Resource", self.pos()));
+            return Err(deep(self.pos()));
         }
         self.depth += 1;
         let result = parse(self);
@@ -224,7 +226,7 @@ impl Parser {
     // Count a step that nests the syntax tree without nesting an operand.
     fn link<T>(&mut self, parse: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         if self.links == MAX_CHAIN {
-            return Err(Error::new("Resource", self.pos()));
+            return Err(deep(self.pos()));
         }
         self.links += 1;
         let result = parse(self);
@@ -233,7 +235,7 @@ impl Parser {
     }
     fn shallow(&self, e: E) -> Result<E> {
         if e.height() > MAX_CHAIN {
-            return Err(Error::new("Resource", self.pos()));
+            return Err(deep(self.pos()));
         }
         Ok(e)
     }
@@ -364,7 +366,7 @@ impl Parser {
             "import" => {
                 self.at += 1;
                 if !self.what().starts_with('"') {
-                    return Err(syntax(self.pos()).because("expected a literal import path"));
+                    return Err(syntax(self.pos()));
                 }
                 let path = Name::from(&self.take()[1..]);
                 let slot = self.imports.len();

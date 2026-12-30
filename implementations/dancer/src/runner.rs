@@ -76,6 +76,7 @@ fn standard(vm: &mut Vm, library: &[u8]) -> Result<Env> {
     let lib =
         Linker::new(None, &mut |_| None).link(library, |body, ids| compile(&body, true, ids))?;
     vm.run(&lib, &mut env)?;
+    env.publish(&mut vm.store);
     Ok(env)
 }
 
@@ -120,19 +121,23 @@ impl Plan<'_> {
         let mut parts = [None, None];
         let mut body = vec![];
         for item in items {
-            let invalid = Error::new("Section", item.0);
+            let invalid = |why: String| Error::new("Section", item.0).because(why);
+            let marked = || invalid("Only `test` can be marked, and only as `@slow`.".into());
             let Node::Section(attr, name, suite) = item.1 else {
                 body.push(item);
                 continue;
             };
-            if top && &*name == "test" && attr.as_deref().is_none_or(|s| s == "slow") {
+            if top && &*name == "test" {
+                if attr.as_deref().is_some_and(|s| s != "slow") {
+                    self.reject(marked());
+                }
                 let Node::Block(children) = suite.1 else {
-                    self.reject(invalid);
+                    self.reject(invalid("`test` needs a block in braces.".into()));
                     continue;
                 };
                 let fixture = self.suite(children, false);
                 if fixture.parts.iter().all(Option::is_none) {
-                    self.reject(invalid);
+                    self.reject(invalid("This test has nothing to check.".into()));
                 }
                 self.tests.push(Test {
                     slow: attr.is_some(),
@@ -146,11 +151,20 @@ impl Plan<'_> {
                 None => &mut input,
             };
             if part.is_none() && &*name != "input" {
-                self.reject(invalid);
+                self.reject(invalid(format!("`{name}` cannot go here.")));
                 continue;
             }
-            if attr.is_some() || slot.is_some() || part.is_some_and(|i| !top && !self.exists[i]) {
-                self.reject(invalid);
+            let why = if attr.is_some() {
+                Some(marked())
+            } else if slot.is_some() {
+                Some(invalid(format!("`{name}` appears twice.")))
+            } else if part.is_some_and(|i| !top && !self.exists[i]) {
+                Some(invalid(format!("There is no `{name}` to test.")))
+            } else {
+                None
+            };
+            if let Some(e) = why {
+                self.reject(e)
             }
             *slot = Some(self.code(&vec![suite]));
         }

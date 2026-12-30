@@ -419,7 +419,7 @@ fn diagnostics_name_the_imported_file() {
     let error = run("main.santa", files);
     assert!(error
         .to_string()
-        .starts_with("ZeroDivision in lib.santa at line 2, column 3 "));
+        .starts_with("ZeroDivision error in lib.santa, line 2, column 3: "));
     assert_eq!(
         show(error),
         "ZeroDivision lib.santa:2:3 [f lib.santa:2:3, <top-level> 3:1]"

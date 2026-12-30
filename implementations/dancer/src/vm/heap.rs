@@ -187,7 +187,7 @@ impl Store {
                             Pipeline::Limit(_) | Pipeline::Skip(_) | Pipeline::Cycle(_) => (),
                         }
                     }
-                    Stream::Unfold(state, step, _) => {
+                    Stream::Unfold(state, step, ..) => {
                         state.trace(&mut m);
                         step.trace(&mut m)
                     }

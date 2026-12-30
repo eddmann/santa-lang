@@ -8,6 +8,22 @@ pub(super) fn stream(source: Value, op: Pipeline, origin: Pos) -> Value {
     Lazy(Rc::new(Stream::Pipeline(source, op, origin)))
 }
 
+impl Pipeline {
+    pub(crate) fn name(&self) -> &'static str {
+        match self {
+            Self::Transform(Transform::Map, _) => "map",
+            Self::Transform(Transform::Filter, _) => "filter",
+            Self::Transform(Transform::FilterMap, _) => "filter_map",
+            Self::Transform(Transform::One, _) => "transform",
+            Self::FlatMap(..) => "flat_map",
+            Self::Zip(_) => "zip",
+            Self::Iterate(..) => "iterate",
+            Self::Cycle(_) => "cycle",
+            Self::Limit(_) => "limit",
+            Self::Skip(_) => "skip",
+        }
+    }
+}
 impl Transform {
     pub(super) fn named(name: &str) -> Self {
         match name {

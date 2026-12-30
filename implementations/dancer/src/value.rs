@@ -155,7 +155,8 @@ pub enum Pipeline {
 #[derive(Clone)]
 pub enum Stream {
     Pipeline(Value, Pipeline, Pos),
-    Unfold(Value, Value, Pos),
+    // The last field names the library function that built it, if any.
+    Unfold(Value, Value, Pos, Option<Name>),
     Replay(Vector<Value>, Option<Value>),
 }
 
@@ -221,7 +222,7 @@ impl Value {
         if let Func(f) = self {
             Ok(f)
         } else {
-            Err(Error::new("Type", p))
+            Err(Error::new("Type", p).because(format!("Cannot call {}.", message::kind(self))))
         }
     }
     pub fn check_hash<'a>(&'a self, p: Pos) -> Result<()> {
@@ -232,7 +233,11 @@ impl Value {
             let mut check = |x: &'a Self, sets: usize| {
                 match x {
                     List(_) | Set(_) => todo.push((x, sets)),
-                    Func(_) | Dict(_) | Lazy(_) | Range(_) => return Err(Error::new("Hash", p)),
+                    Func(_) | Dict(_) | Lazy(_) | Range(_) => {
+                        let kind = message::kind(x);
+                        let text = format!("Cannot use {kind} as a key or a Set member.");
+                        return Err(Error::new("Hash", p).because(text));
+                    }
                     _ => (),
                 }
                 Ok(())
@@ -297,7 +302,10 @@ impl Value {
             ("!", v) => Ok(Bool(!v.truth())),
             ("-", Int(x)) => Ok(Int(-x)),
             ("-", Dec(x)) => decimal(-x, p),
-            _ => Err(Error::new("Type", p)),
+            _ => {
+                let text = format!("Cannot use `{op}` on {}.", message::kind(self));
+                Err(Error::new("Type", p).because(text))
+            }
         }
     }
     pub fn plus(self, right: Self, p: Pos) -> Result<Self> {
@@ -329,13 +337,17 @@ impl Value {
         }
     }
     pub fn binary(&self, op: &str, r: &Self, p: Pos) -> Result<Self> {
+        let order = || {
+            self.order(r, p)
+                .map_err(|_| message::misuse("Type", op, self, r, p))
+        };
         Ok(match (op, self, r) {
             ("==", a, b) => Bool(a == b),
             ("!=", a, b) => Bool(a != b),
-            ("<", a, b) => Bool(a.order(b, p)?.is_lt()),
-            ("<=", a, b) => Bool(a.order(b, p)?.is_le()),
-            (">", a, b) => Bool(a.order(b, p)?.is_gt()),
-            (">=", a, b) => Bool(a.order(b, p)?.is_ge()),
+            ("<", ..) => Bool(order()?.is_lt()),
+            ("<=", ..) => Bool(order()?.is_le()),
+            (">", ..) => Bool(order()?.is_gt()),
+            (">=", ..) => Bool(order()?.is_ge()),
             ("..=" | "..", Int(a), Int(b)) => Range(Rc::new(RangeDesc {
                 start: a.clone(),
                 end: Some(b.clone()),
@@ -399,7 +411,7 @@ impl Value {
             }
             ("*", a @ (List(_) | Str(_)), Int(b)) => {
                 if b.is_negative() {
-                    return Err(Error::new("Domain", p));
+                    return Err(message::misuse("Domain", op, self, r, p));
                 }
                 if !a.truth() {
                     return Ok(a.clone());
@@ -429,7 +441,7 @@ impl Value {
                     _ => unreachable!(),
                 }
             }
-            _ => return Err(Error::new("Type", p)),
+            _ => return Err(message::misuse("Type", op, self, r, p)),
         })
     }
 }
@@ -575,10 +587,10 @@ impl Drop for Stream {
                     Lazy(Rc::new(Self::Pipeline(source, op, p)))
                 })
             }
-            Self::Unfold(state, step, p) => {
+            Self::Unfold(state, step, p, _) => {
                 let p = *p;
                 discard((std::mem::take(state), std::mem::take(step)), |(a, b)| {
-                    Lazy(Rc::new(Self::Unfold(a, b, p)))
+                    Lazy(Rc::new(Self::Unfold(a, b, p, None)))
                 })
             }
             Self::Replay(items, tail) => {

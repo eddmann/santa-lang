@@ -42,7 +42,7 @@ pub(crate) struct Linker<'a> {
     seen: HashMap<PathBuf, Option<usize>>,
     depth: usize,
     pub modules: Vec<Rc<Proto>>,
-    files: Vec<Name>,
+    files: Vec<File>,
 }
 
 impl<'a> Linker<'a> {
@@ -73,6 +73,12 @@ impl<'a> Linker<'a> {
         bytes: &[u8],
         emit: impl Fn(syntax::Body, &[usize]) -> Result<T>,
     ) -> Result<T> {
+        if self.files.is_empty() {
+            self.files.push(File {
+                name: None,
+                source: bytes.into(),
+            });
+        }
         let parsed = parser::parse(bytes, self.file)?;
         // Section placement is checked by the emitter, including nested blocks
         // and test fixtures. Validate with dummy slots before touching another
@@ -88,7 +94,9 @@ impl<'a> Linker<'a> {
         emit(parsed.body, &ids)
     }
     fn resolve(&mut self, relative: &str, pos: Pos) -> Result<usize> {
-        let error = || Error::new("Import", pos).because(format!("cannot import {relative:?}"));
+        let source = self.files[self.file as usize].source.clone();
+        let written = || lexer::following(&source, pos);
+        let error = || Error::new("Import", pos).because(format!("Cannot import {}.", written()));
         if !(relative.starts_with("./") || relative.starts_with("../"))
             || !relative.ends_with(".santa")
             || relative.contains(['\\', '\0'])
@@ -103,7 +111,8 @@ impl<'a> Linker<'a> {
         let path = normalize(&base.join(relative));
         if let Some(id) = self.seen.get(&path) {
             return id.ok_or_else(|| {
-                Error::new("Import", pos).because(format!("cyclic import of {}", path.display()))
+                Error::new("Import", pos)
+                    .because(format!("Importing {} leads back to itself.", written()))
             });
         }
         if self.depth >= 256 {
@@ -111,8 +120,11 @@ impl<'a> Linker<'a> {
         }
         let bytes = (self.read)(&path).ok_or_else(error)?;
         self.seen.insert(path.clone(), None);
-        self.files.push(from_entry(&self.base, &path).into());
         let file = std::mem::replace(&mut self.file, self.files.len() as u32);
+        self.files.push(File {
+            name: Some(from_entry(&self.base, &path).into()),
+            source: bytes.as_slice().into(),
+        });
         let parent = self.source.replace(path.clone());
         self.depth += 1;
         let code = self.link(&bytes, |body, ids| compile(&body, false, ids))?;

@@ -114,11 +114,19 @@ fn a_module_has_one_identity_from_any_directory() {
     assert_eq!(run(&root, &["y/main.santa"]).0, "[1, 2, true]\n");
     assert!(run(&folder, &["cycle.santa"])
         .1
-        .starts_with("Import at line 1, column 4 "));
+        .starts_with("Import error in cycle.santa, line 1, column 4\n"));
     let text = run(&folder, &["use.santa"]).1;
-    assert!(text.contains("in bad.santa at line 1, column 15"), "{text}");
-    assert!(text.contains("in f at bad.santa:1:15"), "{text}");
-    assert!(text.contains("in <top-level> at bad.santa:1:20"), "{text}");
+    assert_eq!(
+        text,
+        "ZeroDivision error in bad.santa, line 1, column 15
+
+  1 | let f = |x| 1 / x; f(0)
+                    ^
+Cannot divide by zero.
+  in f, bad.santa, line 1, column 15
+  in <top-level>, bad.santa, line 1, column 20
+"
+    );
     let json: serde_json::Value =
         serde_json::from_str(&run(&folder, &["-o", "json", "use.santa"]).0).unwrap();
     assert_eq!(json["location"]["file"], "bad.santa");

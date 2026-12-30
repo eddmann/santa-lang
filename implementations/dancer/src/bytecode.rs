@@ -455,7 +455,10 @@ impl<'a> Compiler<'a> {
                     self.emit(p, Op::Control(*ret, r));
                 }
             }
-            Section(..) => return Err(Error::new("Section", p)),
+            Section(_, name, _) => {
+                let text = format!("`{name}` cannot go here.");
+                return Err(Error::new("Section", p).because(text));
+            }
         }
         Ok(())
     }

@@ -29,10 +29,24 @@ pub struct Error {
     pub stack: Vec<(Name, Pos)>,
     payload: Option<Value>,
     detail: Option<Box<str>>,
+    // A library function that the program called describes the failure instead
+    // of the code inside it, until the error has left a function of the program.
+    settled: bool,
     files: Files,
 }
-/// Imported files, relative to the directory of the entry source.
-type Files = Rc<[Name]>;
+/// The sources of a program, the entry first.
+type Files = Rc<[File]>;
+#[derive(Clone)]
+struct File {
+    /// Relative to the directory of the entry source, which has none.
+    name: Option<Name>,
+    source: Rc<[u8]>,
+}
+impl std::fmt::Debug for File {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        self.name.fmt(f)
+    }
+}
 impl Error {
     fn new(code: &'static str, pos: Pos) -> Self {
         Self {
@@ -41,6 +55,7 @@ impl Error {
             stack: Vec::new(),
             payload: None,
             detail: None,
+            settled: false,
             files: Rc::default(),
         }
     }
@@ -48,14 +63,72 @@ impl Error {
         self.detail = Some(message.into());
         self
     }
+    /// Speak of the library function that was called with these arguments.
+    fn blame(mut self, name: &str, given: message::Kinds) -> Self {
+        if !self.settled {
+            if let Some(text) = message::library(self.code, name, given) {
+                self.detail = Some(text.into());
+            }
+        }
+        self
+    }
+    fn settle(mut self) -> Self {
+        self.settled = true;
+        self
+    }
     fn within(mut self, files: &Files) -> Self {
         self.files = files.clone();
+        if let Some(file) = self.source(self.pos) {
+            let detail = self.detail.as_deref();
+            if let Some(text) = message::complete(self.code, detail, &file.source, self.pos) {
+                self.detail = Some(text.into());
+            }
+        }
         self
+    }
+    fn source(&self, pos: Pos) -> Option<&File> {
+        self.files.get(pos.file as usize)
     }
     /// The imported file that holds a position of this error, or None for
     /// the entry source.
     pub fn file(&self, pos: Pos) -> Option<&str> {
-        Some(self.files.get((pos.file as usize).checked_sub(1)?)?)
+        self.source(pos)?.name.as_deref()
+    }
+    pub fn message(&self) -> &str {
+        self.detail.as_deref().unwrap_or(match self.code {
+            "Numeric" => "This number is out of range.",
+            "ZeroDivision" => "Cannot divide by zero.",
+            "Control" => "`break` has nothing to stop.",
+            "Resource" => "The program needs too much memory or too many nested calls.",
+            _ => "The program cannot continue.",
+        })
+    }
+    fn heading(&self, entry: Option<&str>) -> String {
+        let place = match self.file(self.pos).or(entry) {
+            Some(file) => format!("in {file},"),
+            None => "at".into(),
+        };
+        let Pos { line, column, .. } = self.pos;
+        format!("{} error {place} line {line}, column {column}", self.code)
+    }
+    /// The diagnostic with its source line and frames. The entry is the name
+    /// of the main source, if it has one.
+    pub fn report(&self, entry: Option<&str>) -> String {
+        const SHOWN: usize = 20;
+        let excerpt = self.source(self.pos);
+        let excerpt = excerpt.map_or(String::new(), |f| message::excerpt(&f.source, self.pos));
+        let heading = self.heading(entry);
+        let mut text = format!("{heading}\n\n{excerpt}{}\n", self.message());
+        let depth = self.stack.len();
+        for (i, (name, p)) in self.stack.iter().enumerate().skip(usize::from(depth < 2)) {
+            if depth <= 2 * SHOWN || i < SHOWN || i >= depth - SHOWN {
+                let file = self.file(*p).map_or(String::new(), |f| format!("{f}, "));
+                text += &format!("  in {name}, {file}line {}, column {}\n", p.line, p.column);
+            } else if i == SHOWN {
+                text += &format!("  ... {} more frames\n", depth - 2 * SHOWN);
+            }
+        }
+        text
     }
     fn frame(mut self, name: Name, call: Pos) -> Self {
         self.stack.push((
@@ -66,39 +139,13 @@ impl Error {
                 call
             },
         ));
-        self
+        self.settle()
     }
 }
+/// One line, with the position before the message.
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        let detail = self.detail.as_deref().unwrap_or(match self.code {
-            "Import" => "cannot resolve module",
-            "Name" => "unknown or uninitialized binding",
-            "Immutable" => "cannot assign to an immutable binding",
-            "Section" => "invalid section declaration or placement",
-            "Syntax" => "unexpected token or invalid source text",
-            "Type" => "incompatible operand or argument type",
-            "Domain" => "argument outside the permitted domain",
-            "Arity" => "too many argument positions",
-            "Pattern" => "value does not satisfy the required pattern",
-            "Hash" => "value cannot be used as a key or set member",
-            "ZeroDivision" => "division or remainder by zero",
-            "Numeric" => "decimal outside the finite binary64 range",
-            "Empty" => "operation requires a nonempty collection",
-            "Control" => "return or break has no enclosing handler",
-            "Regex" => "invalid or unsupported regular expression",
-            "Resource" => "implementation limit exceeded",
-            _ => "execution failed",
-        });
-        f.write_str(self.code)?;
-        if let Some(file) = self.file(self.pos) {
-            write!(f, " in {file}")?;
-        }
-        write!(
-            f,
-            " at line {}, column {} — {detail}",
-            self.pos.line, self.pos.column
-        )
+        write!(f, "{}: {}", self.heading(None), self.message())
     }
 }
 impl std::error::Error for Error {}
@@ -110,6 +157,7 @@ mod imports;
 mod items;
 mod lexer;
 pub mod memory;
+mod message;
 mod parser;
 mod pattern;
 #[cfg(not(target_arch = "wasm32"))]
