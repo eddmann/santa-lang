@@ -144,7 +144,7 @@ let largest = sort(>) >> get(0)
 | Call and index | Tight to receiver and inside delimiters | `f(x)`, `grid[y][x]` |
 | Group | Tight inside | `(a + b) * c` |
 | Range, rest and spread | Tight to endpoints or following expression | `1..=n`, `[x, ..xs]` |
-| Collection and pattern | Tight inside, including empty forms | `[1]`, `{x}`, `#{}` |
+| Collection and pattern | Tight inside, including empty forms | `[1]`, `#[x]`, `#{}` |
 | Block | One inner space on each side when nonempty and flat | `if ok { x } else { y }` |
 | Keyword | One space before operand, pattern or opening block | `let mut x = 0`, `return x` |
 | Annotation | Tight after the marker | `@slow` |
@@ -484,8 +484,7 @@ comment or interpret a formatter directive.
 
 - A comment after code on the same physical line is trailing. Keep it on
   the line of the preceding token with two spaces before `//`. Place a
-  required comma or retained semicolon before a trailing comment on its
-  item. Never put code after the comment on that line. When two
+  required comma before a trailing comment on its item. Never put code after the comment on that line. When two
   comments claim one line, as on both sides of a comma, the second moves to
   its own line.
 - A standalone comment belongs to the following item or continuation
@@ -558,10 +557,7 @@ one. A compact expression such as `(true || false) && false` would produce
 a different answer if its parentheses were removed.
 
 In a Body, separate consecutive items with a line break. Replace a separating semicolon with a
-newline when the same items are still parsed. Remove empty and trailing
-separators where safe. When a separator is required, retain one semicolon
-attached to the preceding item before any trailing comment, then break
-between items. Multiple separators never create additional items. Treat
+newline and remove empty and trailing separators. Multiple separators never create additional items. Treat
 an attribute and its section as a single item.
 
 For example, input `let x = 10; let y = 20; (x + y);` becomes
