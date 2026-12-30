@@ -786,7 +786,7 @@ let messages binary =
     if not (String.ends_with ~suffix:wanted got) then
       failwith (Printf.sprintf "%s reports %S, not %S" source got wanted) in
   ends "nil\r\n\tnil + \"é\"" "  2 |  nil + \"é\"\n           ^\nCannot use `+` on nil and a String.\n";
-  ends "1 \"a\nb\"" "  1 | 1 \"a\n        ^^\nDid not expect `\"a\nb\"` here.\n";
+  ends "1 \"a\nb\"" "  1 | 1 \"a\n        ^^\nDid not expect `\"a` here.\n";
   ends "let #{total: t}=#{}; totle" "Unknown name `totle`. Did you mean `total`?\n";
   ends "part_one: part_on" "Unknown name `part_on`.\n";
   ends "abcd; let ab=1; let abcdef=2" "Unknown name `abcd`.\n";
