@@ -102,7 +102,7 @@ check("combining mark", size("e" + "́"), 1)
 check("decimal tie", 9007199254740993.0, 9007199254740992.0)
 check("subtraction call", -(8, 2), 6)
 check("value binding", (let inside = 3) + inside, 6)
-check("block and set", [{ 2; }, #[2]], [2, #[2]])
+check("block and set", [{ 2 }, #[2]], [2, #[2]])
 check(
   "descending pattern",
   match 3 {

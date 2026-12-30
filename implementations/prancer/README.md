@@ -212,6 +212,6 @@ back to disk. Keep source files unchanged during an invocation.
 - Ordinary tail recursion can reuse the host's tail-call support. Very
   deep calls with pending explicit-return handlers or memo writes can
   consume extra stack or memory. The parser uses local lookahead for
-  ambiguous braces and minus calls. Some combinations of nested lambdas,
-  commas and line breaks can differ from the specification. Passing
-  fixtures alone does not establish behavior for every program.
+  minus calls. Some combinations of nested lambdas, commas and line
+  breaks can differ from the specification. Passing fixtures alone does
+  not establish behavior for every program.

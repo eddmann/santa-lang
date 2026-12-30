@@ -130,6 +130,8 @@ class Diagnostics(unittest.TestCase):
             ('"a\\"', 1, 5),
             ('"a\\q', 1, 3),
             ('"x\ny', 2, 2),
+            ("{1, 2}", 1, 3),
+            ("# [1]", 1, 1),
         ]:
             with self.subTest(source=source):
                 self.entry.write_text(source)
@@ -139,7 +141,7 @@ class Diagnostics(unittest.TestCase):
 
     def test_runtime_points(self):
         for source, code, column in [
-            ("{1, (|x| x)}", "Hash", 5),
+            ("#[1, (|x| x)]", "Hash", 6),
             ("#{1: 2, id: 3}", "Hash", 9),
             ("(+)([1], 3)", "Type", 2),
             ("1 ` foo ` 2", "Name", 5),
