@@ -327,7 +327,37 @@ pub fn main(entry: Entry, route: Route) -> std::process::ExitCode {
 pub fn direct(url: &url::Url) -> Option<url::Url> {
     Some(url.clone())
 }
+/// The memory a program may use, in bytes. Half of what the machine, container
+/// or process allows leaves room for one more copy of everything.
+fn budget() -> usize {
+    let chosen = std::env::var("SANTA_DANCER_MEMORY").ok();
+    if let Some(mib) = chosen.and_then(|s| s.parse::<usize>().ok()) {
+        if mib > 0 {
+            // The standard library alone needs more than one.
+            return mib.max(2).saturating_mul(1 << 20);
+        }
+    }
+    let bound = |path: &str, field: &str| -> Option<usize> {
+        let text = fs::read_to_string(path).ok()?;
+        let line = text.lines().find_map(|line| line.strip_prefix(field))?;
+        line.split_whitespace().next()?.parse().ok()
+    };
+    // The address space also holds the stack and the libraries, and a growing
+    // buffer reserves pages before it uses them.
+    let process = bound("/proc/self/limits", "Max address space")
+        .map(|bytes| (bytes.saturating_sub(256 << 20) / 3).max(16 << 20));
+    [
+        bound("/proc/meminfo", "MemTotal:").map(|kib| kib.saturating_mul(512)),
+        bound("/sys/fs/cgroup/memory.max", "").map(|n| n / 2),
+        bound("/sys/fs/cgroup/memory/memory.limit_in_bytes", "").map(|n| n / 2),
+        process,
+    ]
+    .into_iter()
+    .flatten()
+    .fold(4 << 30, usize::min)
+}
 fn invoke(entry: Entry, route: Route, start: Instant) -> u8 {
+    memory::limit(budget());
     let Some(opts) = Options::parse() else {
         eprintln!("Invalid arguments. See santa --help");
         return 1;
