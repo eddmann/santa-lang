@@ -75,11 +75,24 @@ def reference_parameter(field):
     return name
 
 
+def arguments(table):
+    """One line per function with the types each argument accepts, for messages."""
+    lines = []
+    for name, entry in table.items():
+        fields = ["|".join(p["accept"]) for p in entry["parameters"]]
+        if "rest" in entry:
+            fields.append(".." + "|".join(entry["rest"]["accept"]))
+        lines.append(" ".join([name, *fields]) + "\n")
+    return "".join(lines)
+
+
 def check(text):
     expected = build(text)
     actual = json.loads((ROOT / "stdlib/catalog.json").read_text(encoding="utf8"))
     if expected != actual:
         raise ValueError("stale library signatures, run python3 conformance/catalog.py")
+    if arguments(expected) != (ROOT / "stdlib/arguments.txt").read_text(encoding="utf8"):
+        raise ValueError("stale argument types, run python3 conformance/catalog.py")
     source = (ROOT / "stdlib/standard.santa").read_text(encoding="utf8")
     # Derived values have no parameter syntax. Check their defining expressions
     # and shapes as well as the ordinary lambda declarations.
@@ -138,4 +151,5 @@ if __name__ == "__main__":
         + "\n}\n",
         encoding="utf8",
     )
+    (ROOT / "stdlib/arguments.txt").write_text(arguments(table), encoding="utf8")
     check(spec)

@@ -12,7 +12,7 @@
 4. Evaluate each program in a fresh child frame. Shadowing a service or a Santa definition cannot retarget an earlier capture. Use the snapshot rules in §10 for puzzle execution.
 5. Run the same [suite](../conformance/README.md) against this library and any native replacements. Validate the errors, demand and callback effects as well as the results. Report revision, profile and implementation mode.
 
-[catalog.json](catalog.json) is a generated index of headings in §9. The `parameters` array gives the required positions. A `rest` object describes extra arguments. A Rest parameter permits any number of extra arguments. Single-argument collection overloads and dependent checks are specified in prose. The catalog supplies documentation and tooling data. Evaluating standard.santa requires no automatic signature checks or privileged helpers.
+[catalog.json](catalog.json) is a generated index of headings in §9. The `parameters` array gives the required positions. A `rest` object describes extra arguments. A Rest parameter permits any number of extra arguments. Single-argument collection overloads and dependent checks are specified in prose. The catalog supplies documentation and tooling data. Evaluating standard.santa requires no automatic signature checks or privileged helpers. [arguments.txt](arguments.txt) holds the accepted argument types alone, one function per line, for the messages in §11.5.
 
 A single concrete parameter tag in an ordinary library lambda is checked
 by Santa's normal binding rules. For example, `Function(f)` rejects an

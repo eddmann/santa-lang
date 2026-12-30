@@ -44,7 +44,7 @@ This document defines the observable behaviour of a santa-lang program. A reader
 
 * **Core** implements §§2–9 and §12, including all 83 named functions and the eleven operator functions. Its host supplies UTF-8 source and receives a value or a language error. The Core entry point accepts a script without sections.
 * **Runner** adds §10 to Core. **CLI** adds §11 to Runner. Optional hosts can provide external bindings in an outer environment. They MUST document these and any additional section handlers. In standard mode extensions MUST NOT change standard behaviour.
-* A claim identifies the edition, profile, resource limits and extensions. It covers all valid inputs and all specified rejections. A finite test suite supplies evidence only. Timing, physical representation, diagnostic wording and explicitly unspecified orders may vary. Implementations MAY optimize when all required observations, including effects, demand, errors and termination, are preserved.
+* A claim identifies the edition, profile, resource limits and extensions. It covers all valid inputs and all specified rejections. A finite test suite supplies evidence only. Timing, physical representation and explicitly unspecified orders may vary. Implementations MAY optimize when all required observations, including effects, demand, errors and termination, are preserved.
 
 Read §§2–3 for syntax, §§4–5 for values and operators, §6 for bindings and control flow, §7 for calls, §8 for traversal, §9 for the library and §§10–11 for hosts. §12 defines failures across all layers. Section numbers refer to this edition.
 
@@ -845,7 +845,7 @@ Reject options after a path. For any invocation failure, including failure to op
 
 Exit 0 on success including skipped tests, 2 on any language error and 3 on completed tests with one or more mismatches. A later language error takes priority over a mismatch. Text mode reports script result, labelled part results or test outcomes and summary, plus output events in order and diagnostics on error. Styling and timing presentation are implementation-defined. Structured modes reserve stdout for UTF-8 JSON (RFC 8259) and use Display strings for language values including nil.
 
-In text mode print the script value using Display on its own line, or one labelled Display per declared part in execution order. Print each one-based test index and outcome (pass, fail or skip) on its own line in order, then the total, passed, failed and skipped counts including zeros. After the outcome of a failed test show the expected and actual Display of each mismatched part. Print console events on stdout and diagnostics on stderr. Help includes the supported source forms and switches. Text version includes the implementation name and version separated by whitespace. Wording, translations, colors and optional timing lines are free.
+In text mode print the script value using Display on its own line, or one labelled Display per declared part in execution order. Print each one-based test index and outcome (pass, fail or skip) on its own line in order, then the total, passed, failed and skipped counts including zeros. After the outcome of a failed test show the expected and actual Display of each mismatched part. Print console events on stdout and diagnostics on stderr. Help includes the supported source forms and switches. Text version includes the implementation name and version separated by whitespace. Print a diagnostic as described in §11.5. Other wording, colors and optional timing lines are free.
 
 ### 11.2 External functions
 
@@ -921,6 +921,68 @@ part_two: 1/0
 [{"op":"replace","path":"/part_two/status","value":"running"}]
 [{"op":"replace","path":"/status","value":"error"},{"op":"add","path":"/error","value":{"code":"ZeroDivision","message":"division by zero","location":{"line":2,"column":12},"stack":[{"function":"<top-level>","line":2,"column":12}]}}]
 ~~~
+
+### 11.5 Messages
+
+A diagnostic says what went wrong in the words below. The same text is the `message` of a structured error. T is a piece of source, N a name or operator and *type* a phrase for the type of a value.
+
+| Error | Message |
+| --- | --- |
+| Syntax, at a token | Did not expect `T` here. |
+| Syntax, at the end | The program ends too early. |
+| Syntax, decoding | The program is not valid UTF-8. |
+| Numeric | This number is out of range. |
+| Section, repeated | `N` appears twice. |
+| Section, misplaced | `N` cannot go here. |
+| Section, attribute | Only `test` can be marked, and only as `@slow`. |
+| Section, no expectation | This test has nothing to check. |
+| Section, no solution | There is no `N` to test. |
+| Section, test without a block | `test` needs a block in braces. |
+| Import | Cannot import T. |
+| Import, cyclic | Importing T leads back to itself. |
+| Name, unresolved | Unknown name `N`. |
+| Name, uninitialized | `N` has no value yet. |
+| Immutable | Cannot change `N`. Declare it with `let mut` to allow that. |
+| Arity | `N` takes 2 arguments, but got 3. |
+| Type, call | Cannot call *type*. |
+| Type, binary operator | Cannot use `N` on *type* and *type*. |
+| Type, prefix operator | Cannot use `N` on *type*. |
+| Type, subscript | Cannot look up *type* in *type*. |
+| Type, spread | Cannot spread *type*. |
+| Type, tag test | Expected *type*, but got *type*. |
+| Type, library argument | `N` needs *type*, but got *type*. |
+| Type, elsewhere in a library function | `N` got a value of the wrong type. |
+| Pattern, List pattern | Expected a List, but got *type*. |
+| Pattern, Dictionary pattern | Expected a Dictionary, but got *type*. |
+| Pattern, library function | `N` got a value of the wrong shape. |
+| ZeroDivision | Cannot divide by zero. |
+| Domain | `N` got a value out of range. |
+| Empty | `N` needs at least one item. |
+| Hash | Cannot use *type* as a key or a Set member. |
+| Regex | `N` got an invalid pattern. |
+| Control | `return` has no function to leave. |
+| Control, break | `break` has nothing to stop. |
+| Resource | Free wording. |
+
+* T is the token at the error position, or the single scalar there if no token starts at it. For Import it is the path as written, with its quotes.
+* A type reads nil, a Boolean, an Integer, a Decimal, a String, a List, a Set, a Dictionary, a range, a lazy sequence or a function. A pattern names its own tag this way.
+* A library argument needs what its signature in §9 accepts. Number reads a number, Iterable a collection or sequence, Sequence a sequence and Lazy a lazy sequence. Join alternatives as in "a List, Set or Dictionary". Report the first argument that does not fit. If all of them fit, use the message for elsewhere.
+* A failure of `require` called by the program reads "A `require` check failed." Inside the library the message names the function that the program called.
+* In Arity, N is the name used in a stack frame (§11.3), an operator or a library name. Any other function reads "This function". Count the arguments this call can still accept. Write "1 argument" and "no arguments".
+* Hash names the type that is not hashable, also when it lies inside a List.
+* After an unresolved name add "Did you mean `M`?" if a similar name exists. Consider every other name written in the same file, except keywords and section labels, then the library names in §9 order. Compare by the number of single scalar insertions, deletions and replacements. Accept one change for names of three or four scalars and two for longer ones, and never fewer than three scalars. Prefer the fewest changes, then the earliest name.
+
+Text mode writes a diagnostic to stderr in this form.
+
+```text
+Type error in day01.santa, line 4, column 17
+
+  4 | part_one: input |> lines |> size
+                      ^^
+`lines` needs a String, but got nil.
+```
+
+Name the source as given on the command line, or the `file` of §11.3 for an imported one. For inline source and stdin write "at line 4" in place of "in day01.santa, line 4". Show the source line with each tab as one space, then mark the scalars of the token at the error position, or one if there is none. A CLI MAY shorten a line of more than 100 scalars or leave it out. If the stack holds more than the program frame, add a line such as `  in add, line 2, column 5` for each frame, innermost first, with the `file` before "line" where §11.3 gives one. A CLI MAY replace frames in the middle of a long stack by one line with their number.
 
 ## 12. Failures and conformance evidence
 

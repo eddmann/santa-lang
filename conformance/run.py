@@ -120,6 +120,8 @@ def check_case(c):
             "core_only",
             "location",
             "static",
+            "message",
+            "diagnostic",
             "http",
             "mock_aoc",
             "invalid_utf8",

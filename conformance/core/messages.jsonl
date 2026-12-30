@@ -1,0 +1,62 @@
+{"id": "messages.token", "source": "let x = 1 +* 2", "expect": {"error": "Syntax"}, "location": [1, 14], "message": "Did not expect `*` here."}
+{"id": "messages.tokenWord", "source": "let = 5", "expect": {"error": "Syntax"}, "location": [1, 5], "message": "Did not expect `=` here."}
+{"id": "messages.scalar", "source": "1 $ 2", "expect": {"error": "Syntax"}, "location": [1, 3], "message": "Did not expect `$` here."}
+{"id": "messages.escape", "source": "\"a\\q\"", "expect": {"error": "Syntax"}, "location": [1, 3], "message": "Did not expect `\\` here."}
+{"id": "messages.end", "source": "if true { 1", "expect": {"error": "Syntax"}, "location": [1, 12], "message": "The program ends too early."}
+{"id": "messages.quote", "source": "\"abc", "expect": {"error": "Syntax"}, "location": [1, 5], "message": "The program ends too early."}
+{"id": "messages.literalRange", "source": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0", "expect": {"error": "Numeric"}, "location": [1, 1], "message": "This number is out of range."}
+{"id": "messages.resultRange", "source": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0 * 1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0", "expect": {"error": "Numeric"}, "location": [1, 305], "message": "This number is out of range."}
+{"id": "messages.unknown", "source": "let total = 1\ntotl + 1", "expect": {"error": "Name"}, "location": [2, 1], "message": "Unknown name `totl`. Did you mean `total`?"}
+{"id": "messages.unknownLibrary", "source": "[1] |> fliter(id)", "expect": {"error": "Name"}, "location": [1, 8], "message": "Unknown name `fliter`. Did you mean `filter`?"}
+{"id": "messages.unknownPlain", "source": "whatever + 1", "expect": {"error": "Name"}, "location": [1, 1], "message": "Unknown name `whatever`."}
+{"id": "messages.unknownShort", "source": "let ab = 1; ac", "expect": {"error": "Name"}, "location": [1, 13], "message": "Unknown name `ac`."}
+{"id": "messages.unknownFirst", "source": "let cat = 1; let bat = 2; hat", "expect": {"error": "Name"}, "location": [1, 27], "message": "Unknown name `hat`. Did you mean `cat`?"}
+{"id": "messages.unknownAssigned", "source": "let count = 1; cuont = 2", "expect": {"error": "Name"}, "location": [1, 16], "message": "Unknown name `cuont`. Did you mean `count`?"}
+{"id": "messages.uninitialized", "source": "let f = || g(); f(); let g = || 1", "expect": {"error": "Name"}, "location": [1, 12], "message": "`g` has no value yet."}
+{"id": "messages.immutable", "source": "let x = 1; x = 2", "expect": {"error": "Immutable"}, "location": [1, 12], "message": "Cannot change `x`. Declare it with `let mut` to allow that."}
+{"id": "messages.arity", "source": "let add = |a, b| a + b\nadd(1, 2, 3)", "expect": {"error": "Arity"}, "location": [2, 1], "message": "`add` takes 2 arguments, but got 3."}
+{"id": "messages.arityPartial", "source": "let add = |a, b| a + b; add(1)(2, 3)", "expect": {"error": "Arity"}, "location": [1, 25], "message": "`add` takes 1 argument, but got 2."}
+{"id": "messages.arityNone", "source": "let f = || 1; f(2)", "expect": {"error": "Arity"}, "location": [1, 15], "message": "`f` takes no arguments, but got 1."}
+{"id": "messages.arityLambda", "source": "(|x| x)(1, 2)", "expect": {"error": "Arity"}, "location": [1, 1], "message": "This function takes 1 argument, but got 2."}
+{"id": "messages.arityLibrary", "source": "size([1], 2)", "expect": {"error": "Arity"}, "location": [1, 1], "message": "`size` takes 1 argument, but got 2."}
+{"id": "messages.arityOperator", "source": "(+)(1, 2, 3)", "expect": {"error": "Arity"}, "location": [1, 2], "message": "`+` takes 2 arguments, but got 3."}
+{"id": "messages.call", "source": "let f = 5; f(1)", "expect": {"error": "Type"}, "location": [1, 12], "message": "Cannot call an Integer."}
+{"id": "messages.callNil", "source": "nil(1)", "expect": {"error": "Type"}, "location": [1, 1], "message": "Cannot call nil."}
+{"id": "messages.operator", "source": "\"a\" - 1", "expect": {"error": "Type"}, "location": [1, 5], "message": "Cannot use `-` on a String and an Integer."}
+{"id": "messages.operatorNil", "source": "1 + nil", "expect": {"error": "Type"}, "location": [1, 3], "message": "Cannot use `+` on an Integer and nil."}
+{"id": "messages.operatorOrder", "source": "[1] < 2", "expect": {"error": "Type"}, "location": [1, 5], "message": "Cannot use `<` on a List and an Integer."}
+{"id": "messages.operatorRange", "source": "1..2.5", "expect": {"error": "Type"}, "location": [1, 2], "message": "Cannot use `..` on an Integer and a Decimal."}
+{"id": "messages.operatorCompose", "source": "id >> 1", "expect": {"error": "Type"}, "location": [1, 4], "message": "Cannot use `>>` on a function and an Integer."}
+{"id": "messages.operatorValue", "source": "fold(0, +, [nil])", "expect": {"error": "Type"}, "location": [1, 1], "message": "Cannot use `+` on an Integer and nil."}
+{"id": "messages.prefix", "source": "-\"a\"", "expect": {"error": "Type"}, "location": [1, 1], "message": "Cannot use `-` on a String."}
+{"id": "messages.subscript", "source": "[1, 2][\"a\"]", "expect": {"error": "Type"}, "location": [1, 7], "message": "Cannot look up a String in a List."}
+{"id": "messages.subscriptSubject", "source": "5[0]", "expect": {"error": "Type"}, "location": [1, 2], "message": "Cannot look up an Integer in an Integer."}
+{"id": "messages.spread", "source": "[..5]", "expect": {"error": "Type"}, "location": [1, 2], "message": "Cannot spread an Integer."}
+{"id": "messages.tag", "source": "let double = |Integer(n)| n * 2\ndouble(\"4\")", "expect": {"error": "Type"}, "location": [1, 15], "message": "Expected an Integer, but got a String."}
+{"id": "messages.tagRange", "source": "let List(x) = 1..", "expect": {"error": "Type"}, "location": [1, 5], "message": "Expected a List, but got a range."}
+{"id": "messages.argument", "source": "nil |> lines", "expect": {"error": "Type"}, "location": [1, 5], "message": "`lines` needs a String, but got nil."}
+{"id": "messages.argumentSecond", "source": "take(2, #{})", "expect": {"error": "Type"}, "location": [1, 1], "message": "`take` needs a sequence, but got a Dictionary."}
+{"id": "messages.argumentFirst", "source": "take(\"a\", 5)", "expect": {"error": "Type"}, "location": [1, 1], "message": "`take` needs an Integer, but got a String."}
+{"id": "messages.argumentUnion", "source": "sum(\"a\")", "expect": {"error": "Type"}, "location": [1, 1], "message": "`sum` needs a List, Set, Dictionary, range or lazy sequence, but got a String."}
+{"id": "messages.argumentNumber", "source": "signum(true)", "expect": {"error": "Type"}, "location": [1, 1], "message": "`signum` needs a number, but got a Boolean."}
+{"id": "messages.argumentIterable", "source": "size(true)", "expect": {"error": "Type"}, "location": [1, 1], "message": "`size` needs a collection or sequence, but got a Boolean."}
+{"id": "messages.argumentRest", "source": "zip([1], 2)", "expect": {"error": "Type"}, "location": [1, 1], "message": "`zip` needs a sequence, but got an Integer."}
+{"id": "messages.argumentCallback", "source": "map(1, [2])", "expect": {"error": "Type"}, "location": [1, 1], "message": "`map` needs a function, but got an Integer."}
+{"id": "messages.argumentLazy", "source": "lines(map(id, 1..))", "expect": {"error": "Type"}, "location": [1, 1], "message": "`lines` needs a String, but got a lazy sequence."}
+{"id": "messages.item", "source": "sum([\"a\"])", "expect": {"error": "Type"}, "location": [1, 1], "message": "`sum` got a value of the wrong type."}
+{"id": "messages.listPattern", "source": "let [a, b] = 5", "expect": {"error": "Pattern"}, "location": [1, 5], "message": "Expected a List, but got an Integer."}
+{"id": "messages.dictionaryPattern", "source": "let #{a} = [1]", "expect": {"error": "Pattern"}, "location": [1, 5], "message": "Expected a Dictionary, but got a List."}
+{"id": "messages.step", "source": "unfold(1, |x| 5) |> list", "expect": {"error": "Pattern"}, "location": [1, 1], "message": "`unfold` got a value of the wrong shape."}
+{"id": "messages.pair", "source": "dict([1])", "expect": {"error": "Pattern"}, "location": [1, 1], "message": "`dict` got a value of the wrong shape."}
+{"id": "messages.zero", "source": "1 % 0", "expect": {"error": "ZeroDivision"}, "location": [1, 3], "message": "Cannot divide by zero."}
+{"id": "messages.domain", "source": "chunk(0, [1])", "expect": {"error": "Domain"}, "location": [1, 1], "message": "`chunk` got a value out of range."}
+{"id": "messages.domainOperator", "source": "\"a\" * -1", "expect": {"error": "Domain"}, "location": [1, 5], "message": "`*` got a value out of range."}
+{"id": "messages.empty", "source": "reduce(+, [])", "expect": {"error": "Empty"}, "location": [1, 1], "message": "`reduce` needs at least one item."}
+{"id": "messages.hash", "source": "#{[1..]: 2}", "expect": {"error": "Hash"}, "location": [1, 3], "message": "Cannot use a range as a key or a Set member."}
+{"id": "messages.regex", "source": "regex_match(\"(\", \"a\")", "expect": {"error": "Regex"}, "location": [1, 1], "message": "`regex_match` got an invalid pattern."}
+{"id": "messages.require", "source": "require(1 > 2, \"Domain\")", "expect": {"error": "Domain"}, "location": [1, 1], "message": "A `require` check failed."}
+{"id": "messages.return", "source": "return 5", "expect": {"error": "Control"}, "location": [1, 1], "message": "`return` has no function to leave."}
+{"id": "messages.break", "source": "break 5", "expect": {"error": "Control"}, "location": [1, 1], "message": "`break` has nothing to stop."}
+{"id": "messages.import", "source": "import \"./none.santa\"", "files": {"other.santa": "1"}, "expect": {"error": "Import"}, "location": [1, 1], "message": "Cannot import \"./none.santa\"."}
+{"id": "messages.importCycle", "source": "import \"./a.santa\"", "files": {"a.santa": "import \"./b.santa\"", "b.santa": "import \"./a.santa\""}, "expect": {"error": "Import"}, "location": [1, 1, "b.santa"], "message": "Importing \"./a.santa\" leads back to itself."}
+{"id": "messages.importedName", "source": "import \"./a.santa\"", "files": {"a.santa": "let total = 1\ntotl"}, "expect": {"error": "Name"}, "location": [2, 1, "a.santa"], "message": "Unknown name `totl`. Did you mean `total`?"}

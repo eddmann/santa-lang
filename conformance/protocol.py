@@ -62,6 +62,8 @@ def diagnostic(obj, case):
                for path, text in texts.items()}
     equal(obj["code"], case["expect"]["error"], "error")
     require(isinstance(obj["message"], str) and obj["message"], "missing diagnostic")
+    if "message" in case:
+        equal(obj["message"], case["message"], "message")
     point = position(obj["location"], sources)
     if "location" in case:
         equal(point, case["location"], "error location")
@@ -528,6 +530,10 @@ def compare(c, exit_code, out, err=""):
         if "console" in trace:
             want["console"] = trace["console"]
         compare_text(want, exit_code, out, err)
+        if "diagnostic" in c:
+            shown = re.sub(r"\x1b\[[0-9;]*m", "", err).replace("\r\n", "\n")
+            shown = re.sub(r" in \S*/case\.santa,", " in case.santa,", shown)
+            equal(shown, c["diagnostic"], "text diagnostic")
         for name in c.get("location", [])[2:]:
             require(name in err, "diagnostic does not name the imported file")
         return
