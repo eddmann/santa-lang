@@ -512,6 +512,9 @@ impl Compiled {
         while start <= chars.len() {
             if let Some(state) = machine.attempt(&self.tree, start, slots)? {
                 if !all {
+                    if slots == 0 {
+                        return Ok(list([slice(start, state.pos)]));
+                    }
                     return Ok(list(
                         state
                             .captures
@@ -573,6 +576,9 @@ mod tests {
         check("a*?", "a", true, &[Some(""), Some("")]);
         check("a*", "aa", true, &[Some("aa"), Some("")]);
         check("a$", "a\n", true, &[]);
+        check("a$", "a\n", false, &[]);
+        check("a*", "b", false, &[Some("")]);
+        check("(?:a|b)+", "🌱ab", false, &[Some("ab")]);
         check("(^|$)", "a", true, &[Some(""), Some("")]);
     }
 

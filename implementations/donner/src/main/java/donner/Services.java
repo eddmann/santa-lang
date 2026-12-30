@@ -26,9 +26,7 @@ final class Services {
         for (String op : new String[]{"+", "-", "*", "/", "%", "==", "!=", "<", "<=", ">", ">="}) {
             s.install(op, 2, a -> binary(op, a[0], a[1]));
         }
-        s.install("type", 1, a -> type(a[0]));
         s.install("int", 1, a -> integerValue(a[0]));
-        s.install("uncons", 1, a -> uncons(a[0]));
         s.install("unfold", Fn.service(2, 2, (site, a) -> unfold(a[0], Fn.require(a[1]), site)));
         s.install("breakable", Fn.BREAKABLE);
         s.install("require", 2, a -> {

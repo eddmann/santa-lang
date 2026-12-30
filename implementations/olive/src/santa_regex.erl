@@ -110,6 +110,7 @@ search(_,_,_,S,I,A) when I>tuple_size(S) -> lists:reverse(A);
 search(Kind,Alts,N,S,I,A) ->
     case alternatives(Alts,S,I,#{},fun(J,C)->{J,C} end) of
         miss -> search(Kind,Alts,N,S,I+1,A);
+        {J,_} when Kind=:=regex_match,N=:=0 -> [slice(S,I,J)];
         {_,C} when Kind=:=regex_match ->
             [case maps:find(K,C) of
                 error -> nil;

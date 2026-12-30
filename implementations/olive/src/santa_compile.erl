@@ -46,7 +46,7 @@ forms(Module,Source,Mode) ->
 %% Keep an edited library runnable, but flag a stale optimization guard.
 canonical_source(Source) ->
     case binary:encode_hex(crypto:hash(sha256,Source),lowercase) of
-        <<"bbfe74ac8686a782c5983c08e163394d9a6f912153e1ab125525dcf5e9bea2cd">> -> true;
+        <<"7cb8222fb6960c039cc3ca4a97a117c924440f6ed0f0e9dff865410f195d2572">> -> true;
         Digest ->
             io:format(standard_error,
                       "Olive: unrecognized standard library (~s). "

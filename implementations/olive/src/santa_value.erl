@@ -225,6 +225,8 @@ index({slots,_,_}=S,{range,A,B,C},_) ->
     N=santa_slots:size(S),Lo=clip(norm(A,N),N),
     Hi=case B of absent -> N; _ -> clip(norm(B,N)+inc(C),N) end,
     santa_slots:cut(S,Lo,Hi);
+%% Dropping a short prefix needs neither the length nor an index.
+index(S,{range,A,absent,_},_) when is_binary(S),A>=0,A<64 -> santa_unicode:drop(S,A);
 index(S,{range,A,B,C},_) when is_binary(S) ->
     {N,View}=santa_unicode:view(S),
     Lo=clip(norm(A,N),N),

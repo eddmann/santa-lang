@@ -173,8 +173,8 @@ without those replacements.
 `uncons(xs)` returns nil at the end or a List of the next item and the
 remaining iterable. `unfold(seed, step)` creates a lazy sequence. Each call
 to step takes one state and returns nil to finish or a List of the item
-and next state. A nil item is valid. These are the two public runtime
-sequence services.
+and next state. A nil item is valid. These are the two public traversal
+operations.
 
 ```santa
 let xs = unfold(1, |n| if n <= 3 { [n,n+1] })

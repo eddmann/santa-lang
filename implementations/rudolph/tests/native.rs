@@ -197,8 +197,8 @@ fn optional_tag_checks_and_delayed_arguments() {
     let pending = f(false)
     let a = if let [Integer(x)] = seq([]) { x } else { 1 }
     let b = match [false] { [Integer(n)] { n } _ { 2 } }
-    [a, b, type(pending)]"#;
-    assert_eq!(run(src, &[], 0)["value"], r#"[1, 2, "Function"]"#);
+    [a, b, match pending { Function(_) { true } }]"#;
+    assert_eq!(run(src, &[], 0)["value"], "[1, 2, true]");
     let producer = "if let [Integer(x)] = unfold(0, |_| 1 / 0) { x } else { nil }";
     assert_eq!(run(producer, &[], 2)["code"], "ZeroDivision");
     let doc = run("let f = map(42)\nf([])", &[], 2);
@@ -389,6 +389,21 @@ fn updates_preserve_aliases_and_evaluation_order() {
         run(src, &[], 0)["value"],
         "[{1}, {1, 2}, {1, 2, 3}, #{1: 4}, #{1: 5, 2: 8}, [1], [1, [1], 2]]"
     );
+}
+
+#[test]
+fn uncons_steps_through_storage_and_respects_shadowing() {
+    let src = r#"let step=uncons
+    let uncons=|_| 99
+    let walk=|n,xs| if let [_,tail]=step(xs) { walk(n+1,tail) } else { n }
+    [uncons([1]),step([1]),take(2,seq([1,2])),
+     walk(0,set(0..20000)),walk(0,dict(zip(0..20000,0..)))]"#;
+    let start = std::time::Instant::now();
+    assert_eq!(
+        run(src, &[], 0)["value"],
+        "[99, [1, []], [1, 2], 20000, 20000]"
+    );
+    assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
 }
 
 #[test]
