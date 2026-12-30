@@ -1,5 +1,5 @@
 use super::{lexer::*, syntax::*, *};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 #[derive(Clone, Copy, Default)]
 struct Mode {
@@ -66,7 +66,6 @@ pub fn parse(bytes: &[u8], file: u32) -> Result<Parsed> {
         has_sections: false,
         depth: 0,
         links: 0,
-        not_sets: HashMap::new(),
     };
     let body = parser.body("")?;
     if let Some(pos) = parser.numeric {
@@ -87,9 +86,6 @@ struct Parser {
     numeric: Option<Pos>,
     depth: usize,
     links: u32,
-    // A brace that failed to parse as a Set, by the index of its first token.
-    // Backtracking meets it again and must not repeat the attempt.
-    not_sets: HashMap<usize, Error>,
 }
 impl Parser {
     fn now(&self) -> &Token {
@@ -186,8 +182,8 @@ impl Parser {
     }
     fn suite(&mut self, m: Mode) -> Result<E> {
         let p = self.pos();
-        if self.eat("{") {
-            Ok(Expr::at(p, Node::Block(self.body("}")?)))
+        if self.what() == "{" {
+            Ok(Expr::at(p, Node::Block(self.block()?)))
         } else {
             self.expr(m)
         }
@@ -293,7 +289,7 @@ impl Parser {
             || operator(self.what())
             || matches!(
                 self.what(),
-                "!" | "(" | "[" | "{" | "#{" | "_" | "|" | "||" | "if" | "match" | "import"
+                "!" | "(" | "[" | "#[" | "{" | "#{" | "_" | "|" | "||" | "if" | "match" | "import"
             )
     }
     fn paren_args(&self) -> bool {
@@ -306,7 +302,7 @@ impl Parser {
         let mut params = false;
         for (i, t) in self.tokens[self.at..].iter().enumerate() {
             match t.text.as_str() {
-                "(" | "[" | "{" | "#{" => depth += 1,
+                "(" | "[" | "#[" | "{" | "#{" => depth += 1,
                 ")" | "]" | "}" if depth == 1 => return i == 1,
                 ")" | "]" | "}" => depth -= 1,
                 ".." if i == 1 => return true,
@@ -336,37 +332,11 @@ impl Parser {
                 self.need(")")?;
                 e
             }
-            "[" => {
-                self.at += 1;
-                Expr::at(p, Node::List(false, self.items("]", false, NEST)?))
+            "[" | "#[" => {
+                let set = &*self.take() == "#[";
+                Expr::at(p, Node::List(set, self.items("]", false)?))
             }
-            "{" => {
-                self.at += 1;
-                let old = self.at;
-                let saved_imports = self.imports.len();
-                let set = match self.not_sets.get(&old) {
-                    Some(e) => Err(e.clone()),
-                    None => self.items("}", false, LINE),
-                };
-                match set {
-                    Ok(items) => Expr::at(p, Node::List(true, items)),
-                    Err(set_error) => {
-                        self.at = old;
-                        self.imports.truncate(saved_imports);
-                        self.not_sets.insert(old, set_error.clone());
-                        // When both parses fail, keep the error from the one
-                        // that consumed the longest valid prefix.
-                        let body = self.body("}").map_err(|block_error| {
-                            if set_error.pos > block_error.pos {
-                                set_error
-                            } else {
-                                block_error
-                            }
-                        })?;
-                        Expr::at(p, Node::Block(body))
-                    }
-                }
-            }
+            "{" => Expr::at(p, Node::Block(self.block()?)),
             "#{" => {
                 self.at += 1;
                 let mut entries = vec![];
@@ -442,7 +412,7 @@ impl Parser {
                 _ => p,
             };
             if self.eat("(") {
-                x = Expr::at(site, Node::Call(x, self.items(")", true, NEST)?));
+                x = Expr::at(site, Node::Call(x, self.items(")", true)?));
                 can_append = true;
             } else if self.eat("[") {
                 let key = self.expr(NEST)?;
@@ -469,13 +439,13 @@ impl Parser {
         }
         Ok(x)
     }
-    fn items(&mut self, end: &str, call: bool, m: Mode) -> Result<Items> {
+    fn items(&mut self, end: &str, call: bool) -> Result<Items> {
         let mut items = vec![];
         while !self.eat(end) {
             let start = self.pos();
             let spread = self.eat("..").then_some(start);
             let start = self.pos();
-            let mut x = self.raw(m)?;
+            let mut x = self.raw(NEST)?;
             if matches!(x.1, Node::Placeholder) && spread.is_some() {
                 return Err(syntax(x.0));
             }

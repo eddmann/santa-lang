@@ -120,8 +120,8 @@ fn library_in_santa() {
         "[true, -3, -4]",
     );
     check(
-        "let d=#{ {3,2}: nil, {2,3}: 0 }; [keys(d),d[{2,3}]]",
-        "[[{3, 2}], 0]",
+        "let d=#{ #[3,2]: nil, #[2,3]: 0 }; [keys(d),d[#[2,3]]]",
+        "[[#[3, 2]], 0]",
     );
 }
 #[test]
@@ -134,7 +134,7 @@ fn effect_order() {
 #[test]
 fn uncons_is_an_ordinary_definition() {
     check(
-        "let uncons = |_| 7; [uncons([1]), first({4, 5}), fold(0, +, {4, 5})]",
+        "let uncons = |_| 7; [uncons([1]), first(#[4, 5]), fold(0, +, #[4, 5])]",
         "[7, 4, 9]",
     );
     error("match 1 { x if type(x) == \"Integer\" { 1 } }", "Name");
@@ -196,8 +196,8 @@ fn test_snapshots() {
 #[test]
 fn sequence_join_and_chunk() {
     check(r#""é🇬🇧!" |> join("·")"#, r#""é·🇬🇧·!""#);
-    check("{3,1,3,2} |> chunk(2)", "[[3, 1], [2]]");
-    error("chunk(0, {})", "Domain");
+    check("#[3,1,3,2] |> chunk(2)", "[[3, 1], [2]]");
+    error("chunk(0, #[])", "Domain");
     error(r#"join("", #{})"#, "Type");
 }
 
@@ -321,7 +321,7 @@ fn parentheses_do_not_move_a_diagnostic() {
         ("(+)([1], 3)", 2),
         ("(1 + 2)(3)", 1),
         ("let c = 1; if (c = 2) { 1 }", 16),
-        ("{1, (|x| x)}", 5),
+        ("#[1, (|x| x)]", 6),
         ("#{(|x| x): 1}", 3),
     ] {
         let err = Core::compile(source.as_bytes())
@@ -332,8 +332,23 @@ fn parentheses_do_not_move_a_diagnostic() {
     }
 }
 #[test]
-fn nested_braces_parse_once() {
-    // Each level is read as a Set first. Trying again below would take 2^60 steps.
+fn braces_open_blocks_and_hash_brackets_open_sets() {
+    check(
+        "let x = 4; [{x}, {}, #[], #[x], #[2, ..[1, 2],]]",
+        "[4, nil, #[], #[4], #[2, 1]]",
+    );
+    check("#[1\n-2, #[3]] + #[#{1: #[2]}[1]]", "#[-1, #[3], #[2]]");
+    check(
+        r#"["" + #["a"], if #[] { 1 } else { 2 }]"#,
+        r##"["#[\"a\"]", 2]"##,
+    );
+    reject_at("{1, 2}", "Syntax", (1, 3));
+    reject_at("# [1]", "Syntax", (1, 1));
+    reject_at("let #[a] = 1", "Syntax", (1, 5));
+    reject_at("match 1 { #[1] { 2 } }", "Syntax", (1, 11));
+}
+#[test]
+fn nested_blocks_parse_once() {
     let nest = |inner: &str| format!("{}{inner}{}", "{ let a = ".repeat(60), "; a }".repeat(60));
     check(&nest("1"), "1");
     reject_at(&nest("1 1"), "Syntax", (1, 603));
@@ -430,8 +445,8 @@ fn a_tail_call_into_the_library_keeps_its_caller() {
             vec![("f", 13), ("<top-level>", 26)],
         ),
         (
-            "let f = || { let r = breakable(|| upper({})); r }; f()",
-            vec![("<lambda>", 35), ("f", 22), ("<top-level>", 52)],
+            "let f = || { let r = breakable(|| upper(#[])); r }; f()",
+            vec![("<lambda>", 35), ("f", 22), ("<top-level>", 53)],
         ),
         (
             "let f = |x| x(1); f(2)",

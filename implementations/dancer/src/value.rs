@@ -650,7 +650,7 @@ impl fmt::Display for Value {
                     outer.push((x, 0));
                 }
             } else {
-                f.write_str(if matches!(node, List(_)) { "]" } else { "}" })?;
+                f.write_str(if matches!(node, Dict(_)) { "}" } else { "]" })?;
                 outer.pop();
             }
         }
@@ -700,7 +700,7 @@ impl Value {
             Lazy(_) => f.write_str("<LazySequence>"),
             Func(_) => f.write_str("<Function>"),
             List(_) => f.write_str("["),
-            Set(_) => f.write_str("{"),
+            Set(_) => f.write_str("#["),
             Dict(_) => f.write_str("#{"),
         }
     }

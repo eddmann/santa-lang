@@ -23,7 +23,7 @@ The register format makes individual operations easy to inspect. Dynamic type ch
 
 ## Implementation
 
-* The lexer validates UTF-8, strips a single initial BOM and retains line-break information at token boundaries. The parser resolves line-sensitive braces, validates binding patterns and expands implicit lambdas.
+* The lexer validates UTF-8, strips a single initial BOM and retains line-break information at token boundaries. The parser ends statements at line breaks where the grammar allows it, validates binding patterns and expands implicit lambdas.
 * The compiler emits instruction operands as register numbers. Registers are local to the current prototype. Each prototype stores source positions, a constant-bearing instruction stream and child prototypes. A disassembly lists the instruction offset and location before each opcode. Destination registers come first on value-producing instructions. Branch targets are absolute instruction offsets.
 * Lexical names refer to immutable values or slots in an invocation's mutable store. Function declarations reserve slots before entering a body. Closures preserve the difference between visible bindings and forward candidates. Conditional frame extensions become visible only along the path taken at runtime.
 * A call saturates after spread expansion and hole filling. A tail instruction transfers control through an iterative dispatch loop. Only pending memo writes and dynamic Break handling need extra state across such transfers. Register frames are released at each transfer.

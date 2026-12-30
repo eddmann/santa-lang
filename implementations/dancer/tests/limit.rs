@@ -23,7 +23,7 @@ fn growth_ends_in_resource() {
         ("fold([], |xs, x| push(x, xs), 1..)", None),
         ("fold([], |xs, x| [..xs, [x]], 1..)", None),
         ("fold(#{}, |d, x| assoc(x, [x], d), 1..)", None),
-        ("fold({}, |s, x| s + {x}, 1..)", None),
+        ("fold(#[], |s, x| s + #[x], 1..)", None),
         ("fold(\"\", |s, x| s + \"abc\" * 9999, 1..)", None),
         ("fold(\"x\", |s, _| s + s, 1..)", Some(20)),
         ("fold([1, 2, 3], |xs, _| xs + xs, 1..)", Some(28)),
