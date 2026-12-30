@@ -144,7 +144,7 @@ final class Fast {
         throw new Fault("Type");
     }
 
-    private static Object update(Object key, Fn f, Object xs, int site) {
+    private static Object update(Object key, Fn f, Object xs, long site) {
         if (xs instanceof Vec v) {
             if (integer(key).compareTo(valueOf(-v.size())) < 0) throw new Fault("Domain");
         } else if (!(xs instanceof Dict)) throw new Fault("Type");
@@ -167,7 +167,7 @@ final class Fast {
     }
 
     // Java null marks a skipped item. Santa nil is always an ordinary value.
-    private static Object transformed(String op, Object x, Object y, int site) {
+    private static Object transformed(String op, Object x, Object y, long site) {
         return switch (op) {
             case "map" -> y;
             case "filter" -> truth(y) ? x : null;
@@ -186,9 +186,9 @@ final class Fast {
         private final String op;
         private final Fn f;
         private final Object xs;
-        private final int site;
+        private final long site;
 
-        Transform(String op, Fn f, Object xs, int site) {
+        Transform(String op, Fn f, Object xs, long site) {
             this.op = op;
             this.f = f;
             this.xs = xs;
@@ -232,7 +232,7 @@ final class Fast {
         return xs instanceof Dict ? ((Vec) item).get(1) : item;
     }
 
-    private static Object transform(String op, Fn f, Object xs, int site) {
+    private static Object transform(String op, Fn f, Object xs, long site) {
         if (xs instanceof Range || xs instanceof Lazy) return new Transform(op, f, xs, site);
         var callback = new Fn.Callback(f, 1, site);
         if (xs instanceof Vec || xs instanceof String) {
@@ -254,7 +254,7 @@ final class Fast {
         return out;
     }
 
-    private static Object fold(Object seed, Fn f, Object xs, int site) {
+    private static Object fold(Object seed, Fn f, Object xs, long site) {
         Object acc = seed;
         var callback = new Fn.Callback(f, 2, site);
         try {
@@ -269,7 +269,7 @@ final class Fast {
         return acc;
     }
 
-    private static Object each(Fn f, Object xs, int site) {
+    private static Object each(Fn f, Object xs, long site) {
         try {
             var callback = new Fn.Callback(f, 1, site);
             for (Object item : items(xs)) callback.invoke(value(xs, item));
@@ -279,7 +279,7 @@ final class Fast {
         return NIL;
     }
 
-    private static Object search(String op, Fn f, Object xs, int site) {
+    private static Object search(String op, Fn f, Object xs, long site) {
         BigInteger n = ZERO;
         var callback = new Fn.Callback(f, 1, site);
         for (Object item : items(xs)) {
@@ -325,7 +325,7 @@ final class Fast {
 
     // Bottom-up stable sort. The comparator's argument order, invocation
     // count and handling of a spare run are all observable in Santa.
-    private static Vec sort(Fn f, Object xs, int site) {
+    private static Vec sort(Fn f, Object xs, long site) {
         var buffer = new ArrayList<Object>();
         items(xs).forEach(buffer::add);
         Object[] src = buffer.toArray(), dst = new Object[src.length];
@@ -498,7 +498,7 @@ final class Fast {
         throw new Fault("Type");
     }
 
-    private static Object flatMap(Fn f, Object xs, int site) {
+    private static Object flatMap(Fn f, Object xs, long site) {
         if (lazy(xs)) return flattened(f, xs, new Vec(), site);
         var out = new Vec.Builder();
         var callback = new Fn.Callback(f, 1, site);
@@ -509,7 +509,7 @@ final class Fast {
         return out.finish();
     }
 
-    private static Lazy flattened(Fn f, Object xs, Object group, int site) {
+    private static Lazy flattened(Fn f, Object xs, Object group, long site) {
         return () -> {
             Object outer = xs, inner = group;
             while (true) {
@@ -524,7 +524,7 @@ final class Fast {
         };
     }
 
-    private static Object scan(Object seed, Fn f, Object xs, int site) {
+    private static Object scan(Object seed, Fn f, Object xs, long site) {
         if (lazy(xs)) return (Lazy) () -> Vec.of(seed, scanned(seed, f, xs, site));
         Vec out = Vec.of(seed);
         Object acc = seed;
@@ -539,7 +539,7 @@ final class Fast {
         }
     }
 
-    private static Lazy scanned(Object seed, Fn f, Object xs, int site) {
+    private static Lazy scanned(Object seed, Fn f, Object xs, long site) {
         return () -> {
             if (!(uncons(xs) instanceof Vec pair)) return NIL;
             Object acc = Fn.apply(f, new Object[]{seed, pair.get(0)}, site);
@@ -628,7 +628,7 @@ final class Fast {
         };
     }
 
-    private static Lazy iterate(Fn f, Object previous, int site, boolean first) {
+    private static Lazy iterate(Fn f, Object previous, long site, boolean first) {
         return () -> {
             Object x = first ? previous : Fn.apply(f, new Object[]{previous}, site);
             return Vec.of(x, iterate(f, x, site, false));

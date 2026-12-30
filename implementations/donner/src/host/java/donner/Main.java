@@ -91,50 +91,32 @@ public final class Main {
         }, true, UTF_8);
     }
 
-    private static Map<String,Object> position(String src, List<Modules.Source> sources, int pos) {
-        String file = null;
-        for (var dependency : sources) {
-            if (pos <= src.length()) break;
-            pos -= src.length() + 1;
-            src = dependency.text();
-            file = dependency.file();
-        }
-        int line = 1, column = 1;
-        for (int i = 0; i < pos && i < src.length();) {
-            int ch = src.codePointAt(i);
-            i += Character.charCount(ch);
-            if (ch == 13 || ch == 10) {
-                if (ch == 13 && i < src.length() && src.charAt(i) == 10) i++;
-                line++;
-                column = 1;
-            } else column++;
-        }
-        var place = object("line",line,"column",column);
-        if (file != null) place.put("file",file);
-        return place;
-    }
-
-    private static String describe(Map<String,Object> place) {
-        String point = place.get("line") + ":" + place.get("column");
-        return place.containsKey("file") ? place.get("file") + ":" + point : point;
-    }
-
     private static int diagnostic(Fault fault, String source, Runner runner,
                                   Options options, PrintStream out, PrintStream err) {
-        var stack = new ArrayList<Map<String,Object>>();
-        var positions = new HashMap<Integer,Map<String,Object>>(); // Recursion repeats a few sites.
-        for (var frame : fault.frames()) {
-            var entry = new LinkedHashMap<>(positions.computeIfAbsent(frame.pos(),
-                pos -> position(source,fault.sources,pos)));
-            entry.put("function",frame.function());
-            stack.add(entry);
-        }
-        var location = position(source,fault.sources,fault.pos());
-        var error = object("code",fault.code(),"message",fault.getMessage(),"location",location,"stack",stack);
+        var stack = new ArrayList<Diagnostic.Place>();
+        var places = new HashMap<Integer,Diagnostic.Place>(); // Recursion repeats a few sites.
+        for (var frame : fault.frames())
+            stack.add(places.computeIfAbsent(frame.pos(), pos -> Diagnostic.place(source,fault.sources,pos)));
+        var location = Diagnostic.place(source,fault.sources,fault.pos());
+        String message = Diagnostic.message(fault,location);
         if (options.format.equals("text")) {
-            err.printf("%s at %s · %s%n",fault.code(),describe(location),fault.getMessage());
-            for (var frame : stack) err.printf("  %s at %s%n",frame.get("function"),describe(frame));
-        } else if (runner == null || !runner.fail(error)) {
+            String file = location.file() != null ? location.file() : options.path;
+            err.printf("%s error %s line %d, column %d%n%n",fault.code(),file == null ? "at" : "in " + file + ",",
+                location.line(),location.column());
+            if (!message.equals(Messages.ENCODING)) err.print(location.excerpt());
+            err.println(message);
+            for (int i = 0; stack.size() > 1 && i < stack.size(); i++)
+                err.printf("  in %s, %s%n",fault.frames().get(i).function(),stack.get(i));
+            return 2;
+        }
+        var frames = new ArrayList<Map<String,Object>>();
+        for (int i = 0; i < stack.size(); i++) {
+            var entry = stack.get(i).fields();
+            entry.put("function",fault.frames().get(i).function());
+            frames.add(entry);
+        }
+        var error = object("code",fault.code(),"message",message,"location",location.fields(),"stack",frames);
+        if (runner == null || !runner.fail(error)) {
             error.put("type","error");
             out.println(Json.encode(error));
         }
@@ -220,7 +202,7 @@ public final class Main {
                     options.eval != null ? options.eval.getBytes(UTF_8) : in.readAllBytes();
                 var decoded = Modules.decode(bytes);
                 source = decoded.source();
-                if (decoded.invalid()) throw new Fault("Syntax",source.length());
+                if (decoded.invalid()) throw new Fault("Syntax",source.length()).say(Messages.ENCODING);
                 program = worker == null ? Program.compile(source,path,core) : worker.compile(source,path);
             }
             runner = new Runner(program,options,new Read(base,transport),out,start);

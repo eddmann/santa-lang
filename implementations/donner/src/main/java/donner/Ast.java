@@ -8,7 +8,7 @@ final class Ast {
     record Body(List<Expr> items) {}
     sealed interface Expr { int pos(); }
     record Lit(int pos, Object value) implements Expr {}
-    record Import(int pos, String path) implements Expr {}
+    record Import(int pos, String path, String written) implements Expr {}
     record Name(int pos, String name) implements Expr {}
     record Operator(int pos, String op) implements Expr {}
     record Hole(int pos) implements Expr {} // Only as a complete call argument

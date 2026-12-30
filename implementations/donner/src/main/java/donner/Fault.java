@@ -12,40 +12,57 @@ public class Fault extends RuntimeException {
 
     List<Modules.Source> sources = List.of();
     private final String code;
-    private int pos;
+    private int pos = -1;
     private final List<Frame> frames = new ArrayList<>();
 
-    public Fault(String code) { this(code, -1); }
-    public Fault(String code, int pos) {
-        super(switch (code) {
-            case "Import" -> "Invalid, unavailable or cyclic module import";
-            case "Syntax" -> "Invalid Santa syntax";
-            case "Numeric" -> "Nonfinite decimal";
-            case "Section" -> "Invalid section";
-            case "Name" -> "Unknown or uninitialized binding";
-            case "Immutable" -> "Assignment to immutable binding";
-            case "Type" -> "Incompatible value type";
-            case "Arity" -> "Too many arguments";
-            case "Pattern" -> "Value does not match the required pattern";
-            case "ZeroDivision" -> "Division by zero";
-            case "Domain" -> "Argument outside the accepted domain";
-            case "Empty" -> "Empty input";
-            case "Hash" -> "Unhashable key or member";
-            case "Regex" -> "Invalid regular expression";
-            case "Control" -> "Uncaught control transfer";
-            case "Resource" -> "Runtime resource limit exceeded";
-            default -> code;
-        }, null, false, false);
+    // A failure inside a library function has no text of its own. The label of
+    // the function that the program called and its arguments make up the message.
+    private String message;
+    private int label;
+    private Object[] given = NONE;
+    private static final Object[] NONE = {};
+
+    public Fault(String code) { this(code, null); }
+
+    public Fault(String code, String message) {
+        super(null, null, false, false);
         this.code = code;
-        this.pos = pos;
+        this.message = message;
+    }
+
+    /** A site carries the label of a library function above the offset (see Fn). */
+    public Fault(String code, long site) {
+        this(code, null);
+        at(site);
     }
 
     public String code() { return code; }
     public int pos() { return pos; }
     public List<Frame> frames() { return List.copyOf(frames); }
 
-    Fault at(int offset) {
-        if (pos < 0) pos = offset;
+    @Override public String getMessage() {
+        return message == null ? Messages.describe(code, label, given) : message;
+    }
+
+    /** Neither a message nor a position yet, so the operation that raised it can say more. */
+    boolean open() { return message == null && pos < 0; }
+
+    Fault say(String text) {
+        message = text;
+        return this;
+    }
+
+    Fault at(long site) {
+        if (pos < 0) {
+            pos = (int) site;
+            label = Fn.label(site);
+        }
+        return this;
+    }
+
+    /** Keep the arguments of the failed call for the message. */
+    Fault given(long site, Object[] args) {
+        if (message == null && site != 0 && pos == (int) site && label == Fn.label(site)) given = args;
         return this;
     }
 
@@ -54,11 +71,11 @@ public class Fault extends RuntimeException {
         return error instanceof Fault fault ? fault : new Fault("Resource");
     }
 
-    Fault frame(String name, int offset) {
+    Fault frame(String name, long offset) {
         if (name != null) {
             at(offset);
             if (code.equals("Resource") && frames.size() >= EXHAUSTED_FRAMES && !name.equals("<top-level>")) return this;
-            frames.add(new Frame(name, frames.isEmpty() ? pos : offset));
+            frames.add(new Frame(name, frames.isEmpty() ? pos : (int) offset));
         }
         return this;
     }

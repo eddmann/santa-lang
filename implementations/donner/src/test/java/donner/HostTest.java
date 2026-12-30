@@ -26,7 +26,7 @@ final class HostTest {
         String[] args = {"-o", format, source.length == 2 ? source[0] : "--", source[source.length - 1]};
         int status = Main.invoke(args, new ByteArrayInputStream(new byte[0]), stream, stream, cwd, false, Read::request);
         equal(2, status);
-        return out.toString(UTF_8).strip().replaceAll("\"message\":\"[^\"]*\",", "").replaceAll(" · .*", "")
+        return out.toString(UTF_8).strip().replaceAll("\"message\":\"(\\\\.|[^\"\\\\])*\",", "")
                 .replaceAll("\"(code|line|column|location|stack|function|file)\":", "").replace(",\"type\":\"error\"", "");
     }
 
@@ -69,7 +69,8 @@ final class HostTest {
         Files.writeString(lib, "\n  1/0");
         equal("{\"ZeroDivision\",{2,4,\"../lib/a.santa\"},[{2,4,\"../lib/a.santa\",\"f\"},{2,1,\"<top-level>\"}]}",
                 fail(dir, "json", entry));
-        equal("ZeroDivision at ../lib/a.santa:2:4\n  f at ../lib/a.santa:2:4\n  <top-level> at 2:1",
+        equal("ZeroDivision error in ../lib/a.santa, line 2, column 4\n\n  2 |   1/0\n         ^\nCannot divide by zero.\n"
+                + "  in f, ../lib/a.santa, line 2, column 4\n  in <top-level>, line 2, column 1",
                 fail(dir, "text", entry));
         // The module's own calls add frames. Its top level lends its position to the importer.
         Files.writeString(lib, "let g = |x| 1/x\ng(0)");
@@ -113,6 +114,37 @@ final class HostTest {
         equal(pull.formatted(12), eval(xs + "match xs { [a, b] { 1 } }"));
     }
 
+    // Native code and the Santa definitions must blame the same call and argument.
+    private static void messages() {
+        for (String[] test : new String[][] {
+                {"let xs = map(lines, 1..); xs[0]", "`map` got a value of the wrong type."},
+                {"[1] |> map(lines)", "`map` got a value of the wrong type."},
+                {"[1] |> map(|x| lines(x))", "`lines` needs a String, but got an Integer."},
+                {"first(5)", "`first` needs a sequence, but got an Integer."},
+                {"let all = list(_); all(nil)", "`list` needs a collection or sequence, but got nil."},
+                {"breakable(1)", "`breakable` needs a function, but got an Integer."},
+                {"map(require(false), [\"Domain\"])", "`map` got a value out of range."},
+                {"iterate(_ + nil, 1) |> take(2)", "Cannot use `+` on an Integer and nil."},
+                {"let m = memoize(|x| x); m(1, 2)", "`m` takes 1 argument, but got 2."},
+                {"read(1)", "`read` needs a String, but got an Integer."}, {"putz(1)", "Unknown name `putz`. Did you mean `puts`?"},
+                {"let UnboundedRange(r) = 1..2", "Expected an open range, but got a bounded range."},
+                {"@fast bad: 1", "`bad` cannot go here."}, {"let \"a\nb\" = 1", "Did not expect `\"a` here."},
+                {"@slow test: { part_one: 1 }; part_one: slw", "Unknown name `slw`."}}) {
+            var lines = text(test[0]).lines().toList();
+            equal(test[1], lines.get(lines.indexOf("") + 3));
+        }
+        String wide = "[" + "1, ".repeat(60) + "nil + 1" + ", 1".repeat(60) + "]";
+        equal("  1 | ..." + wide.substring(135, 235) + "...\n" + " ".repeat(59) + "^", text(wide).lines().skip(2).limit(2)
+                .collect(java.util.stream.Collectors.joining("\n")));
+    }
+
+    private static String text(String source) {
+        var err = new ByteArrayOutputStream();
+        equal(2, Main.invoke(new String[] {"-e", source}, null, null, new PrintStream(err, true, UTF_8),
+                Path.of("").toAbsolutePath(), false, Read::request));
+        return err.toString(UTF_8);
+    }
+
     private static void redirects() {
         for (var test : new String[][] {{"../../../ok", "http://h/ok"}, {"../../..", "http://h/"}, {"?q=1", "http://h/a/b?q=1"},
                 {"c/./d/../e", "http://h/a/c/e"}, {"/x//y/../z?w", "http://h/x//z?w"}, {"//k:8", "http://k:8"},
@@ -144,6 +176,7 @@ final class HostTest {
         sections();
         limits();
         patterns();
+        messages();
         redirects();
         deadline();
         var dir = Files.createTempDirectory("donner host ").toRealPath();

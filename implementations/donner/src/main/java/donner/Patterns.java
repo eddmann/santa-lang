@@ -121,7 +121,10 @@ final class Patterns {
             case SeqPat s -> sequence(s, probe);
             case DictPat d -> dictionary(d, probe);
         };
-        if (!ok && mandatory) throw new Fault(p instanceof Tag ? "Type" : "Pattern");
+        if (!ok && mandatory) {
+            String code = p instanceof Tag ? "Type" : "Pattern";
+            throw c.program.library ? new Fault(code) : new Fault(code, Messages.mismatch(p, x));
+        }
         return ok;
     }
 

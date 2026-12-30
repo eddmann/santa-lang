@@ -94,6 +94,18 @@ the innermost 4,096 frames. Generated code tracks UTF-16 offsets, converted by t
 one-based scalar locations. Library calls retain the responsible user site,
 including calls made later during a pull.
 
+The words of a diagnostic come from `Messages`, which runs only when one is
+reported. An operator, subscript, spread or pattern of the program describes
+its own operands as it fails. A failure inside the library keeps just its code.
+A call from the program into a library function puts a label for its public name
+in the upper half of the call site. The site passes through callbacks and lazy
+streams, so a failure in any of them, native or Santa, names the function that
+the program called. The dispatch loop attaches the arguments if that call is
+still active, and `Messages` compares them with the bundled `arguments.txt`.
+A definition such as `list`, a partial application, records how many arguments
+it stores itself. The host's `Diagnostic` adds what needs the source text: the
+marked line and a similar name for an unknown one.
+
 A `Session` owns mutable writes, memo tables and module values. The first
 use of an import invokes its compiled method in the standard environment
 and caches the returned value, including nil. A fork copies the tables and

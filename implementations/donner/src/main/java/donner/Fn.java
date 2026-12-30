@@ -1,22 +1,27 @@
 package donner;
 
 import donner.Values.Vec;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 
 /** A function has identity and a remaining shape. Null in an argument vector is a hole. */
 public final class Fn {
     @FunctionalInterface interface Native {
-        Object invoke(int site, Object[] args);
+        Object invoke(long site, Object[] args);
     }
 
     record Closure(Program program, int id, Scope scope, Scope.Forward forward, String name) {}
-    record Tail(Object callee, Object[] args, int site) {}
+    record Tail(Object callee, Object[] args, long site) {}
     private record MemoWrite(Fn memo, Vec key, MemoWrite next) {}
 
     static final class Break extends Fault {
         final Object value;
-        Break(Object value, int site) { super("Control", site); this.value = value; }
+        Break(Object value, long site) { super("Control", site); this.value = value; }
     }
 
     private final int min, max;
@@ -24,8 +29,44 @@ public final class Fn {
     private final Closure closure;
     private final Object[] stored;
     private final Fn target;
+    private int label, preset; // preset counts arguments that a library definition stored
     private static final Object[] EMPTY = {};
     static final Fn BREAKABLE = new Fn(1, 1, null, null, null, null);
+
+    // A call from the program into the library adds the public name of the
+    // callee to its site. The site then passes through callbacks and streams,
+    // so a failure in any of them can name the function that the program used.
+    // Operators have negative labels. They describe their own failures.
+    private static final Map<String, Integer> LABELS = new HashMap<>();
+    private static final List<String> NAMES = new ArrayList<>(List.of("?"));
+
+    private static synchronized int intern(String name) {
+        return LABELS.computeIfAbsent(name, key -> {
+            NAMES.add(key);
+            return NAMES.size() - 1;
+        });
+    }
+
+    static synchronized String name(int label) { return NAMES.get(Math.abs(label)); }
+    static int label(long site) { return (int) (site >>> 32); }
+
+    /** Give a definition of the library or the host its public name. */
+    Fn labelled(String name) {
+        label = intern(name);
+        if (stored != null) preset = (int) Arrays.stream(stored).filter(Objects::nonNull).count();
+        return this;
+    }
+
+    Fn operator(String name) {
+        label = -intern(name);
+        return this;
+    }
+
+    private String name() {
+        if (label != 0) return name(label);
+        if (stored != null || nativeBody == null && closure == null && target != null) return target.name();
+        return closure == null || closure.name.equals("<lambda>") ? null : closure.name;
+    }
 
     private Fn(int min, int max, Native nativeBody, Closure closure, Object[] stored, Fn target) {
         this.min = min;
@@ -53,6 +94,11 @@ public final class Fn {
         throw new Fault("Type");
     }
 
+    private static Fn callable(Object x, long site) {
+        if (x instanceof Fn fn) return fn;
+        throw label(site) == 0 ? new Fault("Type", "Cannot call " + Messages.kind(x) + ".") : new Fault("Type");
+    }
+
     static Fn compose(Object left, Object right) {
         Fn f = require(left), g = require(right);
         return service(f.min, f.max, (site, args) ->
@@ -76,20 +122,23 @@ public final class Fn {
 
     // Only non-tail calls start a new dispatch loop. A memo write is pending work
     // but requires no Java stack frame. Break discards writes inside its handler.
-    static Object apply(Object callee, Object[] args, int site) {
+    static Object apply(Object callee, Object[] args, long site) {
         return dispatch(callee, args, site, null);
     }
 
-    private static Object dispatch(Object callee, Object[] args, int site, String name) {
+    private static Object dispatch(Object callee, Object[] args, long site, String name) {
         Context current = null;
         MemoWrite pending = null, handler = null;
         boolean catchesBreak = false;
+        long entered = 0;
+        Object[] given = EMPTY;
         Object result;
         try {
             while (true) {
                 current = null;
-                Fn f = require(callee);
-                if (args.length > f.max) throw new Fault("Arity");
+                Fn f = callable(callee, site);
+                if (args.length > f.max) throw new Fault("Arity", Messages.excess(f.name(), f.max, args.length));
+                int label = f.label, preset = f.preset;
                 if (f.stored != null) {
                     args = f.fill(args);
                     f = f.target;
@@ -99,17 +148,25 @@ public final class Fn {
                 if (holes != 0) {
                     if (args.length < f.min) args = Arrays.copyOf(args, f.min);
                     int remaining = f.max == Integer.MAX_VALUE ? f.max : holes + f.max - args.length;
-                    result = new Fn(holes, remaining, null, null, args, f);
+                    Fn partial = new Fn(holes, remaining, null, null, args, f);
+                    partial.label = label;
+                    partial.preset = preset;
+                    result = partial;
                     break;
+                }
+                if (label > 0 && label(site) == 0 && (f != BREAKABLE || !(args[0] instanceof Fn))) {
+                    given = preset == 0 ? args : Arrays.copyOfRange(args, preset, args.length);
+                    site = entered = (long) label << 32 | site;
                 }
                 if (f.closure != null) {
                     Closure cl = f.closure;
                     if (!cl.program.library) name = cl.name;
-                    current = new Context(cl.program, cl.scope, cl.forward, site);
+                    current = new Context(cl.program, cl.scope, cl.forward, cl.program.library ? site : (int) site);
                     result = cl.program.execute(cl.id, current, args);
                 } else if (f.nativeBody != null) {
                     result = f.nativeBody.invoke(site, args);
                 } else if (f == BREAKABLE) {
+                    require(args[0]);
                     catchesBreak = true;
                     handler = pending;
                     callee = args[0];
@@ -135,8 +192,8 @@ public final class Fn {
                 result = b.value;
                 pending = handler;
             } else {
-                int pos = current == null ? site : current.pos;
-                throw Fault.of(error).at(pos).frame(name, pos);
+                long pos = current == null ? site : current.pos;
+                throw Fault.of(error).at(pos).given(entered, given).frame(name, pos);
             }
         }
         for (; pending != null; pending = pending.next) {
@@ -151,12 +208,12 @@ public final class Fn {
      * Partial, memoized, variadic and host callbacks keep the normal path. */
     static final class Callback {
         private final Fn fn;
-        private final int site;
+        private final long site;
         private final Object[] args;
         private final Context context;
         private final Object initial;
 
-        Callback(Fn fn, int arity, int site) {
+        Callback(Fn fn, int arity, long site) {
             this.fn = fn;
             this.site = site;
             Closure cl = fn.closure;
@@ -188,7 +245,7 @@ public final class Fn {
             Closure cl = fn.closure;
             String name = cl.program.library ? null : cl.name;
             context.restore(initial);
-            context.pos = site;
+            context.pos = cl.program.library ? site : (int) site;
             Object result;
             try {
                 result = cl.program.execute(cl.id, context, args);

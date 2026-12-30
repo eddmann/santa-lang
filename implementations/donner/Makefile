@@ -5,6 +5,7 @@ ICU_VERSION := 75.1
 ICU ?= build/icu4j-$(ICU_VERSION).jar
 ICU_HASH := 543e43a91d1499e331c711a756f833d6fb8cc019f9c9913c0bdf4d53009932d5
 STDLIB := ../../stdlib/standard.santa
+ARGUMENTS := ../../stdlib/arguments.txt
 SOURCES := $(shell find src/main/java src/host/java -name '*.java')
 TESTS := $(shell find src/test/java -name '*.java')
 
@@ -17,11 +18,12 @@ build/icu4j-$(ICU_VERSION).jar:
 verify-icu: $(ICU)
 	echo "$(ICU_HASH)  $(ICU)" | sha256sum -c -
 
-build/donner.jar: $(SOURCES) $(STDLIB) $(ICU) Makefile | verify-icu
+build/donner.jar: $(SOURCES) $(STDLIB) $(ARGUMENTS) $(ICU) Makefile | verify-icu
 	$(RM) -r build/classes
 	mkdir -p build/classes
 	$(JDK)javac -J-XX:TieredStopAtLevel=1 --release 25 -encoding UTF-8 -cp $(ICU) -d build/classes $(SOURCES)
 	cp $(STDLIB) build/classes/standard.santa
+	cp $(ARGUMENTS) build/classes/arguments.txt
 	$(JDK)java -XX:TieredStopAtLevel=1 -cp build/classes:$(ICU) donner.LibraryCompiler $(STDLIB) build/classes/standard.donner
 	cp $(ICU) $@.tmp
 	$(JDK)jar -J-XX:TieredStopAtLevel=1 --update --file $@.tmp --main-class donner.Main -C build/classes .
