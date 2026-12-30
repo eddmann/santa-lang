@@ -116,7 +116,7 @@ LABS = [
         "inherited + future",
         "inherited",
         "true",
-        "Name: odd",
+        "Unknown name `odd`.",
     ),
     Lab(
         "library",

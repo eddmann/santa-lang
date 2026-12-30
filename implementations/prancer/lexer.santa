@@ -1,4 +1,4 @@
-let #{fail_at} = import "./diagnostics.santa"
+let #{unexpected} = import "./diagnostics.santa"
 
 // 1. Scan without dropping unmatched characters. Keep the line on which
 // each token begins and ends so a newline in a string isn't a separator.
@@ -72,16 +72,17 @@ let tokenize = |source| {
           // end of input. Otherwise the missing quote belongs at the end.
           let whole = word + "\""
           unquote([whole, start, line, offset])
-          fail_at("Syntax", "unterminated string", line, column - int(!closed?(whole)))
+          if closed?(whole) { unexpected("", line, column) }
+          unexpected("\\", line, column - 1)
         }
         if continued && (digit?(previous) || previous == "_") {
-          let at = if previous == "_" { tokens[-1][3] } else { offset }
-          fail_at("Syntax", "invalid token", start, at)
+          if previous == "_" { unexpected("_", start, offset - 1) }
+          unexpected(word[0], start, offset)
         }
         if continued && name?(previous) {
           if digit?(word) && includes?(word, ".") {
             let [digits] = split(".", word)
-            fail_at("Syntax", "invalid name", start, offset + size(digits))
+            unexpected(".", start, offset + size(digits))
           }
           tokens = assoc(-1, [previous + word, start, line, tokens[-1][3]], tokens)
         } else {
@@ -107,7 +108,7 @@ let unquote = |[word, start, _, offset]| {
   let mut column = offset + 1
   let decode = |chunk| {
     let text = if chunk[0] == "\\" {
-      escapes[chunk[1]] ?? fail_at("Syntax", "invalid escape " + chunk, line, column)
+      escapes[chunk[1]] ?? unexpected("\\", line, column)
     } else {
       chunk
     }

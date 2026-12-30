@@ -53,7 +53,7 @@ class Diagnostics(unittest.TestCase):
         for mode in ([], ["--walk"], ["--runner"]):
             for message in ('Prancer diagnostic [1,2,3,4]',
                             'before\nPrancer diagnostic ["Type","wrong",3,4]',
-                            '["Import","Cannot read missing.santa",3,4]'):
+                            '["Import","Cannot import missing.santa",3,4]'):
                 with self.subTest(mode=mode, message=message):
                     self.entry.write_text(f'puts({json.dumps(message)}); 1 / 0')
                     result = self.failed(HERE / "run", *mode)
@@ -77,8 +77,8 @@ class Diagnostics(unittest.TestCase):
                 self.assertEqual(error["stack"], [])
                 self.assertEqual(error["location"], point)
                 output = self.failed(HERE / "run").stderr
-                self.assertIn(code + ":", output)
-                self.assertIn("at {line}:{column}".format(**point), output)
+                self.assertIn(code + " at ", output)
+                self.assertIn("{line}:{column}: ".format(**point), output)
 
     def test_validation_before_linking(self):
         self.entry.write_text('import "./missing.santa"; part_one: 1; part_one: 2')
@@ -179,8 +179,8 @@ class Diagnostics(unittest.TestCase):
         self.library.write_text("1 +\n)")
         error = self.adapter()
         self.assertEqual(error["location"], {"line": 2, "column": 1, "file": "math.santa"})
-        self.assertIn(str(self.library), self.failed(HERE / "run").stderr)
-        self.assertIn(str(self.library), self.failed(HERE / "run", "--self").stderr)
+        self.assertIn("math.santa:", self.failed(HERE / "run").stderr)
+        self.assertIn("math.santa:", self.failed(HERE / "run", "--self").stderr)
         app = self.entry.with_name("app")
         app.mkdir()
         self.entry = app / "main.santa"
@@ -194,8 +194,7 @@ class Diagnostics(unittest.TestCase):
         )
         error = self.adapter()
         self.assertEqual(error["code"], "ZeroDivision")
-        self.assertIn(str(self.library), error["message"])
-        self.assertNotIn("at line", error["message"])
+        self.assertEqual(error["message"], "Cannot divide by zero.")
         self.assertEqual(error["stack"], [
             {"function": "inner", "line": 1, "column": 19, "file": "math.santa"},
             {"function": "outer", "line": 2, "column": 21},

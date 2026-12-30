@@ -44,14 +44,14 @@ let pattern_reader = |cursor, numeric| {
   let mut names = #[]
   let mut matching = false
   let bind = |token, name| {
-    if includes?(names, name) { reject(token, "duplicate binding") }
+    if includes?(names, name) { reject(token) }
     names = push(name, names)
     name
   }
 
   let signed = || {
     let negative = accept("-")
-    if !digit?(peek()) { error("expected number") }
+    if !digit?(peek()) { error() }
     let n = numeric(pop())
     if negative { -n } else { n }
   }
@@ -60,15 +60,11 @@ let pattern_reader = |cursor, numeric| {
   let group = |end, last_only, read| {
     let mut seen = false
     let read_item = || {
-      if seen && (last_only || peek() == "..") { error("unexpected item after rest") }
+      if seen && (last_only || peek() == "..") { error() }
       if accept("..") {
         seen = true
         let token = current()
-        let name = if accept("_") {
-          "_"
-        } else {
-          bind(token, pop_name("expected rest name"))
-        }
+        let name = if accept("_") { "_" } else { bind(token, pop_name()) }
         ["rest", name]
       } else {
         read()
@@ -81,14 +77,12 @@ let pattern_reader = |cursor, numeric| {
     let anchor = current()
     let word = peek()
     if word == "-" || digit?(word) {
-      if !matching { error("literal in binding") }
+      if !matching { error() }
       let start = signed()
       if peek() == ".." || peek() == "..=" {
         let inclusive = pop() == "..="
         let end = if inclusive || peek() == "-" || digit?(peek()) { signed() }
-        if !integer?(start) || (end != nil && !integer?(end)) {
-          error("expected integer bounds")
-        }
+        if !integer?(start) || (end != nil && !integer?(end)) { error() }
         ["interval", start, end, inclusive]
       } else {
         ["value", start]
@@ -100,7 +94,7 @@ let pattern_reader = |cursor, numeric| {
         "[" { located(["list", group("]", false, pattern)], anchor) }
         "#{" { located(["dictionary", group("}", true, fields())], anchor) }
         _ if identifier?(word) && peek() == "(" {
-          if excludes?(tags, word) { reject(anchor, "unknown tag") }
+          if excludes?(tags, word) { reject(anchor) }
           expect("(")
           let inner = pattern()
           expect(")")
@@ -108,8 +102,8 @@ let pattern_reader = |cursor, numeric| {
         }
         _ if identifier?(word) { ["name", bind(anchor, word)] }
         _ {
-          let constant = literal(anchor, numeric) ?? reject(anchor, "expected pattern")
-          if !matching { reject(anchor, "literal in binding") }
+          let constant = literal(anchor, numeric) ?? reject(anchor)
+          if !matching { reject(anchor) }
           constant
         }
       }
@@ -123,11 +117,11 @@ let pattern_reader = |cursor, numeric| {
       let anchor = current()
       let word = pop()
       let quoted = quoted?(word)
-      if !quoted && !identifier?(word) { reject(anchor, "expected field name") }
+      if !quoted && !identifier?(word) { reject(anchor) }
       let key = if quoted { unquote(anchor) } else { word }
-      if includes?(keys, key) { reject(anchor, "duplicate key") }
+      if includes?(keys, key) { reject(anchor) }
       keys = push(key, keys)
-      if quoted && peek() != ":" { error("expected field pattern") }
+      if quoted && peek() != ":" { error() }
       let target = if accept(":") { pattern() } else { ["name", bind(anchor, key)] }
       ["field", key, target]
     }

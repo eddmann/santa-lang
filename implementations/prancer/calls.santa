@@ -1,5 +1,6 @@
 let #{operators} = import "./operators.santa"
 let #{boundary} = import "./control.santa"
+let #{fail} = import "./diagnostics.santa"
 
 // 4. A guest Function is a Santa closure accepting any number of values.
 // Private function identities distinguish an argument hole, an arity query,
@@ -22,7 +23,9 @@ let callable = |minimum, maximum, invoke| {
       }
     }
     let merged = if stored { fill(0, 0, []) } else { input }
-    if maximum != nil && size(merged) > maximum { require(false, "Arity") }
+    if maximum != nil && size(merged) > maximum {
+      fail("Arity", "This function got too many arguments.")
+    }
     if size(merged) >= minimum && !includes?(merged, hole) {
       invoke(merged)
     } else {

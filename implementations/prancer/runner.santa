@@ -40,11 +40,16 @@ let run_sections = |api, program, testing, include_slow| {
       b
     }
   }
+  let marked = "Only `test` can be marked, and only as `@slow`."
   let part_names = ["part_one", "part_two"]
   let present = |suites| filter(|name| suites[name] != nil, part_names)
   let nested = |node| match node {
-    ["section", _, _, _, point] { point }
+    ["section", .._] { node }
     List(children) { find_map(nested, children) }
+  }
+
+  let misplaced = |[_, name, _, _, point]| {
+    section_error("`" + name + "` cannot go here.", point)
   }
 
   let register = |items, fixture| {
@@ -56,28 +61,30 @@ let run_sections = |api, program, testing, include_slow| {
       |item| {
         match item {
           ["section", "test", attribute, ["body", body], point] if !fixture {
-            if attribute != nil && attribute != "slow" {
-              section_error("unknown test attribute", point)
-            }
+            if attribute != nil && attribute != "slow" { section_error(marked, point) }
             let test = register(body, true)
             if !present(test["suites"]) {
-              section_error("test without an expectation", point)
+              section_error("This test has nothing to check.", point)
             }
             tests = push([attribute == "slow", test], tests)
           }
           ["section", name, nil, suite, point] if
             name == "input" || includes?(part_names, name) {
-            if suites[name] != nil { section_error("duplicate " + name, point) }
-            if let inner = nested(suite) {
-              section_error("section inside a suite", inner)
+            if suites[name] != nil {
+              section_error("`" + name + "` appears twice.", point)
             }
+            if let inner = nested(suite) { misplaced(inner) }
             sites = assoc(name, sites[name] ?? point, sites)
             suites = assoc(name, suite, suites)
           }
+          ["section", "test", _, _, point] if !fixture {
+            section_error("`test` needs a block in braces.", point)
+          }
+          ["section", _, attribute, _, point] if attribute != nil {
+            section_error(marked, point)
+          }
           _ {
-            if let inner = nested(item) {
-              section_error("invalid section or attribute", inner)
-            }
+            if let inner = nested(item) { misplaced(inner) }
             ordinary = push(item, ordinary)
           }
         }
@@ -95,7 +102,7 @@ let run_sections = |api, program, testing, include_slow| {
         each(
           |[name, point]| {
             if name != "input" && suites[name] == nil {
-              section_error("test without solution for " + name, point)
+              section_error("There is no `" + name + "` to test.", point)
             }
           },
           list(test["sites"]),

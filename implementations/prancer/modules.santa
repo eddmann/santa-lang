@@ -60,10 +60,15 @@ let link = |sections, program, ..checks| {
     let tree = parse_unit(allow_sections, record, source)
     let checked = if allow_sections && checks { checks[0](tree) } else { tree }
     let resolve = |[path, token, file]| {
-      let reject = |detail| fail_at("Import", detail, token[1], token[3])
-      if file == nil || file == origin || loaded[file] == false { reject(path) }
+      let reject = |before, after| {
+        fail_at("Import", before + " \"" + path + "\"" + after, token[1], token[3])
+      }
+      if file == nil { reject("Cannot import", ".") }
+      if file == origin || loaded[file] == false {
+        reject("Importing", " leads back to itself.")
+      }
       if loaded[file] == nil {
-        let text = read_module(file) ?? reject("Cannot read " + file)
+        let text = read_module(file) ?? reject("Cannot import", ".")
         loaded = assoc(file, false, loaded)
         let body = compile(file, false, text)
         set_source(parent)

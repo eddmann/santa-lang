@@ -32,7 +32,7 @@ printf '%s\n' 'let #{double} = import "../math.santa"' '1..=6 |> map(double) |> 
 expect '42' "$project/app/main.santa"
 expect '42' --stdlib "$project/app/main.santa"
 expect '42' --self "$project/app/main.santa"
-reject 'Import:' 'if false { import "./absent.santa" }'
+reject 'Import at' 'if false { import "./absent.santa" }'
 
 expect '[]' "$here/regression.santa"
 expect '["BOX-1 / 24g", "BOX-2 / 42g"]' "$here/parcels.santa"
@@ -41,27 +41,27 @@ for file in "$examples"/{fundamentals,algorithms}/*.santa; do
   expect "$answer" "$file"
 done
 
-reject 'Syntax:' '1 +'
-reject 'Name: read' 'read("unused")'
-reject 'Immutable: x' 'let x = 0; x = 1'
+reject 'Syntax at' '1 +'
+reject 'Unknown name `read`.' 'read("unused")'
+reject 'Cannot change `x`.' 'let x = 0; x = 1'
 reject 'Arity' 'let f = |x| x; f(1, 2)'
 expect '[]' --walk "$here/regression.santa"
 expect '[]' --stdlib "$here/regression.santa"
 expect '220' --self "$examples/fundamentals/squares.santa"
-reject 'Syntax:' 'if false { let [x, x] = [1, 2] }'
-reject 'Syntax:' 'let f = |..xs, x| x'
-reject 'Syntax:' 'match 1 { Number(n) { n } }'
+reject 'Syntax at' 'if false { let [x, x] = [1, 2] }'
+reject 'Syntax at' 'let f = |..xs, x| x'
+reject 'Syntax at' 'match 1 { Number(n) { n } }'
 expect 'true' -e '1.. || false'
-reject 'Syntax:' 'nil ?? let y = 3'
-reject 'Syntax:' 'let mut x = 1; nil ?? x = 5'
-reject 'Syntax:' $'let mut x = 1\nx\n= 5'
-reject 'Syntax:' $'x\n: 5'
-reject 'Syntax:' $'if true\n&& true { 1 }'
-reject 'Syntax:' '[1] |> map |x| if x |> id { 1 }'
-reject 'Type:' '-..'
-reject 'Type:' '2....'
-reject 'Section:' 'part_one: 1'
-reject 'Control:' 'return 42'
+reject 'Syntax at' 'nil ?? let y = 3'
+reject 'Syntax at' 'let mut x = 1; nil ?? x = 5'
+reject 'Syntax at' $'let mut x = 1\nx\n= 5'
+reject 'Syntax at' $'x\n: 5'
+reject 'Syntax at' $'if true\n&& true { 1 }'
+reject 'Syntax at' '[1] |> map |x| if x |> id { 1 }'
+reject 'Type at' '-..'
+reject 'Type at' '2....'
+reject 'Section at' 'part_one: 1'
+reject 'Control at' 'return 42'
 expect $'part_one [8, 8, 12, 2]\npart_two [1, 12, 2]' --runner "$here/sections.santa"
 expect $'test 1 pass\ntest 2 skip\n2 total, 1 passed, 0 failed, 1 skipped' -t "$here/sections.santa"
 expect $'test 1 pass\ntest 2 pass\n2 total, 2 passed, 0 failed, 0 skipped' -t -s "$here/sections.santa"

@@ -20,8 +20,23 @@ import protocol
 POSITIONS = json.loads((adapter.HERE / "positions.json").read_text())
 
 
+# Prancer raises these itself and promises the shared words (§11.5), but it
+# suggests no similar name. The message of any other error comes from the host.
+WORDED = {"Syntax", "Section", "Import", "Name", "Immutable", "Control"}
+
+
+def promised(case):
+    """The case with only the message that Prancer promises."""
+    case = dict(case)
+    message = case.pop("message", None)
+    if message and (case["expect"].get("error") in WORDED or case.get("static")):
+        case["message"] = message.split(" Did you mean ")[0]
+    return case
+
+
 def compare(case, status, doc, known=POSITIONS):
     """Raise ValueError unless the result is right or differs exactly as listed."""
+    case = promised(case)
     entry = known.get(case["id"])
     if entry:
         try:

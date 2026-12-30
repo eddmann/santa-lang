@@ -1,4 +1,4 @@
-let #{mark} = import "./diagnostics.santa"
+let #{mark, fail} = import "./diagnostics.santa"
 let #{integer?, tags} = import "./bindings.santa"
 
 // 3. Pattern matching. nil means failure, #{} means success with no names.
@@ -53,7 +53,7 @@ let matcher = |mode| {
     BoundedRange(r) { [|i| if let x = r[i] { [x] }, |i| skip(i, r)] }
   }
   let mismatch = |code| {
-    if mode == "required" { require(false, code) }
+    if mode == "required" { fail(code, "This value does not fit the pattern.") }
     nil
   }
   let capture = |name, x| if name == "_" { #{} } else { #{name: x} }

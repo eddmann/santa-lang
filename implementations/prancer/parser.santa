@@ -116,7 +116,7 @@ let parse_unit = |sections, resolve, source| {
     let spread = accept("..")
     let node = expr(0, true, false, false)
     if spread {
-      if node == ["hole"] { reject(placeholder, "cannot spread a hole") }
+      if node == ["hole"] { reject(placeholder) }
       located(["spread", lift(node)], anchor)
     } else if argument && node == ["hole"] {
       node
@@ -162,7 +162,7 @@ let parse_unit = |sections, resolve, source| {
         ["hole"]
       }
       "import" {
-        if !quoted?(peek()) { error("expected import path") }
+        if !quoted?(peek()) { error() }
         let token = current()
         pop()
         resolve(unquote(token), anchor)
@@ -187,7 +187,7 @@ let parse_unit = |sections, resolve, source| {
           !minus_call?() { located(["prefix", "-", expr(11, delimited, trailing, required)], anchor) }
       _ if operators[word] != nil { located(["operator", word], anchor) }
       _ if identifier?(word) { located(["name", word], anchor) }
-      _ { literal(anchor, numeric) ?? reject(anchor, "expected expression") }
+      _ { literal(anchor, numeric) ?? reject(anchor) }
     }
   }
 
@@ -223,7 +223,7 @@ let parse_unit = |sections, resolve, source| {
           }
           "`" {
             let token = current()
-            let name = located(pop_name("expected infix name"), token)
+            let name = located(pop_name(), token)
             expect("`")
             ["binary", ["infix", name], left, expr(11, delimited, trailing, required)]
           }
@@ -270,11 +270,11 @@ let parse_unit = |sections, resolve, source| {
     } else if peek() == "@" || (identifier?(peek()) && before?(":", false)) {
       section_location = section_location ?? current()
       let attribute = if accept("@") {
-        let attr = pop_name("invalid attribute")
+        let attr = pop_name()
         separators()
         attr
       }
-      let name = pop_name("invalid section")
+      let name = pop_name()
       expect(":")
       let suite = if peek() == "{" { block() } else { region(false) }
       ["section", name, attribute, suite, [start[1], start[3]]]
@@ -291,7 +291,7 @@ let parse_unit = |sections, resolve, source| {
         ["body", out]
       } else {
         let tree = statement()
-        if peek() != end && peek() != ";" && !newline?() { error("expected separator") }
+        if peek() != end && peek() != ";" && !newline?() { error() }
         loop(push(tree, out))
       }
     }
@@ -302,13 +302,14 @@ let parse_unit = |sections, resolve, source| {
   if numeric_location {
     fail_at(
       "Numeric",
-      "decimal literal overflow",
+      "This number is out of range.",
       numeric_location[1],
       numeric_location[3],
     )
   }
   if section_location && !sections {
-    fail_at("Section", "section in Core", section_location[1], section_location[3])
+    let [name, line, _, column] = section_location
+    fail_at("Section", "`" + name + "` cannot go here.", line, column)
   }
   program
 }

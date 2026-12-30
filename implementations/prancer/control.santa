@@ -16,7 +16,10 @@ let dispatch = |tail, f, args| {
 let boundary = |run| {
   match breakable(|| [normal, run()]) {
     List([key, result]) if key == normal { result }
-    _ { fail("Control", "uncaught transfer") }
+    List([key, .._]) if key == returning || key == tail_call {
+      fail("Control", "`return` has no function to leave.")
+    }
+    _ { fail("Control", "`break` has nothing to stop.") }
   }
 }
 

@@ -140,6 +140,13 @@ checks each result. A timeout is inconclusive and fails the run. Reports
 identify the Git revision when available and include digests of the host
 executable, library, interpreter bundle, driver and fixture export.
 
+Prancer raises Syntax, Section, Import, Name, Immutable and Control errors
+itself, along with a Decimal literal out of range. These use the
+[shared words](../../language/specification.md#115-messages), and the comparator
+checks them. Prancer suggests no similar name. The message of any other error
+belongs to the host, or says briefly what a call or a pattern did not accept.
+No message of these is compared.
+
 Values, error codes and error positions must all match. The one exception
 list is [positions.json](positions.json). It holds each case whose position
 Prancer gets wrong, the position it reports and the reason. Values and codes
@@ -175,8 +182,8 @@ reports. Standard output retains messages printed before a failure.
 The JSON adapter records guest positions and call events by default.
 For example, `python3 adapter.py -o json program.santa` lists the guest
 frames innermost first. A position in an imported file has a `file` field,
-relative to the directory of `program.santa`. The message names that file
-too, as does the text launcher for an error found before evaluation.
+relative to the directory of `program.santa`. The text launcher names that
+file too for an error found before evaluation.
 A host primitive can fail terminally, so the interpreter sends the guest
 site before dispatch. Pass `--no-trace` to skip this work. The bulk fixture
 runner enables tracing for fixtures that assert an exact origin, frame
