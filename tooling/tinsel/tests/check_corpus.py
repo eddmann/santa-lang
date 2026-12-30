@@ -2,6 +2,7 @@
 
 A program with a successful result, on its own or through the Runner, must have
 no findings. One that cannot start must be reported with the expected code.
+Where a case fixes the message of an error, a finding must use the same words.
 """
 import json
 import os
@@ -51,7 +52,7 @@ with tempfile.TemporaryDirectory() as tmp:
         # that a Runner accepts.
         if case.get("invalid_utf8") or case.get("core_only"):
             continue
-        if SUCCESS & case["expect"].keys() or expected in STATIC:
+        if SUCCESS & case["expect"].keys() or expected in STATIC or "message" in case:
             folder = Path(tmp) / str(index)
             folder.mkdir()
             cases[fixture(case, folder)] = case
@@ -62,15 +63,25 @@ with tempfile.TemporaryDirectory() as tmp:
         raise SystemExit(result.stderr)
     data = json.loads(result.stdout)
     assert data["checked"] == len(cases) > 0
-    failures = successes = 0
+    failures = successes = matched = 0
     for row in data["files"]:
         case = cases[Path(row["path"])]
         findings = [f for f in row["diagnostics"] if not tripwire(case, f)]
         codes = [f["code"] for f in findings]
         expected = case["expect"].get("error")
         successes += expected is None
-        if codes if expected is None else expected not in codes:
+        if expected in codes and "message" in case:
+            # A finding in a dependency starts with its path and location.
+            texts = [f["message"].rsplit(": ")[-1] for f in findings if f["code"] == expected]
+            matched += (same := case["message"] in texts)
+            missed = not same
+        elif expected is None:
+            missed = bool(codes)
+        else:
+            missed = expected in STATIC and expected not in codes
+        if missed:
             failures += 1
             print(case["id"], expected, findings, case["source"], file=sys.stderr)
-    print(f"{successes} successful and {len(cases) - successes} rejected programs, {failures} disagreements")
+    print(f"{successes} successful and {len(cases) - successes} rejected programs, "
+          f"{matched} shared messages, {failures} disagreements")
     raise SystemExit(bool(failures))

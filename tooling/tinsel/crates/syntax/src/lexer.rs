@@ -35,7 +35,7 @@ pub struct Token<'a> {
     pub newline: bool,
     pub blank: bool,
     pub comments: Vec<Comment<'a>>,
-    pub close: usize,
+    /// Whether an opening delimiter has a comma between its items.
     pub comma: bool,
 }
 fn digits(bytes: &[u8], i: &mut usize) {
@@ -50,6 +50,11 @@ fn name_char(s: &[u8]) -> bool {
     s.first().is_some_and(|b| {
         b.is_ascii_alphanumeric() || *b == b'_' || *b == b'?' && !s.starts_with(b"??")
     })
+}
+/// Nothing can continue or start a token here.
+fn unexpected(src: &str, at: usize) -> Error {
+    let end = src[at..].chars().next().map_or(at, |c| at + c.len_utf8());
+    Error::syntax(src, at, &src[at..end])
 }
 pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
     let b = src.as_bytes();
@@ -92,7 +97,7 @@ pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
                 i += 1;
                 loop {
                     match b.get(i) {
-                        None => return Err(Error::at(src, start, "unterminated string")),
+                        None => return Err(unexpected(src, i)),
                         Some(b'"') => {
                             i += 1;
                             break;
@@ -102,7 +107,7 @@ pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
                                 b.get(i + 1),
                                 Some(b'"' | b'\\' | b'n' | b'r' | b't' | b'b' | b'f')
                             ) {
-                                return Err(Error::at(src, i, "invalid escape"));
+                                return Err(unexpected(src, i));
                             }
                             i += 2
                         }
@@ -126,29 +131,16 @@ pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
                 if b.get(i) == Some(&b'.') && b.get(i + 1).is_some_and(u8::is_ascii_digit) {
                     i += 1;
                     digits(b, &mut i);
-                    // Decimal overflow is a static literal failure (§4.1).
-                    // Never convert arbitrary-precision Integer literals.
-                    if !src[start..i]
-                        .replace('_', "")
-                        .parse::<f64>()
-                        .is_ok_and(f64::is_finite)
-                    {
-                        return Err(Error::at(
-                            src,
-                            start,
-                            "decimal literal exceeds binary64 range",
-                        ));
-                    }
                 }
                 if name_char(&b[i..]) {
-                    return Err(Error::at(src, i, "invalid numeric literal"));
+                    return Err(unexpected(src, i));
                 }
                 Class::Number
             }
             Some(b'_') => {
                 i += 1;
                 if name_char(&b[i..]) {
-                    return Err(Error::at(src, i, "invalid placeholder"));
+                    return Err(unexpected(src, start));
                 }
                 Class::Symbol
             }
@@ -163,7 +155,7 @@ pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
                 } else if b"+-*/%<>=!,:;|`@[]{}()".contains(&c) {
                     i += 1
                 } else {
-                    return Err(Error::at(src, i, "unexpected character"));
+                    return Err(unexpected(src, i));
                 }
                 Class::Symbol
             }
@@ -173,16 +165,7 @@ pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
         match text {
             "[" | "#[" | "(" | "{" | "#{" => delimiters.push((n, false)),
             "]" | ")" | "}" => {
-                let Some((open, _)) = delimiters.pop() else {
-                    return Err(Error::at(src, start, "unexpected closing delimiter"));
-                };
-                if !matches!(
-                    (out[open].text, text),
-                    ("[" | "#[", "]") | ("(", ")") | ("{" | "#{", "}")
-                ) {
-                    return Err(Error::at(src, start, "mismatched delimiter"));
-                }
-                out[open].close = n;
+                delimiters.pop();
             }
             // A single bar only ever delimits lambda parameters, whose commas
             // do not separate the items of the enclosing delimiter.
@@ -205,15 +188,11 @@ pub fn scan(src: &str) -> Result<Vec<Token<'_>>> {
             newline,
             blank: breaks > 1,
             comments,
-            close: n,
             comma: false,
         });
         if class == Class::Eof {
             break;
         }
-    }
-    if let Some((open, _)) = delimiters.pop() {
-        return Err(Error::at(src, out[open].offset, "unclosed delimiter"));
     }
     Ok(out)
 }

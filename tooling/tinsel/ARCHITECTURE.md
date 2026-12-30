@@ -36,7 +36,7 @@ gaps between tokens. The token following each gap records significant
 break opportunities, blank lines and ordered comments, including whether
 a comment trailed code. EOF carries any final comments. A string remains
 one indivisible token even across physical line endings. The lexer checks
-escapes, delimiter pairing and numeric spellings without rewriting literals.
+escapes and numeric spellings without rewriting literals.
 
 [parser.rs](crates/syntax/src/parser.rs) implements the [grammar](../../language/grammar.ebnf)
 with recursive descent and precedence climbing. Each node keeps a token
@@ -85,6 +85,11 @@ two sides. A side without facts cannot happen, so its branch is skipped. For
 the side on which several operands could have decided `&&` or `||`, only what
 they agree on is kept. A `return` or `break` marks control as gone until the
 branch or function ends.
+
+[words.rs](crates/analysis/src/words.rs) phrases types, arguments and unknown
+names as the engines do. It reads the argument types from the same catalog that
+the analysis uses. Every Syntax error names the token at its position, so the
+parser reports only where it stopped.
 
 ## Choosing breaks
 

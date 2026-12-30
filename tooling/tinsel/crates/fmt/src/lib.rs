@@ -16,7 +16,7 @@ pub fn format(src: &str) -> Result<String> {
     let candidate = &layout.text;
     let refuse = |offset, why: String| {
         let at = tokens[layout.token(offset)].offset;
-        Error::at(src, at, format!("cannot format safely: {why}"))
+        Error::at(src, at, "Format", format!("cannot format safely: {why}"))
     };
     let (after, next) =
         tinsel_syntax::parse(candidate).map_err(|e| refuse(e.offset(candidate), e.message))?;

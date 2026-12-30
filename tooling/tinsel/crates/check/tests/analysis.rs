@@ -259,7 +259,10 @@ fn sequences_and_demand() {
         true,
     );
     assert_eq!(r.diagnostics.len(), 1);
-    assert!(r.diagnostics[0].message.contains("Nil"));
+    assert_eq!(
+        r.diagnostics[0].message,
+        "Cannot use `+` on an Integer and nil. `len` is missing from a group of 1 item."
+    );
 }
 
 #[test]

@@ -93,16 +93,12 @@ impl<'a> Analyzer<'a> {
                 None if CATALOG.get(name).is_none()
                     && !(n.start < self.entry_end && matches!(name, "read" | "puts")) =>
                 {
-                    self.issue(
-                        n.start,
-                        "Name",
-                        format!("unknown assignment target `{name}`"),
-                    )
+                    self.issue(n.start, "Name", words::unknown_name(name))
                 }
                 _ => self.issue(
                     n.start,
                     "Immutable",
-                    format!("cannot assign to `{name}` without let mut"),
+                    format!("Cannot change `{name}`. Declare it with `let mut` to allow that."),
                 ),
             }
             return self.region(last(n), env);
@@ -132,9 +128,11 @@ impl<'a> Analyzer<'a> {
                             min,
                             rest,
                             Target::Forward(Rc::new(std::cell::Cell::new(true))),
-                        ),
+                        )
+                        .named(name),
                     },
                 );
+                return self.region(last(n), env).named(name);
             }
         }
         self.region(last(n), env)
@@ -150,7 +148,11 @@ impl<'a> Analyzer<'a> {
             }
             Import => {
                 let Some(&id) = self.modules.targets.get(&n.start) else {
-                    self.issue(n.start, "Import", "a file origin is required for imports");
+                    self.issue(
+                        n.start,
+                        "Import",
+                        format!("Cannot import {}.", self.tokens[n.start + 1].text),
+                    );
                     return unknown();
                 };
                 // A module runs once. A preview must not run it once per path
@@ -220,14 +222,13 @@ impl<'a> Analyzer<'a> {
             Index => {
                 let xs = self.expr(&kids[0], env);
                 let key = self.region(&kids[1], env);
-                self.get(&key, &xs, kids[1].start)
+                self.get(&key, &xs, kids[1].start, None)
             }
             Range => {
-                for x in kids {
-                    let v = self.expr(x, env);
-                    if v.0 & INT == 0 {
-                        self.issue(x.start, "Type", "range endpoint must be an Integer")
-                    }
+                let ends: Vec<_> = kids.iter().map(|x| self.expr(x, env)).collect();
+                if ends.iter().any(|v| v.0 & INT == 0) {
+                    let at = kids[0].end;
+                    self.misuse(at, self.tokens[at].text, &ends.iter().collect::<Vec<_>>())
                 }
                 ty(if kids.len() == 1 { OPEN } else { BOUND })
             }
@@ -237,7 +238,7 @@ impl<'a> Analyzer<'a> {
                     v.truth().map_or(ty(BOOL), |b| boolean(!b))
                 } else {
                     if v.0 & NUM == 0 {
-                        self.issue(n.start, "Type", "negation requires a number")
+                        self.misuse(n.start, "-", &[&v])
                     }
                     v.negated()
                 }
@@ -266,7 +267,7 @@ impl<'a> Analyzer<'a> {
                         "|>" => self.apply(rhs, vec![Some(lhs)], stage.start),
                         ">>" => {
                             if lhs.0 & FUN == 0 || rhs.0 & FUN == 0 {
-                                self.issue(at, "Type", "composition requires two functions")
+                                self.misuse(at, op, &[&lhs, &rhs])
                             }
                             if let Some(f) = lhs.function() {
                                 callable(f.remaining(), f.variadic, Target::Compose(lhs, rhs))

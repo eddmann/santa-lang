@@ -420,7 +420,7 @@ def check_guides(page, url):
     expect(page.locator("textarea")).to_have_value("1/0")
     page.fill("textarea", "let =")
     page.click("[data-format]")
-    expect(page.locator("output")).to_contain_text("1:5: expected a name")
+    expect(page.locator("output")).to_contain_text("1:5: Did not expect `=` here.")
     expect(page.locator("textarea")).to_have_value("let =")
     expect(page.locator("[data-undo]")).to_be_hidden()
 

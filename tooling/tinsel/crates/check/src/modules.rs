@@ -1,6 +1,6 @@
 //! Resolve every import before analysis, including ones in skipped branches.
 //! The caller supplies either a native file reader or a virtual source map.
-use crate::{parse_error, syntax, Finding, Report};
+use crate::{syntax, Finding, Report};
 use std::{
     collections::HashMap,
     path::{Component, Path, PathBuf},
@@ -36,7 +36,7 @@ struct Graph<'a> {
 // checker later specializes it at a call in another file.
 fn rebase(n: &mut Node, base: usize) -> Option<usize> {
     if n.kind == Kind::Section {
-        return Some(n.start);
+        return Some(n.kids[n.kids.len() - 2].start);
     }
     n.start += base;
     n.end += base;
@@ -45,15 +45,24 @@ fn rebase(n: &mut Node, base: usize) -> Option<usize> {
 
 type Failure = (&'static str, String);
 
+/// An import in a dependency has its own path and location in front of what
+/// is wrong with it. One in the entry has none.
+struct Edge<'a> {
+    from: &'a Path,
+    place: String,
+    /// The path as written, with its quotes.
+    literal: &'a str,
+}
+
 impl Graph<'_> {
-    fn resolve(
-        &mut self,
-        from: &Path,
-        name: &str,
-        site: usize,
-        depth: usize,
-    ) -> Result<usize, Failure> {
-        let invalid = || ("Import", format!("invalid module path `{name}`"));
+    fn resolve(&mut self, edge: Edge, site: usize, depth: usize) -> Result<usize, Failure> {
+        let Edge {
+            from,
+            place,
+            literal,
+        } = edge;
+        let invalid = || ("Import", format!("{place}Cannot import {literal}."));
+        let name = &decode_string(literal);
         if !(name.starts_with("./") || name.starts_with("../"))
             || !name.ends_with(".santa")
             || name.contains(['\\', '\0'])
@@ -63,36 +72,40 @@ impl Graph<'_> {
         let path = normalize(&from.with_file_name(name)).ok_or_else(invalid)?;
         let label = path.display().to_string();
         if let Some(&id) = self.seen.get(&path) {
-            return id.ok_or_else(|| ("Import", format!("cyclic import of {label}")));
+            let message = format!("{place}Importing {literal} leads back to itself.");
+            return id.ok_or(("Import", message));
         }
         if depth >= 64 {
-            return Err(("Resource", "module nesting limit exceeded".into()));
+            let message = format!("{place}The imports are nested too deeply.");
+            return Err(("Resource", message));
         }
         self.seen.insert(path.clone(), None);
         let mut source = (self.read)(&path).map_err(|e| {
-            let code = if e.kind() == std::io::ErrorKind::InvalidData {
-                "Syntax"
+            if e.kind() == std::io::ErrorKind::InvalidData {
+                let message = format!("{label}: The program is not valid UTF-8.");
+                ("Syntax", message)
             } else {
-                "Import"
-            };
-            (code, format!("cannot import {label}: {e}"))
+                invalid()
+            }
         })?;
         if source.starts_with('\u{feff}') {
             source.remove(0);
         }
         let (tokens, mut root) =
-            tinsel_syntax::parse(&source).map_err(|e| (parse_error(&e), format!("{label}:{e}")))?;
+            tinsel_syntax::parse(&source).map_err(|e| (e.code, format!("{label}:{e}")))?;
         let base = self.next_token;
         self.next_token += tokens.len();
         if let Some(i) = rebase(&mut root, base) {
-            let e = Error::at(
-                &source,
-                tokens[i].offset,
-                "sections are only allowed in the entry file",
-            );
-            return Err(("Section", format!("{label}:{e}")));
+            let message = format!("`{}` cannot go here.", tokens[i].text);
+            let e = Error::at(&source, tokens[i].offset, "Section", message);
+            return Err((e.code, format!("{label}:{e}")));
         }
-        let edges: Vec<_> = imports(&tokens).collect();
+        let edges: Vec<_> = imports(&tokens)
+            .map(|(i, literal)| {
+                let e = Error::at(&source, tokens[i].offset, "Import", "");
+                (i, format!("{label}:{e}"), literal.to_owned())
+            })
+            .collect();
         let id = self.modules.files.len();
         self.modules.files.push(Module {
             source,
@@ -100,8 +113,13 @@ impl Graph<'_> {
             path: label,
             site,
         });
-        for (at, relative) in edges {
-            let target = self.resolve(&path, &relative, site, depth + 1)?;
+        for (at, place, literal) in edges {
+            let edge = Edge {
+                from: &path,
+                place,
+                literal: &literal,
+            };
+            let target = self.resolve(edge, site, depth + 1)?;
             self.modules.targets.insert(base + at, target);
         }
         self.seen.insert(path, Some(id));
@@ -110,12 +128,12 @@ impl Graph<'_> {
 }
 
 // After a successful parse, every import keyword has a String token after it.
-fn imports<'a>(tokens: &'a [Token<'_>]) -> impl Iterator<Item = (usize, String)> + 'a {
+fn imports<'a>(tokens: &'a [Token<'a>]) -> impl Iterator<Item = (usize, &'a str)> + 'a {
     tokens
         .windows(2)
         .enumerate()
         .filter(|(_, pair)| pair[0].text == "import")
-        .map(|(i, pair)| (i, decode_string(pair[1].text)))
+        .map(|(i, pair)| (i, pair[1].text))
 }
 
 pub(super) fn check(
@@ -141,23 +159,25 @@ pub(super) fn check(
     if let Some(entry) = &path {
         graph.seen.insert(entry.clone(), None);
     }
-    for (i, name) in imports(&tokens) {
+    for (i, literal) in imports(&tokens) {
         let target = match &path {
-            Some(entry) => graph.resolve(entry, &name, i, 0),
-            None => Err(("Import", "a file origin is required for imports".into())),
+            Some(from) => {
+                let place = String::new();
+                let edge = Edge {
+                    from,
+                    place,
+                    literal,
+                };
+                graph.resolve(edge, i, 0)
+            }
+            None => Err(("Import", format!("Cannot import {literal}."))),
         };
         match target {
             Ok(id) => {
                 graph.modules.targets.insert(i, id);
             }
             Err((code, message)) => {
-                let e = Error::at(src, tokens[i].offset, message);
-                return Err(Finding {
-                    line: e.line,
-                    column: e.column,
-                    code,
-                    message: e.message,
-                });
+                return Err(syntax(Error::at(src, tokens[i].offset, code, message)));
             }
         }
     }

@@ -64,7 +64,7 @@ pub fn display(t: Tags) -> String {
     }
 }
 /// Ruling out a few tags says nothing worth reporting.
-fn vague(t: Tags) -> bool {
+pub fn vague(t: Tags) -> bool {
     t.count_ones() > ITER.count_ones()
 }
 /// The tags for which a library tag test holds.
@@ -96,6 +96,8 @@ pub enum Detail<'a> {
 }
 #[derive(Clone)]
 pub struct Function<'a> {
+    /// What a stack frame calls it (§11.3), if it is not a library function.
+    pub name: Option<&'a str>,
     pub min: usize,
     pub variadic: bool,
     pub slots: Vec<Option<Ty<'a>>>,
@@ -110,7 +112,13 @@ pub enum Target<'a> {
     // constructing a cyclic graph of closure environments.
     Forward(Rc<std::cell::Cell<bool>>),
 }
-impl Function<'_> {
+impl<'a> Function<'a> {
+    pub fn name(&self) -> Option<&'a str> {
+        match self.target {
+            Target::Named(name) => Some(name),
+            _ => self.name,
+        }
+    }
     pub fn remaining(&self) -> usize {
         self.min.saturating_sub(self.slots.len())
             + self.slots.iter().filter(|x| x.is_none()).count()
@@ -129,6 +137,7 @@ pub fn callable<'a>(min: usize, variadic: bool, target: Target<'a>) -> Ty<'a> {
     detail(
         FUN,
         Detail::Callable(Function {
+            name: None,
             min,
             variadic,
             slots: vec![],
@@ -313,6 +322,16 @@ impl<'a> Ty<'a> {
             None
         }
     }
+    /// A function bound directly to a name.
+    pub fn named(self, name: &'a str) -> Self {
+        match self.function() {
+            Some(f) => {
+                let name = Some(name);
+                detail(FUN, Detail::Callable(Function { name, ..f.clone() }))
+            }
+            None => self,
+        }
+    }
     pub fn function(&self) -> Option<&Function<'a>> {
         if let Some(Detail::Callable(f)) = self.1.as_deref() {
             Some(f)
@@ -348,6 +367,20 @@ impl<'a> Ty<'a> {
                 _ => unknown(),
             },
         }
+    }
+    /// Why a pattern left a name without a value.
+    pub fn missing(&self) -> String {
+        match self.1.as_deref() {
+            Some(Detail::Missing(name, len)) => {
+                let items = if *len == 1 { "item" } else { "items" };
+                format!(" `{name}` is missing from a group of {len} {items}.")
+            }
+            _ => String::new(),
+        }
+    }
+    /// Its type in a message.
+    pub fn phrase(&self) -> String {
+        phrase(self.0)
     }
     pub fn describe(&self) -> String {
         if let Some(Detail::Missing(name, len)) = self.1.as_deref() {

@@ -53,14 +53,14 @@ pub fn check(src: &str, (t, a): (&[Token], &Node), (u, b): (&[Token], &Node)) ->
     };
     if let Some(i) = changed {
         let message = "formatting would change program structure";
-        return Err(Error::at(src, t[i].offset, message));
+        return Err(Error::at(src, t[i].offset, "Format", message));
     }
     if comments(t, &l).ne(comments(u, &r)) {
         let mut pairs = comments(t, &l).zip(comments(u, &r));
         let pos = pairs.find(|(x, y)| x != y).map_or(0, |(x, _)| x.0);
         let i = l.iter().position(|&n| n == pos).unwrap();
         let message = "formatting would change comments";
-        return Err(Error::at(src, t[i].offset, message));
+        return Err(Error::at(src, t[i].offset, "Format", message));
     }
     Ok(())
 }
