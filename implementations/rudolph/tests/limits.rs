@@ -240,6 +240,54 @@ fn a_missed_speculation_is_not_repeated_at_every_level() {
 }
 
 #[test]
+fn removing_from_a_set_does_not_copy_it() {
+    let run = |step: &str| {
+        let start = Instant::now();
+        let source = format!(
+            "let all = set(map(|i| KEY, 0..20000))
+             size(fold(all, |s, i| {step}, 0..20000))"
+        );
+        for key in ["i", "[i, 1]", "[i, 1, 2]", "\"k\" + i"] {
+            let expected = if step == "s" { "20000" } else { "0" };
+            assert_eq!(run(&source.replace("KEY", key)), expected, "{step} {key}");
+        }
+        start.elapsed()
+    };
+    let limit = run("s") * 10 + Duration::from_secs(5);
+    let spent = run("s - #[KEY]");
+    assert!(spent < limit, "{spent:?} exceeds {limit:?}");
+}
+
+#[test]
+fn a_set_keeps_its_order_and_its_older_versions_after_a_removal() {
+    // Compare with filtering, which builds each result from nothing.
+    let source = r#"let same = |s, items| list(s) == items && size(s) == size(items) &&
+            last(s) == items[-1] && first(s) == items[0] && "" + s == "" + set(items) &&
+            s == set(reverse(items)) && all?(|x| includes?(s, x), items) &&
+            all?(|[a, b]| a == b, zip(s, items)) && list(skip(3, s)) == items[3..]
+        let check = |key| {
+          let mut seed = 7
+          let next = |n| { seed = (seed * 1103515245 + 12345) % 2147483648; seed / 65536 % n }
+          let mut versions = [[#[], []]]
+          1..=300 |> each(|i| {
+            let [s, items] = versions[if next(4) == 0 { next(size(versions)) } else { -1 }]
+            let start = next(size(items) + 1)
+            let some = match next(5) {
+              0 { items[start..start + 5] } 1 { items[0..start] } 2 { items[start..] }
+              3 { items |> filter(|_| next(3) > 0) } _ { [key(next(500))] }
+            }
+            let more = 0..next(60) |> map(|_| key(next(500))) |> list
+            let left = items |> filter(|x| !includes?(some, x))
+            let grown = set(left + more)
+            versions = versions + [[s - set(some) + set(more), list(grown)]]
+          })
+          versions |> all?(|[s, items]| same(s, items))
+        }
+        [|i| i, |i| [i % 20, i / 20], |i| [i, 0, 1], |i| "k" + i, |i| if i % 9 == 0 { #[i] } else { i }] |> map(check)"#;
+    assert_eq!(run(source), "[true, true, true, true, true]");
+}
+
+#[test]
 fn deep_data_fits_beside_the_deepest_calls() {
     // Sets nested to their limit, with lists in between, at full call depth.
     let source = "let deep = || fold(#[], |a, x| (#[fold(a, |b, y| [b, y], 1..=40)]), 1..=950)

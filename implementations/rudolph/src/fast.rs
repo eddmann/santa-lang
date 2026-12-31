@@ -253,18 +253,23 @@ impl Cursor {
     }
     pub(super) fn next(&mut self, ctx: &mut Context) -> R<Option<V>> {
         let i = self.pos;
-        self.pos += 1;
         Ok(match &self.data {
-            Set(xs) => xs.at(i).map(|(k, _)| k.clone()),
-            Dict(xs) => xs.at(i).map(|(k, v)| {
+            Set(xs) => xs.next(&mut self.pos).map(|(k, _)| k.clone()),
+            Dict(xs) => xs.next(&mut self.pos).map(|(k, v)| {
                 if self.values {
                     v.clone()
                 } else {
                     list([k.clone(), v.clone()])
                 }
             }),
-            List(xs) => xs.get(i),
-            Str(t) => (i < t.units()).then(|| t.slice(i..i + 1)),
+            List(xs) => {
+                self.pos += 1;
+                xs.get(i)
+            }
+            Str(t) => {
+                self.pos += 1;
+                (i < t.units()).then(|| t.slice(i..i + 1))
+            }
             _ => return ctx.pull(&mut self.data),
         })
     }
@@ -632,9 +637,7 @@ impl Context {
                 }
                 List(out)
             }
-            ("last", [Set(xs)]) => xs
-                .at(xs.len().wrapping_sub(1))
-                .map_or(Nil, |pair| pair.0.clone()),
+            ("last", [Set(xs)]) => xs.last().map_or(Nil, |pair| pair.0.clone()),
             ("last", [xs @ (Str(_) | List(_) | Range(_, Some(_), _))]) => self.get(xs, &int(-1))?,
             ("chunk", [Int(n), xs @ (List(_) | Str(_))]) if !n.is_negative() && !n.is_zero() => {
                 let len = match xs {

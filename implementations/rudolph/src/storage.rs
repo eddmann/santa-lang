@@ -147,6 +147,15 @@ impl Index {
         }
         true
     }
+    fn remove(&mut self, k: &V) {
+        match self {
+            Self::Empty => None,
+            Self::Integers(xs) => integer_key(k).and_then(|n| xs.remove(&n)),
+            Self::Points(xs) => Items::coordinates(k).and_then(|p| xs.remove(&p)),
+            Self::Vectors(xs) => Items::vector_key(k).and_then(|p| xs.remove(&p)),
+            Self::General(xs) => xs.remove(k),
+        };
+    }
 }
 
 // A singleton literal fits in the same allocation as an indexed
@@ -155,6 +164,7 @@ impl Index {
 // persistent spine and a persistent lookup index, even on a short tail.
 const SHORT: usize = 6;
 type Pair = (V, V);
+type Spine = im_rc::Vector<Option<Rc<Pair>>>;
 #[derive(Clone, Default)]
 pub(super) enum Entries {
     #[default]
@@ -162,7 +172,9 @@ pub(super) enum Entries {
     One(Pair),
     Short(Vec<Pair>),
     Indexed {
-        spine: im_rc::Vector<Rc<Pair>>,
+        // A removed entry leaves an empty slot, except at either end.
+        spine: Spine,
+        gaps: usize,
         index: Index,
         // Absolute index positions before base are logically absent.
         base: usize,
@@ -184,7 +196,7 @@ impl Ordered {
             Entries::Empty => 0,
             Entries::One(_) => 1,
             Entries::Short(v) => v.len(),
-            Entries::Indexed { spine, .. } => spine.len(),
+            Entries::Indexed { spine, gaps, .. } => spine.len() - gaps,
         }
     }
     pub fn is_empty(&self) -> bool {
@@ -199,17 +211,34 @@ impl Ordered {
         };
         inline
             .iter()
-            .chain(spine.into_iter().flatten().map(Rc::as_ref))
+            .chain(spine.into_iter().flatten().flatten().map(Rc::as_ref))
     }
-    pub fn at(&self, i: usize) -> Option<&Pair> {
+    fn slot(&self, i: usize) -> Option<Option<&Pair>> {
         match &self.entries {
             Entries::Empty => None,
-            Entries::One(v) => (i == 0).then_some(v),
-            Entries::Short(v) => v.get(i),
-            Entries::Indexed { spine, .. } => spine.get(i).map(Rc::as_ref),
+            Entries::One(v) => (i == 0).then_some(Some(v)),
+            Entries::Short(v) => v.get(i).map(Some),
+            Entries::Indexed { spine, .. } => spine.get(i).map(Option::as_deref),
         }
     }
-    fn position(&self, key: &V) -> Option<usize> {
+    /// The first entry in slot `i` or later. Moves `i` past it. A traversal
+    /// that starts at zero visits every entry.
+    pub fn next(&self, i: &mut usize) -> Option<&Pair> {
+        loop {
+            let entry = self.slot(*i)?;
+            *i += 1;
+            if entry.is_some() {
+                return entry;
+            }
+        }
+    }
+    pub fn last(&self) -> Option<&Pair> {
+        match &self.entries {
+            Entries::Indexed { spine, .. } => spine.last()?.as_deref(),
+            _ => self.slot(self.len().checked_sub(1)?)?,
+        }
+    }
+    pub fn position(&self, key: &V) -> Option<usize> {
         match &self.entries {
             Entries::Empty => None,
             Entries::One(v) => (&v.0 == key).then_some(0),
@@ -221,7 +250,7 @@ impl Ordered {
         self.position(k).is_some()
     }
     pub fn get(&self, k: &V) -> Option<&V> {
-        Some(&self.at(self.position(k)?)?.1)
+        Some(&self.slot(self.position(k)?)??.1)
     }
     pub fn put(&mut self, key: V, value: V) {
         if let Some(i) = self.position(&key) {
@@ -231,7 +260,7 @@ impl Ordered {
                 Entries::Empty => unreachable!(),
                 Entries::One(v) => v,
                 Entries::Short(v) => &mut v[i],
-                Entries::Indexed { spine, .. } => Rc::make_mut(&mut spine[i]),
+                Entries::Indexed { spine, .. } => Rc::make_mut(spine[i].as_mut().unwrap()),
             };
             entry.1 = value
         } else {
@@ -253,32 +282,36 @@ impl Ordered {
                 let spine = std::mem::take(v)
                     .into_iter()
                     .chain([(key, value)])
-                    .map(Rc::new)
+                    .map(|entry| Some(Rc::new(entry)))
                     .collect();
                 let index = Self::reindex(&spine, 0, false);
                 self.entries = Entries::Indexed {
                     spine,
+                    gaps: 0,
                     index,
                     base: 0,
                 }
             }
-            Entries::Indexed { spine, index, base } => {
+            Entries::Indexed {
+                spine, index, base, ..
+            } => {
                 let pos = *base + spine.len();
                 if !index.insert(&key, pos) {
                     *index = Self::reindex(spine, *base, true);
                     index.insert(&key, pos);
                 }
-                spine.push_back(Rc::new((key, value)));
+                spine.push_back(Some(Rc::new((key, value))));
             }
         }
     }
-    fn reindex(spine: &im_rc::Vector<Rc<Pair>>, base: usize, general: bool) -> Index {
+    fn reindex(spine: &Spine, base: usize, general: bool) -> Index {
         let mut index = if general {
             Index::General(Default::default())
         } else {
             Index::Empty
         };
         for (i, e) in spine.iter().enumerate() {
+            let Some(e) = e else { continue };
             if !index.insert(&e.0, base + i) {
                 return Self::reindex(spine, base, true);
             }
@@ -300,19 +333,71 @@ impl Ordered {
                 }
                 Rc::new(first)
             }
-            Entries::Indexed { spine, index, base } => {
-                let entry = spine.pop_front()?;
+            Entries::Indexed { spine, base, .. } => {
+                let entry = spine.pop_front()??;
                 *base += 1;
-                if spine.is_empty() {
-                    *self = Self::default()
-                } else if *base >= 64 && *base >= spine.len() {
-                    *base = 0;
-                    *index = Self::reindex(spine, 0, matches!(index, Index::General(_)))
-                }
+                self.tidy();
                 entry
             }
         };
         Some(entry)
+    }
+    /// Remove the entry for this key, which is at position `i`.
+    pub fn remove(&mut self, key: &V, i: usize) {
+        match &mut self.entries {
+            Entries::Empty => unreachable!(),
+            Entries::One(_) => *self = Self::default(),
+            Entries::Short(v) => {
+                v.remove(i);
+                if v.len() == 1 {
+                    self.entries = Entries::One(v.pop().unwrap())
+                }
+            }
+            Entries::Indexed {
+                spine, gaps, index, ..
+            } => {
+                index.remove(key);
+                spine.set(i, None);
+                *gaps += 1;
+                self.tidy();
+            }
+        }
+    }
+    // Keep an entry at both ends. Once most positions are gone, number the
+    // remaining entries afresh.
+    fn tidy(&mut self) {
+        let Entries::Indexed {
+            spine,
+            gaps,
+            index,
+            base,
+        } = &mut self.entries
+        else {
+            return;
+        };
+        while let Some(None) = spine.front() {
+            spine.pop_front();
+            *base += 1;
+            *gaps -= 1;
+        }
+        while let Some(None) = spine.last() {
+            spine.pop_back();
+            *gaps -= 1;
+        }
+        let gone = *base + *gaps;
+        if spine.is_empty() {
+            *self = Self::default()
+        } else if gone >= 64 && gone >= spine.len() - *gaps {
+            if *gaps > 0 {
+                *spine = std::mem::take(spine)
+                    .into_iter()
+                    .filter(Option::is_some)
+                    .collect();
+                *gaps = 0;
+            }
+            *base = 0;
+            *index = Self::reindex(spine, 0, matches!(index, Index::General(_)))
+        }
     }
     pub fn uncons(&self) -> Option<(Rc<Pair>, Rc<Self>)> {
         let mut next = self.clone();

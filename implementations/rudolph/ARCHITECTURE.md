@@ -413,8 +413,11 @@ cover aliases, overflow, snapshots, descending ranges and partial commits.
   promotes the collection to a persistent hash trie and ordered vector.
   The vector stores entries and keeps the
   first key when an equal key replaces its value. A front removal advances
-  the index origin and hides older entries. A tail rebuilds its index when
-  at least 64 entries and half the positions have expired. Trie copies
+  the index origin and hides older entries. Removing any other entry, as `-`
+  does if the right Set is the smaller one, takes its key out of the trie and
+  empties its position. Traversals pass over empty positions, but the first and
+  last are never empty. A result renumbers its entries when at least 64 and
+  half of all positions have expired. Trie copies
   share key objects. Memo tables also use type-sensitive hashing. Strings
   share their backing storage across slices. An ASCII buffer without CR
   has byte-aligned graphemes. Other buffers cache the full boundary

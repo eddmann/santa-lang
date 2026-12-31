@@ -224,7 +224,9 @@ fn first_unhashable(value: &V) -> &V {
 
 pub(super) fn show(value: &V) -> String {
     let mut out = String::new();
-    let mut open: Vec<(V, usize)> = Vec::new();
+    // Containers being written, with the position reached in each and the
+    // value of the Dictionary entry whose key has been written.
+    let mut open: Vec<(V, usize, Option<V>)> = Vec::new();
     let mut next = Some(value.clone());
     loop {
         if let Some(v) = next.take() {
@@ -235,30 +237,35 @@ pub(super) fn show(value: &V) -> String {
                 _ => v.show_scalar(&mut out),
             }
             if matches!(v, List(_) | Set(_) | Dict(_)) {
-                open.push((v, 0));
+                open.push((v, 0, None));
             }
         }
-        let Some((parent, position)) = open.last_mut() else {
+        let Some((parent, position, value)) = open.last_mut() else {
             return out;
         };
-        let i = *position;
-        *position += 1;
-        let mut separator = ", ";
+        if value.is_some() {
+            out.push_str(": ");
+            next = value.take();
+            continue;
+        }
+        let first = *position == 0;
         next = match parent {
-            List(xs) => xs.get(i),
-            Set(xs) => xs.at(i).map(|(k, _)| k.clone()),
-            Dict(xs) if i % 2 == 0 => xs.at(i / 2).map(|(k, _)| k.clone()),
-            Dict(xs) => {
-                separator = ": ";
-                xs.at(i / 2).map(|(_, v)| v.clone())
+            List(xs) => {
+                *position += 1;
+                xs.get(*position - 1)
             }
+            Set(xs) => xs.next(position).map(|(k, _)| k.clone()),
+            Dict(xs) => xs.next(position).map(|(k, v)| {
+                *value = Some(v.clone());
+                k.clone()
+            }),
             _ => unreachable!(),
         };
         if next.is_none() {
             out.push(if matches!(parent, Dict(_)) { '}' } else { ']' });
             open.pop();
-        } else if i > 0 {
-            out.push_str(separator);
+        } else if !first {
+            out.push_str(", ");
         }
     }
 }
