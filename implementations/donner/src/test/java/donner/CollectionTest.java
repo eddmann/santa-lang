@@ -76,6 +76,12 @@ final class CollectionTest {
         small("-", Tests.result("|s| s - #[7, 40000, -1]"), set);
         small("Rest", Tests.result("|d| { let #{k9, ..rest} = d; rest }"), dict);
         small("uncons", Tests.result("|s| uncons(s)"), set);
+        // Two items remain, with a long gap between them until the first uncons.
+        Object gap = Tests.result("0..4999 |> fold(set(0..10000) - set(5000..9999), |s, _| rest(s))");
+        check(Values.display(gap).equals("#[4999, 9999]"));
+        long start = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
+        for (int i = 0; i < 100_000; i++) for (Object _ : Values.items(gap)) {}
+        check(ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - start < 1_000_000_000);
         System.out.println("Set and Dictionary versions and the cost of removal passed");
     }
 }

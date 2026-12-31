@@ -486,18 +486,21 @@ public final class Values {
             int pos = find(key);
             if (pos < 0) return this;
             if (pos == 0) return tail();
-            var rest = new Dict(rows.replace(pos, null), buckets, offset, size - 1);
-            if (rows.size() - rest.size <= rest.size) return rest;
-            int capacity = buckets.size();
-            while (capacity > 8 && capacity / 4 >= rest.size) capacity /= 2;
-            return indexed(Vec.from(rest), capacity);
+            return new Dict(rows.replace(pos, null), buckets, offset, size - 1).compact();
         }
 
         private Dict tail() {
             if (size == 1) return new Dict();
             int first = 1;
             while (rows.get(first) == null) first++;
-            return new Dict(rows.slice(first, rows.size()), buckets, offset + first, size - 1);
+            return new Dict(rows.slice(first, rows.size()), buckets, offset + first, size - 1).compact();
+        }
+
+        private Dict compact() {
+            if (rows.size() - size <= size) return this;
+            int capacity = buckets.size();
+            while (capacity > 8 && capacity / 4 >= size) capacity /= 2;
+            return indexed(Vec.from(this), capacity);
         }
 
         @Override public Iterator<Object> iterator() {
