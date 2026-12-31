@@ -58,6 +58,11 @@ final class SegmentTest {
                 throw new AssertionError(error.frames());
         }
 
+        // A range loop is a single method, unless its body is too long for one.
+        for (int lines : new int[] {1000, 4500})
+            expect("" + 199 * lines, "let mut x = 0; 0..200 |> each(|i| { x = 0\n"
+                    + many(lines, "\n", i -> "x = x + i * 1 % " + (i + 1000)) + " }); x");
+
         // More functions than one class file holds.
         var wide = Program.compile(many(35, "; ", j -> "let f" + j + " = ["
                 + many(1000, ",", i -> "|x| x + " + i) + "]") + "; f34[999](1)");

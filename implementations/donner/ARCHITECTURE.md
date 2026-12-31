@@ -132,7 +132,8 @@ through `Fn.apply`. A tail request always uses the dispatch loop.
 and a restricted body of integer expressions, comparisons, branches, local
 bindings, scalar assignments and indexed List edits. It also accepts a
 successor traversal written as `iterate(|k| table[k], seed) |> get(n)` with
-a small constant count. Unsupported syntax retains ordinary callback calls.
+a small constant count. Unsupported syntax, and a body that could exceed one
+JVM method, retain ordinary callback calls.
 
 For a candidate, the compiler emits an extra method with primitive JVM
 locals, checked arithmetic, branches and a backwards jump. The caller

@@ -40,6 +40,13 @@ final class RangeEmitter {
     private Map<String, Slot> locals = new HashMap<>();
     private final Slot counter = new Slot(false, false);
     private Code body;
+    private int size = 100; // the frame of the loop
+
+    // The loop is one JVM method. Count the most bytes that each part can take.
+    private void room(int bytes) {
+        size += bytes;
+        require(size < 65_536);
+    }
 
     static RangeEmitter plan(Expr rhs) {
         if (!(rhs instanceof Call call && is(call, "each", 1)
@@ -63,7 +70,10 @@ final class RangeEmitter {
     private Slot slot(String name, boolean table, boolean write) {
         Slot slot = locals.get(name);
         if (slot == null) {
-            slot = captures.computeIfAbsent(name, _ -> new Slot(table, false));
+            slot = captures.computeIfAbsent(name, _ -> {
+                room(32);
+                return new Slot(table, false);
+            });
             slot.writable |= write;
         } else require(!write || slot.writable);
         require(slot.table == table);
@@ -72,7 +82,7 @@ final class RangeEmitter {
 
     private void library(String name) {
         require(!locals.containsKey(name));
-        functions.add(name);
+        if (functions.add(name)) room(10);
     }
 
     private Code statement(Expr e) {
@@ -86,6 +96,7 @@ final class RangeEmitter {
                     var local = new Slot(false, l.mutable());
                     require(!var.name().equals("_"));
                     locals.put(var.name(), local);
+                    room(4);
                     steps.add(b -> {
                         local.index = b.allocateLocal(TypeKind.LONG);
                         init.emit(b);
@@ -106,6 +117,7 @@ final class RangeEmitter {
                 library("assoc");
                 Slot table = slot(a.name(), true, true);
                 Code index = scalar(c.args().get(0).value()), value = scalar(c.args().get(1).value());
+                room(7);
                 return b -> {
                     b.aload(table.index);
                     index.emit(b);
@@ -115,12 +127,14 @@ final class RangeEmitter {
             }
             Slot local = slot(a.name(), false, true);
             Code value = scalar(a.value());
+            room(4);
             return b -> { value.emit(b); b.lstore(local.index); };
         }
         throw new Unsupported();
     }
 
-    private static Code branch(Code condition, Code yes, Code no) {
+    private Code branch(Code condition, Code yes, Code no) {
+        room(16); // A distant label takes a wide jump.
         return b -> {
             var otherwise = b.newLabel();
             var done = b.newLabel();
@@ -138,11 +152,13 @@ final class RangeEmitter {
         String op = e.op();
         if (op.equals("||") || op.equals("&&")) {
             Code x = predicate(e.left()), y = predicate(e.right());
+            room(1);
             return op.equals("||") ? branch(x, b -> b.iconst_1(), y) : branch(x, y, b -> b.iconst_0());
         }
         require(Set.of("==", "!=", "<", "<=", ">", ">=").contains(op));
         Code x = scalar(e.left()), y = scalar(e.right());
         boolean ordered = !op.equals("==") && !op.equals("!=");
+        room(15);
         return b -> {
             x.emit(b);
             if (ordered) b.invokestatic(LOOP, "integer", MethodTypeDesc.of(CD_long, CD_long));
@@ -166,10 +182,12 @@ final class RangeEmitter {
     private Code scalar(Expr expr) {
         if (expr instanceof Name n) {
             var s = slot(n.name(), false, false);
+            room(4);
             return b -> b.lload(s.index);
         }
         if (expr instanceof Lit l && PackedLoop.fits(l.value())) {
             long value = PackedLoop.word(l.value());
+            room(3);
             return b -> b.loadConstant(value);
         }
         if (expr instanceof Block block && block.body().items().size() == 1)
@@ -179,6 +197,7 @@ final class RangeEmitter {
         if (expr instanceof Index i && i.receiver() instanceof Name n) {
             Slot table = slot(n.name(), true, false);
             Code index = scalar(i.key());
+            room(7);
             return b -> {
                 b.aload(table.index);
                 index.emit(b);
@@ -197,6 +216,7 @@ final class RangeEmitter {
                 default -> throw new Unsupported();
             };
             Code x = scalar(e.left()), y = scalar(e.right());
+            room(3);
             // Both operands are pure. A failed speculative read on the
             // unused side of ?? takes the ordinary short-circuit path.
             return b -> { x.emit(b); y.emit(b); b.invokestatic(LOOP, method, ARITH); };
@@ -218,6 +238,7 @@ final class RangeEmitter {
         library("get");
         Slot table = slot(n.name(), true, false);
         Code seed = scalar(iter.args().get(1).value());
+        room(10);
         return b -> {
             b.aload(table.index);
             seed.emit(b);

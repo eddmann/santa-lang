@@ -568,8 +568,7 @@ final class Bytecode {
                     int x = local();
                     expr(e.left(), false);
                     b.astore(x);
-                    var plan = e.right() instanceof Call c && c.callee() instanceof Name n && n.name().equals("each")
-                            && layout.of(c).whole() ? RangeEmitter.plan(c) : null;
+                    var plan = RangeEmitter.plan(e.right());
                     Label done = null;
                     if (plan != null) {
                         var slow = b.newLabel();
