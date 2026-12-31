@@ -27,7 +27,7 @@ use its published commit SHA and keep these settings for the tests.
 ## Test
 
 ```sh
-pip install playwright
+pip install playwright==1.66.1
 python3 -m playwright install chromium
 make check-website
 python3 conformance/run.py --profile core --dump > build-core.jsonl
