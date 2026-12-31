@@ -47,6 +47,16 @@ fn section_locations_and_order() {
         ("Section", 2, 7)
     );
     assert_eq!(at("if true { @slow test: {} }"), ("Section", 1, 17));
+    // A mark matters only on a section that can go there.
+    for (src, message) in [
+        ("@slow other: 1", "`other` cannot go here."),
+        (
+            "@slow input: 1",
+            "Only `test` can be marked, and only as `@slow`.",
+        ),
+    ] {
+        assert_eq!(check(src, false).diagnostics[0].message, message)
+    }
     // The entry's own sections are validated before its imports (§3.3).
     let src = "import \"./absent.santa\"\npart_one: 1\npart_one: 2";
     assert_eq!(at(src), ("Section", 3, 1));

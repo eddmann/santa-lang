@@ -281,6 +281,14 @@ impl<'a> Analyzer<'a> {
                 continue;
             }
             let name = self.section(node);
+            let allowed = match name {
+                "input" | "part_one" | "part_two" => true,
+                _ => name == "test" && test.is_none(),
+            };
+            if !allowed {
+                self.issue(node.start, "Section", format!("`{name}` cannot go here."));
+                continue;
+            }
             if node.kids.len() == 3
                 && (name != "test" || self.word(&node.kids[0].kids[0]) != "slow")
             {
@@ -304,14 +312,11 @@ impl<'a> Analyzer<'a> {
                     }
                     self.nested(last(node))
                 }
-                "test" if test.is_none() && last(node).kind == Block => {
+                _ if last(node).kind == Block => {
                     let label = node.kids[node.kids.len() - 2].start;
                     self.sections(last(node), names, Some(label))
                 }
-                "test" if test.is_none() => {
-                    self.issue(node.start, "Section", "`test` needs a block in braces.")
-                }
-                _ => self.issue(node.start, "Section", format!("`{name}` cannot go here.")),
+                _ => self.issue(node.start, "Section", "`test` needs a block in braces."),
             }
         }
         if let Some(label) = test {
