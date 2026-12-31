@@ -1,6 +1,6 @@
-use super::{text::Text, vm::Function, *};
+use super::{table::Table, text::Text, vm::Function, *};
 use crate::items::Items;
-use im_rc::{HashMap, Vector};
+use im_rc::Vector;
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{FromPrimitive, Signed, ToPrimitive, Zero};
@@ -11,85 +11,6 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-// A completed numeric loop may publish a compact base. Future edits still
-// use the persistent hash trie, including stored nil values and mixed keys.
-#[derive(Clone)]
-struct Packed {
-    cells: Rc<Vec<i32>>,
-    removed: im_rc::HashSet<usize>,
-}
-pub(crate) const EMPTY: i32 = i32::MIN;
-impl Packed {
-    fn get(&self, key: &Value) -> Option<i32> {
-        let Int(n) = key else { return None };
-        let i = n.to_usize()?;
-        let x = *self.cells.get(i)?;
-        (x != EMPTY && !self.removed.contains(&i)).then_some(x)
-    }
-}
-#[derive(Clone, Default)]
-pub struct Table {
-    pub order: Vector<Value>,
-    pub data: HashMap<Value, Value>,
-    base: Option<Box<Packed>>,
-}
-impl Table {
-    pub(crate) fn packed(keys: Vec<u32>, cells: Vec<i32>) -> Self {
-        Self {
-            order: keys.into_iter().map(|i| Int(i.into())).collect(),
-            data: HashMap::new(),
-            base: Some(Box::new(Packed {
-                cells: Rc::new(cells),
-                removed: Default::default(),
-            })),
-        }
-    }
-    fn packed_value(&self, key: &Value) -> Option<i32> {
-        self.base.as_ref()?.get(key)
-    }
-    pub fn get(&self, key: &Value) -> Option<Value> {
-        self.data
-            .get(key)
-            .cloned()
-            .or_else(|| self.packed_value(key).map(|v| Int(v.into())))
-    }
-    pub fn contains(&self, key: &Value) -> bool {
-        self.data.contains_key(key) || self.packed_value(key).is_some()
-    }
-    pub fn insert(&mut self, key: Value, value: Value) {
-        if let Some(v) = self.data.get_mut(&key) {
-            *v = value;
-        } else {
-            if self.packed_value(&key).is_none() {
-                self.order.push_back(key.clone());
-            }
-            self.data.insert(key, value);
-        }
-    }
-    pub fn remove_first(&mut self) {
-        if let Some(key) = self.order.pop_front() {
-            self.data.remove(&key);
-            if let (Some(base), Int(i)) = (&mut self.base, key) {
-                if let Some(i) = i.to_usize().filter(|i| *i < base.cells.len()) {
-                    base.removed.insert(i);
-                }
-            }
-        }
-    }
-}
-impl Drop for Table {
-    fn drop(&mut self) {
-        if !self.data.is_empty() {
-            discard(std::mem::take(&mut self.data), |data| {
-                Dict(Rc::new(Table {
-                    data,
-                    order: Vector::new(),
-                    base: None,
-                }))
-            });
-        }
-    }
-}
 #[derive(Clone, PartialEq, Eq)]
 pub struct RangeDesc {
     pub start: BigInt,
@@ -207,7 +128,7 @@ impl Value {
             Dec(d) => *d != 0.,
             Str(s) => !s.is_empty(),
             List(v) => !v.is_empty(),
-            Set(t) | Dict(t) => !t.order.is_empty(),
+            Set(t) | Dict(t) => !t.is_empty(),
             _ => true,
         }
     }
@@ -246,7 +167,7 @@ impl Value {
                 List(v) => v.iter().try_for_each(|x| check(x, sets))?,
                 Set(t) => {
                     deepest = deepest.max(sets);
-                    t.order.iter().try_for_each(|x| check(x, sets + 1))?
+                    t.iter().try_for_each(|x| check(x, sets + 1))?
                 }
                 x => check(x, sets)?,
             }
@@ -270,7 +191,12 @@ impl Value {
         struct Writer<'a>(&'a mut String);
         impl fmt::Write for Writer<'_> {
             fn write_str(&mut self, s: &str) -> fmt::Result {
-                memory::need(s.len(), Pos::START).map_err(|_| fmt::Error)?;
+                let len = self.0.len() + s.len();
+                if len > self.0.capacity() {
+                    // The old buffer remains until the new one holds a copy.
+                    let grown = len.max(2 * self.0.capacity());
+                    memory::need(grown, Pos::START).map_err(|_| fmt::Error)?;
+                }
                 self.0.push_str(s);
                 Ok(())
             }
@@ -322,13 +248,13 @@ impl Value {
                 Ok(List(a))
             }
             (Set(mut a), Set(b)) => {
-                for key in &b.order {
+                for key in b.iter() {
                     Rc::make_mut(&mut a).insert(key.clone(), Nil)
                 }
                 Ok(Set(a))
             }
             (Dict(mut a), Dict(b)) => {
-                for key in &b.order {
+                for key in b.iter() {
                     Rc::make_mut(&mut a).insert(key.clone(), b.get(key).unwrap())
                 }
                 Ok(Dict(a))
@@ -400,15 +326,7 @@ impl Value {
             | ("+", List(_), List(_))
             | ("+", Set(_), Set(_))
             | ("+", Dict(_), Dict(_)) => return self.clone().plus(r.clone(), p),
-            ("-", Set(a), Set(b)) => {
-                let mut t = Table::default();
-                for k in &a.order {
-                    if !b.contains(k) {
-                        t.insert(k.clone(), Nil)
-                    }
-                }
-                Set(Rc::new(t))
-            }
+            ("-", Set(a), Set(b)) => Set(Rc::new(a.without(b))),
             ("*", a @ (List(_) | Str(_)), Int(b)) => {
                 if b.is_negative() {
                     return Err(message::misuse("Domain", op, self, r, p));
@@ -486,18 +404,15 @@ impl Value {
             (Str(a), Str(b)) => **a == **b,
             (List(a), List(b)) => Rc::ptr_eq(a, b) || a.matches(b, same),
             (Set(a), Set(b)) => {
-                Rc::ptr_eq(a, b)
-                    || a.order.len() == b.order.len() && a.order.iter().all(|k| b.contains(k))
+                Rc::ptr_eq(a, b) || a.len() == b.len() && a.iter().all(|k| b.contains(k))
             }
             (Dict(a), Dict(b)) => {
                 Rc::ptr_eq(a, b)
-                    || a.order.len() == b.order.len()
-                        && a.order
-                            .iter()
-                            .all(|k| match (a.data.get(k), b.data.get(k)) {
-                                (Some(x), Some(y)) => same(x, y),
-                                _ => b.get(k).is_some_and(|y| a.get(k) == Some(y)),
-                            })
+                    || a.len() == b.len()
+                        && a.iter().all(|k| match (a.stored(k), b.stored(k)) {
+                            (Some(x), Some(y)) => same(x, y),
+                            _ => b.get(k).is_some_and(|y| a.get(k) == Some(y)),
+                        })
             }
             (Range(a), Range(b)) => a == b,
             (Lazy(a), Lazy(b)) => Rc::ptr_eq(a, b),
@@ -531,7 +446,7 @@ impl Hash for Value {
                 // member of a member is a native call of the hash trie.
                 Set(t) => {
                     let mut total = 0;
-                    for v in &t.order {
+                    for v in t.iter() {
                         let mut item = std::collections::hash_map::DefaultHasher::new();
                         v.hash(&mut item);
                         total ^= item.finish()
@@ -636,22 +551,29 @@ impl fmt::Display for Value {
         self.open(f)?;
         let mut outer = vec![];
         if self.has_items() {
-            outer.push((self.clone(), 0));
+            outer.push((self.clone(), 0, None));
         }
-        while let Some((node, at)) = outer.last_mut() {
-            let i = *at;
-            *at += 1;
+        while let Some((node, at, value)) = outer.last_mut() {
             let entry;
-            let mut before = if i == 0 { "" } else { ", " };
+            let mut before = if *at == 0 { "" } else { ", " };
             let item = match node {
-                List(xs) => xs.get(i),
-                Set(t) => t.order.get(i),
-                Dict(t) if i % 2 == 0 => t.order.get(i / 2),
-                Dict(t) => {
-                    before = ": ";
-                    entry = t.get(&t.order[i / 2]);
-                    entry.as_ref()
+                List(xs) => {
+                    *at += 1;
+                    xs.get(*at - 1)
                 }
+                Set(t) => t.step(at),
+                Dict(t) => match value.take() {
+                    Some(x) => {
+                        before = ": ";
+                        entry = x;
+                        Some(&entry)
+                    }
+                    None => {
+                        let key = t.step(at);
+                        *value = key.and_then(|key| t.get(key));
+                        key
+                    }
+                },
                 _ => unreachable!(),
             };
             if let Some(x) = item {
@@ -659,7 +581,7 @@ impl fmt::Display for Value {
                 x.open(f)?;
                 if x.has_items() {
                     let x = x.clone();
-                    outer.push((x, 0));
+                    outer.push((x, 0, None));
                 }
             } else {
                 f.write_str(if matches!(node, Dict(_)) { "}" } else { "]" })?;

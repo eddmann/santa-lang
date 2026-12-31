@@ -3,7 +3,7 @@
 //! still show it if the run is stopped, times out or exhausts memory.
 //! Each instance owns one source buffer and one UTF-8 JSON result. The JS
 //! caller must refresh its memory view after calls that can grow the heap.
-use crate::{memory, Config, Core, Event, Host, Program, STANDARD};
+use crate::{memory, stack, Config, Core, Event, Host, Program, STANDARD};
 use serde_json::json;
 use std::{cell::RefCell, fmt::Write};
 
@@ -35,6 +35,8 @@ extern "C" {
 #[global_allocator]
 static MEMORY: memory::Counted = memory::Counted;
 const LIMIT: usize = 192 << 20;
+// What tools/web.sh sets aside in the linear memory.
+const STACK: usize = 8 << 20;
 
 struct Browser(String);
 
@@ -84,6 +86,7 @@ fn execute(
     run: impl FnOnce(&[u8], &mut Browser) -> crate::Result<bool>,
 ) -> *const u8 {
     memory::limit(LIMIT);
+    stack::size(STACK);
     let mut host = Browser(String::new());
     let ok = INPUT.with_borrow(|source| {
         if source.as_ptr() != ptr || len != source.len() {

@@ -164,7 +164,7 @@ impl Pages {
                 .segment(begin, self.values.len().min(begin + WIDTH))
                 .iter()
                 .map(|&v| {
-                    if v == crate::value::EMPTY {
+                    if v == crate::table::EMPTY {
                         Nil
                     } else {
                         Int(v.into())
@@ -267,7 +267,7 @@ impl Items {
     // Append to a private buffer, including sparse overrides. A failed
     // conversion discards the buffer and leaves both input lists untouched.
     fn append_numbers(&self, values: &mut Vec<i32>) -> Option<()> {
-        use crate::value::EMPTY;
+        use crate::table::EMPTY;
         fn number(x: &Value) -> Option<i32> {
             match x {
                 Nil => Some(EMPTY),
@@ -332,7 +332,7 @@ impl Items {
                 let (values, offset) = self.packed_view()?;
                 let mut total = 0i128;
                 for &x in values.segments(offset, offset + self.len()).flatten() {
-                    if x == crate::value::EMPTY {
+                    if x == crate::table::EMPTY {
                         return None;
                     }
                     total += i128::from(x);
@@ -372,6 +372,34 @@ impl Items {
             }),
             Self::Filled(n, base, edits) => (i < *n).then(|| edits.get(i).unwrap_or(base)),
         }
+    }
+    /// A copy of one item. Reads a packed list without boxing its pages, which
+    /// a single pass over a long one would never use again.
+    pub fn item(&self, i: usize) -> Option<Value> {
+        if let Self::Packed { .. } = self {
+            match self.base_number(i) {
+                Some(crate::table::EMPTY) => return Some(Nil),
+                Some(n) => return Some(Int(n.into())),
+                None => (),
+            }
+        }
+        self.get(i).cloned()
+    }
+    pub fn contains(&self, x: &Value) -> bool {
+        let Some((numbers, start)) = self.packed_view() else {
+            return self.iter().any(|y| y == x);
+        };
+        let wanted = match x {
+            Nil => crate::table::EMPTY,
+            Int(n) => match n.to_i32() {
+                Some(n) if n != crate::table::EMPTY => n,
+                _ => return false,
+            },
+            _ => return false,
+        };
+        numbers
+            .segments(start, start + self.len())
+            .any(|part| part.contains(&wanted))
     }
     pub fn iter(&self) -> impl Iterator<Item = &Value> {
         (0..self.len()).map(|i| &self[i])
@@ -472,7 +500,8 @@ impl Items {
         let len = self.len().saturating_add(other.len());
         if let (Self::Filled(n, x, a), Self::Filled(m, y, b)) = (&mut *self, other) {
             if len <= 1 << 26 && same_scalar(x, y) {
-                if !a.is_empty(len) {
+                // A shortened list may still hold old values past its end.
+                if a.map.range(a.key(*n)..a.key(len)).next().is_some() {
                     a.trim(*n);
                 }
                 for (i, v) in b.iter(*m) {
@@ -685,9 +714,13 @@ mod tests {
                     _ => None,
                 });
                 assert!(items.integer_sum().is_none_or(|n| Some(n) == sum));
+                assert!((0..=model.len()).all(|i| items.item(i).as_ref() == model.get(i)));
+                for x in [Nil, Int(700.into()), Dec(1.5), Int((1i64 << 40).into())] {
+                    assert_eq!(items.contains(&x), model.contains(&x));
+                }
                 if let Some(cells) = items.numbers() {
                     let same = |(c, x): (&i32, &Value)| match x {
-                        Nil => *c == crate::value::EMPTY,
+                        Nil => *c == crate::table::EMPTY,
                         x => *x == Int((*c).into()),
                     };
                     assert_eq!(cells.len(), model.len());

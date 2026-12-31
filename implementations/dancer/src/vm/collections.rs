@@ -116,7 +116,7 @@ fn membership(xs: &Value, key: &Value, p: Pos) -> Result<bool> {
                 false
             }
         }
-        List(items) => items.iter().any(|x| x == key),
+        List(items) => items.contains(key),
         _ => return Err(failure(p)),
     })
 }
@@ -296,7 +296,7 @@ impl Vm<'_> {
                         .cloned()
                         .unwrap_or(Nil)))
                 }
-                Set(t) => return Some(Ok(t.order.back().cloned().unwrap_or(Nil))),
+                Set(t) => return Some(Ok(t.last().cloned().unwrap_or(Nil))),
                 Range(r) if r.end.is_some() => return Some(Ok(r.nth(&(-1).into()))),
                 _ => return None,
             },
@@ -361,14 +361,14 @@ impl Vm<'_> {
             }
             "keys" => {
                 if let Dict(t) = a {
-                    return Some(Ok(List(Rc::new(Items::General(t.order.clone())))));
+                    return Some(Ok(List(Rc::new(t.keys()))));
                 } else {
                     return None;
                 }
             }
             "values" => {
                 if let Dict(t) = a {
-                    return Some(Ok(Value::list(t.order.iter().map(|k| t.get(k).unwrap()))));
+                    return Some(Ok(Value::list(t.iter().map(|k| t.get(k).unwrap()))));
                 } else {
                     return None;
                 }
@@ -513,11 +513,11 @@ impl Vm<'_> {
                 }
             }
             (List(a), Set(t)) => {
-                Rc::make_mut(a).extend_from(&Items::General(t.order.clone()), p)?;
+                Rc::make_mut(a).extend_from(&t.keys(), p)?;
                 return Ok(dst);
             }
-            (Set(a), Set(_)) if a.order.is_empty() => return Ok(src),
-            (Dict(a), Dict(_)) if a.order.is_empty() => return Ok(src),
+            (Set(a), Set(_)) if a.is_empty() => return Ok(src),
+            (Dict(a), Dict(_)) if a.is_empty() => return Ok(src),
             _ => (),
         }
         let mut out = Builder::new(dst, p)?;
@@ -528,12 +528,12 @@ impl Vm<'_> {
                 }
             }
             Set(t) => {
-                for key in &t.order {
+                for key in t.iter() {
                     out.put(key.clone(), p)?
                 }
             }
             Dict(t) => {
-                for key in &t.order {
+                for key in t.iter() {
                     out.put(Value::list([key.clone(), t.get(key).unwrap()]), p)?
                 }
             }
@@ -606,12 +606,12 @@ impl Vm<'_> {
         };
         match &src {
             Dict(t) => {
-                for k in &t.order {
+                for k in t.iter() {
                     emit(Some(k), &t.get(k).unwrap())?
                 }
             }
             Set(t) => {
-                for k in &t.order {
+                for k in t.iter() {
                     emit(None, k)?
                 }
             }
@@ -715,9 +715,9 @@ impl Cursor {
                 self.pos = 0;
                 return self.next(vm, p, roots);
             }
-            List(xs) => xs.get(i).cloned(),
-            Set(t) => t.order.get(i).cloned(),
-            Dict(t) => t.order.get(i).map(|key| t.get(key).unwrap()),
+            List(xs) => xs.item(i),
+            Set(t) => return Ok(t.step(&mut self.pos).cloned()),
+            Dict(t) => return Ok(t.step(&mut self.pos).map(|key| t.get(key).unwrap())),
             Str(s) => (i < s.count()).then(|| Str(s.slice(i, i + 1))),
             _ => {
                 let Some((x, tail)) = vm.probe(&self.source, p, roots)? else {

@@ -106,7 +106,7 @@ impl Work {
                 };
                 (xs.len(), share)
             }
-            Dict(t) => (t.order.len(), if access == Access::Read { 1 } else { 4 }),
+            Dict(t) => (t.len(), if access == Access::Read { 1 } else { 4 }),
             _ => return None,
         };
         if len > n.saturating_mul(share).min(1 << 26) {
@@ -132,14 +132,11 @@ impl Work {
         }
         let Dict(table) = value else { return None };
         let mut t = Self {
-            keys: Vec::with_capacity(table.order.len()),
-            limit: n
-                .saturating_add(table.order.len())
-                .saturating_mul(8)
-                .min(1 << 26),
+            keys: Vec::with_capacity(table.len()),
+            limit: n.saturating_add(table.len()).saturating_mul(8).min(1 << 26),
             ..Self::default()
         };
-        for k in &table.order {
+        for k in table.iter() {
             let (Int(key), Int(value)) = (k, table.get(k)?) else {
                 return None;
             };
@@ -196,6 +193,12 @@ impl Work {
             blocks.set(k, encoded);
         } else {
             if k >= self.data.len() {
+                let room = self.data.capacity();
+                if k >= room {
+                    // Keys take as much as cells at most. If both do not fit,
+                    // the interpreter decides where the program has to stop.
+                    memory::need(8 * (k + 1).max(2 * room), Pos::START).ok()?;
+                }
                 self.data.resize(k + 1, EMPTY)
             }
             if !self.list && self.data[k] == EMPTY {
@@ -491,7 +494,7 @@ impl Plan {
                     Step::Skip
                 }
                 Op::Clear(_) => Step::Skip,
-                Op::Closure(d, index, None, _) if vm.depth < MAX_CALLS - 12 => {
+                Op::Closure(d, index, None, _) => {
                     let (id, _) = resolve(lookup_table(&proto.nested[*index])?, &names, &mut regs)?;
                     if !matches!(regs[id], Map(..)) || fold == Some(id) {
                         return None;
@@ -721,7 +724,7 @@ impl Vm<'_> {
         f: &Value,
         initial: Option<&Value>,
     ) -> Option<Value> {
-        if self.stress || self.depth >= MAX_CALLS - 2 {
+        if self.stress {
             return None;
         }
         let Range(range) = src else { return None };

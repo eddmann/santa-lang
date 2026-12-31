@@ -219,6 +219,9 @@ pub fn spelling(source: &[u8], p: Pos) -> &str {
     }
     let mut lex = Lexer::new(std::str::from_utf8(strip(source)).unwrap_or(""), 0);
     while !at(lex.pos) && lex.advance().is_some() {}
+    if lex.cr && lex.rest.starts_with('\n') {
+        lex.advance();
+    }
     &lex.rest[..lex.rest.chars().next().map_or(0, char::len_utf8)]
 }
 /// The token after the one at a position, as written.

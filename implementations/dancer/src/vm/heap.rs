@@ -170,7 +170,7 @@ impl Store {
                     crate::items::Items::Bytes(..) => {}
                 },
                 Work::Node(Dict(d)) => {
-                    for x in d.data.values() {
+                    for x in d.values() {
                         x.trace(&mut m)
                     }
                 }

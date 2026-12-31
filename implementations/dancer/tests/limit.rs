@@ -62,6 +62,7 @@ fn one_large_operation_ends_in_resource() {
         "[\"a\"] * 60000000 + [\"b\"] * 60000000",
         "vec_add([1] * 60000000, [2] * 60000000)",
         "split(\"\", \"ab\" * 20000000)",
+        "split(\",\", \",\" * 2000000)",
         "replace(\"a\", \"b\" * 100000, \"a\" * 1000000)",
         "join(\"\", [\"a\" * 1000000] * 60000000)",
         "regex_match_all(\"a\", \"a\" * 10000000)",
@@ -141,6 +142,56 @@ fn garbage_is_collected_before_the_limit() {
                   size(xs) }; 0..1000 |> map(f) |> sum";
     let (code, out, err) = santa("64", &["-e", source]);
     assert_eq!((code, out.as_str()), (Some(0), "1000001000\n"), "{err}");
+}
+
+// Most of the memory at the first pass is gone when the slots fill it again.
+#[test]
+fn garbage_is_collected_at_the_limit() {
+    for live in [130_000, 150_000, 160_000, 170_000] {
+        let source = format!(
+            "let cell = |n| {{ let mut xs = list(map(|i| [i], 0..n)); let g = || xs; \
+             xs = push(0, g()); size(xs) }}; let phase = |n| size(list(map(|i| [i], 0..n))); \
+             [phase({live}), 0..60 |> map(|_| cell(20000)) |> sum]"
+        );
+        let (code, out, err) = santa("64", &["-e", &source]);
+        let expected = format!("[{live}, 1200060]\n");
+        assert_eq!((code, out), (Some(0), expected), "{err}");
+    }
+}
+// Little garbage fits next to a large value that stays in use. A pass for each
+// bit of it would take longer than the program.
+#[test]
+fn a_nearly_full_program_is_not_traced_again_and_again() {
+    for live in (172_000..=178_000).step_by(1000) {
+        let source = format!(
+            "let cell = |n| {{ let mut xs = list(map(|i| [i], 0..n)); let g = || xs; \
+             xs = push(0, g()); size(xs) }}; let keep = list(map(|i| [i], 0..{live})); \
+             0..2000 |> map(|_| cell(100)) |> sum"
+        );
+        let run = Command::new(env!("CARGO_BIN_EXE_santa"))
+            .args(["-e", &source])
+            .env("SANTA_DANCER_MEMORY", "64")
+            .env("SANTA_DANCER_STATS", "1")
+            .output()
+            .unwrap();
+        let log = String::from_utf8(run.stderr).unwrap();
+        let passes = log.split("passes=").nth(1).unwrap();
+        let passes: usize = passes.split(' ').next().unwrap().parse().unwrap();
+        assert!(passes < 60, "{log}");
+    }
+}
+
+// A single pass over a long list of numbers boxes one at a time.
+#[test]
+fn numbers_stay_packed() {
+    let source =
+        "let xs = list(1..=10000000); [max(xs), includes?(xs, 0), fold(0, |a, x| [x], xs)]";
+    let (code, out, err) = santa("192", &["-e", source]);
+    assert_eq!(
+        (code, out.as_str()),
+        (Some(0), "[10000000, false, [10000000]]\n"),
+        "{err}"
+    );
 }
 
 #[test]

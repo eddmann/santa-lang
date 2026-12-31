@@ -68,6 +68,16 @@ for (const [endless, column] of [
   ['fold([], |xs, x| push(x, xs), 1..)', 1],
   ['let f = memoize(|n| [n]); each(f, 1..)', 22],
 ]) assert.match(run(`puts("kept"); ${endless}`).output, new RegExp(`^kept\nResource error at line 1, column ${14 + column}$`, 'm'));
+// So does one operation that would take a small value past the module's memory.
+for (const large of [
+  'split(",", "," * 4000000) |> size',
+  'puts(fold("x", |a, _| [a, a], 0..26))',
+  'fold(#{}, |d, i| assoc(i * 7, i, d), 0..5000000) |> size',
+]) assert.match(run(large).output, /^Resource error[^]*192 MiB of memory\.$/m, large);
+for (const [large, output] of [
+  ['1..=10000000 |> list |> max', '10000000'],
+  ['size("ab" * 10000000)', '20000000'],
+]) assert.deepEqual(run(large), {ok:true, output}, large);
 assert.equal(run('1 + 1').output, '2');
 // Exhausting the host's stack would end the instance and lose the output.
 assert.deepEqual(run('let f = |n| if n == 0 { 0 } else { 1 + f(n - 1) }; f(300)'), {ok:true, output:'300'});
@@ -78,7 +88,11 @@ for (const deep of [
   'let f = |n| sort(|a, b| f(n + 1), [1, 2]); f(0)',
   'let f = |[a, #{b, "c": [d, ..e]}]| 1 + f([a, #{b: 1, "c": [1, 2, 3]}]); f([1, #{"b": 2, "c": [1]}])',
   'let f = |n| { let [[a, ..b], ..c] = map(|i| map(|j| f(n + 1), 1..), 1..); a }; f(0)',
+  'let f = |n| 1 + (f >> id >> id >> id >> id)(n + 1); f(0)',
+  'let f = |n| 1 + (map(f, seq([0, n + 1])) |> skip(1) |> limit(1) |> by(1) |> chunk(2) |> first)[0]; f(1)',
+  `let f = |n| { let ${'['.repeat(100)}a${']'.repeat(100)} = map(|_| f(n + 1), 1..); a }; f(0)`,
   'fold(1.., |s, _| map(id, s), 0..5000) |> first',
+  'fold(id, |f, _| f >> id, 0..5000)(1)',
   '1' + ' + 1'.repeat(5000),
   '['.repeat(5000),
 ]) assert.match(run(deep).output, /^Resource /, deep.slice(0, 80));

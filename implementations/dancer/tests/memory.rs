@@ -378,8 +378,8 @@ fn deep_values_need_no_native_stack() {
     }
     for source in [
         "fold(#[], |s, _| #[s], 0..1000)",
-        "fold(id, |f, _| f >> id, 0..100000)(1)",
-        "fold(1.., |s, _| map(id, s), 0..100000) |> first",
+        "fold(id, |f, _| f >> id, 0..1000000)(1)",
+        "fold(1.., |s, _| map(id, s), 0..1000000) |> first",
     ] {
         let run = execute(source, true, "on").0;
         assert_eq!(run["code"], "Resource", "{source}");
