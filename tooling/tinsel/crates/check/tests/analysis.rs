@@ -238,6 +238,20 @@ fn partials_and_holes() {
 
 #[test]
 fn sequences_and_demand() {
+    // What is left of a sequence does not begin with what was taken.
+    for src in [
+        r#"let [name, ..nums] = ["elf", 3, 4] |> seq; sum(nums)"#,
+        "let [_, ..r] = seq([0, 1]); 10 / first(r)",
+        "let [_, ..r] = seq([0, 1]) |> map(_ + 0); 10 / first(r)",
+        r#"match seq(["x", 2, 3]) { [a, ..r] { sum(r) } }"#,
+        "let [_, ..r] = chunk(2, seq([1, 2, 3])); r |> map(|[a, b]| if b == nil { a } else { a / 0 }) |> list",
+    ] {
+        assert!(codes(src).is_empty(), "{src}")
+    }
+    assert_eq!(
+        codes("let [_, ..r] = seq([1, 0]); 10 / first(r)"),
+        ["ZeroDivision"]
+    );
     for src in [
         "join(\"/\",\"ab\")",
         "chunk(2,#[1,2])",

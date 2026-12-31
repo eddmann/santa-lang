@@ -105,13 +105,16 @@ pub fn analyze_modules(
 
 /// What a Rest binds after `before` positions, with `after` more behind it.
 fn remainder<'a>(v: &Ty<'a>, before: usize, after: usize) -> Ty<'a> {
+    // Reading to the end for the later positions leaves a concrete List.
+    let kind = if after > 0 { LIST } else { v.0 };
     match v.items() {
-        Some(items) if v.0 == LIST => {
+        Some(items) if matches!(v.0, LIST | LAZY) => {
             let end = items.len().saturating_sub(after);
-            list(items.get(before..end).unwrap_or_default().to_vec())
+            let rest = items.get(before..end).unwrap_or_default().to_vec();
+            detail(kind, Detail::Items(rest))
         }
-        // Reading to the end for the later positions leaves a concrete List.
-        _ if after > 0 || v.0 == LIST => element(LIST, v.item()),
+        // What is known about the start of a lazy sequence is not known here.
+        _ if matches!(kind, LIST | LAZY) => element(kind, v.item()),
         _ => v.narrow(LIST | STREAM),
     }
 }
