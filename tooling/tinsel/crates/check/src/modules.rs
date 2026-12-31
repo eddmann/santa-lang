@@ -6,7 +6,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 use tinsel_analysis::{Module, Modules};
-use tinsel_diagnostics::Error;
+use tinsel_diagnostics::{decode, Error};
 use tinsel_syntax::{parser::decode_string, Kind, Node, Token};
 
 fn normalize(path: &Path) -> Option<PathBuf> {
@@ -26,7 +26,7 @@ fn normalize(path: &Path) -> Option<PathBuf> {
 }
 
 struct Graph<'a> {
-    read: &'a dyn Fn(&Path) -> std::io::Result<String>,
+    read: &'a dyn Fn(&Path) -> std::io::Result<Vec<u8>>,
     seen: HashMap<PathBuf, Option<usize>>,
     modules: Modules,
     next_token: usize,
@@ -80,25 +80,17 @@ impl Graph<'_> {
             return Err(("Resource", message));
         }
         self.seen.insert(path.clone(), None);
-        let mut source = (self.read)(&path).map_err(|e| {
-            if e.kind() == std::io::ErrorKind::InvalidData {
-                let message = format!("{label}: The program is not valid UTF-8.");
-                ("Syntax", message)
-            } else {
-                invalid()
-            }
-        })?;
-        if source.starts_with('\u{feff}') {
-            source.remove(0);
-        }
-        let (tokens, mut root) =
-            tinsel_syntax::parse(&source).map_err(|e| (e.code, format!("{label}:{e}")))?;
+        let bytes = (self.read)(&path).map_err(|_| invalid())?;
+        let inside = |e: Error| (e.code, format!("{label}:{e}"));
+        let source = decode(&bytes).map_err(inside)?;
+        let source = source.strip_prefix('\u{feff}').unwrap_or(source).to_owned();
+        let (tokens, mut root) = tinsel_syntax::parse(&source).map_err(inside)?;
         let base = self.next_token;
         self.next_token += tokens.len();
         if let Some(i) = rebase(&mut root, base) {
             let message = format!("`{}` cannot go here.", tokens[i].text);
             let e = Error::at(&source, tokens[i].offset, "Section", message);
-            return Err((e.code, format!("{label}:{e}")));
+            return Err(inside(e));
         }
         let edges: Vec<_> = imports(&tokens)
             .map(|(i, literal)| {
@@ -139,7 +131,7 @@ fn imports<'a>(tokens: &'a [Token<'a>]) -> impl Iterator<Item = (usize, &'a str)
 pub(super) fn check(
     source: &str,
     origin: Option<&Path>,
-    read: &dyn Fn(&Path) -> std::io::Result<String>,
+    read: &dyn Fn(&Path) -> std::io::Result<Vec<u8>>,
     report_types: bool,
 ) -> Result<Report, Finding> {
     let src = source.strip_prefix('\u{feff}').unwrap_or(source);

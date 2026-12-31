@@ -29,8 +29,9 @@ start with a dash. The checker never writes to the files it checks.
 
 * Exit 0 means no diagnostics were found. Exit 1 means there are findings.
   Exit 2 means the invocation, tool lookup, input or output failed. A file
-  that is not UTF-8 is a `Syntax` finding. One that cannot be read is named on
-  stderr and left out of the report, while the others are still checked.
+  that is not UTF-8 is a `Syntax` finding. A file or directory that cannot be
+  read is named on stderr and left out of the report, while the others are
+  still checked.
 * Text output sends diagnostics to stderr and types and totals to stdout.
   Locations are one-based lines and Unicode scalar columns.
 * `--json` or `-o json` writes one object with counts `checked` and

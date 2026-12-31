@@ -491,6 +491,13 @@ fn module_resolution_and_isolation() {
         let report = project(r#"false && import "./lib.santa""#, lib);
         assert_eq!(report["diagnostics"][0]["code"], code, "{report}");
     }
+    let read = |_: &std::path::Path| Ok(b"1\n\"\xff".to_vec());
+    let entry = std::path::Path::new("/main.santa");
+    let report = tinsel_check::check_with(r#"import "./lib.santa""#, Some(entry), &read, false);
+    assert_eq!(
+        report.diagnostics[0].message,
+        "/lib.santa:2:2: The program is not valid UTF-8."
+    );
     for lib in ["secret", "puts(42)", r#"read("file")"#] {
         let report = project(r#"let secret = 42; import "./lib.santa""#, lib);
         assert_eq!(report["diagnostics"][0]["code"], "Name");

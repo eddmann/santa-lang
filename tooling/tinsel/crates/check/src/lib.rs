@@ -26,7 +26,7 @@ pub fn check(source: &str, report_types: bool) -> Report {
 pub fn check_with(
     source: &str,
     origin: Option<&Path>,
-    read: &dyn Fn(&Path) -> io::Result<String>,
+    read: &dyn Fn(&Path) -> io::Result<Vec<u8>>,
     report_types: bool,
 ) -> Report {
     modules::check(source, origin, read, report_types).unwrap_or_else(|error| Report {
@@ -40,7 +40,7 @@ pub fn check_with(
 pub fn check_bytes(
     bytes: &[u8],
     origin: Option<&Path>,
-    read: &dyn Fn(&Path) -> io::Result<String>,
+    read: &dyn Fn(&Path) -> io::Result<Vec<u8>>,
     report_types: bool,
 ) -> Report {
     match tinsel_diagnostics::decode(bytes) {
@@ -72,7 +72,7 @@ pub fn check_files(input: &[u8], report_types: bool) -> Result<serde_json::Value
             p.to_str()
                 .and_then(|name| files.get(name))
                 .and_then(|s| s.as_str())
-                .map(str::to_owned)
+                .map(|s| s.as_bytes().to_vec())
                 .ok_or_else(|| io::ErrorKind::NotFound.into())
         },
         report_types,

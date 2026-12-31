@@ -228,6 +228,24 @@ fn one_unreadable_file_does_not_hide_the_others() {
     assert_eq!(first["code"], "Syntax");
     assert_eq!((&first["line"], &first["column"]), (&2.into(), &2.into()));
     assert_eq!(json["files"][1]["diagnostics"][0]["code"], "Type");
+    // Reading a folder like this fails even for root, unlike one without
+    // permission to read.
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let bad = d.join("sub");
+        fs::create_dir(&bad).unwrap();
+        fs::write(bad.join(std::ffi::OsStr::from_bytes(b"\xff.santa")), "1").unwrap();
+        let out = run(d, &["check", "--json", ".", "missing"], b"", 2);
+        let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(
+            (&json["checked"], &json["diagnostics"]),
+            (&2.into(), &2.into())
+        );
+        let text = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(text.lines().count(), 2, "{text}");
+        assert!(text.contains("missing: "), "{text}");
+    }
     let out = run(d, &["check", "--json"], b"\xff", 1).stdout;
     let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
     assert_eq!(json["files"][0]["path"], "<stdin>");
