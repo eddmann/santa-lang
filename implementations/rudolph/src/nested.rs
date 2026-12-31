@@ -34,11 +34,15 @@ pub(super) const MAX_SETS: usize = 1000;
 
 // Native recursion before switching to a work list.
 const SHALLOW: usize = 32;
+// The same for a member that a hash lookup compares inside another
+// comparison. Nested Sets multiply it by their own depth.
+const LOOKUP: usize = 2;
 
 thread_local! {
     static RELEASING: Cell<usize> = const { Cell::new(0) };
     static DETACHED: RefCell<Vec<Detached>> = const { RefCell::new(Vec::new()) };
     static HASHING: Cell<usize> = const { Cell::new(0) };
+    static COMPARING: Cell<bool> = const { Cell::new(false) };
 }
 /// Contents taken from a container by its destructor.
 #[allow(dead_code)] // Kept only to be dropped.
@@ -132,11 +136,12 @@ impl Held<Vector<V>> {
 
 pub(super) fn equal(a: &V, b: &V) -> bool {
     let mut later = Vec::new();
-    if !same(a, b, 0, &mut later) {
+    let depth = if COMPARING.get() { SHALLOW - LOOKUP } else { 0 };
+    if !same(a, b, depth, &mut later) {
         return false;
     }
     while let Some((a, b)) = later.pop() {
-        if !same(&a, &b, 0, &mut later) {
+        if !same(&a, &b, depth, &mut later) {
             return false;
         }
     }
@@ -156,10 +161,15 @@ fn same(a: &V, b: &V, depth: usize, later: &mut Vec<(V, V)>) -> bool {
         (Str(a), Str(b)) => **a == **b,
         (List(a), List(b)) => a.same(b, |x, y| same(x, y, depth + 1, later)),
         (Set(a), Set(b)) | (Dict(a), Dict(b)) => {
-            Rc::ptr_eq(a, b)
-                || a.len() == b.len()
-                    && a.iter()
-                        .all(|(k, v)| b.get(k).is_some_and(|w| same(v, w, depth + 1, &mut *later)))
+            if Rc::ptr_eq(a, b) || a.len() != b.len() {
+                return a.len() == b.len();
+            }
+            let outer = COMPARING.replace(true);
+            let equal = a
+                .iter()
+                .all(|(k, v)| b.get(k).is_some_and(|w| same(v, w, depth + 1, &mut *later)));
+            COMPARING.set(outer);
+            equal
         }
         (Range(x, y, z), Range(a, b, c)) => x == a && y == b && z == c,
         (Fun(a), Fun(b)) => Rc::ptr_eq(a, b),
@@ -214,7 +224,9 @@ fn first_unhashable(value: &V) -> &V {
 
 pub(super) fn show(value: &V) -> String {
     let mut out = String::new();
-    let mut open: Vec<(V, usize)> = Vec::new();
+    // Containers being written, with the position reached in each and the
+    // value of the Dictionary entry whose key has been written.
+    let mut open: Vec<(V, usize, Option<V>)> = Vec::new();
     let mut next = Some(value.clone());
     loop {
         if let Some(v) = next.take() {
@@ -225,30 +237,35 @@ pub(super) fn show(value: &V) -> String {
                 _ => v.show_scalar(&mut out),
             }
             if matches!(v, List(_) | Set(_) | Dict(_)) {
-                open.push((v, 0));
+                open.push((v, 0, None));
             }
         }
-        let Some((parent, position)) = open.last_mut() else {
+        let Some((parent, position, value)) = open.last_mut() else {
             return out;
         };
-        let i = *position;
-        *position += 1;
-        let mut separator = ", ";
+        if value.is_some() {
+            out.push_str(": ");
+            next = value.take();
+            continue;
+        }
+        let first = *position == 0;
         next = match parent {
-            List(xs) => xs.get(i),
-            Set(xs) => xs.at(i).map(|(k, _)| k.clone()),
-            Dict(xs) if i % 2 == 0 => xs.at(i / 2).map(|(k, _)| k.clone()),
-            Dict(xs) => {
-                separator = ": ";
-                xs.at(i / 2).map(|(_, v)| v.clone())
+            List(xs) => {
+                *position += 1;
+                xs.get(*position - 1)
             }
+            Set(xs) => xs.next(position).map(|(k, _)| k.clone()),
+            Dict(xs) => xs.next(position).map(|(k, v)| {
+                *value = Some(v.clone());
+                k.clone()
+            }),
             _ => unreachable!(),
         };
         if next.is_none() {
             out.push(if matches!(parent, Dict(_)) { '}' } else { ']' });
             open.pop();
-        } else if i > 0 {
-            out.push_str(separator);
+        } else if !first {
+            out.push_str(", ");
         }
     }
 }

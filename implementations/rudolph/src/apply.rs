@@ -4,9 +4,8 @@ use crate::value::{int, list, string};
 use nested::Reach;
 use V::*;
 
-/// Active applications, library callbacks included. One user call can hold up
-/// to three (sort calls a merge, which calls the comparator), so this keeps
-/// the 1,024 nested user calls that §7.2 requires.
+/// Nested calls of user functions. §7.2 requires 1,024. Library functions and
+/// lazy stages in between do not count, but need room on the stack.
 pub(super) const MAX_CALLS: usize = 4096;
 
 pub struct Callable {
@@ -139,9 +138,7 @@ impl Context {
         self.invoke(&fun, args, site)
     }
     pub(super) fn invoke<const N: usize>(&mut self, fun: &V, mut args: [V; N], site: Site) -> R<V> {
-        if self.depth >= MAX_CALLS {
-            return Err(self.anchor(Flow::Code("Resource"), site));
-        }
+        self.descend(site)?;
         if let Fun(f) = fun {
             if N >= f.min && N <= f.max && !args.iter().any(|v| matches!(v, Hole)) {
                 match &f.target {
@@ -187,10 +184,7 @@ impl Context {
                             }
                         }
                         if module.specialize_library && *origin == 0 {
-                            self.depth += 1;
-                            let result = self.standard_fast(name, &mut args, site);
-                            self.depth -= 1;
-                            match result {
+                            match self.standard_fast(name, &mut args, site) {
                                 Ok(Some(v)) => return Ok(v),
                                 Err(e) => {
                                     let given = report::Kinds::of(&args);
@@ -199,6 +193,9 @@ impl Context {
                                 Ok(None) => {}
                             }
                         } else if !module.data.library && module.data.functions[*id].flat {
+                            if self.depth >= MAX_CALLS {
+                                return Err(self.exhausted(site));
+                            }
                             self.depth += 1;
                             self.stack.push((name.clone(), self.caller_site));
                             let parent = self.gc.enter(self.next);
@@ -230,13 +227,11 @@ impl Context {
         self.apply(fun.clone(), Vec::from(args), site)
     }
     pub fn apply(&mut self, fun: V, args: Vec<V>, site: Site) -> R<V> {
-        if self.depth >= MAX_CALLS {
-            return Err(self.anchor(Flow::Code("Resource"), site));
-        }
+        self.descend(site)?;
         if let Some(result) = self.specialized(&fun, &args) {
             return Ok(result);
         }
-        self.depth += 1;
+        let depth = self.depth;
         let parent = self.gc.enter(self.next);
         let base = self.stack.len();
         let mut at = site;
@@ -252,7 +247,7 @@ impl Context {
         self.gc.exit(parent, &mut self.store, &result, None);
         self.stack.truncate(base);
         self.caller_site = caller;
-        self.depth -= 1;
+        self.depth = depth;
         result
     }
     #[cold]
@@ -415,12 +410,18 @@ impl Context {
                         }
                     }
                     if !module.data.library {
+                        if !chain.user {
+                            if self.depth >= MAX_CALLS {
+                                return fail("Resource");
+                            }
+                            self.depth += 1;
+                            chain.user = true;
+                        }
                         self.stack.truncate(base);
                         self.stack.push((name.clone(), caller));
                         if self.public.is_some() {
                             self.public = None;
                         }
-                        chain.user = true;
                         if chain.public.is_some() {
                             chain.public = None;
                         }

@@ -12,6 +12,7 @@ pub struct Stream {
     pub prefix: im_rc::Vector<V>,
     /// The library call whose Santa body made this stream.
     pub owner: Option<Rc<Rc<str>>>,
+    pub reach: nested::Reach,
 }
 impl Drop for Stream {
     fn drop(&mut self) {
@@ -19,21 +20,6 @@ impl Drop for Stream {
         let seed = std::mem::replace(&mut self.seed, Nil);
         let prefix = std::mem::take(&mut self.prefix);
         nested::release(nested::Detached::Stream(seed, step, prefix));
-    }
-}
-impl Stream {
-    // Pulling an item replaces the seed in place, so nothing is recorded.
-    pub fn reach(&self) -> nested::Reach {
-        let step = match &self.step {
-            StreamStep::User(f) | StreamStep::Map(_, f) | StreamStep::Iterate(f, _) => [f, &Nil],
-            StreamStep::Flatten(f, x) => [f, x],
-            StreamStep::View
-            | StreamStep::Limit(_)
-            | StreamStep::Skip(_)
-            | StreamStep::Zip
-            | StreamStep::Cycle(_) => [&Nil, &Nil],
-        };
-        nested::Reach::of(self.prefix.iter().chain(step).chain([&self.seed]))
     }
 }
 fn normalized(n: &Integer, i: &Integer) -> Integer {

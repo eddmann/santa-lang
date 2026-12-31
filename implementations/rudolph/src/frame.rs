@@ -444,48 +444,46 @@ impl<'a> Frame<'a> {
             matches!(f,Fun(call) if matches!(&call.target,
                 Target::Closure{module,name,origin:0,..} if module.specialize_library && name.as_ref()=="assoc"))
         }
-        if self.ctx.depth < MAX_CALLS {
-            let partial = match &fun {
-                Fun(f) => match &f.target {
-                    Target::Partial(target, slots) => Some((target, slots.as_slice())),
-                    _ => None,
-                },
+        let partial = match &fun {
+            Fun(f) => match &f.target {
+                Target::Partial(target, slots) => Some((target, slots.as_slice())),
                 _ => None,
+            },
+            _ => None,
+        };
+        let candidate = match (partial, args.as_slice()) {
+            (_, [key @ Int(_), v, source]) if canonical(&fun) && !matches!(v, Hole) => {
+                Some((key, v, source))
+            }
+            (Some((target, [key @ Int(_), v, Hole])), [source])
+                if canonical(target) && !matches!(v, Hole) =>
+            {
+                Some((key, v, source))
+            }
+            _ => None,
+        };
+        if let Some((key, v, source)) = candidate {
+            let old = &self.ctx.store.cells[&slot];
+            let eligible = match (source, old) {
+                (Dict(a), Dict(b)) => Rc::ptr_eq(a, b),
+                (List(Items::Packed(a)), List(Items::Packed(b))) if Rc::ptr_eq(a, b) => {
+                    let List(xs) = old else { unreachable!() };
+                    key.int()?.to_usize().is_some_and(|i| i < xs.len())
+                }
+                _ => false,
             };
-            let candidate = match (partial, args.as_slice()) {
-                (_, [key @ Int(_), v, source]) if canonical(&fun) && !matches!(v, Hole) => {
-                    Some((key, v, source))
+            if eligible {
+                let (key, v) = (key.clone(), v.clone());
+                drop(args);
+                self.ctx.gc.write(slot);
+                let cell = self.ctx.store.cells.get_mut(&slot).unwrap();
+                match cell {
+                    Dict(d) => Rc::make_mut(d).put(key, v),
+                    List(xs) => xs.set(key.int()?.to_usize().unwrap(), v),
+                    _ => unreachable!(),
                 }
-                (Some((target, [key @ Int(_), v, Hole])), [source])
-                    if canonical(target) && !matches!(v, Hole) =>
-                {
-                    Some((key, v, source))
-                }
-                _ => None,
-            };
-            if let Some((key, v, source)) = candidate {
-                let old = &self.ctx.store.cells[&slot];
-                let eligible = match (source, old) {
-                    (Dict(a), Dict(b)) => Rc::ptr_eq(a, b),
-                    (List(Items::Packed(a)), List(Items::Packed(b))) if Rc::ptr_eq(a, b) => {
-                        let List(xs) = old else { unreachable!() };
-                        key.int()?.to_usize().is_some_and(|i| i < xs.len())
-                    }
-                    _ => false,
-                };
-                if eligible {
-                    let (key, v) = (key.clone(), v.clone());
-                    drop(args);
-                    self.ctx.gc.write(slot);
-                    let cell = self.ctx.store.cells.get_mut(&slot).unwrap();
-                    match cell {
-                        Dict(d) => Rc::make_mut(d).put(key, v),
-                        List(xs) => xs.set(key.int()?.to_usize().unwrap(), v),
-                        _ => unreachable!(),
-                    }
-                    let result = cell.clone();
-                    return Ok(self.reg(result));
-                }
+                let result = cell.clone();
+                return Ok(self.reg(result));
             }
         }
         let result = self.ctx.apply(fun, Vec::from(args), site)?;
@@ -580,7 +578,7 @@ runtime! {
         Ok(words.as_mut_ptr() as usize)
     }
     st_edit_guard(f,s,xs,assoc,c){
-        if f.induction.is_none() || f.ctx.depth>=MAX_CALLS{return Ok(1)}
+        if f.induction.is_none(){return Ok(1)}
         if !matches!(f.capture_value(assoc).and_then(fusion::standard),Some("assoc")){return Ok(1)}
         match f.captured(xs){
             Ok(Slot::Cell(id,true)) if matches!(f.ctx.store.cells.get(id),Some(List(Items::Packed(_))))=>Ok(id+1),
@@ -744,7 +742,7 @@ runtime! {
         let source=f.argument(source);
         let mut source=Some(source);
         if let (Some(i),Some(x))=(integer_word(key),if value==1 {Some(None)} else {integer_word(value).map(Some)}) {
-            if i>=0 && f.ctx.depth<MAX_CALLS && fusion::standard(&fun)==Some("assoc") {
+            if i>=0 && fusion::standard(&fun)==Some("assoc") {
                 if let (Some(List(Items::Packed(a))),Some(List(Items::Packed(b))))=
                     (source.as_ref(),f.ctx.store.cells.get_mut(&slot)){
                     if Rc::ptr_eq(a,b) {
@@ -812,15 +810,15 @@ runtime! {
         if (FIRST..(1usize<<63)).contains(&a) {
             if let Fun(fun)=&f.regs[a-FIRST] {
                 if let Target::Closure{module,id,..}=&fun.target {
-                    if Rc::ptr_eq(module,&f.module) && module.data.functions[*id].direct==Some(b) && f.ctx.depth<MAX_CALLS {
-                        // Zero fuel abandons the attempt, so keep the speculation short.
-                        return Ok((MAX_CALLS-f.ctx.depth).min(512)+1)
+                    if Rc::ptr_eq(module,&f.module) && module.data.functions[*id].direct==Some(b) {
+                        return Ok(f.ctx.budget(b))
                     }
                 }
             }
         }
-        Ok(1)
+        Ok(0)
     }
+    st_missed(f,s,a,b,c){f.ctx.attempts.entry(a).or_default().miss();Ok(1)}
     st_point(f,s,a,b,c){
         let coord=|w| integer_word(w).and_then(|n|i32::try_from(n).ok()).filter(|n| *n!=i32::MIN);
         if let (Some(x),Some(y))=(coord(a),coord(b)){

@@ -32,6 +32,7 @@ mod report;
 mod runner;
 pub mod schema;
 mod sequence;
+mod stack;
 mod storage;
 use fast::StreamStep;
 use storage::{Ordered, Text};
@@ -126,7 +127,12 @@ struct Context {
     regex: regex::Cache,
     gc: reclaim::Collector,
     next: usize,
+    // Active user functions, tail calls not included.
     depth: usize,
+    // Where the native stack counts as full, and the largest frame above it.
+    floor: usize,
+    frame: usize,
+    attempts: HandleTable<native::Attempts>,
     registers: Vec<V>,
     stack: Vec<(Rc<str>, Site)>,
     // Last user instruction on the active call chain. Hidden library frames

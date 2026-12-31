@@ -491,11 +491,7 @@ fn execute(mode: Mode, start: Instant, native: Option<(usize, usize)>) -> D<i32>
 }
 fn threaded(mode: Mode, native: Option<(usize, usize)>) -> i32 {
     let start = Instant::now();
-    let run = std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(move || execute(mode, start, native))
-        .unwrap();
-    match run.join().unwrap() {
+    match stack::spacious(move || execute(mode, start, native)) {
         Ok(status) => status,
         Err(message) => {
             runner::complain(format_args!("santa: {message}"));

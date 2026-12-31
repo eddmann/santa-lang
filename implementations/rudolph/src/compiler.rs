@@ -155,17 +155,26 @@ pub(crate) fn lower(
     }
     let mut imports = BTreeSet::new();
     let mut bodies = String::new();
-    for (id, mut body) in c.code.into_iter().enumerate() {
-        if optimize && id >= first_entry_body {
+    for body in &mut c.code[first_entry_body..] {
+        if optimize {
             body.optimize(&c.shadows)
         }
-        bodies.push_str(&body.emit(id, "body", &mut imports, dump.as_deref_mut()));
     }
-    for (id, body) in c.kernels {
-        bodies.push_str(&body.emit(id, "scalar", &mut imports, dump.as_deref_mut()));
-    }
-    for (id, body) in c.direct_code {
-        bodies.push_str(&body.emit(id, "direct", &mut imports, dump.as_deref_mut()));
+    let code = c.code.into_iter().enumerate();
+    for (kind, id, body) in code
+        .map(|(id, body)| ("body", id, body))
+        .chain(c.kernels.into_iter().map(|(id, body)| ("scalar", id, body)))
+        .chain(
+            c.direct_code
+                .into_iter()
+                .map(|(id, body)| ("direct", id, body)),
+        )
+    {
+        let text = body.emit(id, kind, &mut imports, dump.as_deref_mut());
+        // Without optimisation LLVM keeps every value in a stack slot.
+        let frame = 256 + 8 * text.matches(" = ").count();
+        c.data.frame = c.data.frame.max(frame);
+        bodies.push_str(&text);
     }
     for name in imports {
         let args = ", i64".repeat(1 + arity(name));
@@ -283,7 +292,6 @@ struct Builder {
     next: usize,
     block: usize,
     lambda: bool,
-    own: Option<String>, // the binding whose lambda this is
     transfers: bool,
     parameters: Vars,
     mutable: Vars,
@@ -1019,7 +1027,7 @@ impl Emitter<'_> {
                     if self.optimized {
                         if let Some((value, slow)) = self
                             .guarded_call(f, &words[..args.len()])
-                            .or_else(|| self.native_call(f, &fun, &words[..args.len()], tail))
+                            .or_else(|| self.native_call(f, &fun, &words[..args.len()]))
                         {
                             let mut edges = vec![];
                             let end = self.fresh();
@@ -1039,7 +1047,7 @@ impl Emitter<'_> {
                     if self.optimized {
                         if let Some((value, slow)) = self
                             .guarded_call(f, &words)
-                            .or_else(|| self.native_call(f, &fun, &words, tail))
+                            .or_else(|| self.native_call(f, &fun, &words))
                         {
                             let mut edges = vec![];
                             let end = self.fresh();
@@ -1099,7 +1107,6 @@ impl Emitter<'_> {
                         c.packed_iteration(ps, b);
                         if let Some(name) = direct {
                             c.fast_tail(&name, ps, b);
-                            c.current.own = Some(name);
                         }
                         // The outer lambda block already owns its frame.
                         if let Kind::Block(items) = &b.kind {

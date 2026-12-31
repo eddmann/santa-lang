@@ -155,7 +155,7 @@ impl V {
             List(xs) => xs.reach(),
             Set(xs) | Dict(xs) => xs.reach,
             Fun(f) => f.reach,
-            Lazy(s) => s.reach(),
+            Lazy(s) => s.reach,
             _ => Reach::default(),
         }
     }
@@ -321,6 +321,15 @@ pub fn binary(op: &str, a: &V, b: &V) -> R<V> {
             } else {
                 fail("Type")
             }
+        }
+        ("-", Set(x), Set(y)) if y.len() < x.len() => {
+            let mut out = x.clone();
+            for (key, _) in y.iter() {
+                if let Some(i) = out.position(key) {
+                    Rc::make_mut(&mut out).remove(key, i);
+                }
+            }
+            Ok(Set(out))
         }
         ("-", Set(x), Set(y)) => Ok(Set(Rc::new(
             x.iter().filter(|(v, _)| !y.contains(v)).cloned().collect(),

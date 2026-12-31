@@ -3,6 +3,7 @@
 //! before any pull or effect, and only the reference break boundaries catch.
 use super::*;
 use native::Callback;
+use nested::Reach;
 use V::*;
 
 #[derive(Clone, Copy)]
@@ -159,6 +160,21 @@ impl StreamStep {
 // and saved pattern remainders continue to return persistent tails.
 impl Context {
     pub fn stream(&self, seed: V, step: StreamStep, site: Site) -> V {
+        let mut reach = Reach::of([&seed]);
+        match &step {
+            StreamStep::User(f) | StreamStep::Map(_, f) | StreamStep::Iterate(f, _) => {
+                reach.join(f)
+            }
+            StreamStep::Flatten(f, inner) => {
+                reach.join(f);
+                reach.join(inner);
+            }
+            StreamStep::View
+            | StreamStep::Limit(_)
+            | StreamStep::Skip(_)
+            | StreamStep::Zip
+            | StreamStep::Cycle(_) => (),
+        }
         Lazy(Rc::new(Stream {
             seed,
             step,
@@ -166,6 +182,7 @@ impl Context {
             ended: false,
             prefix: Default::default(),
             owner: self.public.clone(),
+            reach,
         }))
     }
     pub fn pull(&mut self, xs: &mut V) -> R<Option<V>> {
@@ -209,12 +226,12 @@ impl Context {
         if tail.ended {
             return Ok(None);
         }
-        if self.depth >= MAX_CALLS {
-            return Err(self.anchor(Flow::Code("Resource"), tail.site));
-        }
-        self.depth += 1;
+        self.descend(tail.site)?;
         let r = tail.step.advance(self, &mut tail.seed, tail.site);
-        self.depth -= 1;
+        tail.reach.join(&tail.seed);
+        if let StreamStep::Flatten(_, inner) = &tail.step {
+            tail.reach.join(inner);
+        }
         r.map_err(|e| self.delayed(e, tail))
     }
 }
@@ -236,18 +253,23 @@ impl Cursor {
     }
     pub(super) fn next(&mut self, ctx: &mut Context) -> R<Option<V>> {
         let i = self.pos;
-        self.pos += 1;
         Ok(match &self.data {
-            Set(xs) => xs.at(i).map(|(k, _)| k.clone()),
-            Dict(xs) => xs.at(i).map(|(k, v)| {
+            Set(xs) => xs.next(&mut self.pos).map(|(k, _)| k.clone()),
+            Dict(xs) => xs.next(&mut self.pos).map(|(k, v)| {
                 if self.values {
                     v.clone()
                 } else {
                     list([k.clone(), v.clone()])
                 }
             }),
-            List(xs) => xs.get(i),
-            Str(t) => (i < t.units()).then(|| t.slice(i..i + 1)),
+            List(xs) => {
+                self.pos += 1;
+                xs.get(i)
+            }
+            Str(t) => {
+                self.pos += 1;
+                (i < t.units()).then(|| t.slice(i..i + 1))
+            }
             _ => return ctx.pull(&mut self.data),
         })
     }
@@ -420,6 +442,14 @@ impl Context {
     fn aggregate(&mut self, name: &str, xs: &V) -> R<V> {
         if matches!(xs, Str(_)) {
             return fail("Type");
+        }
+        if let ("sum", Range(a, Some(b), inclusive)) = (name, xs) {
+            // The number of terms times the sum of the first and last, halved.
+            let step = Integer::from(if b < a { -1 } else { 1 });
+            let count = &(b - a).abs() + &Integer::from(*inclusive as u8);
+            let end = if *inclusive { b.clone() } else { b - &step };
+            let twice = count.product(&(a + &end)).ok_or(Flow::Code("Resource"))?;
+            return Ok(Int(&twice >> 1));
         }
         let mut cur = Cursor::new(xs, true);
         if name == "sum" {
@@ -615,9 +645,7 @@ impl Context {
                 }
                 List(out)
             }
-            ("last", [Set(xs)]) => xs
-                .at(xs.len().wrapping_sub(1))
-                .map_or(Nil, |pair| pair.0.clone()),
+            ("last", [Set(xs)]) => xs.last().map_or(Nil, |pair| pair.0.clone()),
             ("last", [xs @ (Str(_) | List(_) | Range(_, Some(_), _))]) => self.get(xs, &int(-1))?,
             ("chunk", [Int(n), xs @ (List(_) | Str(_))]) if !n.is_negative() && !n.is_zero() => {
                 let len = match xs {

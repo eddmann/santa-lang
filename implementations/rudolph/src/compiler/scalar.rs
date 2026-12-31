@@ -377,15 +377,10 @@ impl Emitter<'_> {
         f: &Expr,
         fun: &str,
         args: &[Reg],
-        tail: bool,
     ) -> Option<(Reg, usize)> {
         let Kind::Name(name) = &f.kind else {
             return None;
         };
-        // A loop longer than the budget would exhaust it again on every step.
-        if tail && self.current.own.as_ref() == Some(name) {
-            return None;
-        }
         let id = *self.targets.get(name)?;
         if args.len() != self.analysis.signatures[&id].params.len() {
             return None;
@@ -397,15 +392,26 @@ impl Emitter<'_> {
         }
         let fuel = self.op("target", f.at, &[fun, &id.to_string()]);
         let n = self.fresh();
-        writeln!(self.current.buf, "  %budget{n} = sub i64 {fuel}, 1").unwrap();
-        let result = self.direct_word(id, &format!("%budget{n}"), &lanes);
+        let attempt = self.fresh();
+        writeln!(
+            self.current.buf,
+            "  %none{n} = icmp eq i64 {fuel}, 0
+  br i1 %none{n}, label %b{slow}, label %b{attempt}"
+        )
+        .unwrap();
+        self.start(attempt);
+        let result = self.direct_word(id, &fuel, &lanes);
         let ok = self.fresh();
+        let missed = self.fresh();
         writeln!(
             self.current.buf,
             "  %miss{n} = icmp eq i64 {result}, 0
-  br i1 %miss{n}, label %b{slow}, label %b{ok}"
+  br i1 %miss{n}, label %b{missed}, label %b{ok}"
         )
         .unwrap();
+        self.start(missed);
+        self.op("missed", f.at, &[&id.to_string()]);
+        self.current.buf.jump(slow);
         self.start(ok);
         Some((result, slow))
     }
