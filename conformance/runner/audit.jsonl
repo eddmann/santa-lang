@@ -11,3 +11,7 @@
 {"id": "audit.snapshot_container", "source": "part_one: input; test: { input: [id,seq([])]; part_one: input }", "profile": "runner", "flags": ["-t"], "expect": {"tests": [{"slow": false, "part_one": ["[<Function>, <LazySequence>]", "[<Function>, <LazySequence>]", true]}]}}
 {"id": "audit.snapshot_newClosure", "source": "let factory=|| { || 1 }; part_one: factory(); test: { part_one: factory() }", "profile": "runner", "flags": ["-t"], "expect": {"tests": [{"slow": false, "part_one": ["<Function>", "<Function>", false]}]}}
 {"id": "audit.snapshot_newStream", "source": "let factory=|| { seq([1]) }; part_one: factory(); test: { part_one: factory() }", "profile": "runner", "flags": ["-t"], "expect": {"tests": [{"slow": false, "part_one": ["<LazySequence>", "<LazySequence>", false]}]}}
+{"id": "audit.braceBoundary", "source": "part_one: {1} + 1", "expect": {"error": "Syntax"}, "location": [1, 15], "profile": "runner"}
+{"id": "audit.braceExpression", "source": "part_one: ({1} + 1)", "expect": {"parts": {"part_one": "2"}}, "profile": "runner"}
+{"id": "audit.groupedTest", "source": "part_one: 3; test: ({part_one: 3})", "expect": {"error": "Section"}, "flags": ["-t"], "profile": "runner"}
+{"id": "audit.skippedGroup", "source": "part_one: 3; @slow test: ({part_one: 3})", "expect": {"error": "Section"}, "flags": ["-t"], "profile": "runner"}

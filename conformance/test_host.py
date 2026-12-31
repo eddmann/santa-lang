@@ -30,7 +30,7 @@ def encode(lines):
 START = [replace("status", "running")]
 FINISH = [replace("status", "complete")]
 ERROR = {
-    "message": "division by zero",
+    "message": "Cannot divide by zero.",
     "code": "ZeroDivision",
     "location": {"line": 1, "column": 3},
     "stack": [{"line": 1, "column": 3, "function": "<top-level>"}],

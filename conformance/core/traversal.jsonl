@@ -71,3 +71,4 @@
 {"id": "traversal.repeat_fn", "source": "let x = || 42; first(repeat(x)) == x", "expect": {"value": "true"}}
 {"id": "traversal.zipped", "source": "list(zip(1.., [10, 20]))", "expect": {"value": "[[1, 10], [2, 20]]"}}
 {"id": "traversal.truncate", "source": "take(4,limit(2,unfold(0,|x| [x,x+1])))", "expect": {"value": "[0, 1]"}}
+{"id": "traversal.failedSuffix", "source": "let mut calls = 0\nlet xs = unfold(0, |i| {\n  calls = calls + 1\n  if i < 2 { [i, i + 1] }\n})\nmatch xs {\n  [.._, 99] { 0 }\n  [x, .._] { calls }\n}", "expect": {"value": "3"}}

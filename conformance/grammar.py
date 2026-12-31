@@ -179,7 +179,11 @@ class Grammar:
                 if head in self.rules:
                     waiting = chart[i][head]
                     if not waiting:
-                        pending.extend((head, rule, i) for rule in self.rules[head])
+                        rules = self.rules[head]
+                        # §3.2 commits to the block form before parsing a Suite.
+                        if head == "Suite" and i < len(tokens) and tokens[i] == '"{"':
+                            rules = [("Block",)]
+                        pending.extend((head, rule, i) for rule in rules)
                     waiting.add(advanced)
                     if head in nullable:
                         pending.append(advanced)
