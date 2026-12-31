@@ -49,7 +49,9 @@ impl Plan {
                     plan.reject(item.start, message.into());
                 }
                 if name == "test" && !test {
-                    if let Kind::Block(xs) = &suite.kind {
+                    // Parentheses move the expression start, but not the
+                    // diagnostic site of the opening brace.
+                    if let (Kind::Block(xs), true) = (&suite.kind, suite.start == suite.at) {
                         tests.push((item.start, unit(plan, xs, false, true)));
                     } else {
                         plan.reject(item.start, "`test` needs a block in braces.".into());

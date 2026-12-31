@@ -123,7 +123,7 @@ impl Plan<'_> {
         for item in items {
             let invalid = |why: String| Error::new("Section", item.0).because(why);
             let marked = || invalid("Only `test` can be marked, and only as `@slow`.".into());
-            let Node::Section(attr, name, suite) = item.1 else {
+            let Node::Section(attr, name, braced, suite) = item.1 else {
                 body.push(item);
                 continue;
             };
@@ -131,7 +131,7 @@ impl Plan<'_> {
                 if attr.as_deref().is_some_and(|s| s != "slow") {
                     self.reject(marked());
                 }
-                let Node::Block(children) = suite.1 else {
+                let (true, Node::Block(children)) = (braced, suite.1) else {
                     self.reject(invalid("`test` needs a block in braces.".into()));
                     continue;
                 };
@@ -219,7 +219,7 @@ impl Program {
             let exists = PARTS.map(|part| {
                 items
                     .iter()
-                    .any(|e| matches!(&e.1,Node::Section(_,n,_) if &**n==part))
+                    .any(|e| matches!(&e.1,Node::Section(_,n,_,_) if &**n==part))
             });
             let mut plan = Plan {
                 exists,
