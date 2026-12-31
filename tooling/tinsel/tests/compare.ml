@@ -31,7 +31,7 @@ let rec expr e =
   | Section(a,n,x) -> Section(a,n,expr x)
  in {start=origin;loc=origin;node}
 let parse file =
-  Parser.parse ~module_key:(fun _ path -> "$import:" ^ path)
+  Parser.parse ~module_key:(fun _ ~raw:_ path -> "$import:" ^ path)
     (In_channel.with_open_bin file In_channel.input_all) |> List.map expr
 
 (* Optional independent oracle. Keep spans out of the comparison, including

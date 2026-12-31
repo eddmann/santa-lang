@@ -401,7 +401,7 @@ def check_guides(page, url):
     page.select_option("#preset", label="Calorie Counting")
     expect(page.locator("#formatted")).to_contain_text("|> ints")
     page.select_option("#preset", label="Incomplete source")
-    expect(page.locator("#formatted")).to_contain_text("1:10: unclosed delimiter")
+    expect(page.locator("#formatted")).to_contain_text("1:14: The program ends too early.")
     expect(page.locator("#try-formatted")).to_be_hidden()
     page.select_option("#preset", label="Short pipeline")
     expect(page.locator("#formatted")).to_have_text("[3, -1, 5] |> map(abs) |> sum")
