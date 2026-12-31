@@ -58,9 +58,9 @@ final class Read {
     Object read(Object[] args) {
         if (!(args[0] instanceof String path)) throw new Fault("Type");
         try {
-            if (path.startsWith("aoc:")) return puzzle(path);
-            if (path.regionMatches(true, 0, "http:", 0, 5) ||
-                path.regionMatches(true, 0, "https:", 0, 6)) {
+            if (path.startsWith("aoc://")) return puzzle(path);
+            if (path.regionMatches(true, 0, "http://", 0, 7) ||
+                path.regionMatches(true, 0, "https://", 0, 8)) {
                 return fetch(URI.create(path), null);
             }
             return Files.readString(directory.resolve(path));

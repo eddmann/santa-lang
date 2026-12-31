@@ -19,7 +19,9 @@ impl Reader<'_> {
         if let Some(aoc) = path.strip_prefix("aoc://") {
             return self.puzzle(aoc);
         }
-        if path.contains("://") {
+        if path.split_once("://").is_some_and(|(scheme, _)| {
+            scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")
+        }) {
             if path
                 .chars()
                 .any(|c| c.is_control() || c == ' ' || c == '\\')

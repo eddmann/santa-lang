@@ -8,7 +8,7 @@ read(Path) ->
         case Path of
             <<"aoc://",Spec/binary>> -> puzzle(Spec);
             _ ->
-                case string:lowercase(hd(binary:split(Path,<<":">>))) of
+                case string:lowercase(hd(binary:split(Path,<<"://">>))) of
                     Scheme when byte_size(Scheme)<byte_size(Path),
                                 (Scheme=:= <<"http">> orelse Scheme=:= <<"https">>) -> http(Path,5);
                     _ -> local(Path)
@@ -68,13 +68,22 @@ authenticated(Y,D,Path,Token) ->
 %% The next run trusts whatever is at Path, so only a complete file may
 %% appear there. A failed write leaves the answer uncached.
 cache(Path,Text) ->
-    Tmp= <<Path/binary,".",(list_to_binary(os:getpid()))/binary,".tmp">>,
-    _=case file:write_file(Tmp,Text,[exclusive]) of
-        ok -> file:rename(Tmp,Path);
-        Error -> Error
-    end,
-    _=file:delete(Tmp),
-    ok.
+    Id=integer_to_binary(erlang:unique_integer([positive])),
+    Tmp= <<Path/binary,".",(list_to_binary(os:getpid()))/binary,".",Id/binary,".tmp">>,
+    case file:open(Tmp,[write,binary,exclusive,raw]) of
+        {ok,File} ->
+            try
+                Written=try file:write(File,Text) catch _:_ -> error end,
+                Closed=file:close(File),
+                case {Written,Closed} of
+                    {ok,ok} -> file:rename(Tmp,Path);
+                    _ -> ok
+                end
+            after
+                file:delete(Tmp)
+            end;
+        {error,_} -> ok
+    end.
 
 http(URL,Left) ->
     case get_response(URL,[]) of
