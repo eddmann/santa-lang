@@ -32,7 +32,7 @@ def evaluate(cmd, general=False):
     return p.returncode, doc
 
 
-def check(name, source, loops=0, pipelines=0, collections=None, *, error=None):
+def check(name, source, loops=0, pipelines=0, collections=None, *, error=None, value=None):
     with TemporaryDirectory() as tmp:
         out = Path(tmp) / "a.out"
         ir = Path(tmp) / "a.ll"
@@ -50,6 +50,8 @@ def check(name, source, loops=0, pipelines=0, collections=None, *, error=None):
             assert status == 0 and doc["type"] == "script", (name, expected)
         else:
             assert status == 2 and doc["type"] == "error" and doc["code"] == error, (name, expected)
+        if value is not None:
+            assert doc["value"] == value, (name, value, doc)
         jit = evaluate([CLI, "-o", "json", "-e", source])
         assert expected == jit, (name, expected, jit)
         actual = evaluate([out, "-o", "json"])
@@ -473,6 +475,20 @@ def main():
     cases += ["sum(map(_*2, 4611686018427387902..=4611686018427387903))",
               "sum(map(_*10000000000, 1000000000..1000000003))"]
     check("generated ranges", "[" + ",".join(cases) + "]", pipelines=len(cases))
+    # A span can overflow even when the endpoints and the answer each fit.
+    # Generate expected values independently with Python integers.
+    extremes, answers = [], []
+    for n in (2**62, 5 * 10**18, 2**63 - 1):
+        for lo, hi in [(-n, n - 1), (n - 1, -n), (-n, n), (n, -n)]:
+            for inclusive in (False, True):
+                count = abs(hi - lo) + inclusive
+                last = hi if inclusive else hi + (1 if lo > hi else -1)
+                answer = (lo + last) * count // 2
+                op = "..=" if inclusive else ".."
+                extremes.append(f"sum({lo}{op}{hi})")
+                answers.append(answer)
+    check("range sums across signed limits", "[" + ",".join(extremes) + "]",
+          pipelines=len(extremes), value=str(answers))
     check("callback errors", "1..=8 |> map(|x| 100 / (5-x)) |> sum", pipelines=1, error="ZeroDivision")
     check("unsupported endpoint", "let high=2.5; 1..high |> sum", pipelines=1, error="Type")
 

@@ -26,6 +26,15 @@ fn omitted_test_code_still_participates_in_validation() {
         assert_eq!(doc["code"], "Section", "{source}");
         assert_eq!(doc["location"]["column"], err.at + 1);
     }
+    for source in [
+        "part_one: 42;test: ({ part_one: 42 })",
+        "part_one: 42;@slow test: (({ part_one: 42 }))",
+    ] {
+        let err = compiler::standalone(source).unwrap_err();
+        assert_eq!(err.code, "Section");
+        assert_eq!(err.message, "`test` needs a block in braces.");
+        assert_eq!(run(source)["code"], "Section");
+    }
     let doc = run("part_one: 42;test: { part_one: puts(1) }");
     assert_eq!(doc["part_one"]["value"], "42");
     assert_eq!(doc["console"], json!([]));

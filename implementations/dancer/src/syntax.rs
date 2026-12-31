@@ -70,7 +70,9 @@ pub enum Node {
     If(Option<Pattern>, E, Body, Option<E>),
     Match(E, Vec<Arm>),
     Transfer(bool, E),
-    Section(Option<Name>, Name, E),
+    // Keep whether the suite starts with a brace. Grouping erases this
+    // distinction in an expression, but the runner requires it for tests.
+    Section(Option<Name>, Name, bool, E),
 }
 impl Node {
     fn height(&self) -> u32 {
@@ -80,7 +82,7 @@ impl Node {
         match self {
             Import(_) | Constant(_) | Name(_) | Placeholder => 0,
             Unary(_, _, x) | Open(_, x) | Lambda(_, _, x) | Let(_, _, x) | Assign(_, x) => x.2,
-            Transfer(_, x) | Section(_, _, x) => x.2,
+            Transfer(_, x) | Section(_, _, _, x) => x.2,
             Binary(_, _, a, b) | Backtick(_, _, _, a, b) | Index(_, a, b) => a.2.max(b.2),
             Call(f, xs) => f.2.max(items(xs)),
             List(_, xs) => items(xs),

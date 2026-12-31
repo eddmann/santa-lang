@@ -3,6 +3,7 @@
 import functools
 import json
 import os
+import re
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -106,9 +107,9 @@ def check_locations(page, url):
     diagnostics = page.locator("[data-diagnostics] button")
     tabs = page.locator("[data-files]")
 
-    def expect_opened(selected):
+    def expect_opened(selected, file="lib/a.santa"):
         diagnostics.click()
-        expect(tabs.locator("[aria-pressed=true]")).to_have_text("lib/a.santa")
+        expect(tabs.locator("[aria-pressed=true]")).to_have_text(file)
         assert editor.evaluate("el => el.value.slice(el.selectionStart, el.selectionEnd)") == selected
         expect(diagnostics).to_be_visible()
 
@@ -132,6 +133,17 @@ def check_locations(page, url):
     page.click(".run")
     diagnostics.click()
     assert editor.evaluate("el => el.selectionStart") == 8
+
+    for file in ("my file.santa", "my:5:3.santa"):
+        page.goto(link(url, f'import "./{file}"', **{"file.santa": "0", file: "\n\n2 + valid?"}))
+        for action in ("[data-check]", ".run"):
+            page.click(action)
+            expect(diagnostics).to_contain_text(f"{file}:3:5")
+            expect_opened("valid?", file)
+
+    page.goto(link(url, "missing??0"))
+    page.click("[data-check]")
+    expect_opened("missing", "main.santa")
 
     # The last header counts, not what the program printed or the frames below.
     page.goto(link(url, main, **{"lib/a.santa": "\n\nlet f = |x| oops\n#{f}", "a.santa": "1"}))
@@ -259,7 +271,7 @@ def check_limits(page, url):
 
     # The first eight seconds of a slow download do not count.
     held = []
-    page.route("**/dancer.wasm", held.append)
+    page.route("**/dancer.wasm", lambda route: held.append(route))
     page.clock.install()
     editor.fill('puts("start"); 6 * 7')
     page.click(".run")
@@ -334,6 +346,21 @@ def check_drafts(page, url):
     share.click()
     page.wait_for_timeout(1500)
     assert share.inner_html() == label
+
+    page.goto(url + "playground/#example=tree.santa&size=7")
+    expect(editor).to_have_value(re.compile("^let height = 7"))
+    resized = editor.input_value()
+    editor.fill("42")
+    page.reload()
+    expect(editor).to_have_value("42")
+    page.click("[data-reset]")
+    expect(editor).to_have_value(resized)
+    expect(output).to_contain_text("*************")
+    page.reload()
+    expect(editor).to_have_value(resized)
+    expect(output).not_to_contain_text("Reset")
+    page.select_option("select", label="double.santa")
+    expect(editor).to_have_value(original)
 
     page.goto(url + "404.html")
     address = page.url

@@ -153,7 +153,7 @@ def check_case(c):
         )
     for name, body in c.get("files", {}).items():
         require(
-            re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.[A-Za-z0-9_]+", name)
+            re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*(?:(?:aoc|http):)?[A-Za-z0-9_-]+\.[A-Za-z0-9_]+", name)
             and name != "case.santa",
             "invalid fixture name",
         )

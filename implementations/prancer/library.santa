@@ -1,5 +1,5 @@
 let #{native, shape_key, memo_service} = import "./calls.santa"
-let #{mark, here} = import "./diagnostics.santa"
+let #{mark, here, trace_stream} = import "./diagnostics.santa"
 
 // Only these functions are reachable from a guest program. In particular,
 // the command-line driver's file reader is outside this environment.
@@ -21,7 +21,31 @@ let blame_unfold = |seed, Function(step)| {
   }
 }
 
-let library = #{"memoize": memo_service, "unfold": native(2, 2, blame_unfold)} +
+// Only constructors return fresh streams. Never wrap data retrieved by
+// id, first, a user callback or another operation that preserves identity.
+let producer = |low, high, f|
+  native(low, high, |..args| trace_stream(here(), f(..args)))
+
+let library = #{"memoize": memo_service, "unfold": producer(2, 2, blame_unfold)} +
+  map(producer(1, 1), #{seq, rest, repeat, cycle}) +
+  map(
+    producer(2, 2),
+    #{
+      transform,
+      map,
+      filter,
+      filter_map,
+      flat_map,
+      skip,
+      limit,
+      by,
+      chunk,
+      iterate,
+      combinations,
+    },
+  ) +
+  map(producer(3, 3), #{scan, range}) +
+  map(producer(1, nil), #{zip}) +
   map(
     native(1, 1),
     #{
@@ -38,19 +62,15 @@ let library = #{"memoize": memo_service, "unfold": native(2, 2, blame_unfold)} +
       iterable?,
       lazy?,
       uncons,
-      seq,
       size,
       first,
       second,
       last,
-      rest,
       keys,
       values,
       breakable,
       sum,
       reverse,
-      repeat,
-      cycle,
       abs,
       signum,
       bit_not,
@@ -66,11 +86,6 @@ let library = #{"memoize": memo_service, "unfold": native(2, 2, blame_unfold)} +
       into,
       get,
       push,
-      transform,
-      map,
-      filter,
-      filter_map,
-      flat_map,
       each,
       require,
       reduce,
@@ -81,15 +96,9 @@ let library = #{"memoize": memo_service, "unfold": native(2, 2, blame_unfold)} +
       all?,
       includes?,
       excludes?,
-      skip,
-      limit,
       take,
-      by,
       sort,
       rotate,
-      chunk,
-      iterate,
-      combinations,
       vec_add,
       bit_and,
       bit_or,
@@ -102,8 +111,8 @@ let library = #{"memoize": memo_service, "unfold": native(2, 2, blame_unfold)} +
       regex_match_all,
     },
   ) +
-  map(native(3, 3), #{assoc, update, fold, scan, range, replace}) +
-  map(native(1, nil), #{max, min, union, intersection, zip})
+  map(native(3, 3), #{assoc, update, fold, replace}) +
+  map(native(1, nil), #{max, min, union, intersection})
 
 // In bootstrap mode all 72 source definitions come from standard.santa.
 let primitives = #{

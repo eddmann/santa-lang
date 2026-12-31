@@ -28,8 +28,18 @@ def ask (go : Dispatch) (path : List V) (i : Nat) (xs : V) : Probe (Option (V ×
   let item := match answer with
     | .list [x,tail] => some (x,tail)
     | _ => none
-  modify fun cache => (path,history.push item) :: cache
+  -- Retain one history per path, even when a suffix scans many elements.
+  modify fun cache =>
+    (path,history.push item) :: cache.filter fun row => !same (.list path) (.list row.1)
   return item
+
+/-- A suffix needs every observation up to and including End. A later arm
+    must see the same items and tails, even if the suffix pattern fails. -/
+def drain (go : Dispatch) (path : List V) : Nat → Nat → V → Probe (List V)
+  | 0, _, _ => liftM (throw Signal.exhausted : M (List V))
+  | fuel+1, i, xs => do
+    let some (x,tail) ← ask go path i xs | return []
+    return x :: (← drain go path fuel (i+1) tail)
 
 def remainder (_go : Dispatch) (path : List V) (i : Nat) (xs : V) : Probe V := do
   let .seq _ := xs | return xs
@@ -109,8 +119,8 @@ def decompose (go : Dispatch) (exactLen : Bool) :
       if after.isEmpty then
         if symbol name == "_" then return result
         return result ++ capture name (← remainder go path rest xs)
-      let tail ← remainder go path rest xs
-      let .list items ← liftM (go (.collect tail none)) | throw "Pattern"
+      let fuel := (← liftM getStore).suffixLimit
+      let items ← drain go path fuel rest xs
       if exactLen && items.length < after.length then throw "Pattern"
       let gap := items.length - after.length
       result := result ++ capture name (.list (items.take gap))

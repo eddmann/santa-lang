@@ -381,7 +381,7 @@ impl<'a> Analyzer<'a> {
         (!holes.is_empty()).then_some((holes.len(), false))
     }
     /// The same for a function binding, which can also be memoized (§6.1).
-    fn signature(&self, n: &Node, env: &Env<'a>) -> Option<(usize, bool)> {
+    fn signature(&self, n: &Node, standard_memoize: bool) -> Option<(usize, bool)> {
         let n = ungroup(n);
         if let Some(found) = self.parameters(n) {
             return Some(found);
@@ -389,7 +389,7 @@ impl<'a> Analyzer<'a> {
         if matches!(n.kind, Call | Trailing)
             && ungroup(&n.kids[0]).kind == Atom
             && self.word(ungroup(&n.kids[0])) == "memoize"
-            && env.get("memoize").is_none()
+            && standard_memoize
             && (n.kind == Trailing || n.kids[1].kids.len() == 1)
         {
             let arg = if n.kind == Trailing {
@@ -404,40 +404,67 @@ impl<'a> Analyzer<'a> {
         }
         None
     }
+    /// In a binding pattern only the value of a dictionary entry binds.
+    /// Tags introduce no names of their own. Rest names count like others.
+    fn binding_names(&self, p: &Node, names: &mut Vec<usize>) {
+        match p.kind {
+            Atom if self.tokens[p.start].class == Class::Name => names.push(p.start),
+            Entry => self.binding_names(last(p), names),
+            _ => {
+                for child in &p.kids {
+                    self.binding_names(child, names);
+                }
+            }
+        }
+    }
     fn body(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
-        // Reserve only direct function declarations. Ordinary reads cannot see
-        // these slots until initialized. Existing visible bindings win.
+        // The first later binding decides forward lookup (§6.1).
+        // Destructuring can block a reservation but never create one.
         self.bodies += 1;
         let id = self.bodies;
         env.enter(id);
         let mut declared = HashSet::new();
+        let mut names = Vec::new();
         for x in &n.kids {
-            if x.kind != Binding || self.word(x) != "let" || x.kids[0].kind != Atom {
+            if x.kind != Binding || self.word(x) != "let" {
                 continue;
             }
-            let key = self.word(&x.kids[0]);
-            let hidden = env.get(key).cloned();
-            if !declared.insert(key)
-                || hidden.as_ref().is_some_and(|b| b.future.is_none())
-                || key == "_"
-                || self.builtin(x.kids[0].start)
-            {
-                continue;
-            }
-            // A local memoize is an ordinary call, even if it aliases a function.
-            if declared.contains("memoize")
-                && matches!(ungroup(last(x)).kind, Call | Trailing)
-                && self.word(ungroup(last(x))) == "memoize"
-            {
-                continue;
-            }
-            if let Some((min, rest)) = self.signature(last(x), env) {
+            let pattern = &x.kids[0];
+            names.clear();
+            self.binding_names(pattern, &mut names);
+            for &i in &names {
+                let key = self.tokens[i].text;
+                let hidden = env.get(key).cloned();
+                if !declared.insert(key)
+                    || hidden.as_ref().is_some_and(|b| b.future.is_none())
+                    || self.builtin(i)
+                {
+                    continue;
+                }
+                // A local memoize is an ordinary call, even if it aliases a function.
+                let signature = if pattern.kind == Atom {
+                    let standard = !declared.contains("memoize") && env.get("memoize").is_none();
+                    self.signature(last(x), standard)
+                } else {
+                    None
+                };
+                let value = match signature {
+                    Some((min, rest)) => {
+                        callable(min, rest, Target::Forward(Rc::default())).named(key)
+                    }
+                    None if hidden.is_some() => unknown(),
+                    None => continue,
+                };
                 env.insert(
                     key,
                     BindingInfo {
-                        value: callable(min, rest, Target::Forward(Rc::default())).named(key),
+                        value,
                         mutable: self.tokens[x.start + 1].text == "mut",
-                        future: Some(Rc::new(Future { body: id, hidden })),
+                        future: Some(Rc::new(Future {
+                            body: id,
+                            hidden,
+                            blocked: signature.is_none(),
+                        })),
                     },
                 );
             }

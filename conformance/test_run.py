@@ -47,7 +47,7 @@ class Protocol(unittest.TestCase):
         diagnostic = {
             "type": "error",
             "code": "ZeroDivision",
-            "message": "division by zero",
+            "message": "Cannot divide by zero.",
             "stack": [{"line": 1, "column": 3, "function": "<top-level>"}],
             "location": {"line": 1, "column": 3},
         }
@@ -78,7 +78,7 @@ class Protocol(unittest.TestCase):
             ("messages.unknownFirst", "Unknown name `hat`. Did you mean `cat`?"),
             ("messages.importedName", "Unknown name `totl`. Did you mean `total`?"),
             ("messages.argumentUnion",
-             "`sum` needs a List, Set, Dictionary, range or lazy sequence, but got nil."),
+             "`sum` needs a List, Set, Dictionary, range or lazy sequence, but got a String."),
             ("messages.requireHash", "A `require` check failed."),
         ]:
             self.wording(key, message)
@@ -95,6 +95,33 @@ class Protocol(unittest.TestCase):
         ]:
             with self.subTest(case=key, message=message), self.assertRaises(ValueError):
                 self.wording(key, message)
+
+    def test_valid_templates_for_the_wrong_operation(self):
+        for key, wrong in [
+            ("invalid.id", "`id` takes 7 arguments, but got 99."),
+            ("invalid.ints", "Cannot call a String."),
+            ("invalid.ints", "`ints` needs a String, but got an Integer."),
+            ("num.str", "Cannot use `+` on a String and an Integer."),
+            ("audit.capMemoPartial", "`unfold` takes 2 arguments, but got 3."),
+        ]:
+            case = self.cases[key]
+            line, column = case["location"]
+            point = {"line": line, "column": column}
+            error = {
+                "type": "error",
+                "code": case["expect"]["error"],
+                "message": case["message"],
+                "location": point,
+                "stack": [dict(point, function="<top-level>")],
+            }
+            with self.subTest(case=key, wrong=wrong):
+                self.check(key, error, 2)
+                messages.check(case, error)
+                error["message"] = wrong
+                with self.assertRaises(ValueError):
+                    self.check(key, error, 2)
+                with self.assertRaises(ValueError):
+                    messages.check(case, error)
 
     def test_every_error_is_worded(self):
         for key, case in self.cases.items():

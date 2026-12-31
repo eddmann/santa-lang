@@ -142,6 +142,11 @@ async function copy(button, text) {
   clearTimeout(button.restore);
   button.restore = setTimeout(() => (button.innerHTML = button.label), 1200);
 }
+// Santa permits literal control characters and has no JSON-style Unicode escapes.
+function santaString(text) {
+  return '"' + text.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("\r", "\\r").replaceAll("\n", "\\n") + '"';
+}
+
 // Cancel in-flight work on any edit, including a reset or navigation.
 function workerTask(seconds = 8) {
   let current, timer, finish;
@@ -244,7 +249,7 @@ function initPipeline(panel) {
     });
     // The input is data. Only the fixed stages can contribute executable code.
     const prefix = stages.slice(0, current + 1).map(b => b.dataset.stage);
-    const program = [JSON.stringify(input.value), ...prefix].join("\n  |> ");
+    const program = [santaString(input.value), ...prefix].join("\n  |> ");
     $("[data-open-stage]", panel).href = root + "playground/#" + new URLSearchParams({code: program});
     output.textContent = "Running…";
     delay = setTimeout(() => {
@@ -322,16 +327,6 @@ function showOutput(target, text, ok = true) {
   const [line, marks] = found[4].split("\n");
   excerpt.scrollLeft = excerpt.scrollWidth * marks.indexOf("^") / Math.max(line.length, marks.length) -
     excerpt.clientWidth / 2;
-}
-
-// Tinsel writes a position as path:3:15 or 3:15. Errors in main.santa omit the path.
-function sourceLocation(text, files) {
-  const found = /:(\d+):(\d+)/.exec(text);
-  if (!found) return null;
-  const literal = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const file = Object.keys(files).find((name) => name !== entry &&
-    new RegExp("(?<![^\\s(])" + literal(name) + "(?![\\w./-])").test(text)) ?? entry;
-  return { file, line: Number(found[1]), column: Number(found[2]) };
 }
 
 // File state is local to this editor. Selecting a file is not an edit, so
@@ -455,7 +450,8 @@ function initEditor(panel) {
     const row = Array.from(rows[line - 1] ?? "");
     const offset = bom + rows.slice(0, line - 1).join("\n").length + (line > 1) +
       row.slice(0, column - 1).join("").length;
-    const token = input.value.slice(offset).match(/^[a-zA-Z_][a-zA-Z_0-9]*/);
+    // A single ? can be part of a name. Two begin the coalescing operator.
+    const token = input.value.slice(offset).match(/^[a-zA-Z](?:\w|\?(?!\?))*/);
     input.focus();
     input.setSelectionRange(offset, offset + (token?.[0] || row[column - 1] || "").length);
     input.scrollTop = (line - 1) * parseFloat(getComputedStyle(input).lineHeight) - input.clientHeight / 2;
@@ -473,10 +469,11 @@ function initEditor(panel) {
     finish(text, false);
     if (!project) return;
     const { files } = project.snapshot(), found = lastDiagnostic(text);
-    const place = found
-      ? { file: Object.hasOwn(files, found[1]) ? found[1] : entry, line: Number(found[2]), column: Number(found[3]) }
-      : sourceLocation(text.slice(text.lastIndexOf("\n") + 1), files);
-    if (!place) return;
+    if (!found) return;
+    const place = {
+      file: Object.hasOwn(files, found[1]) ? found[1] : entry,
+      line: Number(found[2]), column: Number(found[3]),
+    };
     $("[data-diagnostics]", analysis).replaceChildren(locationButton(place, "Show in the editor"));
     $("[data-types]", analysis).hidden = true;
     analysis.hidden = false;
@@ -487,12 +484,13 @@ function initEditor(panel) {
     const count = diagnostics.length;
     finish(count ? count + (count === 1 ? " diagnostic" : " diagnostics") : "No diagnostics.", !count);
     function location({ line, column, code, message }) {
-      // A problem inside an imported file is reported at the import, with its
-      // own position first in the message.
-      const [prefix] = message.match(/^\S.*?:\d+:\d+: /) ?? [];
-      const inner = prefix && sourceLocation(prefix, files);
-      if (inner && inner.file !== entry) {
-        return locationButton(inner, code + " · " + message.slice(prefix.length));
+      // Tinsel prefixes imported diagnostics with the complete path. Match the
+      // extension too, since spaces and even :3:5 can occur inside file names.
+      const inner = /^(.+\.santa):(\d+):(\d+): /.exec(message);
+      if (inner && Object.hasOwn(files, inner[1])) {
+        const [prefix, file, row, col] = inner;
+        return locationButton({ file, line: Number(row), column: Number(col) },
+          code + " · " + message.slice(prefix.length));
       }
       return locationButton({ file: entry, line, column },
         code === "Inferred" ? message : code + " · " + message);
@@ -505,7 +503,7 @@ function initEditor(panel) {
     $("div", details).replaceChildren(...types.map(location));
     analysis.hidden = !count && !types.length;
   }
-  let previous, original, address, numbered;
+  let previous, original, address, sizedSource, numbered;
   function finish(text = "", ok = true) {
     task.cancel();
     if (analysis) analysis.hidden = true;
@@ -642,7 +640,7 @@ function initEditor(panel) {
         ? "Change the height and run the code to grow a tree."
         : sample.prompt || "Edit the program and run it to see what changes.";
     }
-    input.value = sample.source;
+    input.value = sizedSource ?? sample.source;
     input.scrollTop = 0;
     input.scrollLeft = 0;
     finish(sample.value);
@@ -667,6 +665,7 @@ function initEditor(panel) {
     }
   };
   if (select) select.onchange = () => {
+    sizedSource = null;
     address = "";
     reset();
     if (isPlayground) {
@@ -682,7 +681,11 @@ function initEditor(panel) {
     $("[data-bytecode]").onclick = () => evaluate("bytecode");
   }
   const resetButton = $("[data-reset]", panel);
-  if (resetButton) resetButton.onclick = () => { reset(); saveDraft(); };
+  if (resetButton) resetButton.onclick = () => {
+    reset();
+    saveDraft();
+    if (sizedSource) evaluate();
+  };
   if (isPlayground) {
     $("[data-test]").onclick = () => evaluate("test");
     $("[data-check]", panel).onclick = () => evaluate("check");
@@ -709,6 +712,7 @@ function initEditor(panel) {
     const readHash = () => {
       const params = new URLSearchParams(location.hash.slice(1));
       address = "";
+      sizedSource = null;
       let code = params.get("code"), files;
       const index = params.get("project") === "imports" ? importIndex :
         samples.findIndex((s) => !s.custom && s.name === params.get("example"));
@@ -743,17 +747,15 @@ function initEditor(panel) {
       }
       select.value = String(index < 0 ? 0 : index);
       if (params.has("size")) address = location.hash;
-      reset();
-      if (restoreDraft()) return;
       const size = Number(params.get("size"));
       const sample = selected();
       // Never auto-run arbitrary source from a shared URL.
       if (index >= 0 && sample.art && Number.isInteger(size) &&
           size >= sample.min && size <= sample.max && size !== sample.size) {
-        input.value = resized(sample, size);
-        paint();
-        evaluate();
+        sizedSource = resized(sample, size);
       }
+      reset();
+      if (!restoreDraft() && sizedSource) evaluate();
     };
     window.addEventListener("hashchange", () => {
       // Other fragments, such as a heading, do not name a program.

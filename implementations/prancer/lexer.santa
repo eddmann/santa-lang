@@ -107,10 +107,10 @@ let unquote = |[word, start, _, offset]| {
   let mut line = start
   let mut column = offset + 1
   let decode = |chunk| {
-    let text = if chunk[0] == "\\" {
-      escapes[chunk[1]] ?? unexpected("\\", line, column)
-    } else {
-      chunk
+    // The backslash and the next scalar can form one grapheme.
+    let text = match regex_match("^\\\\(.|\\n)", chunk) {
+      [key] { escapes[key] ?? unexpected("\\", line, column) }
+      _ { chunk }
     }
     let [next_line, next_column] = advance(line, column, chunk)
     line = next_line

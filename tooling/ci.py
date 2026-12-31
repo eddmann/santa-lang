@@ -58,6 +58,12 @@ def plan(paths=None):
                 verify.update(ENGINES)
         elif path in ("language/specification.md", "language/decisions.md"):
             return plan()
+        elif path in ("README.md", "conformance/README.md", "conformance/host-coverage.md",
+                      "reference/README.md", "reference/lean/README.md"):
+            # conformance/test_spec.py checks published inventory counts.
+            suites.add("spec")
+            if not (ROOT / path).is_file():
+                suites.add("website")
         elif path.endswith(".md") or path in (".gitignore", "LICENSE"):
             # Published guides link here. The site build rejects a missing target.
             if not (ROOT / path).is_file():

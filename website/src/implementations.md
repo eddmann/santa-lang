@@ -39,7 +39,7 @@ The parser, execution model and memory management change. The language, all 83 l
 
 ## What about speed?
 
-The five independent engines each start a fresh CLI, double 8,000 integers and sum the results. The answer is `64008000`. Each figure is the median of three measurements on a busy machine, so [small gaps may be noise](../benchmarks/#how-to-read-the-chart).
+At [Santa `{{measured.santa[:8]}}`]({{repo}}/tree/{{measured.santa}}), each engine started a fresh CLI, doubled 8,000 integers and summed the results. The answer was `64008000`. Each figure is the [median of three runs](../benchmarks/#how-to-read-the-chart) on shared hardware.
 
 | From source | CPU | Elapsed | Peak RSS |
 | --- | ---: | ---: | ---: |
@@ -49,7 +49,7 @@ The five independent engines each start a fresh CLI, double 8,000 integers and s
 {% endfor %}
 Startup can dominate short scripts. If you run the same program repeatedly, compare a prebuilt Rudolph executable or explore [Donner’s persistent JVM](donner/).
 
-[Change the workload](../benchmarks/) · [Compare whole puzzles](../benchmarks/#puzzles)
+[Change the workload](../benchmarks/) or [compare whole puzzles](../benchmarks/#puzzles) from [Advent of Code `{{measured['advent-of-code'][:8]}}`](https://github.com/eddmann/advent-of-code/tree/{{measured['advent-of-code']}}).
 
 ## Implementation guides
 

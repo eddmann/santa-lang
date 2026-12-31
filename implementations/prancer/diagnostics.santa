@@ -29,6 +29,10 @@ let set_source = |file| {
   if trace_files != nil { trace_files(["file", source]) }
 }
 
+let failed_read = |file| {
+  if trace_files != nil { trace_files(["failed_read", file]) }
+}
+
 let mark = |site| {
   if site {
     let [line, column, file] = site
@@ -51,21 +55,36 @@ let located = |node, token| {
 // trace on both paths, and let the original transfer continue unchanged.
 let completed = || nil
 
-let trace_call = |name, invoke| {
+let traced = |invoke, start, finish, escaped| {
   if trace_frames == nil { return invoke }
   |args| {
-    trace_frames(["enter", name])
+    trace_frames(start)
     let result = breakable(|| [completed, invoke(args)])
     match result {
       List([tag, value]) if tag == completed {
-        trace_frames(["leave"])
+        trace_frames(finish)
         value
       }
       _ {
-        trace_frames(["break"])
+        trace_frames(escaped)
         break result
       }
     }
+  }
+}
+
+let trace_call = |name, invoke| traced(invoke, ["enter", name], ["leave"], ["break"])
+
+// Keep construction and demand separate. A library contract belongs to
+// the creator. A guest callback still receives its caller at the consumer.
+let trace_stream = |origin, value| {
+  if trace_frames == nil { return value }
+  match value {
+    LazySequence(xs) {
+      let step = traced(uncons, ["pull", origin], ["pulled"], ["pulled"])
+      unfold(xs, step)
+    }
+    _ { value }
   }
 }
 
@@ -104,5 +123,7 @@ let reset_site = || { current_site = [1, 1] }
   set_frames,
   reset_site,
   set_source,
+  failed_read,
   trace_call,
+  trace_stream,
 }

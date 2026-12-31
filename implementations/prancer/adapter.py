@@ -36,7 +36,7 @@ def driver(interpreter, standard=None, action=None):
     action = action or 'interpret_core(program)'
     if standard is not None:
         # This is a trusted local library path. Pass all guest text as data.
-        action = f'interpret_source(read({json.dumps(str(standard), ensure_ascii=False)}), program)'
+        action = f'interpret_source(read({bundle.quote(str(standard))}), program)'
     return interpreter + """
 set_diagnostics(|kind, detail, line, column| puts([kind, detail, line, column]))
 let program = read("/dev/stdin")
@@ -99,39 +99,45 @@ def invalid_utf8(program, path="", entry=""):
         return failure("Syntax", message, place(len(lines), len(lines[-1])+1, path, entry))
 
 
-def module_error(code, message, importer, entry):
-    # Santa read returns nil for both I/O errors and invalid UTF-8. Only
-    # inspect the failed path, never a branch skipped by the guest linker.
-    if code == "Import" and message.startswith("Cannot import "):
-        name = message.removeprefix('Cannot import "').removesuffix('".')
-        path = Path(importer).parent / name
-        try:
-            if path.is_file():
-                return invalid_utf8(path.read_bytes(), str(path), entry)
-        except (OSError, ValueError):
-            pass
+def module_error(file, entry):
+    # Only an attempted read can distinguish invalid UTF-8 from a missing file.
+    # The linker already resolved its path relative to the importing module.
+    path = Path(file)
+    try:
+        if path.is_file():
+            return invalid_utf8(path.read_bytes(), file, entry)
+    except (OSError, ValueError):
+        pass
 
 
 def guest_error(host, messages, files=False):
     # Each trace event is constant size, even for a recursive guest. Track
     # the caller at entry so no host evaluator frames appear in diagnostics.
     callers = []
+    pulls = []
     name, line, col, path = "<top-level>", 1, 1, ""
     code, message = host["code"], host["message"]
     static = False
     entry = None
+    failed_read = None
     # The frames that a break has left. They matter only if nothing catches it.
     broken = None
     for event in messages:
         if event[0] in {"site", "enter", "leave"}:
             broken = None
         match event:
+            case ["failed_read", file]:
+                failed_read = file
             case ["file", file]:
                 # The linker announces the entry before any dependency.
                 path = file
                 entry = file if entry is None else entry
             case ["site", row, column, file]:
                 line, col, path = row, column, file
+            case ["pull", origin]:
+                pulls.append((len(callers), origin))
+            case ["pulled"]:
+                pulls.pop()
             case ["enter", title]:
                 callers.append((name, line, col, path))
                 name = title
@@ -143,10 +149,15 @@ def guest_error(host, messages, files=False):
             case [kind, detail, row, column]:
                 code, message, line, col = kind, detail, row, column
                 static = kind in {"Syntax", "Section", "Import", "Numeric"}
+    # A host contract can fail while forcing an earlier library constructor.
+    # Inside a guest callback preserve its own site and the consumer frame.
+    if pulls and pulls[-1][0] == len(callers):
+        line, col, path = pulls[-1][1]
     if broken and code == "Control":
         name, path, callers = broken
-    if files and (error := module_error(code, message, path, entry or "")):
-        return error
+    if files and failed_read is not None and code == "Import":
+        if error := module_error(failed_read, entry or ""):
+            return error
     where = place(line, col, path, entry)
     frames = [] if static else [(name, line, col, path), *reversed(callers)]
     return failure(code, message, where, [dict(function=title, **place(row, column, file, entry))
@@ -200,10 +211,11 @@ def with_files(script, entry, files=None):
     # dictionary instead, so an absent fixture never falls through to disk.
     reader = "read"
     if files is not None:
-        quote = lambda s: json.dumps(s, ensure_ascii=False)
-        items = ", ".join(f"{quote(name)}: {quote(content)}" for name, content in files.items())
+        items = ", ".join(f"{bundle.quote(name)}: {bundle.quote(content)}" for name, content in files.items())
         reader = "|path| (#{" + items + "})[path]"
-    setup = f"use_files({json.dumps(str(entry), ensure_ascii=False)}, {reader})"
+    setup = f"use_files({bundle.quote(str(entry))}, {reader})"
+    if files is None:
+        setup += '\nprancer_diagnostics["set_files"](puts)'
     return script.replace("\nlet program = read(", "\n" + setup + "\nlet program = read(", 1)
 
 

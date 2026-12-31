@@ -275,6 +275,8 @@ fn reject_at(source: &str, code: &str, at: (u32, u32)) {
 #[test]
 fn the_earliest_section_violation_wins() {
     for (source, at) in [
+        ("part_one: 1; test: ({ part_one: 1 })", (1, 14)),
+        ("part_one: 1; @slow test: (({ part_one: 1 }))", (1, 14)),
         ("part_one: 1; test: { foo: 2 }", (1, 14)),
         ("part_one: 1; test: { test: { part_one: 1 } }", (1, 14)),
         ("part_one: 1; test: { input: 1; input: 2 }", (1, 14)),

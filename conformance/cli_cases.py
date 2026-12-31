@@ -224,6 +224,10 @@ def files():
         empty_token=True,
         isolated=True,
     )
+    for prefix in ("http", "aoc"):
+        filename = prefix + ":local.txt"
+        yield cli("files." + prefix + "Colon", f'read("{filename}")', {"value": '"local"'},
+                  files={filename: "local"}, isolated=True)
     yield cli("files.invalidPath", 'read("http://[")', {"value": "nil"})
     yield cli("files.readType", "read(1)", {"error": "Type"})
     yield cli("files.readArity", 'read("a","b")', {"error": "Arity"})

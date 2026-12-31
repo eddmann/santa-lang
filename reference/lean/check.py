@@ -33,6 +33,21 @@ def compare_models(env, host):
         ('ints("3-4 +5")', "[3, -4, 5]"),
         ('map(int, ["-", "+", "+-1", "-0"])', "[nil, nil, nil, 0]"),
         ((HERE/"witnesses.santa").read_text(), "true"),
+        # A suffix that fails or loses its guard still records items and End.
+        ("""let mut calls = 0
+            let xs = unfold(0, |i| { calls = calls + 1; if i < 2 { [i, i + 1] } })
+            match xs {
+              [.._, 99] { 0 }
+              [.._, 1] if false { 1 }
+              [a, ..tail] { [a, list(tail), calls] }
+            }""", "[0, [1], 3]"),
+        # A prefix and a nested suffix must use absolute positions at their own paths.
+        ("""let mut calls = 0
+            let xs = unfold(0, |i| { calls = calls + 1; if i < 2 { [nil, i + 1] } })
+            match [xs] {
+              [[nil, .._, 99]] { 0 }
+              [[nil, nil]] { calls }
+            }""", "3"),
         # Both operands of >> come before either type check.
         ("5 >> (1 / 0)", "ZeroDivision"),
         # An alias named memoize is not the standard binding, so f has no self reference.

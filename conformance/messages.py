@@ -150,6 +150,10 @@ def check(case, error):
         matches = [m for m in [re.fullmatch(re.escape(unknown(token, source)), message)] if m]
     if not matches or not any(fits(m.groupdict(), code, token, programs) for m in matches):
         raise ValueError(f"message at {token!r} is not one of §11.5 for {code}: {message!r}")
+    # Several operations share a code. A legal template alone cannot
+    # identify the failing call, its argument count or its operand types.
+    if "message" in case and message != case["message"]:
+        raise ValueError(f"expected {case['message']!r}, got {message!r}")
     # A frame is named after the let that bound its function (§11.3).
     bound = {"<lambda>", "<top-level>"}.union(
         *(re.findall(r"\blet\s+(?:mut\s+)?([A-Za-z][\w?]*)\s*=", text) for text in programs)

@@ -35,13 +35,35 @@ class Specification(unittest.TestCase):
         for path, counts in {
             "conformance/host-coverage.md": [*profiles.values(), core + profiles["runner"], default, total],
             "conformance/README.md": [core + 3, default, total],
-            "README.md": [core + 3, total],
-            "reference/README.md": [core + 3],
-            "reference/lean/README.md": [core + 3],
         }.items():
             text = (catalog.ROOT / path).read_text(encoding="utf-8")
             for count in counts:
                 self.assertIn(f"{count:,}", text, path)
+
+    def test_repository_or_packet(self):
+        root = catalog.ROOT
+        if (root / "santa-lang-2.0.md").is_file():
+            # The standalone packet supplies a different introduction and
+            # deliberately omits implementation-specific reference projects.
+            intro = (root / "README.md").read_text(encoding="utf-8")
+            for target in re.findall(r"\]\(([^)]+)\)", intro):
+                self.assertTrue((root / target).is_file(), target)
+            for suffix in ("md", "txt", "html", "pdf"):
+                self.assertGreater((root / f"santa-lang-2.0.{suffix}").stat().st_size, 0)
+            return
+        core = sum(c.get("profile", "core") == "core" for c in self.rows)
+        for path in ("README.md", "reference/README.md", "reference/lean/README.md"):
+            text = (root / path).read_text(encoding="utf-8")
+            self.assertIn(f"{core:,}", text, path)
+            if path == "README.md":
+                self.assertIn(f"{len(self.rows):,}", text, path)
+
+    def test_brace_boundary(self):
+        grammar_text = (catalog.ROOT / "language/grammar.ebnf").read_text(encoding="utf-8")
+        recognizer = grammar.Grammar(grammar_text)
+        recognizer.check("part_one: ({1} + 1)", "grouped")
+        with self.assertRaisesRegex(ValueError, "no complete parse"):
+            recognizer.check("part_one: {1} + 1", "unbraced")
 
     def test_style_examples(self):
         language = catalog.ROOT / "language"

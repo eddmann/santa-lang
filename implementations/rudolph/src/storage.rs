@@ -340,7 +340,6 @@ impl Ordered {
                 entry
             }
         };
-        self.settle();
         Some(entry)
     }
     /// Remove the entry for this key, which is at position `i`.
@@ -362,15 +361,6 @@ impl Ordered {
                 *gaps += 1;
                 self.tidy();
             }
-        }
-        self.settle();
-    }
-    // The bound on nested Sets still counts the entries that have gone. Measure
-    // it again before it can refuse a key that nests less.
-    fn settle(&mut self) {
-        if self.reach.sets >= nested::MAX_SETS / 2 {
-            let depth = |(k, v): &Pair| v.reach().sets.max(k.reach().sets + 1);
-            self.reach.sets = self.iter().map(depth).max().unwrap_or(0);
         }
     }
     // Keep an entry at both ends. Once most positions are gone, number the

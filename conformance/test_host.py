@@ -30,7 +30,7 @@ def encode(lines):
 START = [replace("status", "running")]
 FINISH = [replace("status", "complete")]
 ERROR = {
-    "message": "division by zero",
+    "message": "Cannot divide by zero.",
     "code": "ZeroDivision",
     "location": {"line": 1, "column": 3},
     "stack": [{"line": 1, "column": 3, "function": "<top-level>"}],
@@ -116,7 +116,7 @@ class Host(unittest.TestCase):
                 for c in rows
                 if "mock_aoc" not in c and not c.get("core_only")
             ),
-            {"core": 5078, "runner": 476, "cli": 444},
+            {"core": 5081, "runner": 480, "cli": 446},
         )
         self.assertEqual(len([c for c in rows if "mock_aoc" in c]), 11)
         for prefix, width in [

@@ -147,13 +147,9 @@ checks them. Prancer suggests no similar name. The message of any other error
 belongs to the host, or says briefly what a call or a pattern did not accept.
 No message of these is compared.
 
-Values, error codes and error positions must all match. The one exception
-list is [positions.json](positions.json). It holds each case whose position
-Prancer gets wrong, the position it reports and the reason. Values and codes
-of these cases stay strict. A new difference fails, and so does an entry
-that is out of date. The summary line counts the listed cases. At present
-the list has one entry, a lazy `flat_map` whose callback returns a value
-that is not a collection.
+Values, error codes and all specified error positions must match. The
+verifier uses the shared comparator directly. It makes no case-specific
+exceptions for source locations.
 
 ### Embedding and diagnostics
 

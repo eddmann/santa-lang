@@ -172,7 +172,8 @@ impl Parser {
                 };
                 let n = self.name()?;
                 self.need(":")?;
-                Expr::at(p, Node::Section(attr, n, self.suite(LINE)?))
+                let braced = self.what() == "{";
+                Expr::at(p, Node::Section(attr, n, braced, self.suite(LINE)?))
             } else {
                 self.expr(LINE)?
             };

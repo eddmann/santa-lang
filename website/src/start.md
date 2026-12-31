@@ -32,4 +32,4 @@ Choose from [five independent engines and a hosted interpreter](../implementatio
 
 ## Looking for Santa 1.x?
 
-This site covers Santa 2.0, a new edition of the language with new implementations. Donner, Prancer and Tinsel are names that 1.x used for different programs. The final 1.x documentation is in the repository at the [`v1.x` tag]({{repo}}/tree/v1.x/docs).
+This site covers Santa 2.0, a new edition of the language with new implementations. Donner, Prancer and Tinsel are names that 1.x used for different programs. [Read the Santa 1.x documentation]({{repo}}/tree/22bd6cb15a070706fd1796e8a79988674fb6df3e/docs).

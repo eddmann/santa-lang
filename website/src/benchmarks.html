@@ -2,6 +2,7 @@
 <nav class="example-jumps" aria-label="Benchmark sections"><a href="#compare">Public programs</a><a href="#puzzles">Silver and Gold</a><a href="#correctness">Conformance</a></nav>
 
 <h2 id="compare">Run the same source</h2>
+<p>Both studies used <a href="{{repo}}/tree/{{measured.santa}}">Santa <code>{{measured.santa[:8]}}</code></a>. We ran these public programs one at a time on shared hardware. Each bar shows the median of three launches after one warmup.</p>
 <div class="study-controls metrics">
 <label>Program<select id="workload">
 <option value="range-map">Range and map</option>
@@ -41,7 +42,7 @@
 {% set scores = study.scores %}
 <section id="puzzles">
 <h2>Silver and Gold</h2>
-<p>In the <a href="../results/README.md">saved puzzle study</a>, we timed {{scores.programs}} complete programs on personal puzzle inputs. Each trial started a fresh CLI and checked every declared answer. The timed set excludes two long-running programs and one legacy solution from the 159-file collection. Two solutions for Rope Bridge count separately.</p>
+<p>We timed {{scores.programs}} programs from <a href="https://github.com/eddmann/advent-of-code/tree/{{measured['advent-of-code']}}">Advent of Code <code>{{measured['advent-of-code'][:8]}}</code></a> on personal inputs. Each trial started a fresh CLI. We checked every declared answer on completed runs. The <a href="../results/programs.txt">timed set</a> counts two solutions for Rope Bridge separately. It excludes 2015 Day 4, 2016 Day 5 and the Santa 1.x solution for 2020 Day 25.</p>
 <div class="scores">
 <div><span>Silver</span><strong>{{scores.silver.passed}} / {{scores.programs}}</strong><div>Under 12 CPU seconds on every engine</div></div>
 <div><span>Gold</span><strong>{{scores.gold.passed}} / {{scores.programs}}</strong><div>Under 5 CPU seconds on Rudolph</div></div>
@@ -49,12 +50,11 @@
 </div>
 <p>Each target requires three passes. A single slow run misses that target. A program can earn Gold even if another engine takes too long for Silver.</p>
 <h3>How do the five engines compare?</h3>
-<p>Time and memory use the same {{scores.silver.passed}} Silver programs. For each program we took the middle of three readings. Typical values are the medians across those programs. The last column counts programs across the entire timed set. Four workers shared the host, so compare the times as rough magnitudes.</p>
-<p>The study could not measure less memory than its own Python process used, {{'%.1f'|format(study.floors|first)}} or {{'%.1f'|format(study.floors|last)}} MiB. A “≤” marks those readings. The <a href="#compare">public programs</a> have no such floor.</p>
+<p>Time and memory use the same {{scores.silver.passed}} Silver programs. For each program we took the middle of three readings. Typical values are the medians across those programs. The last column counts programs across the entire timed set. Three workers ran concurrently alongside other checks on a shared host. Scheduling especially affects elapsed times.</p>
 <table class="engine-results">
 <thead><tr><th>Engine</th><th>Typical CPU</th><th>Typical elapsed</th><th>Total CPU</th><th>Typical peak</th><th>Under 12 s</th></tr></thead>
 <tbody>{% for e in engines %}{% set val = study.summary[e.id] %}
-<tr><th scope="row"><a href="../implementations/{{e.id}}/">{{e.name}}</a></th><td>{{'%.3f'|format(val.cpu)}} s</td><td>{{'%.3f'|format(val.wall)}} s</td><td>{{'%.1f'|format(val.total)}} s</td><td>{{'≤ ' if val.floor}}{{'%.1f'|format(val.memory)}} MiB</td><td>{{val.under}} / {{scores.programs}}</td></tr>
+<tr><th scope="row"><a href="../implementations/{{e.id}}/">{{e.name}}</a></th><td>{{'%.3f'|format(val.cpu)}} s</td><td>{{'%.3f'|format(val.wall)}} s</td><td>{{'%.1f'|format(val.total)}} s</td><td>{{'%.1f'|format(val.memory)}} MiB</td><td>{{val.under}} / {{scores.programs}}</td></tr>
 {% endfor %}</tbody></table>
 <p>{{study.verified}} programs produced verified answers on all five engines. Timeouts leave an answer unconfirmed. A longer correctness check cannot change a score.</p>
 <details id="puzzle-browser" class="trials">
@@ -64,11 +64,11 @@
 <label>Engine<select id="puzzle-engine">{% for e in engines %}<option value="{{e.id}}">{{e.name}}</option>{% endfor %}</select></label>
 </div>
 <p id="puzzle-count" role="status"></p>
-<p>Medals apply to the whole program. Times and peak RSS are medians for the selected engine. If a run timed out, a dash replaces the median. Retry shows the final longer check in CPU seconds when one was needed.</p>
+<p>Choose a year and day to read the measured source. Medals apply to the whole program. Times and peak RSS are medians for the selected engine. If a run timed out, a dash replaces the median. Retry shows the final longer check in CPU seconds when one was needed.</p>
 <div class="puzzle-scroll" tabindex="0" role="region" aria-label="Puzzle timings">
 <table><thead><tr><th>Year / day</th><th>Medals</th><th>CPU</th><th>Elapsed</th><th>Peak RSS</th><th>Under 12 s</th><th>Retry</th></tr></thead><tbody></tbody></table>
 </div>
 </details>
-<script type="application/json" id="puzzle-data" data-floors="{{study.floors|tojson}}">{{study.cases|tojson}}</script>
+<script type="application/json" id="puzzle-data" data-source="https://github.com/eddmann/advent-of-code/blob/{{measured['advent-of-code']}}/">{{study.cases|tojson}}</script>
 <p><a href="../results/puzzles.csv">Download all trials and follow-ups</a> · <a href="../advent-of-code/">Try the worked puzzles</a></p>
 </section>

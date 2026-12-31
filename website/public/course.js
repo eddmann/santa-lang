@@ -195,7 +195,7 @@
   async function execute(stage) {
     resetOutput("Running…");
     const id = revision;
-    const source = JSON.stringify(guest.value);
+    const source = santaString(guest.value);
     const mode = lesson.mode;
     $('[data-stage-run="' + stage + '"]').setAttribute("aria-pressed", "true");
     try {
@@ -215,14 +215,14 @@
       } else if (stage === "tree") {
         expression = "parse_as(" + (mode === "runner") + ", guest)";
       } else if (mode === "source") {
-        expression = "interpret_source(" + JSON.stringify(modified) + ", guest)";
+        expression = "interpret_source(" + santaString(modified) + ", guest)";
       } else if (mode === "runner") {
         driver += "\n" + runner;
         expression = "runner_json(run_sections(runner_api, guest, false, false))";
       } else if (mode === "self") {
         driver = interpreter;
         const inner = modified + "\ninterpret_core(" + source + ")";
-        expression = "interpret(" + JSON.stringify(inner) + ")";
+        expression = "interpret(" + santaString(inner) + ")";
       } else {
         expression = "use_preparation(false)\ninterpret_core(guest)";
       }

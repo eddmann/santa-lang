@@ -151,26 +151,28 @@ impl Value {
         let mut deepest = 0;
         let mut next = Some((self, 0usize));
         while let Some((value, sets)) = next {
-            let mut check = |x: &'a Self, sets: usize| {
-                match x {
-                    List(_) | Set(_) => todo.push((x, sets)),
-                    Func(_) | Dict(_) | Lazy(_) | Range(_) => {
-                        let kind = message::kind(x);
-                        let text = format!("Cannot use {kind} as a key or a Set member.");
-                        return Err(Error::new("Hash", p).because(text));
-                    }
-                    _ => (),
+            // Check nested Lists in source order. Visiting a sibling first
+            // would blame the wrong value when several keys are invalid.
+            let start = todo.len();
+            let mut enqueue = |x: &'a Self, depth| {
+                if matches!(x, List(_) | Set(_) | Func(_) | Dict(_) | Lazy(_) | Range(_)) {
+                    todo.push((x, depth));
                 }
-                Ok(())
             };
             match value {
-                List(v) => v.iter().try_for_each(|x| check(x, sets))?,
+                List(v) => v.iter().for_each(|x| enqueue(x, sets)),
                 Set(t) => {
                     deepest = deepest.max(sets);
-                    t.iter().try_for_each(|x| check(x, sets + 1))?
+                    t.iter().for_each(|x| enqueue(x, sets + 1))
                 }
-                x => check(x, sets)?,
+                Func(_) | Dict(_) | Lazy(_) | Range(_) => {
+                    let kind = message::kind(value);
+                    let text = format!("Cannot use {kind} as a key or a Set member.");
+                    return Err(Error::new("Hash", p).because(text));
+                }
+                _ => (),
             }
+            todo[start..].reverse();
             next = todo.pop();
         }
         if deepest > MAX_SETS {

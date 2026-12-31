@@ -79,12 +79,21 @@ and filenames during traced parsing. Guest lambdas report their binding
 name when entered and balance that event when returning or propagating
 a break. The [adapter](adapter.py) records the most recent caller site on
 each entry, so a native arithmetic failure can still report guest frames.
-The linker announces the entry first and then each file it compiles. A
+The linker announces the entry first and then each file it compiles.
+If a read returns nil, it also announces the resolved path. Only that event
+allows the adapter to check for invalid UTF-8. Rejected imports never open a
+file, and quoted names in diagnostics keep their source spelling. A
 position in any other file carries that file's path from the entry's directory.
 A Set member and a dictionary key get an outer position for the hash check
-as well as the positions of the expression inside. When a lazy `unfold`
-step fails its contract, [library.santa](library.santa) returns to the
-position of the `unfold` call before the host raises the error.
+as well as the positions of the expression inside.
+
+While tracing, [library.santa](library.santa) records the site of each
+fresh stream constructor. A pull carries this site separately from the
+consumer position. If a library contract fails, the adapter uses the
+innermost active producer in that frame. A user callback instead gets
+its own site, with the consumer as its caller. A break closes the pull
+before propagating. Functions that return existing values, such as `id`
+and `first`, pass them through so their identities are unchanged.
 Closures remember whether their lexical frame belongs to the source
 library. When a lazy stream requests a callback, the callback adds a
 guest frame and the intervening library functions stay hidden.

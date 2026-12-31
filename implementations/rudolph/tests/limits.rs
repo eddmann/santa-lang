@@ -293,18 +293,28 @@ fn a_set_keeps_its_order_and_its_older_versions_after_a_removal() {
 }
 
 #[test]
+fn only_live_set_members_count_towards_the_nesting_limit() {
+    for (step, expected) in [
+        ("#[a, 0] - #[a]", "#[0]"),
+        ("uncons(#[a, 0])[1]", "#[0]"),
+        ("#[a, 0, 1, 2, 3, 4, 5, 6] - #[a]", "#[0, 1, 2, 3, 4, 5, 6]"),
+        (
+            "uncons(#[a, 0, 1, 2, 3, 4, 5, 6])[1]",
+            "#[0, 1, 2, 3, 4, 5, 6]",
+        ),
+        ("#[assoc(0, 0, [a])]", "#[[0]]"),
+    ] {
+        let source = format!("fold(#[0], |a, _| {step}, 1..=1100)");
+        assert_eq!(run(&source), expected, "{step}");
+    }
+    // The same limit still applies through Lists, even with shared values.
+    assert_eq!(run("fold(#[], |a, _| #[[a, a]], 1..=1100)"), "Resource");
+}
+
+#[test]
 fn a_range_is_summed_without_visiting_it() {
     for (source, value) in [
         ("0..1000000000000 |> sum", "499999999999500000000000"),
-        // The ends are further apart than a machine word can say.
-        (
-            "-9000000000000000000..=9000000000000000001 |> sum",
-            "9000000000000000001",
-        ),
-        (
-            "9000000000000000000..-9000000000000000000 |> sum",
-            "9000000000000000000",
-        ),
         ("let r = 0..1000000000000; sum(r)", "499999999999500000000000"),
         ("[sum(10..=1), sum(10..1), sum(3..3), sum(3..=3), sum(-4..=4), sum(-4..4)]", "[55, 54, 0, 3, 0, -4]"),
         (
@@ -312,6 +322,9 @@ fn a_range_is_summed_without_visiting_it() {
             "[[54, 55], [0, 3], [-4, 0], [9223372036854775807, 13835058055282163709]]",
         ),
         ("sum(-4611686018427387904..=4611686018427387903)", "-4611686018427387904"),
+        ("sum(-5000000000000000000..=4999999999999999999)", "-5000000000000000000"),
+        ("sum(4999999999999999999..=-5000000000000000000)", "-5000000000000000000"),
+        ("sum(-5000000000000000000..5000000000000000000)", "-5000000000000000000"),
     ] {
         assert_eq!(run(source), value, "{source}");
     }

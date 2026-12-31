@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, unquote, urljoin, urlparse
 from playwright.sync_api import expect, sync_playwright
 
 from inside import exercises
-from studies import puzzle_study
+from studies import puzzle_study, revisions
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "dist"
@@ -78,6 +78,12 @@ def check_downloads():
 def links():
     check_downloads()
     parsed = {p: Links(p) for p in OUT.rglob("*.html")}
+    measured = revisions()
+    assert json.loads((OUT / "results/revisions.json").read_text()) == measured
+    for page in ["benchmarks", "implementations", *(f"implementations/{key}" for key in ENGINES)]:
+        refs = parsed[OUT / page / "index.html"].refs
+        assert f"https://github.com/eddmann/santa-lang/tree/{measured['santa']}" in refs, page
+        assert f"https://github.com/eddmann/advent-of-code/tree/{measured['advent-of-code']}" in refs, page
     assert (OUT / "social.png").read_bytes().startswith(b"\x89PNG")
     index = json.loads((OUT / "search.json").read_text())
     parsed[OUT / "index.html"].refs.extend(row[2] for row in index)
@@ -361,12 +367,16 @@ def check_artwork(page, url):
         assert art.text_content() == original
     page.click("#gift [data-less]")
     page.click("#gift a")
-    expect(page.locator("textarea")).to_have_value(
-        (HERE.parent / "examples/ascii/gift.santa").read_text().rstrip().replace("width = 5", "width = 4")
-    )
+    gift = (HERE.parent / "examples/ascii/gift.santa").read_text().rstrip()
+    shared = gift.replace("width = 5", "width = 4")
+    expect(page.locator("textarea")).to_have_value(shared)
     expect(output).to_contain_text("+----------+")
-    page.click("[data-reset]")
+    page.fill("textarea", gift)
+    page.click(".run")
     expect(output).to_contain_text("+------------+")
+    page.click("[data-reset]")
+    expect(page.locator("textarea")).to_have_value(shared)
+    expect(output).to_contain_text("+----------+")
     page.goto(url + "start/")
     expect(output).to_have_text("Ready to run")
     page.click(".run")
@@ -497,13 +507,18 @@ def check_guides(page, url):
                     ordered = sorted(trials, key=lambda x: float(x.replace(",", "")))
                     assert series.nth(j).text_content() == ordered[1]
     expect(page.locator("#task")).to_contain_text("Memory Game")
+    study = puzzle_study(ENGINES)
     peaks = page.locator(".engine-results tbody tr td:nth-of-type(4)")
-    assert peaks.all_text_contents()[:2] == ["≤ 16.1 MiB"] * 2
-    assert not any("≤" in peak for peak in peaks.all_text_contents()[2:])
+    assert peaks.all_text_contents() == [f"{study['summary'][key]['memory']:.1f} MiB" for key in ENGINES]
     page.click("#puzzle-browser summary")
     puzzles = page.locator(".puzzle-scroll tbody tr")
-    cases = puzzle_study(ENGINES)["cases"]
+    cases = study["cases"]
     expect(puzzles).to_have_count(len(cases))
+    base = f"https://github.com/eddmann/advent-of-code/blob/{revisions()['advent-of-code']}/"
+    paths = (OUT / "results/programs.txt").read_text().splitlines()
+    assert puzzles.locator("th a").evaluate_all("links => links.map(link => link.href)") == [
+        f"{base}{case[3:7]}/santa-lang/{case}.santa" for case in paths
+    ]
     for option, missed in [
         ("silver", [p for p in cases if not p["silver"]]),
         ("gold", [p for p in cases if not p["gold"]]),

@@ -4,12 +4,12 @@ These fixtures target [santa-lang 2.0](../language/specification.md), conformanc
 
 | Profile | Added by this layer | Cumulative |
 | --- | ---: | ---: |
-| Core | 5,078 | 5,078 |
-| Runner | 476 | 5,554 |
-| CLI | 444 | 5,998 |
-| CLI with an instrumented HTTPS transport | 11 | 6,009 |
+| Core | 5,081 | 5,081 |
+| Runner | 480 | 5,561 |
+| CLI | 446 | 6,007 |
+| CLI with an instrumented HTTPS transport | 11 | 6,018 |
 
-A separate section-free adapter adds three `coreapi.` checks to Core only. The combined inventory is 6,012 cases.
+A separate section-free adapter adds three `coreapi.` checks to Core only. The combined inventory is 6,021 cases.
 
 For a focused run or to inspect the generated Santa programs, use the group selector. For a conformance claim run the complete relevant profile and record any limitations.
 
@@ -23,7 +23,7 @@ python3 conformance/run.py --profile cli --jobs 4 --report full.json -- ./santa
 
 ## Runner · §10
 
-[runner_cases.py](runner_cases.py) generates 403 cases. The other 73 are written by hand. The 38 cases of `runner.` and `fixture.` include two complete puzzle examples, the 13 of `audit.` exercise scope, validation, effect order and identity across snapshots, the 4 of `modules.` import files, and the 18 of `messages.` show the wording and the order of `Section` errors. Runner adapters only need file input, JSON reporting and the test and slow switches. Console observations belong to CLI.
+[runner_cases.py](runner_cases.py) generates 403 cases. The other 77 are written by hand. The 38 cases of `runner.` and `fixture.` include two complete puzzle examples, the 17 of `audit.` exercise scope, validation, effect order and identity across snapshots, the 4 of `modules.` import files, and the 18 of `messages.` show the wording and the order of `Section` errors. Runner adapters only need file input, JSON reporting and the test and slow switches. Console observations belong to CLI.
 
 | Clause | Cases | Observable requirement |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ python3 conformance/run.py --profile cli --jobs 4 --report full.json -- ./santa
 
 ## CLI · §11
 
-[cli_cases.py](cli_cases.py) adds 419 default cases to the 25 written by hand. [protocol.py](protocol.py) checks the observations from every run and [messages.py](messages.py) the wording of every structured error. [test_host.py](test_host.py) supplies independent examples and deliberately malformed replies to test the checker.
+[cli_cases.py](cli_cases.py) adds 421 default cases to the 25 written by hand. [protocol.py](protocol.py) checks the observations from every run and [messages.py](messages.py) the wording of every structured error. [test_host.py](test_host.py) supplies independent examples and deliberately malformed replies to test the checker.
 
 | Clause | Cases | Observable requirement |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ python3 conformance/run.py --profile cli --jobs 4 --report full.json -- ./santa
 | 7.2, 12 | `recursion.` (23) | Nest 1,024 calls of user functions directly and through library callbacks, lazy stages, patterns, spreads, compositions and memo tables. End runaway recursion with `Resource`. |
 | 12 | `large.` (7) | Run long pasted Lists and tables, a match with 2,000 arms, 3,000 bindings, and thousands of items that share one grid. |
 | 11.1–2 | `text.` in the CLI group (9) | Default and explicit text output, ordered newline-terminated events, script and labelled part values, passing, mixed and failing tests, and diagnostics. Check Display lines, whole numeric tokens, ordered test indices and summary counts. See the presentation review below. |
-| 2, 11.1–2 | `files.` (30) | Distinguish source directory and working directory. Check missing, empty, malformed and Unicode data, exact CR/LF preservation, directory reads, wrong types and arity, BOM and invalid source bytes. Invalid data yields nil. Invalid source raises Syntax. |
+| 2, 11.1–2 | `files.` (32) | Distinguish source directory and working directory. Check missing, empty, malformed and Unicode data, exact CR/LF preservation, directory reads, wrong types and arity, BOM and invalid source bytes. Invalid data yields nil. Invalid source raises Syntax. |
 | 11.2 | `cache.` (18), `files.*_cached`, `host.cache` | Valid boundaries and invalid years, days and suffixes with decoy files. Canonical unpadded cache names for padded days. Missing or empty credentials on a miss. |
 | 11.2, 11.4 | `http.` (11) | Require an observed GET without a session credential. Exercise 200, 201, 204, malformed UTF-8, 404, 503, disconnects, relative redirects, the five-hop limit and two live stream checkpoints. |
 | 11.2 | `transport.` (11, opt-in) | Check puzzle requests, path, session cookie, cache creation, reuse, failure to write, failed responses, corrupt cache handling, refusal of all authenticated redirects and ordinary HTTPS requests. |

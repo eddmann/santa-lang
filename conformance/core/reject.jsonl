@@ -13,11 +13,11 @@
 {"id": "reject.arg", "source": "let f = |[x]| x; f(1)", "expect": {"error": "Pattern"}, "location": [1, 10], "frames": ["f", "<top-level>"], "sites": [[1, 10], [1, 18]]}
 {"id": "reject.return", "source": "return 42", "expect": {"error": "Control"}, "location": [1, 1]}
 {"id": "reject.break", "source": "break 42", "expect": {"error": "Control"}, "location": [1, 1]}
-{"id": "reject.call", "source": "3()", "expect": {"error": "Type"}, "location": [1, 1]}
+{"id": "reject.call", "source": "3()", "expect": {"error": "Type"}, "location": [1, 1], "message": "Cannot call an Integer."}
 {"id": "reject.hash", "source": "size(#[1..4])", "expect": {"error": "Hash"}, "location": [1, 8]}
-{"id": "reject.builtin", "source": "id(1,2)", "expect": {"error": "Arity"}, "location": [1, 1]}
+{"id": "reject.builtin", "source": "id(1,2)", "expect": {"error": "Arity"}, "location": [1, 1], "message": "`id` takes 1 argument, but got 2."}
 {"id": "reject.callback", "source": "map(|a,b,c| c,[1])", "expect": {"value": "[<Function>]"}}
-{"id": "reject.decimalmod", "source": "2.0 % 1", "expect": {"error": "Type"}, "location": [1, 5]}
+{"id": "reject.decimalmod", "source": "2.0 % 1", "expect": {"error": "Type"}, "location": [1, 5], "message": "Cannot use `%` on a Decimal and an Integer."}
 {"id": "reject.badshift", "source": "bit_shift_left(1,-1)", "expect": {"error": "Domain"}, "location": [1, 1]}
 {"id": "reject.right", "source": "bit_shift_right(1,-1)", "expect": {"error": "Domain"}, "location": [1, 1]}
 {"id": "reject.badint", "source": "int([])", "expect": {"error": "Type"}, "location": [1, 1]}

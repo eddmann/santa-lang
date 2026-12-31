@@ -213,21 +213,22 @@ impl Emitter<'_> {
     // The number of terms times the sum of the first and last, halved.
     fn range_sum(&mut self, first: &str, last: &str, inclusive: bool, slow: usize) -> Reg {
         let r = self.fresh();
-        let rise = self.checked("-", last, first, slow);
         writeln!(
             self.current.buf,
             "  ; fused range stages=0 sink=sum
   %up{r} = icmp sle i64 {first}, {last}
-  %step{r} = select i1 %up{r}, i64 1, i64 -1
-  %before{r} = sub i64 {last}, %step{r}"
+  %step{r} = select i1 %up{r}, i64 1, i64 -1"
         )
         .unwrap();
-        let span = self.checked("*", &rise, &format!("%step{r}"), slow);
+        // Both endpoints can fit even when their distance does not. In
+        // descending order the difference can also be i64::MIN.
+        let step = format!("%step{r}");
+        let rise = self.checked("-", last, first, slow);
+        let span = self.checked("*", &rise, &step, slow);
         let (count, end) = if inclusive {
-            let count = self.checked("+", &span, "1", slow);
-            (count, last.to_owned())
+            (self.checked("+", &span, "1", slow), last.to_owned())
         } else {
-            (span, format!("%before{r}"))
+            (span, self.checked("-", last, &step, slow))
         };
         let ends = self.checked("+", first, &end, slow);
         let twice = self.checked("*", &count, &ends, slow);

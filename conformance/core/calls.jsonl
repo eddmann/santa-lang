@@ -31,7 +31,7 @@
 {"id": "calls.fixed", "source": "map(|v,i,..r| [v,i,r],[4])[0](7)", "expect": {"value": "[4, 7, []]"}}
 {"id": "calls.variadic", "source": "map(|..xs| xs, [3])", "expect": {"value": "[[3]]"}}
 {"id": "calls.reduce", "source": "fold(0, |a,v,..r| a + size(r), [1,2])", "expect": {"value": "0"}}
-{"id": "calls.nullary", "source": "map(|| 4, [5,6])", "expect": {"error": "Arity"}, "location": [1, 1]}
+{"id": "calls.nullary", "source": "map(|| 4, [5,6])", "expect": {"error": "Arity"}, "location": [1, 1], "message": "This function takes no arguments, but got 1."}
 {"id": "calls.partial", "source": "let f = |a,b,c| [a,b,c]; map(f(9),[5])[0](7)", "expect": {"value": "[9, 5, 7]"}}
 {"id": "calls.shape", "source": "let f = |v,k| [k,v]; map(f >> first, #{nil:7})[nil](4)", "expect": {"value": "4"}}
 {"id": "calls.arity", "source": "map(|v,k| k,#[3])", "expect": {"error": "Hash"}, "location": [1, 1]}

@@ -55,11 +55,11 @@ Try the **Bytecode** button in the [playground](../../playground/#example=double
 
 ## A measured example
 
-Doubling and summing 8,000 integers from source took a median **{{pipeline[id].cpu.median|reading}} ms of CPU time** and **{{pipeline[id].wall.median|reading}} ms elapsed** across three CLI runs on shared Linux hardware. {% if id=='rudolph' %}Reusing a compiled executable reduced these figures to **{{pipeline.rudolph_native.cpu.median|reading}} ms** and **{{pipeline.rudolph_native.wall.median|reading}} ms** respectively. {% endif %}This includes process startup. The host was busy during these runs, so [read them with the individual trials](../../benchmarks/) and expect different figures on your own machine.
+With [Santa `{{measured.santa[:8]}}`]({{repo}}/tree/{{measured.santa}}), doubling and summing 8,000 integers from source took a median **{{pipeline[id].cpu.median|reading}} ms of CPU time** and **{{pipeline[id].wall.median|reading}} ms elapsed**. These figures include startup across three CLI runs on shared Linux hardware. {% if id=='rudolph' %}A prebuilt executable took **{{pipeline.rudolph_native.cpu.median|reading}} ms** and **{{pipeline.rudolph_native.wall.median|reading}} ms** respectively. {% endif %}[Inspect all three trials](../../benchmarks/).
 
 ## Whole puzzles
 
-{{name}} completed **{{results.under}} of {{total}}** programs under 12 CPU seconds in every trial. Across the programs that earned Silver, its typical peak memory was {% if results.floor %}**at most {{"%.1f"|format(results.memory)}} MiB**, close to the least that the study could record{% else %}**{{"%.1f"|format(results.memory)}} MiB**{% endif %}. [Explore {{name}}’s puzzle results](../../benchmarks/?engine={{id}}#puzzles).
+Using the same build, {{name}} completed **{{results.under}} of {{total}}** programs from [Advent of Code `{{measured['advent-of-code'][:8]}}`](https://github.com/eddmann/advent-of-code/tree/{{measured['advent-of-code']}}) under 12 CPU seconds in every trial. Across the programs that earned Silver, its typical peak memory was **{{"%.1f"|format(results.memory)}} MiB**. Three workers shared the host with other checks. [Explore {{name}}’s puzzle results](../../benchmarks/?engine={{id}}#puzzles).
 
 ## Explore further
 

@@ -892,3 +892,32 @@ compact_table_test_() ->
                 ?assertEqual(-5,santa_numeric:indexed(Wide,-1))
         end
     end}.
+
+cache_ownership_test() ->
+    Root=filename:join(os:getenv("TMPDIR","_build"),
+        "olive-cache-"++binary_to_list(binary:encode_hex(crypto:strong_rand_bytes(12)))),
+    ok=file:make_dir(Root),
+    Cached=filename:join(Root,"aoc2024_day2.input"),
+    Other=Cached++"."++os:getpid()++".tmp",
+    Parent=self(),
+    Writer=fun() ->
+        put(santa_base,list_to_binary(Root)),
+        put(santa_token,<<"test">>),
+        put(santa_transport,fun(_,_) ->
+            Parent!{ready,self()},
+            receive go -> {200,[],<<"data">>} end
+        end),
+        Parent!{done,santa_host:read(<<"aoc://2024/2">>)}
+    end,
+    try
+        ok=file:write_file(Other,<<"owned">>),
+        Workers=[spawn_link(Writer) || _ <- [1,2]],
+        [receive {ready,P} -> ok after 1000 -> error(timeout) end || P <- Workers],
+        [P!go || P <- Workers],
+        [receive {done,V} -> ?assertEqual(<<"data">>,V) after 1000 -> error(timeout) end || _ <- Workers],
+        ?assertEqual({ok,<<"owned">>},file:read_file(Other)),
+        ?assertEqual({ok,<<"data">>},file:read_file(Cached)),
+        ?assertEqual([],filelib:wildcard(Cached++".*.*.tmp"))
+    after
+        file:del_dir_r(Root)
+    end.

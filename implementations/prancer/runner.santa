@@ -48,7 +48,7 @@ let run_sections = |api, program, testing, include_slow| {
     List(children) { find_map(nested, children) }
   }
 
-  let misplaced = |[_, name, _, _, point]| {
+  let misplaced = |[_, name, _, _, point, _]| {
     section_error("`" + name + "` cannot go here.", point)
   }
 
@@ -60,7 +60,7 @@ let run_sections = |api, program, testing, include_slow| {
     each(
       |item| {
         match item {
-          ["section", "test", attribute, ["body", body], point] if !fixture {
+          ["section", "test", attribute, ["body", body], point, true] if !fixture {
             if attribute != nil && attribute != "slow" { section_error(marked, point) }
             let test = register(body, true)
             if !present(test["suites"]) {
@@ -68,7 +68,7 @@ let run_sections = |api, program, testing, include_slow| {
             }
             tests = push([attribute == "slow", test], tests)
           }
-          ["section", name, nil, suite, point] if
+          ["section", name, nil, suite, point, _] if
             name == "input" || includes?(part_names, name) {
             if suites[name] != nil {
               section_error("`" + name + "` appears twice.", point)
@@ -77,11 +77,11 @@ let run_sections = |api, program, testing, include_slow| {
             sites = assoc(name, sites[name] ?? point, sites)
             suites = assoc(name, suite, suites)
           }
-          ["section", "test", attribute, _, point] if !fixture {
+          ["section", "test", attribute, _, point, _] if !fixture {
             if attribute != nil && attribute != "slow" { section_error(marked, point) }
             section_error("`test` needs a block in braces.", point)
           }
-          ["section", name, attribute, _, point] if
+          ["section", name, attribute, _, point, _] if
             attribute != nil && (name == "input" || includes?(part_names, name)) {
             section_error(marked, point)
           }

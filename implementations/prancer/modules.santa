@@ -1,4 +1,4 @@
-let #{fail_at, set_source} = import "./diagnostics.santa"
+let #{fail_at, set_source, failed_read} = import "./diagnostics.santa"
 let #{parse_unit} = import "./parser.santa"
 let #{changeable} = import "./calls.santa"
 let #{cell} = import "./environment.santa"
@@ -15,11 +15,15 @@ let use_files = |entry, fetch| {
   read_module = fetch
 }
 
+// Santa has no NUL escape. U+0001 is the first scalar after NUL.
+let first_non_nul = ""
+
 let relative = |parent, path| {
   if parent == nil ||
     !regex_match_all("^\\.\\.?/", path) ||
     !regex_match_all("\\.santa$", path) ||
-    includes?(path, "\\") {
+    includes?(path, "\\") ||
+    any?(_ < first_non_nul, path) {
     return nil
   }
   let parts = split("/", parent)
@@ -51,24 +55,29 @@ let link = |sections, program, ..checks| {
     // Allocate the key during parsing, but finish checking this file
     // before attempting any read, path rejection or cycle check.
     let mut edges = []
-    let record = |path, token| {
+    let record = |path, spelling, token| {
       let file = relative(parent, path)
-      edges = push([path, token, file], edges)
+      edges = push([spelling, token, file], edges)
       ["import", "$" + file]
     }
     set_source(parent)
     let tree = parse_unit(allow_sections, record, source)
     let checked = if allow_sections && checks { checks[0](tree) } else { tree }
-    let resolve = |[path, token, file]| {
+    let resolve = |[spelling, token, file]| {
       let reject = |before, after| {
-        fail_at("Import", before + " \"" + path + "\"" + after, token[1], token[3])
+        let [text] = regex_match("^[^\\r\\n]*", spelling)
+        fail_at("Import", before + " " + text + after, token[1], token[3])
       }
       if file == nil { reject("Cannot import", ".") }
       if file == origin || loaded[file] == false {
         reject("Importing", " leads back to itself.")
       }
       if loaded[file] == nil {
-        let text = read_module(file) ?? reject("Cannot import", ".")
+        let text = read_module(file)
+        if text == nil {
+          failed_read(file)
+          reject("Cannot import", ".")
+        }
         loaded = assoc(file, false, loaded)
         let body = compile(file, false, text)
         set_source(parent)

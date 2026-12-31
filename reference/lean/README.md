@@ -86,7 +86,7 @@ Repeat `--cli` for other built implementations.
 
 `make verify-lean` runs those checks and the native comparison. By default
 `corpus.py --scope single-file` accounts for every selected Core fixture.
-Of the 5,081 Core fixtures, 4,960 are evaluated here. Another 81 are parser-only
+Of the 5,084 Core fixtures, 4,963 are evaluated here. Another 81 are parser-only
 cases (76 `Syntax`, 3 `Section`, 2 `Numeric`) that Prancer rejects before
 a tree exists, and 38 import files and are excluded. The remaining two are
 inconclusive. [limits.json](limits.json) names them with the bound they
@@ -117,8 +117,8 @@ the module cache are outside its scope. Use the six implementations to
 exercise multi-file programs. Parsing, placeholder expansion and the conversion of
 source literals into tree values are outside the Lean proofs.
 
-The evaluator bounds expression depth (default 2,048), individual pattern
-depth (512), tree decoding (1,024), tail transfers per call (4,000,000),
+The evaluator bounds expression depth and probes per suffix scan (default 2,048 each),
+individual pattern depth (512), tree decoding (1,024), tail transfers per call (4,000,000),
 and regular expression transitions per search (1,000,000). The wrapper
 allows 1,024 new digest requests per program. Exhaustion is reported as
 inconclusive. These are implementation budgets. Long or infinite runs and

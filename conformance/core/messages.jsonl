@@ -75,3 +75,4 @@
 {"id": "messages.wordAfterNumber", "source": "12ab", "expect": {"error": "Syntax"}, "location": [1, 3], "message": "Did not expect `a` here."}
 {"id": "messages.tokenLines", "source": "let x = 1 \"ab\ncd\"", "expect": {"error": "Syntax"}, "location": [1, 11], "message": "Did not expect `\"ab` here."}
 {"id": "messages.tagRangeOther", "source": "let BoundedRange(r) = 5", "expect": {"error": "Type"}, "location": [1, 5], "message": "Expected a range, but got an Integer."}
+{"id": "messages.hashDepth", "source": "let f = |x| x; #[[[f], #{}]]", "expect": {"error": "Hash"}, "message": "Cannot use a function as a key or a Set member.", "location": [1, 18]}

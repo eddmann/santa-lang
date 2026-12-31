@@ -18,12 +18,12 @@
 {"id": "runtime.requirebool", "source": "require(1, \"Domain\")", "expect": {"error": "Type"}, "location": [1, 1]}
 {"id": "runtime.handler", "source": "breakable(|| [breakable(|| {break 3}), 4])", "expect": {"value": "[3, 4]"}}
 {"id": "runtime.cannotcatch", "source": "breakable(|| require(false,\"Empty\"))", "expect": {"error": "Empty"}, "allow_tail_elision": true, "location": [1, 14], "frames": ["<lambda>", "<top-level>"], "sites": [[1, 14], [1, 1]]}
-{"id": "runtime.caparity", "source": "unfold(0,id,1,2)", "expect": {"error": "Arity"}, "location": [1, 1]}
+{"id": "runtime.caparity", "source": "unfold(0,id,1,2)", "expect": {"error": "Arity"}, "location": [1, 1], "message": "`unfold` takes 2 arguments, but got 4."}
 {"id": "runtime.captype", "source": "limit(false,1..)", "expect": {"error": "Type"}, "location": [1, 1]}
 {"id": "runtime.caphole", "source": "let make=limit(_,unfold(0,|i| [i,i+1])); list(make(2))", "expect": {"value": "[0, 1]"}}
-{"id": "runtime.stepArity", "source": "first(unfold(0,|| nil))", "expect": {"error": "Arity"}, "location": [1, 7]}
+{"id": "runtime.stepArity", "source": "first(unfold(0,|| nil))", "expect": {"error": "Arity"}, "location": [1, 7], "message": "This function takes no arguments, but got 1."}
 {"id": "runtime.demand", "source": "let xs=limit(4,unfold(0,|i| [i,i+1])); [size(xs),size(uncons(xs)[1])]", "expect": {"value": "[4, 3]"}}
-{"id": "runtime.nilcap", "source": "unfold(0,id,nil)", "expect": {"error": "Arity"}, "location": [1, 1]}
+{"id": "runtime.nilcap", "source": "unfold(0,id,nil)", "expect": {"error": "Arity"}, "location": [1, 1], "message": "`unfold` takes 2 arguments, but got 3."}
 {"id": "runtime.spread", "source": "[..#{\"b\":1,\"a\":2}]", "expect": {"value": "[[\"b\", 1], [\"a\", 2]]"}}
 {"id": "runtime.custom", "source": "let odds = transform(|i| if i%2 == 1 { [i] }); odds(1..) |> take(3)", "expect": {"value": "[1, 3, 5]"}}
 {"id": "runtime.rows", "source": "seq([[[\"a\",1]], [[\"b\",2]]]) |> fold(#{},into)", "expect": {"value": "#{\"a\": 1, \"b\": 2}"}}
@@ -55,11 +55,11 @@
 {"id": "runtime.parenthesisedName", "source": "1 + (zz)", "expect": {"error": "Name"}, "location": [1, 6]}
 {"id": "runtime.parenthesisedCall", "source": "1 + (size(5))", "expect": {"error": "Type"}, "location": [1, 6]}
 {"id": "runtime.parenthesisedCallee", "source": "(size)(5)", "expect": {"error": "Type"}, "location": [1, 1]}
-{"id": "runtime.operatorCallee", "source": "(+)([1], 3)", "expect": {"error": "Type"}, "location": [1, 2]}
+{"id": "runtime.operatorCallee", "source": "(+)([1], 3)", "expect": {"error": "Type"}, "location": [1, 2], "message": "Cannot use `+` on a List and an Integer."}
 {"id": "runtime.parenthesisedAssignment", "source": "let c = 1; if (c = 2) { 1 }", "expect": {"error": "Immutable"}, "location": [1, 16]}
 {"id": "runtime.parenthesisedMember", "source": "#[1, (|x| x)]", "expect": {"error": "Hash"}, "location": [1, 6]}
 {"id": "runtime.libraryTailCaller", "source": "let f = |a| min(a, nil); f(1)", "expect": {"error": "Type"}, "location": [1, 13], "frames": ["f", "<top-level>"], "sites": [[1, 13], [1, 26]]}
-{"id": "runtime.groupedOperator", "source": "((+))([1], 3)", "expect": {"error": "Type"}, "location": [1, 3], "frames": ["<top-level>"], "sites": [[1, 3]]}
+{"id": "runtime.groupedOperator", "source": "((+))([1], 3)", "expect": {"error": "Type"}, "location": [1, 3], "frames": ["<top-level>"], "sites": [[1, 3]], "message": "Cannot use `+` on a List and an Integer."}
 {"id": "runtime.shadowedMemoize", "source": "let memoize = |f| f\nlet m = memoize(|n| 1/n)\nm(0)", "expect": {"error": "ZeroDivision"}, "location": [2, 22], "frames": ["<lambda>", "<top-level>"], "sites": [[2, 22], [3, 1]]}
 {"id": "runtime.backtickName", "source": "1 ` foo ` 2", "expect": {"error": "Name"}, "location": [1, 5]}
 {"id": "runtime.foldSeedBeforeBounds", "source": "fold(z, +, 1..q)", "expect": {"error": "Name"}, "location": [1, 6]}

@@ -34,6 +34,18 @@ jobs:
       # The export step of make spec. The spec workflow runs its checks.
       - name: Specification as HTML, PDF and ZIP
         run: python language/export.py
+      - name: Follow the implementer instructions in an empty directory
+        run: |
+          packet=$(mktemp -d)
+          python -m zipfile -e language/dist/santa-lang-2.0.zip "$packet"
+          cd "$packet"
+          python3 conformance/run.py --check
+          python3 -m unittest discover -s conformance
+      - uses: actions/upload-artifact@v4
+        with:
+          name: implementer-kit
+          path: language/dist/santa-lang-2.0.zip
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: website
