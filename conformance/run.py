@@ -19,6 +19,7 @@ import cli_cases
 import contracts
 import grammar as syntax
 import loopback
+import messages
 import runner_cases
 import sequences
 from protocol import PARTS, compare, decode, require
@@ -526,12 +527,10 @@ def execute(c, opts):
                     if probe.log:
                         out = probe.log.read_bytes()
                     probe.verify(out, err)
-                compare(
-                    dict(c, source=source),
-                    proc.returncode,
-                    out.decode(),
-                    err.decode(errors="replace"),
-                )
+                c = dict(c, source=source)
+                observed = compare(c, proc.returncode, out.decode(), err.decode(errors="replace"))
+                if observed:
+                    messages.check(c, observed)
     except (
         OSError,
         ValueError,

@@ -65,7 +65,7 @@ print(json.dumps(dict(type='script',status='complete',value='3',duration_ms=0,co
         for flags, expected in [([], 0), (["--core-api"], 3)]:
             output = subprocess.check_output(args + flags)
             rows = [json.loads(line) for line in output.splitlines()]
-            self.assertEqual(len(rows), 5068 + expected)
+            self.assertEqual(len(rows), 5078 + expected)
             self.assertEqual(sum(c.get("core_only", False) for c in rows), expected)
 
     def test_report(self):

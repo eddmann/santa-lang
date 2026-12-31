@@ -4,3 +4,15 @@
 {"id": "messages.sectionEmpty", "source": "part_one: 1; test: { input: 1 }", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 14], "message": "This test has nothing to check."}
 {"id": "messages.sectionUnsolved", "source": "part_one: 1; test: { part_two: 1 }", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 22], "message": "There is no `part_two` to test."}
 {"id": "messages.sectionBlock", "source": "part_one: 1; test: 5", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 14], "message": "`test` needs a block in braces."}
+{"id": "messages.sectionNestedOnly", "source": "part_one: 1; test: { let y = 1; { part_one: 1 } }", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 14], "message": "This test has nothing to check."}
+{"id": "messages.sectionNestedBranch", "source": "part_one: 1; test: { if true { part_one: 1 } }", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 14], "message": "This test has nothing to check."}
+{"id": "messages.sectionNestedLambda", "source": "part_one: 1; test: { let f = || { part_one: 1 } }", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 14], "message": "This test has nothing to check."}
+{"id": "messages.sectionNestedInput", "source": "part_one: 1; test: { input: { part_one: 1 } }", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 14], "message": "This test has nothing to check."}
+{"id": "messages.sectionNestedLate", "source": "part_one: 1; test: { part_one: 1; if true { part_one: 1 } }", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 45], "message": "`part_one` cannot go here."}
+{"id": "messages.sectionMarkNested", "source": "part_one: { @slow input: 1 }", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 13], "message": "`input` cannot go here."}
+{"id": "messages.sectionMarkUnknown", "source": "@slow foo: 1", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 1], "message": "`foo` cannot go here."}
+{"id": "messages.sectionMarkTwice", "source": "part_one: 1; @slow part_one: 2", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 14], "message": "Only `test` can be marked, and only as `@slow`."}
+{"id": "messages.sectionMarkBlock", "source": "part_one: 1; @fast test: 5", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 14], "message": "Only `test` can be marked, and only as `@slow`."}
+{"id": "messages.sectionMarkUnsolved", "source": "part_one: 1; test: { part_one: 1; @slow part_two: 1 }", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 35], "message": "Only `test` can be marked, and only as `@slow`."}
+{"id": "messages.sectionMarkEmpty", "source": "part_one: 1; @fast test: {}", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 14], "message": "Only `test` can be marked, and only as `@slow`."}
+{"id": "messages.sectionMarkInner", "source": "part_one: 1; test: { part_one: 1; @slow test: { part_one: 1 } }", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 35], "message": "`test` cannot go here."}

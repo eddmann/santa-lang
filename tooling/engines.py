@@ -220,6 +220,16 @@ def launcher(binary):
     print("Passed launcher locale checks")
 
 
+def fresh(binary):
+    """Fail in a new process of the shipped command each time.
+
+    An earlier error can leave a warm process prepared for the next one, so the
+    adapters that Donner and Olive use for the full suite do not show this.
+    """
+    cases = "^(recursion[.]|messages[.](require|section|text_))"
+    run(PYTHON, "conformance/run.py", "--timeout", "90", "--match", cases, "--", binary)
+
+
 def partial_cache(engine, binary):
     """A puzzle input that cannot be saved in full must not reach the next run."""
     if engine == "olive":
@@ -315,6 +325,7 @@ def main():
             if version["reindeer"] != ENGINES[engine]["name"]:
                 raise SystemExit(f"{binary} reported the wrong implementation: {version}")
             launcher(binary)
+            fresh(binary)
             partial_cache(engine, binary)
         if args.action in ("smoke", "conformance", "compare-core"):
             verify(engine, binary, output, args.action)

@@ -459,11 +459,15 @@ def compare_text(want, code, out, err):
                     break
             else:
                 raise ValueError("missing test record")
-            # Later lines show both values of each mismatch, in order.
+            # Later lines show both values of each mismatch, in order. The two
+            # may stand on one line or on two in a row.
             for part in sorted(parts):
                 expected, actual, passed = t[part]
                 if not passed:
-                    found = [n for n, line in enumerate(remaining) if shows(line, expected, actual)]
+                    found = [
+                        n for n in range(len(remaining))
+                        if shows("\n".join(remaining[max(0, n - 1) : n + 1]), expected, actual)
+                    ]
                     require(found, f"test {i} {part} mismatch without both values")
                     remaining = remaining[found[0] + 1 :]
         summary_text = "\n".join(remaining)
@@ -517,6 +521,7 @@ def result(obj, want):
 
 
 def compare(c, exit_code, out, err=""):
+    """Raise ValueError at the first difference. Return a structured error for further checks."""
     want = c["expect"]
     if "usage" in want:
         equal(exit_code, 1, "usage exit")
@@ -565,7 +570,7 @@ def compare(c, exit_code, out, err=""):
             "run result fields in diagnostic",
         )
         diagnostic(obj, c)
-        return
+        return obj
     require("error" not in obj, "error on successful output")
     equal(obj["status"], "complete", "status")
     console(obj["console"], want)
