@@ -240,7 +240,9 @@ signed 32-bit lengths, and sets and dictionaries support at most 2^30
 entries. Integers have the magnitude limit of Java's `BigInteger`.
 Non-tail nesting, parsing and recursive structural operations are subject to
 the JVM stack limit. Exhausting any of these is a `Resource` error. Near a full
-heap the collector can spend tens of seconds before it gives up. Large bodies
+heap the serial collector frees a little less each time and can spend minutes
+before it gives up. A program that appends to a List without end took two
+minutes of CPU time with the launcher's 1200 MiB, and five seconds with 64 MiB. Large bodies
 are divided as described above, but names have at most 65,535 UTF-8 bytes. A
 violated class file limit is reported at the function that contains it.
 Unbounded traversals can require external cancellation.

@@ -53,6 +53,7 @@ non-ASCII names, set a UTF-8 locale such as `LC_ALL=C.UTF-8`.
 
 Programs run on a thread with a 64 MiB stack, including in a packaged JAR.
 Runaway recursion and a full heap end in a `Resource` error with exit status 2.
+Filling the heap can take minutes, and less with a smaller `-Xmx`.
 A `read` of a URL yields nil after 20 seconds, including redirects and the
 body. If standard output is closed or full, the program stops with one line on
 standard error and status 1. On Linux, arguments that are not valid UTF-8 are
