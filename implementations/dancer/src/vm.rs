@@ -1207,6 +1207,11 @@ impl<'a> Vm<'a> {
                     memory::need(s.count() * size_of::<Value>(), p)?;
                     Value::list((0..s.count()).map(|i| Str(s.slice(i, i + 1))))
                 } else {
+                    // A piece is a value with a buffer and a shared header.
+                    // Count them only if the most there could be do not fit.
+                    let need = |n: usize| memory::need(n.saturating_mul(128), p);
+                    need(s.len() / sep.len() + 1)
+                        .or_else(|_| need(s.matches(&**sep).count() + 1))?;
                     Value::list(s.split(&**sep).map(Value::string))
                 }
             }

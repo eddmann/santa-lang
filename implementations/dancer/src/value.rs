@@ -191,7 +191,12 @@ impl Value {
         struct Writer<'a>(&'a mut String);
         impl fmt::Write for Writer<'_> {
             fn write_str(&mut self, s: &str) -> fmt::Result {
-                memory::need(s.len(), Pos::START).map_err(|_| fmt::Error)?;
+                let len = self.0.len() + s.len();
+                if len > self.0.capacity() {
+                    // The old buffer remains until the new one holds a copy.
+                    let grown = len.max(2 * self.0.capacity());
+                    memory::need(grown, Pos::START).map_err(|_| fmt::Error)?;
+                }
                 self.0.push_str(s);
                 Ok(())
             }

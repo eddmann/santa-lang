@@ -62,6 +62,7 @@ fn one_large_operation_ends_in_resource() {
         "[\"a\"] * 60000000 + [\"b\"] * 60000000",
         "vec_add([1] * 60000000, [2] * 60000000)",
         "split(\"\", \"ab\" * 20000000)",
+        "split(\",\", \",\" * 2000000)",
         "replace(\"a\", \"b\" * 100000, \"a\" * 1000000)",
         "join(\"\", [\"a\" * 1000000] * 60000000)",
         "regex_match_all(\"a\", \"a\" * 10000000)",
@@ -178,6 +179,19 @@ fn a_nearly_full_program_is_not_traced_again_and_again() {
         let passes: usize = passes.split(' ').next().unwrap().parse().unwrap();
         assert!(passes < 60, "{log}");
     }
+}
+
+// A single pass over a long list of numbers boxes one at a time.
+#[test]
+fn numbers_stay_packed() {
+    let source =
+        "let xs = list(1..=10000000); [max(xs), includes?(xs, 0), fold(0, |a, x| [x], xs)]";
+    let (code, out, err) = santa("192", &["-e", source]);
+    assert_eq!(
+        (code, out.as_str()),
+        (Some(0), "[10000000, false, [10000000]]\n"),
+        "{err}"
+    );
 }
 
 #[test]

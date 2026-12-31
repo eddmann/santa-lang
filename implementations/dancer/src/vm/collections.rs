@@ -116,7 +116,7 @@ fn membership(xs: &Value, key: &Value, p: Pos) -> Result<bool> {
                 false
             }
         }
-        List(items) => items.iter().any(|x| x == key),
+        List(items) => items.contains(key),
         _ => return Err(failure(p)),
     })
 }
@@ -715,7 +715,7 @@ impl Cursor {
                 self.pos = 0;
                 return self.next(vm, p, roots);
             }
-            List(xs) => xs.get(i).cloned(),
+            List(xs) => xs.item(i),
             Set(t) => return Ok(t.step(&mut self.pos).cloned()),
             Dict(t) => return Ok(t.step(&mut self.pos).map(|key| t.get(key).unwrap())),
             Str(s) => (i < s.count()).then(|| Str(s.slice(i, i + 1))),

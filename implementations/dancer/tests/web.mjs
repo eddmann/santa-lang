@@ -68,6 +68,16 @@ for (const [endless, column] of [
   ['fold([], |xs, x| push(x, xs), 1..)', 1],
   ['let f = memoize(|n| [n]); each(f, 1..)', 22],
 ]) assert.match(run(`puts("kept"); ${endless}`).output, new RegExp(`^kept\nResource error at line 1, column ${14 + column}$`, 'm'));
+// So does one operation that would take a small value past the module's memory.
+for (const large of [
+  'split(",", "," * 4000000) |> size',
+  'puts(fold("x", |a, _| [a, a], 0..26))',
+  'fold(#{}, |d, i| assoc(i * 7, i, d), 0..5000000) |> size',
+]) assert.match(run(large).output, /^Resource error[^]*192 MiB of memory\.$/m, large);
+for (const [large, output] of [
+  ['1..=10000000 |> list |> max', '10000000'],
+  ['size("ab" * 10000000)', '20000000'],
+]) assert.deepEqual(run(large), {ok:true, output}, large);
 assert.equal(run('1 + 1').output, '2');
 // Exhausting the host's stack would end the instance and lose the output.
 assert.deepEqual(run('let f = |n| if n == 0 { 0 } else { 1 + f(n - 1) }; f(300)'), {ok:true, output:'300'});

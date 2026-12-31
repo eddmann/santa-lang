@@ -193,6 +193,12 @@ impl Work {
             blocks.set(k, encoded);
         } else {
             if k >= self.data.len() {
+                let room = self.data.capacity();
+                if k >= room {
+                    // Keys take as much as cells at most. If both do not fit,
+                    // the interpreter decides where the program has to stop.
+                    memory::need(8 * (k + 1).max(2 * room), Pos::START).ok()?;
+                }
                 self.data.resize(k + 1, EMPTY)
             }
             if !self.list && self.data[k] == EMPTY {

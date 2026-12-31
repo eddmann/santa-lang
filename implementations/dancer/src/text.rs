@@ -55,7 +55,9 @@ pub fn case(s: &str, upper: bool) -> String {
 }
 
 fn boundaries(s: &str) -> Vec<usize> {
-    let mut b = vec![0];
+    // Growing step by step would need up to three times as much.
+    let mut b = Vec::with_capacity(s.chars().count() + 1);
+    b.push(0);
     let mut prev = 0;
     let mut ri = false;
     let mut emoji = false;
