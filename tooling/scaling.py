@@ -58,6 +58,7 @@ WORKLOADS = {
     "setkeys": ("0..N |> map(|i| #[i, i * 3 + 1, i * 7 + 2]) |> set |> size", 5000),
     "union": ("size(fold(#[], |s, i| s + #[i, i + 1], 0..N))", 10000),
     "removals": ("size(fold(set(0..N), |s, i| s - #[i], 0..N))", 10000),
+    "toggles": ("size(fold(set(0..N), |s, i| (s - #[5]) + #[5], 0..N))", 10000),
     # Text
     "compare": ("let a = \"abcdefghij\" * (N / 10); let b = a + \"!\"; 0..N |> count(|i| a[i] == b[i])", 10000),
     "accents": ("let a = \"abcdéfghij\" * (N / 10); let b = a + \"!\"; 0..N |> count(|i| a[i] == b[i])", 4000),
