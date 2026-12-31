@@ -47,6 +47,19 @@ add({Tag,Q,M},{H,K},V) ->
     end.
 entries({_,Q,M}) -> [maps:get(H,M) || H <- queue:to_list(Q)].
 lookup({_,_,M},Hash) -> maps:find(Hash,M).
+
+%% Search from the nearer end. A program often takes back what it added last.
+unqueue(H,{Rear,Front}=Q) ->
+    case nearer(H,Rear,Front) of
+        rear -> queue:delete_r(H,Q);
+        front -> queue:delete(H,Q)
+    end.
+nearer(H,[H|_],_) -> rear;
+nearer(H,_,[H|_]) -> front;
+nearer(H,[_|Rear],[_|Front]) -> nearer(H,Rear,Front);
+nearer(_,[],_) -> front;
+nearer(_,_,[]) -> rear.
+
 without({dict,Q,M},Keys) ->
     Rest=maps:without(Keys,M),
     {dict,queue:filter(fun(H)->maps:is_key(H,Rest) end,Q),Rest}.
@@ -113,7 +126,7 @@ op('-',{set,Q,M}=A,{set,_,B},_) ->
     case length(Gone) of
         0 -> A;
         %% Finding a few in the queue is cheaper than looking up every member.
-        N when N=<8 -> {set,lists:foldl(fun queue:delete/2,Q,Gone),maps:without(Gone,M)};
+        N when N=<8 -> {set,lists:foldl(fun unqueue/2,Q,Gone),maps:without(Gone,M)};
         _ -> {set,queue:filter(fun(H)->not is_map_key(H,B) end,Q),maps:without(Gone,M)}
     end;
 op('*',{slots,_,_}=A,N,P) when is_integer(N) ->

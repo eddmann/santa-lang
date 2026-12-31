@@ -519,7 +519,12 @@ builder_test() ->
 removal_test() ->
     ?assertEqual(<<"[#[0, 2, 5, 1], #[], true, #[99], #[]]">>,value(
         "let s=set(0..100); let t=#[0,1,2,3,[4],5];"
-        "[t-#[3,[4],9]-#[1]+#[1],t-set(3..6)-set(0..3)-#[3,[4]],t-#[7]==t,s-set(-9..99),s-s]")).
+        "[t-#[3,[4],9]-#[1]+#[1],t-set(3..6)-set(0..3)-#[3,[4]],t-#[7]==t,s-set(-9..99),s-s]")),
+    %% Members near either end and in the middle, with earlier versions intact.
+    ?assertEqual(<<"[[true, true, true, true], 9]">>,value(
+        "let s=set(0..9); let t=rest(s)+#[9,10]; let u=t-#[10]+#[0];"
+        "[[list(t)==list(1..=10),list(u)==[1,2,3,4,5,6,7,8,9,0],"
+        "list(u-#[0]-#[5]-#[1])==[2,3,4,6,7,8,9],list(t-#[6])==[1,2,3,4,5,7,8,9,10]],size(s)]")).
 
 capture_test() ->
     {fn,_,_,{user,_,_,_,{Names,Fwd}}}=run_local(
