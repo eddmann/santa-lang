@@ -24,6 +24,12 @@ test ! -s "$tmp/out"
 # A colon does not make a file name a URL.
 (cd "$tmp" && test "$(bin/santa -e 'read("a:b.santa")')" = '"6 * 7"')
 
+# Every error code works in a program that loads no other module for it.
+for code in Type Arity Pattern Domain Empty Hash Numeric ZeroDivision Regex; do
+    ! ./santa -e "require(false, \"$code\")" 2> "$tmp/err"
+    test "$(head -n 1 "$tmp/err")" = "$code error at line 1, column 1"
+done
+
 # Finished results appear at once and survive a later failure.
 status ./santa -e 'part_one: 42
 part_two: 1/0' > "$tmp/out" 2> "$tmp/err"

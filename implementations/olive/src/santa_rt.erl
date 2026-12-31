@@ -226,8 +226,8 @@ builtin(require,[Ok,Code],P) when is_boolean(Ok),is_binary(Code) ->
     case lists:member(Code,Valid) of
         false -> fail('Domain',label(require,P));
         true when Ok -> nil;
-        true when element(1,P)=:=lib -> fail(binary_to_existing_atom(Code),P);
-        true -> say(binary_to_existing_atom(Code),P,"A `require` check failed.")
+        true when element(1,P)=:=lib -> fail(binary_to_atom(Code),P);
+        true -> say(binary_to_atom(Code),P,"A `require` check failed.")
     end;
 builtin(split,[<<>>,S],_) when is_binary(S) -> santa_slots:from_list(santa_unicode:units(S));
 builtin(split,[Sep,S],_) when is_binary(Sep),is_binary(S) -> [santa_unicode:detach(B) || B <- binary:split(S,Sep,[global])];
