@@ -1,15 +1,15 @@
 # Runner and CLI coverage
 
-These fixtures target [santa-lang 2.0](../language/specification.md), conformance suite `2.0.0`. All counts below include historical cases. Use the [harness instructions](README.md) for prerequisites and report format.
+These fixtures target [santa-lang 2.0](../language/specification.md), conformance suite `2.0.0`. Use the [harness instructions](README.md) for prerequisites and report format.
 
 | Profile | Added by this layer | Cumulative |
 | --- | ---: | ---: |
-| Core | 5,068 | 5,068 |
-| Runner | 464 | 5,532 |
-| CLI | 429 | 5,961 |
-| CLI with an instrumented HTTPS transport | 11 | 5,972 |
+| Core | 5,078 | 5,078 |
+| Runner | 474 | 5,552 |
+| CLI | 444 | 5,996 |
+| CLI with an instrumented HTTPS transport | 11 | 6,007 |
 
-A separate section-free adapter adds three `coreapi.` checks to Core only. The combined inventory is 5,975 cases.
+A separate section-free adapter adds three `coreapi.` checks to Core only. The combined inventory is 6,010 cases.
 
 For a focused run or to inspect the generated Santa programs, use the group selector. For a conformance claim run the complete relevant profile and record any limitations.
 
@@ -23,7 +23,7 @@ python3 conformance/run.py --profile cli --jobs 4 --report full.json -- ./santa
 
 ## Runner · §10
 
-[runner_cases.py](runner_cases.py) generates 403 cases. Another 13 `audit.` cases exercise scope, validation, effect order and identity across snapshots. The 29 historical Runner cases include two complete puzzle examples. Runner adapters only need file input, JSON reporting and the test and slow switches. Console observations belong to CLI.
+[runner_cases.py](runner_cases.py) generates 403 cases. The other 71 are written by hand. The 38 cases of `runner.` and `fixture.` include two complete puzzle examples, the 13 of `audit.` exercise scope, validation, effect order and identity across snapshots, the 4 of `modules.` import files, and the 16 of `messages.` show the wording and the order of `Section` errors. Runner adapters only need file input, JSON reporting and the test and slow switches. Console observations belong to CLI.
 
 | Clause | Cases | Observable requirement |
 | --- | --- | --- |
@@ -37,19 +37,22 @@ python3 conformance/run.py --profile cli --jobs 4 --report full.json -- ./santa
 
 ## CLI · §11
 
-[cli_cases.py](cli_cases.py) adds 383 default cases alongside 17 historical cases and `audit.partCache` for memo table isolation. [protocol.py](protocol.py) checks the observations from every run. [test_host.py](test_host.py) supplies independent examples and deliberately malformed replies to test the checker.
+[cli_cases.py](cli_cases.py) adds 419 default cases to the 25 written by hand. [protocol.py](protocol.py) checks the observations from every run and [messages.py](messages.py) the wording of every structured error. [test_host.py](test_host.py) supplies independent examples and deliberately malformed replies to test the checker.
 
 | Clause | Cases | Observable requirement |
 | --- | --- | --- |
 | 11.1 | `options.` (201) | File, stdin and inline source, empty programs, short and long spellings, permutations of test, slow, output and eval options, help and version. |
 | 11.1 | `usage.` (28), `invocation.` (2) | Exercise dash-leading values and the end of options. Require exit 1, empty stdout and a stderr diagnostic for missing arguments, unsupported formats or switches, duplicate flags across aliases, incompatible modes and unreadable paths. |
-| 11.1–2 | `text.` in the CLI group (7) | Default and explicit text output, ordered newline-terminated events, script and labelled part values, passing, mixed and failing tests, and diagnostics. Check Display lines, whole numeric tokens, ordered test indices and summary counts. See the presentation review below. |
+| 7.2, 12 | `recursion.` (23) | Nest 1,024 calls of user functions directly and through library callbacks, lazy stages, patterns, spreads, compositions and memo tables. End runaway recursion with `Resource`. |
+| 12 | `large.` (7) | Run long pasted Lists and tables, a match with 2,000 arms, 3,000 bindings, and thousands of items that share one grid. |
+| 11.1–2 | `text.` in the CLI group (9) | Default and explicit text output, ordered newline-terminated events, script and labelled part values, passing, mixed and failing tests, and diagnostics. Check Display lines, whole numeric tokens, ordered test indices and summary counts. See the presentation review below. |
 | 2, 11.1–2 | `files.` (30) | Distinguish source directory and working directory. Check missing, empty, malformed and Unicode data, exact CR/LF preservation, directory reads, wrong types and arity, BOM and invalid source bytes. Invalid data yields nil. Invalid source raises Syntax. |
 | 11.2 | `cache.` (18), `files.*_cached`, `host.cache` | Valid boundaries and invalid years, days and suffixes with decoy files. Canonical unpadded cache names for padded days. Missing or empty credentials on a miss. |
 | 11.2, 11.4 | `http.` (11) | Require an observed GET without a session credential. Exercise 200, 201, 204, malformed UTF-8, 404, 503, disconnects, relative redirects, the five-hop limit and two live stream checkpoints. |
 | 11.2 | `transport.` (11, opt-in) | Check puzzle requests, path, session cookie, cache creation, reuse, failure to write, failed responses, corrupt cache handling, refusal of all authenticated redirects and ordinary HTTPS requests. |
-| 11.1, 11.3–4, 12 | `protocol.` (86) | Run 43 scenarios in both JSON and JSONL. Check nested tag and structure locations, public library call sites, Display, nil, console order, test metadata, summaries, typed assertions, exit 0/2/3, error precedence, locations, stack order, static versus dynamic errors, pending templates, progress, preserved results and finality. |
-| 11.3–4 | `host.`, CLI cases under `runner.`, `more.missing` | Keep historical script, solution, version, usage, local input, console, test and stream regressions. |
+| 11.1, 11.3–4, 12 | `protocol.` (90) | Run 45 scenarios in both JSON and JSONL. Check nested tag and structure locations, public library call sites, Display, nil, console order, test metadata, summaries, typed assertions, exit 0/2/3, error precedence, locations, stack order, static versus dynamic errors, pending templates, progress, preserved results and finality. |
+| 11.5 | `messages.` in the CLI group (7) | Compare whole text diagnostics for a file, inline source, stdin, an imported file, a tab, the end of the program and a stack. |
+| 10.2, 11.3–4 | `host.`, CLI cases under `runner.`, `more.missing`, `audit.partCache` | Cover scripts, solutions, version, usage, local input, console, tests, streams and the isolation of memo tables between parts. |
 
 ### Streaming observations
 
@@ -78,6 +81,7 @@ python3 conformance/run.py --mock-aoc --match '^transport\.' --report transport.
 * `argv` replaces the default argument list. Substitute the whole tokens `{source}`, `{file}`, `{missing}` and `{directory}`. Keep argument boundaries. For `{dashfile}` put the program in the isolated working directory as `-case.santa` and pass its relative name after `--`. `mode` controls stdin. `isolated` creates a separate working directory. Place sibling files there for inline and stdin, beside the source for file mode.
 * A file body may be a UTF-8 string or an object with a `hex` string. `invalid_utf8` appends byte FF to the program. `empty_token` sets the session variable to the empty string.
 * `http` selects a local response and replaces `@origin@` in the program with the server origin. `mock_aoc` selects an opt-in transport scenario.
+* `message` is the exact text of a structured error. Without it the message must still follow the row of §11.5 for its code. `diagnostic` is the exact stderr of a text case.
 * `location` is an exact one-based line and scalar column. `frames` lists required function names innermost first. `sites` supplies one exact line and scalar column per frame. `static` distinguishes literal Numeric errors from evaluation failures.
 * `trace` gives the template and retained results for an interrupted solution or test. A null value marks unfinished work. `finished` counts completed or skipped children and `active` indicates a running child. `events` gives the expected phase for each console event, with zero for setup and positive one-based child positions thereafter.
 

@@ -116,7 +116,7 @@ class Host(unittest.TestCase):
                 for c in rows
                 if "mock_aoc" not in c and not c.get("core_only")
             ),
-            {"core": 5068, "runner": 464, "cli": 429},
+            {"core": 5078, "runner": 474, "cli": 444},
         )
         self.assertEqual(len([c for c in rows if "mock_aoc" in c]), 11)
         for prefix, width in [
@@ -298,17 +298,23 @@ class Host(unittest.TestCase):
             # A failure must show both values.
             ("text.failed", 3, "1 fail\nTotal 1 passed 0 failed 1 skipped 0\n"),
             ("text.failed", 3, "1 fail\nexpected 1\nTotal 1 passed 0 failed 1 skipped 0\n"),
+            (
+                "text.mixed",
+                3,
+                "1 pass\n2 skip\n3 fail\nexpected 5\nTotal 3 passed 1 failed 1 skipped 1\n",
+            ),
             ("text.explicit", 0, "Part 2: 31459\nPart 1: 20982\n"),
             ("text.default", 0, "alpha\nalpha\nbeta\n74519\n"),
         ]:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 run.compare(self.cases[key], code, output + "\n")
         run.compare(self.cases["text.explicit"], 0, "Part one 31459\nPart two 20982\n")
-        run.compare(
-            self.cases["text.mixed"],
-            3,
-            "1 pass\n2 skip\n3 fail\n  part one expected 5, got 3\nTotal 3 passed 1 failed 1 skipped 1\n",
-        )
+        for shown in ("  part one expected 5, got 3", "part one\n  expected 5\n  actual   3"):
+            run.compare(
+                self.cases["text.mixed"],
+                3,
+                f"1 pass\n2 skip\n3 fail\n{shown}\nTotal 3 passed 1 failed 1 skipped 1\n",
+            )
 
     def test_elision_preserves_origin_and_retained_callers(self):
         case = self.cases["runtime.cannotcatch"]

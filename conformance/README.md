@@ -22,13 +22,13 @@ Use `--dump` to export all selected cases including the generated Unicode cases.
 
 Implementations without a native CLI can use a thin adapter. For Core the harness appends `-o json /absolute/path/case.santa`. Evaluate the file in a fresh environment. On success exit 0 and print a §11.3 script object, e.g. `{"type":"script","status":"complete","value":"3","duration_ms":0,"console":[]}`. For language errors exit 2 and return the actual error code, diagnostic, position and stack. A harness adapter can supply timing and serialize observations. It must preserve execution, types and errors. Runner adds `-t` and `-s`. CLI also exercises `-e`, stdin, version, invalid usage and JSONL.
 
-`--check` checks fixture structure, IDs, grammar consistency, the example program, the function inventory and the cases cited in the design guide. It does not run an engine. A run exits 0 for all selected cases passing and 1 for observed failures, including crashes, timeouts and malformed replies. Empty selections fail. The report records the command and maps case IDs to null on automated success or diagnostic text on failure. Supply `--implementation-revision REV` and `--limits TEXT`. The report lists timeouts as `inconclusive`, unselected adapter-only IDs as `unavailable`, and successful text cases as `additional_review`. Record completed manual checks with repeatable `--reviewed TEXT`. A timeout makes the run unsuccessful. A filtered run cannot certify the full profile. An implementation that reports the expected rejection without a 2.0 error code fails as unclassified. The suite never infers an error type from localized prose.
+`--check` checks fixture structure, IDs, grammar consistency, the example program, the function inventory and the cases cited in the design guide. It does not run an engine. A run exits 0 for all selected cases passing and 1 for observed failures, including crashes, timeouts and malformed replies. Empty selections fail. The report records the command and maps case IDs to null on automated success or diagnostic text on failure. Supply `--implementation-revision REV` and `--limits TEXT`. The report lists timeouts as `inconclusive`, unselected adapter-only IDs as `unavailable`, and successful text cases as `additional_review`. Record completed manual checks with repeatable `--reviewed TEXT`. A timeout makes the run unsuccessful. A filtered run cannot certify the full profile. An implementation that reports the expected rejection without a 2.0 error code fails as unclassified. The suite never infers an error type from its message.
 
 ## Bootstrapping and profile boundaries
 
 The `imports.` and `modules.` groups cover file resolution, static rejection, demand, identity and Runner isolation. The optional `files` map supplies sibling and nested sources relative to `case.santa`. Its fixture paths are normalized names within the temporary directory. Imports in the source can use other spellings. The `expansion.` group covers expression boundaries and the ownership of returns after placeholder expansion.
 
-The `tags.` fixtures cover required and conditional tag checks, structural mismatches, argument order and lazy producer errors. The `predicates.` fixtures cover the tag matrix, lazy demand, shadowing and library validation order. The default CLI run has 5,961 cases. Add 11 authenticated transport cases with the isolated adapter described in [host coverage](host-coverage.md). A separate group of three cases has `core_only: true`. Use `--profile core --core-api` only with an entry point that rejects sections before execution. This selects 5,071 cases. A full Runner or CLI must accept valid puzzle sections, so it never receives those three cases. There are 5,975 distinct IDs across all selections.
+The `tags.` fixtures cover required and conditional tag checks, structural mismatches, argument order and lazy producer errors. The `predicates.` fixtures cover the tag matrix, lazy demand, shadowing and library validation order. The default CLI run has 5,996 cases. Add 11 authenticated transport cases with the isolated adapter described in [host coverage](host-coverage.md). A separate group of three cases has `core_only: true`. Use `--profile core --core-api` only with an entry point that rejects sections before execution. This selects 5,081 cases. A full Runner or CLI must accept valid puzzle sections, so it never receives those three cases. There are 6,010 distinct IDs across all selections.
 
 ```sh
 python3 conformance/run.py --profile core --core-api --match '^coreapi[.]' -- ./core-adapter
@@ -37,7 +37,7 @@ make compare-core SANTA=./core-adapter
 
 ### Comparing library execution
 
-From the monorepo, run `make compare-core IMPL=all` or pick one engine with a selector such as `IMPL=dancer`. Each adapter runs the same 5,071 Core cases twice, including the three section rejections. Both modes must meet the same expectations for results, failures, callback effects and demand. Reports go to `build/compare-core/<engine>/core-source.json` and `core-optimized.json`.
+From the monorepo, run `make compare-core IMPL=all` or pick one engine with a selector such as `IMPL=dancer`. Each adapter runs the same 5,081 Core cases twice, including the three section rejections. Both modes must meet the same expectations for results, failures, callback effects and demand. Reports go to `build/compare-core/<engine>/core-source.json` and `core-optimized.json`.
 
 - **Source.** The harness sets `SANTA_CONFORMANCE_LIBRARY` to the absolute path of [standard.santa](../stdlib/standard.santa). Start with the 11 public services and 11 operator values and run the definitions under the [bootstrap rules](../stdlib/README.md). Disable replacements for library functions even if the source equals the bundled bytes. Compiling ordinary Santa definitions ahead of time is fine. Fail if the requested file cannot be loaded.
 - **Optimized.** The harness removes the override and the adapter uses the engine’s normal library, including eligible shortcuts. Both runs still use the engine’s normal implementation of syntax, values and operators.
@@ -48,9 +48,9 @@ The repository's engine-independent check recognizes the entire library and ever
 
 ## Focused checks
 
-Use `--group language`, `--group runtime`, `--group library`, `--group runner` or `--group cli`. The selection intersects with the profile and any ID or decision filters. Groups organize examples by primary subject. Several historical files cover more than one subject. Use an unfiltered profile for a complete run.
+Use `--group language`, `--group runtime`, `--group library`, `--group runner` or `--group cli`. The selection intersects with the profile and `--match`. Groups organize examples by primary subject. Several files cover more than one subject. Use an unfiltered profile for a complete run.
 
-The revised cases cover presence and fallback (`presence`), arbitrary-precision arithmetic (`numbers`), dictionary destructuring (`patterns`), function shape, forward references and mutual recursion (`calls`), insertion order (`order`), prefix demand and generation (`streams`), and profile text units (`strings`). Every public function has a `library.NAME` and `invalid.NAME` case. Run both the [reference](../stdlib/README.md) and optimized implementations against this same suite. `--check` also verifies the signature table, source definitions and the split between public services and ordinary definitions.
+These cases cover presence and fallback (`presence`), arbitrary-precision arithmetic (`numbers`), dictionary destructuring (`patterns`), function shape, forward references and mutual recursion (`calls`), insertion order (`order`), prefix demand and generation (`streams`), and profile text units (`strings`). Every public function has a `library.NAME` and `invalid.NAME` case. Run both the [reference](../stdlib/README.md) and optimized implementations against this same suite. `--check` also verifies the signature table, source definitions and the split between public services and ordinary definitions.
 
 ### Sequence and pattern coverage
 
@@ -62,13 +62,13 @@ python3 conformance/run.py --profile core --match '^(tags|sequence|positions|len
 
 ## Fixture contract
 
-One JSON object per line in `core/GROUP.jsonl`, `stdlib/GROUP.jsonl`, `runner/GROUP.jsonl` or `cli/GROUP.jsonl`. IDs have the form `GROUP.name`. Preserve existing IDs even when a historical group such as `more` or `check` spans several clauses. Cases are independent and order-free.
+One JSON object per line in `core/GROUP.jsonl`, `stdlib/GROUP.jsonl`, `runner/GROUP.jsonl` or `cli/GROUP.jsonl`. IDs have the form `GROUP.name`. Preserve existing IDs even when a group such as `more` or `check` spans several clauses. Cases are independent and order-free.
 
 * `id`, `source` and `expect` are mandatory. The optional `profile` is the minimum host level, default Core.
 * `expect` selects one of `value` (Display String), `parts` (map from part names to Display Strings), `tests` (array), `error` (code), `version`, `help` or `usage` (true). `console` lists exact messages in order and defaults to empty. Display distinguishes `1`, `1.0` and `"1"`. Test insertion order via Display or traversal and structural equality via language equality.
 * Each tests element has Boolean `slow` and each expected part as `[expectedDisplay, actualDisplay, passed]`. A slow record without parts is skipped. Counts, run success and process status follow from these assertions. This exercises the runner's own comparisons.
 * `mode` selects file, inline, stdin or version. `format` selects text, json or jsonl. `flags` provides additional options. `files` supplies text or binary sibling fixtures. See [additional host fields](host-coverage.md#additional-fixture-fields) for exact argument vectors, traces and local servers. No real AoC input or token is used.
-* `types.` cases come from the [catalog](../stdlib/catalog.json). Each passes one argument of a type that the parameter's heading leaves out and expects `Type`. The `contracts.` cases cover validation order, result kinds, demand and Break handling, one rule of §9 at a time.
+* `types.` cases come from the [catalog](../stdlib/catalog.json). Each passes one argument of a type that the parameter's heading leaves out and expects `Type`, with the message that §11.5 gives for those types. The `contracts.` cases cover validation order, result kinds, demand and Break handling, one rule of §9 at a time.
 * `unicode.0001` through `unicode.1187` are synthesized from the unmodified [Unicode 15.1 GraphemeBreakTest](https://www.unicode.org/Public/15.1.0/ucd/auxiliary/GraphemeBreakTest.txt) under the [Unicode license](unicode/LICENSE.txt). Each checks the full segmentation via empty-separator split. The puzzle fixtures exercise the public examples for Advent of Code 2022 [Day 1](https://adventofcode.com/2022/day/1) and [Day 10](https://adventofcode.com/2022/day/10).
 
 The [design guide](../language/decisions.md) explains the reasons behind the rules and cites the cases that show each one. The [specification](../language/specification.md) governs any disagreement. The suite version for edition 2.0 is `2.0.0`.
@@ -86,3 +86,10 @@ imported file has a third element, its path relative to the entry. The two
 `<top-level>` frame at the same failing location. The flag never relaxes
 the error code or the origin. Runner validation points at the nested
 declaration or first unmatched expectation even when the test is skipped.
+
+[messages.py](messages.py) reads the table in §11.5 of the specification and
+checks the message of every structured error against the rows for its code. The
+quoted token or name must stand at the reported position, a suggestion must be
+the nearest name, a library message must name a function that the program
+mentions and the types its signature accepts, and a stack may only name
+functions that the program defines. An exact `message` settles the rest.
