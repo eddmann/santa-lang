@@ -186,7 +186,7 @@ zip(0.., ["a", "b"])
 [1, 2, 3] |> filter(_ % 2 == 1)  // [1, 3]
 ```
 
-**Calls in tail position use no stack (§7.2).** A loop written as a function can run for as long as it needs. Other calls can nest at least 1,024 deep on every command line, because a recursive search is an ordinary puzzle solution. Library calls in between do not use up that allowance. Hosts with a small fixed stack, such as browsers, may stop earlier.
+**Calls in tail position use no stack (§7.2).** A loop written as a function can run for as long as it needs. Other calls can nest at least 1,024 deep on every command line, because a recursive search is an ordinary puzzle solution. Library calls, compositions and lazy stages in between do not use up that allowance. Hosts with a small fixed stack, such as browsers, may stop earlier.
 
 **`break` leaves the nearest reduction (§§6.3, 9.4).** `fold`, `reduce`, `each` and `scan` can stop early with an answer. `breakable` gives your own functions the same ability.
 
@@ -194,7 +194,7 @@ zip(0.., ["a", "b"])
 fold(0, |a, x| if a > 10 { break a } else { a + x }, 1..)  // 15
 ```
 
-Cases: `fn.extra`, `fn.index`, `fn.complex`, `fn.predicate`, `fn.tail`, `rc.break`, `recursion.direct`, `recursion.sort`, `audit.holeCap`, `audit.partialWrapped`, `audit.capMemoPartial`, `audit.pipelineInput`, `audit.pipelineStages`, `audit.returnLift`.
+Cases: `fn.extra`, `fn.index`, `fn.complex`, `fn.predicate`, `fn.tail`, `rc.break`, `recursion.direct`, `recursion.sort`, `recursion.stages`, `audit.holeCap`, `audit.partialWrapped`, `audit.capMemoPartial`, `audit.pipelineInput`, `audit.pipelineStages`, `audit.returnLift`.
 
 ## Sequences
 

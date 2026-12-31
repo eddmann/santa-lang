@@ -18,6 +18,31 @@ class Specification(unittest.TestCase):
     def test_suite_revision(self):
         self.assertIn(f"Edition 2.0 · Conformance suite {run.SUITE_REVISION}", self.text)
 
+    def test_documented_counts(self):
+        prefixes, profiles = Counter(), Counter()
+        for c in self.rows:
+            if not c.get("core_only") and "mock_aoc" not in c:
+                prefixes[c.get("profile", "core"), c["id"].split(".")[0]] += 1
+                profiles[c.get("profile", "core")] += 1
+        coverage = (run.ROOT / "host-coverage.md").read_text(encoding="utf-8")
+        runner, cli = coverage.split("\n## CLI")
+        for profile, text in (("runner", runner), ("cli", cli)):
+            rows = re.findall(r"`(\w+)\.`(?: in the CLI group)? \((\d+)\)", text)
+            self.assertTrue(rows)
+            for prefix, count in rows:
+                self.assertEqual(prefixes[profile, prefix], int(count), f"{profile} {prefix}.")
+        core, default, total = profiles["core"], sum(profiles.values()), len(self.rows)
+        for path, counts in {
+            "conformance/host-coverage.md": [*profiles.values(), core + profiles["runner"], default, total],
+            "conformance/README.md": [core + 3, default, total],
+            "README.md": [core + 3, total],
+            "reference/README.md": [core + 3],
+            "reference/lean/README.md": [core + 3],
+        }.items():
+            text = (catalog.ROOT / path).read_text(encoding="utf-8")
+            for count in counts:
+                self.assertIn(f"{count:,}", text, path)
+
     def test_style_examples(self):
         language = catalog.ROOT / "language"
         recognizer = grammar.Grammar((language / "grammar.ebnf").read_text(encoding="utf-8"))
