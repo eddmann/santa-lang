@@ -189,6 +189,33 @@ pub(super) fn hash_items(visit: impl FnOnce()) {
     }
 }
 
+// Deleting a key or replacing a list element can leave the upper bound
+// too high. Before rejecting a key, follow only live paths that might
+// still reach the limit. Lists add no Set levels and can be very deep.
+fn too_many_sets(value: &V) -> bool {
+    let mut work = vec![(value, MAX_SETS)];
+    let mut seen = HashMap::new();
+    while let Some((v, remaining)) = work.pop() {
+        if v.reach().sets < remaining {
+            continue;
+        }
+        // A persistent subtree can occur many times in a key. Revisit
+        // shared nodes only when the new path allows fewer Set levels.
+        let prior = seen.entry(std::ptr::from_ref(v)).or_insert(MAX_SETS + 1);
+        if *prior <= remaining {
+            continue;
+        }
+        *prior = remaining;
+        match v {
+            Set(xs) if remaining == 1 && !xs.is_empty() => return true,
+            Set(xs) => work.extend(xs.iter().map(|(k, _)| (k, remaining - 1))),
+            List(xs) => xs.visit_refs(|x| work.push((x, remaining))),
+            _ => (),
+        }
+    }
+    false
+}
+
 pub(super) fn hashable(value: &V) -> R<()> {
     let mut work = vec![value];
     let mut found = Ok(());
@@ -198,7 +225,7 @@ pub(super) fn hashable(value: &V) -> R<()> {
                 Nil | Bool(_) | Int(_) | Dec(_) | Str(_) => (),
                 _ => work.push(x),
             }),
-            Set(xs) if xs.reach.sets < MAX_SETS => (),
+            Set(xs) if xs.reach.sets < MAX_SETS || !too_many_sets(v) => (),
             Set(_) => found = fail("Resource"),
             _ => return Err(report::unhashable(first_unhashable(value))),
         }

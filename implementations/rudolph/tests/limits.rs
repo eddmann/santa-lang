@@ -288,6 +288,25 @@ fn a_set_keeps_its_order_and_its_older_versions_after_a_removal() {
 }
 
 #[test]
+fn only_live_set_members_count_towards_the_nesting_limit() {
+    for (step, expected) in [
+        ("#[a, 0] - #[a]", "#[0]"),
+        ("uncons(#[a, 0])[1]", "#[0]"),
+        ("#[a, 0, 1, 2, 3, 4, 5, 6] - #[a]", "#[0, 1, 2, 3, 4, 5, 6]"),
+        (
+            "uncons(#[a, 0, 1, 2, 3, 4, 5, 6])[1]",
+            "#[0, 1, 2, 3, 4, 5, 6]",
+        ),
+        ("#[assoc(0, 0, [a])]", "#[[0]]"),
+    ] {
+        let source = format!("fold(#[0], |a, _| {step}, 1..=1100)");
+        assert_eq!(run(&source), expected, "{step}");
+    }
+    // The same limit still applies through Lists, even with shared values.
+    assert_eq!(run("fold(#[], |a, _| #[[a, a]], 1..=1100)"), "Resource");
+}
+
+#[test]
 fn a_range_is_summed_without_visiting_it() {
     for (source, value) in [
         ("0..1000000000000 |> sum", "499999999999500000000000"),
