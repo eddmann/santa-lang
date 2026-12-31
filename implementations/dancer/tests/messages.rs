@@ -115,6 +115,13 @@ fn a_report_shows_the_source_line() {
         "Syntax error at line 1, column 3\n\n  1 | 1 \"a\n        ^^\n\
          Did not expect `\"a` here.\n"
     );
+    // A character that starts no token, right after each kind of line end.
+    for end in ["\n", "\r", "\r\n"] {
+        assert_eq!(
+            report(&format!("1{end}$ 2{end}3")),
+            "Syntax error at line 2, column 1\n\n  2 | $ 2\n      ^\nDid not expect `$` here.\n"
+        );
+    }
     let blank = |n| " ".repeat(n);
     assert_eq!(
         report(&format!("{}1/0{}", blank(200), blank(200))),
