@@ -62,10 +62,12 @@ print(json.dumps(dict(type='script',status='complete',value='3',duration_ms=0,co
 
     def test_core_adapter_inventory(self):
         args = [sys.executable, str(run.ROOT / "run.py"), "--profile", "core", "--dump"]
+        core = {c['id'] for c in run.validate() if c.get('profile', 'core') == 'core' and not c.get('core_only')}
         for flags, expected in [([], 0), (["--core-api"], 3)]:
             output = subprocess.check_output(args + flags)
             rows = [json.loads(line) for line in output.splitlines()]
-            self.assertEqual(len(rows), 5078 + expected)
+            self.assertEqual({c['id'] for c in rows if not c.get('core_only')}, core)
+            self.assertEqual(len(rows), len(core) + expected)
             self.assertEqual(sum(c.get("core_only", False) for c in rows), expected)
 
     def test_report(self):
