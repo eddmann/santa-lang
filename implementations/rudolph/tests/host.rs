@@ -150,3 +150,31 @@ fn the_cache_needs_neither_a_linker_nor_writable_storage() {
     cached(&cache, |_| ());
     assert_eq!(fs::read_dir(&cache).unwrap().count(), 1);
 }
+
+#[test]
+fn limited_address_space_is_shared_with_the_stack() {
+    for (kib, source, status, expected) in [
+        ("1100000", "1 + 1", 0, "2"),
+        (
+            "1100000",
+            "let f = |n| if n == 0 { 0 } else { 1 + f(n - 1) }; f(1024)",
+            0,
+            "1024",
+        ),
+        (
+            "1100000",
+            "let f = |n| 1 + f(n + 1); f(0)",
+            2,
+            "Resource error",
+        ),
+    ] {
+        let out = Command::new("sh")
+            .args(["-c", "ulimit -v $1; shift; exec \"$@\"", "sh", kib])
+            .args([env!("CARGO_BIN_EXE_santa"), "-e", source])
+            .output()
+            .unwrap();
+        let text = String::from_utf8(out.stdout).unwrap() + &String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(status), "{kib} {text}");
+        assert!(text.starts_with(expected), "{kib} {text}");
+    }
+}

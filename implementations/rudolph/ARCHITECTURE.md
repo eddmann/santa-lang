@@ -511,7 +511,8 @@ saved LLVM IR after upgrading. Previously linked executables remain independent.
 
 ### Depth
 
-[stack.rs](src/stack.rs) runs the program on a thread with 1 GiB of stack. Two
+[stack.rs](src/stack.rs) runs the program on a thread with 1 GiB of stack, or less
+if the address space is limited. Two
 checks limit recursion. A counter admits 4,096 nested user functions. A chain
 of tail calls counts once. Library functions and lazy stages do not count, so
 how a program reaches its next function makes no difference to the number.

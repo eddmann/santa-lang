@@ -209,8 +209,9 @@ redirects are declined. Use OS isolation for untrusted programs.
 The compiler limits nested syntax and operator chains to 256. The runtime
 limits nested non-tail calls of user functions to 4,096. Library functions
 and lazy stages between them do not count. All of them share a thread stack
-of 1 GiB, or 64 MiB in a process with less address space. The system commits
-its pages as a program reaches them. This leaves 1 MiB for each of 1,024
+of 1 GiB. Where `ulimit -v` allows less than 8 GiB it is an eighth of that,
+but at least 64 MiB. The system commits its pages as a program reaches them.
+The full stack leaves 1 MiB for each of 1,024
 nested user calls, enough for a function of several thousand lines. A program
 that would exceed the stack gets a `Resource` error like any other limit.
 Proper tail transfers reuse the dispatcher. Repetition with `*` permits up
