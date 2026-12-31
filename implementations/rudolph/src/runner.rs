@@ -145,6 +145,9 @@ impl Context {
         if let Some(value) = self.store.cells.get(&slot) {
             return Ok(value.clone());
         }
+        if self.room() == 0 {
+            return fail("Resource");
+        }
         let standard = self.standard.clone();
         let value = self.suite(module, module.data.modules[id], &standard)?.1;
         self.gc.write(slot);
@@ -293,6 +296,7 @@ pub fn run(
     slow: bool,
     externals: bool,
 ) -> i32 {
+    let frame = library.data.frame.max(module.data.frame);
     let mut ctx = Context {
         sources: module.data.sources.clone(),
         library: Env::default(),
@@ -304,6 +308,8 @@ pub fn run(
         gc: reclaim::Collector::new(),
         next: 0,
         depth: 0,
+        floor: stack::floor() + frame,
+        frame,
         stack: vec![],
         caller_site: 0,
         registers: vec![],

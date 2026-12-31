@@ -52,8 +52,6 @@ fn runaway_work_reports_a_resource_error() {
     for source in [
         "let f = |n| 1 + f(n + 1); f(0)",
         "let f = |x| [f(x)]; f(0)",
-        "fold(id, |f, i| f >> id, 1..=100000)(1)",
-        "fold(1.., |s, i| map(id, s), 1..=100000)[0]",
         "fold(#[], |a, x| (#[a]), 1..=100000)",
         "bit_shift_left(1, 1000000000000000000000000000000)",
         "bit_shift_left(-3, 100000000)",
@@ -81,6 +79,134 @@ fn runaway_work_reports_a_resource_error() {
         .output()
         .unwrap();
     assert_eq!(answer(source, out), "Resource");
+}
+
+/// A recursion `f(i)` that ends at `f(last)`, with this many lines of locals.
+fn large(lines: usize, last: i64) -> String {
+    let line = |i| format!("  let a{i} = n * {i} + k - {i} / 3\n");
+    let body: String = (0..lines).map(line).collect();
+    format!("let f = |n, k| {{\n{body}  if n == {last} {{ a0 }} else {{ 1 + f(n + 1, k) }}\n}}\nf(1, 1)")
+}
+
+#[test]
+fn a_large_function_meets_its_limit_before_the_stack_ends() {
+    let dir = tempfile::tempdir().unwrap();
+    // The native frame grows with the body. The last one needs more stack for
+    // 4,096 calls than there is.
+    for (lines, last, value, compile) in [
+        (120, 0, "Resource", true),
+        (1000, 0, "Resource", false),
+        (4000, 0, "Resource", false),
+        (200, 4000, "4000", true),
+        (3000, 1024, "1024", false),
+    ] {
+        let source = large(lines, last);
+        let file = dir.path().join("large.santa");
+        std::fs::write(&file, &source).unwrap();
+        let santa = env!("CARGO_BIN_EXE_santa");
+        let mut commands = vec![Command::new(santa)];
+        commands[0].args(["-o", "json"]).arg(&file);
+        if compile {
+            let exe = dir.path().join(format!("large{lines}"));
+            let mut build = Command::new(santa);
+            build.arg("--compile").args([&exe, &file]);
+            assert!(build.status().unwrap().success());
+            commands.push(Command::new(&exe));
+            commands[1].args(["-o", "json"]);
+        }
+        for mut command in commands {
+            let out = command.output().unwrap();
+            assert_eq!(answer(&format!("{lines} lines"), out), value);
+        }
+    }
+}
+
+#[test]
+fn comparing_nested_sets_fits_below_the_last_call() {
+    // Lists between the Sets make a comparison recurse natively. Run it at the
+    // last levels that still have room on the stack.
+    let line = |i| format!("  let a{i} = n * {i} + k - {i} / 3\n");
+    let body: String = (0..3000).map(line).collect();
+    let program = |check: &str| {
+        format!(
+            "let deep = |w| fold(#[], |a, x| (#[fold(a, |b, y| [b, y], 1..=w)]), 1..=990)
+             let a = deep(31); let b = deep(31); let c = deep(40); let d = deep(40)
+             let f = |n, k| {{\n{body}  {check}\n  1 + f(n + 1, k)\n}}
+             f(1, 1)"
+        )
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("deep.santa");
+    let run = |check: &str| {
+        std::fs::write(&file, program(check)).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_santa"))
+            .args(["-o", "jsonl"])
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2), "{check}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let calls = run("puts(\"\")").matches("\"message\":\"\"").count();
+    assert!((1024..4096).contains(&calls), "{calls}");
+    let output = run(&format!(
+        "if n > {} {{ puts(a == b, c == d, size(#[a, b]), #[c] == #[d], \"\" + a == \"\" + b) }}",
+        calls - 8
+    ));
+    // The larger frame may cost the last few levels.
+    let compared = output.matches("true true 1 true true").count();
+    assert!((1..8).contains(&compared), "{compared} {output}");
+}
+
+#[test]
+fn user_calls_nest_however_they_are_made() {
+    // §7.2 asks for 1,024. Each level here is one call of `f`, and some
+    // levels also call a lambda.
+    for body in [
+        "f(n - 1)",
+        "([n - 1] |> map(f))[0]",
+        "([f, f] |> sort(|g, h| { f(n - 1); false }) |> size) * 0 + n - 1",
+        "fold(0, |a, x| f(x), [n - 1])",
+        "(map(f, seq([0, n - 1])) |> skip(1) |> limit(1) |> first)",
+        "(iterate(f, n - 1) |> second)",
+        "(zip(map(f, seq([n - 1])), 0..) |> first)[0]",
+        "(chunk(2, map(f, seq([n - 1]))) |> first)[0]",
+        "(by(1, map(f, seq([n - 1]))) |> first)",
+        "(scan(0, |a, x| f(x), seq([n - 1])) |> second)",
+        "(seq([n - 1]) |> map(f) |> filter(|_| true) |> map(id) |> filter_map(id) |> flat_map(|x| [x]) |> map(id) |> limit(1) |> skip(0) |> map(id) |> first)",
+        "(id >> f >> id)(n - 1)",
+        "g(n - 1)",
+        "(id >> g >> id)(n - 1)",
+        "fold(0, |a, h| h(n - 1), [g, f])",
+        "((|a, b, c| f(b))(1, _, 3))(n - 1)",
+        "(unfold(n - 1, |x| [f(x), x]) |> first)",
+        "(match [n - 1] |> seq |> map(f) { [x, ..rest] { x } })",
+    ] {
+        let source = format!(
+            "let f = |n| if n == 0 {{ 0 }} else {{ 1 + {body} }}
+             let g = memoize(|n| if n == 0 {{ 0 }} else {{ 1 + {body} }}); f(1023)"
+        );
+        assert_eq!(run(&source), "1023", "{body}");
+    }
+    for (last, value) in [("4095", "[4095]"), ("4096", "Resource")] {
+        let source = format!("let f = |n| if n == 0 {{ 0 }} else {{ 1 + f(n - 1) }}; [f({last})]");
+        assert_eq!(run(&source), value);
+    }
+}
+
+#[test]
+fn chains_of_lazy_stages_are_limited_by_memory_alone() {
+    for (source, value) in [
+        ("let mut s = 1..; 0..500000 |> each(|i| { s = map(_ + 1, s) }); 1", "1"),
+        ("let mut s = 1..; 0..500000 |> each(|i| { let mut c = i; s = map(|x| { c = c + x; c }, s) }); 1", "1"),
+        ("fold(1.., |s, i| map(id, s), 1..=100000)[0]", "1"),
+        ("fold(id, |f, i| f >> id, 1..=100000)(1)", "1"),
+        ("fold(id, |f, i| id >> f, 1..=100000)(1)", "1"),
+        ("fold(id, |f, i| memoize(f), 1..=100000)(1)", "1"),
+        ("let mut f = id; 0..100000 |> each(|i| { let g = f; let mut c = i; f = |x| { c = x; g(c) } }); 1", "1"),
+    ] {
+        assert_eq!(run(source), value, "{source}");
+    }
 }
 
 #[test]

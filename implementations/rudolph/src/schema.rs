@@ -31,6 +31,8 @@ pub fn site(source: &str, at: usize) -> Site {
 #[derive(Default, Serialize, Deserialize)]
 pub struct Data {
     pub library: bool,
+    /// No function here needs more bytes for its native stack frame.
+    pub frame: usize,
     /// Imported files as (lines before the first one, path), in that order.
     /// Sites number the lines of all linked files consecutively, entry first.
     #[serde(default)]

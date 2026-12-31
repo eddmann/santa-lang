@@ -155,17 +155,26 @@ pub(crate) fn lower(
     }
     let mut imports = BTreeSet::new();
     let mut bodies = String::new();
-    for (id, mut body) in c.code.into_iter().enumerate() {
-        if optimize && id >= first_entry_body {
+    for body in &mut c.code[first_entry_body..] {
+        if optimize {
             body.optimize(&c.shadows)
         }
-        bodies.push_str(&body.emit(id, "body", &mut imports, dump.as_deref_mut()));
     }
-    for (id, body) in c.kernels {
-        bodies.push_str(&body.emit(id, "scalar", &mut imports, dump.as_deref_mut()));
-    }
-    for (id, body) in c.direct_code {
-        bodies.push_str(&body.emit(id, "direct", &mut imports, dump.as_deref_mut()));
+    let code = c.code.into_iter().enumerate();
+    for (kind, id, body) in code
+        .map(|(id, body)| ("body", id, body))
+        .chain(c.kernels.into_iter().map(|(id, body)| ("scalar", id, body)))
+        .chain(
+            c.direct_code
+                .into_iter()
+                .map(|(id, body)| ("direct", id, body)),
+        )
+    {
+        let text = body.emit(id, kind, &mut imports, dump.as_deref_mut());
+        // Without optimisation LLVM keeps every value in a stack slot.
+        let frame = 256 + 8 * text.matches(" = ").count();
+        c.data.frame = c.data.frame.max(frame);
+        bodies.push_str(&text);
     }
     for name in imports {
         let args = ", i64".repeat(1 + arity(name));

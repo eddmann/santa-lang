@@ -190,7 +190,7 @@ callbacks.
   and a tail flag for the fallback. For example, `sum(map(id, xs))` and
   `xs |> map(id) |> sum` both qualify.
 * [The fused loop](src/fusion.rs) checks callable identity, partial slots,
-  depth, callback and input before the first effect. Lists and Strings can
+  callback and input before the first effect. Lists and Strings can
   feed `map`, `filter`, `filter_map`, `transform` or `flat_map` directly
   into `sum`, `min`, `max` or `size`. It traverses each inner group of a
   flat map in order. A pending consumer error is discarded if a later
@@ -385,7 +385,7 @@ cover aliases, overflow, snapshots, descending ranges and partial commits.
   operand before updating the cell. Captured copies, snapshots and older
   values still share immutable data. Re-entrant writes that replaced the
   input, shadowed functions and other cases take normal dispatch.
-* Every List node, Set, Dictionary and function records two bounds as it is
+* Every List node, Set, Dictionary, function and lazy sequence records two bounds as it is
   built. One is the newest location or memo table that it can name, which the
   [collector](#reclaiming-captures-and-memo-tables) uses to skip older data.
   The other is the nesting of Sets, which hash lookups compare recursively.
@@ -393,7 +393,9 @@ cover aliases, overflow, snapshots, descending ranges and partial commits.
 * [Nested values](src/nested.rs) can be deeper than any native stack, such as
   a list of `[head, tail]` pairs. Equality recurses for 32 levels and then
   moves deeper pairs to a work list. Display keeps an explicit stack of open
-  containers. The destructor of a container detaches its contents and, below
+  containers. A Set lookup compares its candidates with only two native levels
+  if another comparison made it, because Sets can nest a thousand deep. The
+  destructor of a container detaches its contents and, below
   32 active destructors, leaves them for the outermost one. Hashing ignores
   what lies below 1,024 levels of Lists, so equal keys still hash alike.
 * The optimized library buffers text for `join`, `replace` and String
@@ -430,8 +432,8 @@ cover aliases, overflow, snapshots, descending ranges and partial commits.
 A traversal can borrow its callback instead of cloning it per element.
 For a scalar function with simple parameters, a prepared call records
 where to put each argument and copies only immutable integer captures and
-supplied partial arguments. A mutable cell, non-integer argument, depth
-limit or failed arithmetic guard sends the call to ordinary dispatch.
+supplied partial arguments. A mutable cell, non-integer argument
+or failed arithmetic guard sends the call to ordinary dispatch.
 Partial application fills holes in order, including variadic arguments.
 
 Both modes pass up to three arguments directly, including pipe and infix
@@ -476,7 +478,7 @@ program emitter with the distributed library.
 
 Fixed-arity calls carry up to three values in a stack array. When an
 indexed user callback has no tail transfer it can bypass the dispatcher.
-It still has an application-depth check, a diagnostic frame, parameter
+It still has the checks for depth and stack, a diagnostic frame, parameter
 binding and a reclamation region. Only an empty register buffer of up to
 256 slots may survive the call for reuse. Partial, memoized, composed
 and tail-transferring functions retain the full dispatcher.
@@ -501,6 +503,22 @@ still interrupts the operation.
 
 The compiler and runtime archive must come from the same build. Regenerate
 saved LLVM IR after upgrading. Previously linked executables remain independent.
+
+### Depth
+
+[stack.rs](src/stack.rs) runs the program on a thread with 1 GiB of stack. Two
+checks limit recursion. A counter admits 4,096 nested user functions. A chain
+of tail calls counts once. Library functions and lazy stages do not count, so
+how a program reaches its next function makes no difference to the number.
+The other check compares the stack pointer with a floor. Every application,
+pull and import makes it first, since these are the only ways to nest without
+limit. Everything else, such as a comparison, has a fixed depth and fits in the
+8 MiB below the floor.
+
+Without optimisation LLVM gives most values a stack slot, so the frame of a
+function grows with its length. The compiler counts the values of the largest
+one, and the floor lies that much higher. The same bound limits how deep a
+direct entry may nest, which makes no checks of its own.
 
 ## Messages
 

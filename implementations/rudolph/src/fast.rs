@@ -3,6 +3,7 @@
 //! before any pull or effect, and only the reference break boundaries catch.
 use super::*;
 use native::Callback;
+use nested::Reach;
 use V::*;
 
 #[derive(Clone, Copy)]
@@ -159,6 +160,21 @@ impl StreamStep {
 // and saved pattern remainders continue to return persistent tails.
 impl Context {
     pub fn stream(&self, seed: V, step: StreamStep, site: Site) -> V {
+        let mut reach = Reach::of([&seed]);
+        match &step {
+            StreamStep::User(f) | StreamStep::Map(_, f) | StreamStep::Iterate(f, _) => {
+                reach.join(f)
+            }
+            StreamStep::Flatten(f, inner) => {
+                reach.join(f);
+                reach.join(inner);
+            }
+            StreamStep::View
+            | StreamStep::Limit(_)
+            | StreamStep::Skip(_)
+            | StreamStep::Zip
+            | StreamStep::Cycle(_) => (),
+        }
         Lazy(Rc::new(Stream {
             seed,
             step,
@@ -166,6 +182,7 @@ impl Context {
             ended: false,
             prefix: Default::default(),
             owner: self.public.clone(),
+            reach,
         }))
     }
     pub fn pull(&mut self, xs: &mut V) -> R<Option<V>> {
@@ -209,12 +226,12 @@ impl Context {
         if tail.ended {
             return Ok(None);
         }
-        if self.depth >= MAX_CALLS {
-            return Err(self.anchor(Flow::Code("Resource"), tail.site));
-        }
-        self.depth += 1;
+        self.descend(tail.site)?;
         let r = tail.step.advance(self, &mut tail.seed, tail.site);
-        self.depth -= 1;
+        tail.reach.join(&tail.seed);
+        if let StreamStep::Flatten(_, inner) = &tail.step {
+            tail.reach.join(inner);
+        }
         r.map_err(|e| self.delayed(e, tail))
     }
 }

@@ -103,9 +103,6 @@ impl Context {
         at: Site,
         site: Site,
     ) -> Option<R<V>> {
-        if self.depth >= MAX_CALLS {
-            return None;
-        }
         let (target, f, xs) = match (&fun.fun().ok()?.target, args) {
             (Target::Partial(target, slots), [xs]) => {
                 let [f, Hole] = slots.as_slice() else {
@@ -137,7 +134,6 @@ impl Context {
             "max" => Sink::Best(true, None),
             _ => return None,
         };
-        self.depth += 1;
         let parent = self.gc.enter(self.next);
         let callback = native::Callback::new(f);
         let mut input = Cursor::new(xs, false);
@@ -171,7 +167,6 @@ impl Context {
                 .map_err(|e| self.blame(self.anchor(e, site), consumer, None, Default::default()))
         });
         self.gc.exit(parent, &mut self.store, &result, None);
-        self.depth -= 1;
         Some(result)
     }
 }

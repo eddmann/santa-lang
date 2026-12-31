@@ -176,10 +176,8 @@ impl<'a, const N: usize> Callback<'a, N> {
     #[inline]
     pub fn call(&self, ctx: &mut Context, args: [V; N], site: Site) -> R<V> {
         if let Some(kernel) = &self.scalar {
-            if ctx.depth < MAX_CALLS {
-                if let Some(v) = kernel.run(&args) {
-                    return Ok(v);
-                }
+            if let Some(v) = kernel.run(&args) {
+                return Ok(v);
             }
         }
         ctx.invoke(self.fun, args, site)

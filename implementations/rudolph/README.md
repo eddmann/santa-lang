@@ -207,9 +207,12 @@ control characters or semicolons. It travels to curl via a pipe. Authenticated
 redirects are declined. Use OS isolation for untrusted programs.
 
 The compiler limits nested syntax and operator chains to 256. The runtime
-uses a 64 MiB thread stack and limits active non-tail applications to 4,096,
-counting library callbacks. A user call can hold up to three of them, for example
-through `sort`, which leaves at least 1,024 nested user calls.
+limits nested non-tail calls of user functions to 4,096. Library functions
+and lazy stages between them do not count. All of them share a thread stack
+of 1 GiB, or 64 MiB in a process with less address space. The system commits
+its pages as a program reaches them. This leaves 1 MiB for each of 1,024
+nested user calls, enough for a function of several thousand lines. A program
+that would exceed the stack gets a `Resource` error like any other limit.
 Proper tail transfers reuse the dispatcher. Repetition with `*` permits up
 to 16,777,216 output bytes or list elements, and joining two Strings with `+` up
 to 1 GiB. A product or left shift can have at most 33,554,432 bits. Repeating a single packable

@@ -155,7 +155,7 @@ impl V {
             List(xs) => xs.reach(),
             Set(xs) | Dict(xs) => xs.reach,
             Fun(f) => f.reach,
-            Lazy(s) => s.reach(),
+            Lazy(s) => s.reach,
             _ => Reach::default(),
         }
     }
