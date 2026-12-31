@@ -54,7 +54,7 @@ execute(Shape,Setup,Parts,Records,Opts) ->
     catch
         throw:{language,Err} -> {failed,Err};
         throw:{break,_,Err} -> {failed,Err};
-        error:system_limit -> {failed,santa_rt:exhausted(none)}
+        error:system_limit -> {failed,santa_rt:exhausted(undefined)}
     end.
 
 %% At these boundaries Setup, helper and input thunks have returned.

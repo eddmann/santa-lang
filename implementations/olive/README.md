@@ -84,7 +84,7 @@ santa:display(V).  % <<"[2, 4, 6]">>
 file:write_file("answer.beam", Beam).
 ```
 
-Returned values are opaque for inspection and display. Mutable locations belong to a single execution. The evaluator serializes dynamic module replacement on the current node and uses a fresh worker for each script. A script that exceeds the memory limit below returns a `Resource` error. The host should impose a time budget when evaluating untrusted programs.
+Returned values are opaque for inspection and display. Mutable locations belong to a single execution. The evaluator serializes dynamic module replacement on the current node and uses a fresh worker for each script. A script that exceeds the memory limit below returns a `Resource` error, whatever else the node holds. So does one whose result would exceed the heap's half of the limit as a copy, which repeats shared data wherever it occurs. The host should impose a time budget when evaluating untrusted programs.
 
 ## Unicode data
 
