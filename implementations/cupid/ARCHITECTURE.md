@@ -102,7 +102,9 @@ private indexed pages. The range path starts at an endpoint distance of
 shorter than the Dictionary reads it through its persistent index instead.
 Private pages are limited in proportion to the loop's length, because
 copying a page for a single scattered write costs more than an ordinary
-edit. A loop beyond that budget returns to the evaluator. The tail path
+edit. A loop beyond that budget returns to the evaluator. So does a range loop
+that runs out of memory, since a page takes 4 or 8 KiB for a single entry and the
+evaluator may need far less. The tail path
 is tried once on entry rather than at every self call. It never converts a
 Dictionary, and accepts an initial List of at most 32 elements, scalar
 arguments and scalar exits. Calls must resolve to the original bundled
@@ -134,10 +136,9 @@ all speculative changes, including scalar assignments.
 
 First insertions record dictionary order. The original persistent structures
 are never modified, and chained edits read arguments from the original
-binding before applying writes in order. At completion, a changed collection
-is sealed. On its next read, the interpreter publishes immutable views over
-the individual List pages or reconstructs the ordered Dictionary. A snapshot
-preserves this pending conversion along with the ordinary cell contents.
+binding before applying writes in order. At completion, a changed List becomes
+immutable views over its individual pages and a changed Dictionary is rebuilt
+in order. The cells change once every result exists.
 
 ## Sequences and patterns
 

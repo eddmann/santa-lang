@@ -63,7 +63,7 @@ and closure = {
 and memo_layer = { entries_by_key:value MemoKeys.t; parent:memo_layer option }
 and memo = { mutable cache:memo_layer; mutable cached_in:epoch }
 and cell = {
-  writable:bool; builtin:bool; mutable contents:value option; mutable delayed:value Lazy.t option; mutable saved_in:epoch
+  writable:bool; builtin:bool; mutable contents:value option; mutable saved_in:epoch
 }
 and env = cell Names.t
 and context = {
@@ -195,32 +195,17 @@ let find_memo memo k =
     | value, _ -> value
   in lookup memo.cache
 
-(* Delayed materialisation is pure. A completed private edit session may
-   never be observed again. Snapshot both representations on first write. *)
-let read_cell cell = match cell.delayed with
-  | None -> cell.contents
-  | Some delayed ->
-      cell.contents<-Some (Lazy.force delayed);
-      cell.delayed<-None;
-      cell.contents
-
 let save_cell store cell =
   (match store.log with
    | Some log when cell.saved_in != log.epoch ->
-       let previous=cell.saved_in and old=cell.contents and saved=cell.delayed in
-       log.undo<-(fun () -> cell.contents<-old; cell.delayed<-saved; cell.saved_in<-previous)::log.undo;
+       let previous=cell.saved_in and old=cell.contents in
+       log.undo<-(fun () -> cell.contents<-old; cell.saved_in<-previous)::log.undo;
        cell.saved_in<-log.epoch
    | _ -> ())
 
 let write_cell store cell v =
   save_cell store cell;
-  cell.delayed<-None;
   cell.contents<-Some v
-
-let defer_cell store cell delayed =
-  save_cell store cell;
-  cell.contents<-None;
-  cell.delayed<-Some delayed
 
 let write_memo store memo k v =
   (match store.log with

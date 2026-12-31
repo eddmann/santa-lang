@@ -158,7 +158,7 @@ let link ~core ?entry ?(read_module=read_module) ?(keep=fun _ _ -> ()) source =
   let instantiate standard =
     let bind env (key,body) =
       let cache=Eval.cell false None in
-      let force ctx=match read_cell cache with
+      let force ctx=match cache.contents with
         | Some value -> value
         | None ->
             let value,_=Eval.setup ctx env body in

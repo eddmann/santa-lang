@@ -655,8 +655,7 @@ let numeric_loops () =
   assert (Numeric.each store f (Interval(Z.zero,Some (Z.of_int 512),false)));
   let callback=match f with Fn {target=User c;_} -> c | _ -> assert false in
   let a=Names.find "a" callback.visible in
-  assert (Option.is_some a.delayed);
-  assert (display (Option.get (read_cell a))="#{0: 510, 1: 511, 2: 509}");
+  assert (display (Option.get a.contents)="#{0: 510, 1: 511, 2: 509}");
   let f=eval {src|
     let f=|a,i| {
       if i==200 { return a[-1] }
@@ -668,12 +667,9 @@ let numeric_loops () =
   let loop=match f with Fn {target=User c;_} -> c | _ -> assert false in
   assert (Numeric.tail_loop loop [list [];integer 0]=Some (integer 200));
   let c=Eval.cell true (Some (integer 1)) in
-  defer_cell store c (lazy (integer 2));
-  isolated store (fun () -> write_cell store c (integer 3));
-  assert (read_cell c=Some(integer 2));
-  isolated store (fun () -> defer_cell store c (lazy (integer 4));
-    assert (read_cell c=Some(integer 4)));
-  assert (read_cell c=Some(integer 2))
+  isolated store (fun () -> write_cell store c (integer 3);
+    assert (c.contents=Some(integer 3)));
+  assert (c.contents=Some(integer 1))
 
 let loop_costs () =
   let p=Printf.sprintf in
@@ -836,6 +832,10 @@ let memory_limit binary =
     "#[[1, 2] * 2305843009213693951]";
     {|"ab" * 100000000000|};
     {|regex_match("(a|b)*c", "a" * 1000000)|}];
+  (* Private pages for these scattered keys need far more than the entries. *)
+  let sparse="let mut m=#{}; 0..600000 |> each(|i| { m=assoc(i*1024 % 67108864, i*5000000, m) }); size(m)" in
+  let status,printed,errors=run ("-e "^Filename.quote sparse) in
+  expect "sparse Dictionary" "0:65536\n" (Printf.sprintf "%d:%s%s" status printed errors);
   let list_at ?(mark="^^^^") place line column source=
     Printf.sprintf "Resource error %s line %d, column %d\n\n  %d | %s\n%s\n%s\n" place line column
       line source (String.make (5+column) ' '^mark) message in
@@ -843,6 +843,10 @@ let memory_limit binary =
     let status,printed,reported=run arguments in
     expect name "2" (string_of_int status);
     expect name out printed; expect name errors reported in
+  (* The loop fits in pages, but its Dictionary does not fit beside them. *)
+  let source="0..2000000 |> each(|i| { d=assoc(i, i, d) })" in
+  check "loop result" ("-e "^Filename.quote ("let mut d=#{}\n"^source^"\nsize(d)")) ""
+    (list_at ~mark:"^^^^^" "at" 2 28 source^"  in <lambda>, line 2, column 28\n  in <top-level>, line 2, column 12\n");
   check "position" "-e '\n1.. |> list'" "" (list_at ~mark:"^^" "at" 2 5 "1.. |> list");
   check "part_two" "-e 'let f=|xs| list(xs)\npart_one: 1\npart_two: f(2..)'" "part_one: 1\n"
     (list_at "at" 1 12 "let f=|xs| list(xs)"^"  in f, line 1, column 12\n  in <top-level>, line 3, column 11\n");

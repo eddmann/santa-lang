@@ -12,7 +12,7 @@ type scope = {
   in_function:bool; bundled:bool
 }
 let root ?(bundled=false) visible = {visible;slots=[];bundled;inherited=Names.empty;later=Names.empty;in_function=false}
-let cell ?(born=base_epoch) writable contents = {contents;delayed=None;writable;builtin=false;saved_in=born}
+let cell ?(born=base_epoch) writable contents = {contents;writable;builtin=false;saved_in=born}
 let extend ?(born=base_epoch) env writable pairs =
   List.fold_left (fun e (n,v) -> Names.add n (cell ~born writable (Some v)) e) env pairs
 (* Look for a similar name only when the error is reported. *)
@@ -21,7 +21,7 @@ let resolve ctx scope p name =
   let c=match Names.find_opt name scope.visible with
     | Some c -> Some c
     | None -> Option.join (Names.find_opt name scope.inherited) in
-  match c,Option.bind c read_cell with
+  match c,Option.bind c (fun c -> c.contents) with
   | Some c,Some v -> c,v
   | None,_ -> error ctx p "Name" ~message:(unknown name)
   | _ -> error ctx p "Name" ~message:(Printf.sprintf "`%s` has no value yet." name)

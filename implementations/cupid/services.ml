@@ -87,7 +87,7 @@ let invoke ctx p (f:callable) name args =
 
 let install name shape env =
   let value=function_value (Primitive name) shape in
-  Names.add name {writable=false;builtin=true;delayed=None;contents=Some value;saved_in=base_epoch} env
+  Names.add name {writable=false;builtin=true;contents=Some value;saved_in=base_epoch} env
 let fixed n env name = install name (n,Some n) env
 let initial () =
   let env=List.fold_left (fixed 1) Names.empty

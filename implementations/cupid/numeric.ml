@@ -68,7 +68,9 @@ let reserve b p =
 
 (* A private page costs about as much as [step_cost] ordinary edits. A loop
    that scatters its writes over more pages than its length can repay is
-   cheaper in the interpreter. *)
+   cheaper in the interpreter. The memory of a page has no such bound, as one
+   written slot costs a full page. A loop that runs out also starts over in
+   the interpreter, which stores just the entries. *)
 let step_cost = 8
 let alloc b p =
   require (b.budget>0);
@@ -297,7 +299,7 @@ let scalar closure =
   require (Names.is_empty closure.forward);
   Names.map (fun c ->
     require (not c.writable);
-    match read_cell c with
+    match c.contents with
     | Some v -> Scalar(false,ref (encode v))
     | None -> skip ()) closure.visible
 
@@ -381,7 +383,7 @@ let captures ~steps closure =
   let writes=ref [] in
   require (Names.is_empty closure.forward);
   let env=Names.map (fun c ->
-    match read_cell c with
+    match c.contents with
     | Some (Fn {slots=[];target=User {bundled=true;title;_};_}) when not c.writable ->
         Library title
     (* A List is borrowed page by page, but a Dictionary is converted entry
@@ -389,12 +391,11 @@ let captures ~steps closure =
     | Some (Dictionary t) when t.count>steps -> Table t
     | Some ((Dictionary _ | Seq _) as x) ->
         let b=copy ~budget:(8+steps/step_cost) x in
-        if c.writable then writes:=(fun store ->
-          if b.dirty then defer_cell store c (lazy (freeze b)))::!writes;
+        if c.writable then writes:=(c,fun () -> if b.dirty then Some (freeze b) else None)::!writes;
         Collection(c.writable,b)
     | Some x ->
         let v=ref (encode x) in
-        if c.writable then writes:=(fun store -> write_cell store c (decode !v))::!writes;
+        if c.writable then writes:=(c,fun () -> Some (decode !v))::!writes;
         Scalar(c.writable,v)
     | None -> skip ()) closure.visible in
   env,!writes
@@ -414,9 +415,12 @@ let each store f xs = match f,xs with
          let step=if first<=last then 1 else -1 in
          while !i<>last do run (); i:= !i+step done;
          if incl then run ();
-         List.iter (fun publish -> publish store) writes;
+         (* Nothing is visible before every result exists. *)
+         let results=List.filter_map (fun (c,value) ->
+           Option.map (fun v -> c,v) (value ())) writes in
+         List.iter (fun (c,v) -> write_cell store c v) results;
          true
-       with Decline -> false)
+       with Decline | Out_of_memory -> false)
   | _ -> false
 
 (* A private list can also follow a self-tail transfer. Require a nonescaping
@@ -434,7 +438,7 @@ let tail_loop closure args =
              when f=self && List.length tail=List.length ps -> (arg,tail),steps
            | _ -> skip () in
          let c=field closure.visible self in
-         (match read_cell c with
+         (match c.contents with
           | Some (Fn {target=User target;slots=[];_}) when target==closure && not c.writable -> ()
           | _ -> skip ());
          require (self<>xs);
