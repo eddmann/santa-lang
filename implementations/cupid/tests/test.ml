@@ -452,7 +452,7 @@ let graphemes () =
   growth "alternating between two Strings" (compared "abcdefghij") 10000;
   growth "alternating between two accented Strings" (compared "abcdéfghij") 4000;
   growth "zipping a String" (fun n ->
-    Printf.sprintf {|size(zip("abcdefghij" * %d, 0..))|} (n/10)) 20000
+    Printf.sprintf {|size(zip("abcdefghij" * %d, 0..))|} (n/10)) 60000
 
 let borrowed_pages () =
   let open Value in

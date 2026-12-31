@@ -151,8 +151,8 @@ left shift beyond 268,435,456 bits raises `Resource`. The CLI gives the
 interpreter 64 MiB of stack, which holds about 200,000 simple nested calls,
 fewer when calls pass through library callbacks. Exhausting it with runaway
 recursion, deeply nested values or nested syntax also raises `Resource`.
-Text diagnostics then show both ends of the stack, structured results all
-of it.
+Text diagnostics then show both ends of the stack. Structured results keep the
+innermost 4,096 frames and the top level.
 
 A program that needs too much memory also ends in `Resource`. The limit is
 4 GiB, or less where the machine has under 8 GiB or a container or
