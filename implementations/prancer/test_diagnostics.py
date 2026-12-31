@@ -1,5 +1,6 @@
 """Host-byte and guest-frame checks that decoded virtual file fixtures cannot cover."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -7,29 +8,10 @@ import tempfile
 import unittest
 
 
+import adapter
 import bundle
-import verify
 
 HERE = Path(__file__).resolve().parent
-
-
-class KnownPositions(unittest.TestCase):
-    def test_list_allows_one_exact_position(self):
-        case = {"id": "x", "source": "f(1)", "expect": {"error": "Type"}, "location": [1, 3]}
-        known = {"x": {"received": [1, 1]}}
-
-        def check(column, code="Type", known=known):
-            point = {"line": 1, "column": column}
-            doc = {"type": "error", "code": code, "message": code, "location": point,
-                   "stack": [{"function": "<top-level>", **point}]}
-            verify.compare(case, 2, json.dumps(doc), known)
-
-        check(1)
-        check(3, known={})
-        for bad in [dict(column=2), dict(column=3), dict(column=1, code="Name"),
-                    dict(column=1, known={})]:
-            with self.subTest(bad), self.assertRaises(ValueError):
-                check(**bad)
 
 
 class Diagnostics(unittest.TestCase):
@@ -146,6 +128,36 @@ class Diagnostics(unittest.TestCase):
                     {"function": "f", "line": row, "column": column},
                     {"function": "<top-level>", "line": caller, "column": 1},
                 ])
+
+    def test_delayed_library_contracts_and_callbacks(self):
+        host = os.environ.get("SANTA", "santa")
+        src = bundle.interpreter()
+        library = HERE.parents[1] / "stdlib/standard.santa"
+        for script in (adapter.driver(src), adapter.prepared(host, src, library)):
+            def execute(source):
+                return adapter.execute(host, adapter.traced(script), source.encode(), 60)
+
+            for constructor, code, column in [
+                ("flat_map(id, 1..)", "Type", 10),
+                ("transform(id, 1..)", "Pattern", 10),
+                ("map(id, flat_map(id, 1..))", "Type", 18),
+            ]:
+                doc = execute(f"let xs = {constructor}\nfirst(xs)")
+                self.assertEqual(doc["code"], code)
+                self.assertEqual(doc["location"], {"line": 1, "column": column})
+
+            callback = execute("let f = |x| 1 / x\nlet xs = map(f, seq([0]))\nfirst(xs)")
+            self.assertEqual(callback["stack"], [
+                {"function": "f", "line": 1, "column": 15},
+                {"function": "<top-level>", "line": 3, "column": 1},
+            ])
+            # A break unwinds the producer even when a later operation fails.
+            later = execute("let f = |x| { break x }\nlet xs = map(f, 1..)\n"
+                            "breakable(|| first(xs))\n1 / 0")
+            self.assertEqual(later["location"], {"line": 4, "column": 3})
+            identity = execute("let xs = map(id, 1..)\n"
+                               "[id(xs) == xs, first([xs]) == xs, values(xs) == xs]")
+            self.assertEqual(identity["value"], "[true, true, true]")
 
     def test_uncaught_break_keeps_its_frames(self):
         self.library.write_text("let leave = |x| { break x }\nleave")

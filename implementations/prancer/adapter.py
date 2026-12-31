@@ -114,6 +114,7 @@ def guest_error(host, messages, files=False):
     # Each trace event is constant size, even for a recursive guest. Track
     # the caller at entry so no host evaluator frames appear in diagnostics.
     callers = []
+    pulls = []
     name, line, col, path = "<top-level>", 1, 1, ""
     code, message = host["code"], host["message"]
     static = False
@@ -133,6 +134,10 @@ def guest_error(host, messages, files=False):
                 entry = file if entry is None else entry
             case ["site", row, column, file]:
                 line, col, path = row, column, file
+            case ["pull", origin]:
+                pulls.append((len(callers), origin))
+            case ["pulled"]:
+                pulls.pop()
             case ["enter", title]:
                 callers.append((name, line, col, path))
                 name = title
@@ -144,6 +149,10 @@ def guest_error(host, messages, files=False):
             case [kind, detail, row, column]:
                 code, message, line, col = kind, detail, row, column
                 static = kind in {"Syntax", "Section", "Import", "Numeric"}
+    # A host contract can fail while forcing an earlier library constructor.
+    # Inside a guest callback preserve its own site and the consumer frame.
+    if pulls and pulls[-1][0] == len(callers):
+        line, col, path = pulls[-1][1]
     if broken and code == "Control":
         name, path, callers = broken
     if files and failed_read is not None and code == "Import":
