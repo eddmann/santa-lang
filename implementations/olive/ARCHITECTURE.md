@@ -64,7 +64,7 @@ and out-of-budget inputs use direct traversal.
 
 ## Long sources
 
-A BEAM function has at most 1,023 stack slots and 255 arguments, and each unfinished List element or live local needs one. The compiler builds a long List, argument list or arm table in pieces of 64, each in a function of its own, and gives at most 128 locals per function a register. Further ones live in the environment. A source that still breaks a limit of the format ends in `Resource`.
+A BEAM function has at most 1,023 stack slots and 255 arguments, and each unfinished List element or live local needs one. The compiler builds a long List, argument list or arm table in pieces, each in a function of its own. A piece has at most 64 elements, and fewer when they are large expressions or Lists themselves. A List of constants is a constant whatever its depth. A long one or a long String takes no part in compilation. The compiler hands it to the last passes as a finished term. At most 128 locals per function get a register. Further ones live in the environment. A source that still breaks a limit of the format ends in `Resource`.
 
 ## Numeric loops
 

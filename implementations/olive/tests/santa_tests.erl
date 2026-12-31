@@ -300,6 +300,21 @@ long_source_test_() ->
         ?assertEqual(N,Run(["let f=|..xs| size(xs); f(",Each(fun(I) -> ["upper(\"",I,"\")"] end,","),")"])),
         ?assertEqual(N+1,Run(["let f=|x,a| match x {",Each(fun(I) -> [I,"{ a+",I," }"] end," "),"};"
                               "f(",integer_to_binary(N-1),",2)"])),
+        Table=fun(Rows,Columns,Cell) ->
+            Row=["[",lists:join(",",lists:duplicate(Columns,Cell)),"]"],
+            ["[",lists:join(",",lists:duplicate(Rows,Row)),"]"]
+        end,
+        ?assertEqual(lists:duplicate(60,lists:duplicate(60,-1)),Run([Table(60,60,"-1")])),
+        ?assertEqual(lists:duplicate(33,lists:duplicate(33,2)),Run(["let x=1; ",Table(33,33,"x+1")])),
+        ?assertEqual([1200,1,2],Run(["let x=1; let f=|..a| size(a[0])*size(a[1]); [f(",Table(40,40,"x"),",",
+                                     Table(30,1,"[x,-x]"),"),..#{x: ",Table(33,33,"x"),"}[1][0][0..1],2]"])),
+        %% A constant costs no more code for being long.
+        Text=binary:copy(<<"12 34 \xc3\xa9\\n">>,60000),
+        limited("800",fun() ->
+            ?assertEqual({ok,[60000,-1.5]},santa:eval(<<"[lines(\"",Text/binary,"\") |> size,-1.5]">>))
+        end),
+        ?assertEqual([-1,0.0,nil,[[]],<<"a">>],Run(["[-(1),-0.0,nil,[[]],\"a\"]"])),
+        ?assertEqual({'Type',1,2},at(<<"[-nil,1]">>)),
         ?assertEqual(N,Run(["let f=|z| {",Each(fun(I) -> ["let a",I,"=z"] end,";"),
                             "; (|| ",Each(fun(I) -> ["a",I] end,"+"),")() }; f(1)"])),
         ?assertEqual(N,Run(["let f=|",Each(fun(I) -> ["a",I] end,","),"| ",
