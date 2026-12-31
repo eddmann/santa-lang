@@ -36,18 +36,24 @@ class SiteMeasurements(unittest.TestCase):
             with self.assertRaises(ValueError):
                 studies.cli_measurements(ENGINES, self.folder)
 
-    def test_busy_host_and_harness_floor_are_disclosed(self):
-        timings = studies.cli_measurements(ENGINES)
-        self.assertEqual(studies.reversals(timings), dict(count=16, total=30))
-        for sizes in timings.values():
-            for series in sizes[max(sizes)]["series"].values():
-                series["cpu"]["median"] = 1e9
-        self.assertEqual(studies.reversals(timings)["count"], 0)
-        summary = studies.puzzle_study(ENGINES)["summary"]
-        self.assertEqual({k for k, v in summary.items() if v["floor"]}, {"cupid", "dancer"})
-        # Half the readings sit exactly on the floor. None fall below it.
-        readings = [int(r["rss_kib"]) for r in self.rows("puzzles.csv")]
-        self.assertEqual(min(readings), min(studies.HARNESS_KIB))
+    def test_reversals_use_measured_medians(self):
+        def size(first, second):
+            return {"series": {"a": {"cpu": {"median": first}}, "b": {"cpu": {"median": second}}}}
+
+        timings = {"example": {2: size(1, 2), 8: size(1, 1)}}
+        self.assertEqual(studies.reversals(timings), dict(count=1, total=2))
+        timings["example"][8] = size(2, 3)
+        self.assertEqual(studies.reversals(timings), dict(count=0, total=2))
+
+    def test_both_measurement_revisions_must_be_full_commit_ids(self):
+        revisions = studies.revisions()
+        for missing in ("santa", "advent-of-code"):
+            partial = revisions.copy()
+            del partial[missing]
+            for bad in [partial, {**partial, missing: "main"}, {**partial, missing: "0" * 8}]:
+                (self.folder / "revisions.json").write_text(json.dumps(bad))
+                with self.assertRaisesRegex(ValueError, "commit IDs"):
+                    studies.revisions(self.folder)
 
     def test_retries_do_not_earn_medals(self):
         # Keep this independent of which real workloads needed a retry.
@@ -58,6 +64,8 @@ class SiteMeasurements(unittest.TestCase):
             r.update(status="timeout", cpu=12, wall=13)
         write(self.folder / "puzzles.csv", rows)
         original = studies.puzzle_study(ENGINES, self.folder)
+        for summary in original["summary"].values():
+            self.assertEqual(summary["memory"], 128 / 1024)
         retry = dict(rows[0], trial=4, status="ok", cpu=15, wall=16)
         write(self.folder / "puzzles.csv", rows + [retry])
         full = studies.puzzle_study(ENGINES, self.folder)

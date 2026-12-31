@@ -21,9 +21,14 @@ finally:
     sys.path.pop(0)
 
 
-# The saved puzzle trials started each engine straight from Python, whose own
-# resident size then became a floor for the reading. corpus.py no longer does.
-HARNESS_KIB = {16260, 16464}
+def revisions(folder=RESULTS):
+    """Keep recorded measurements tied to the sources that produced them."""
+    pins = json.loads((folder / "revisions.json").read_text())
+    if (not isinstance(pins, dict) or set(pins) != {"santa", "advent-of-code"}
+            or not all(isinstance(sha, str) and re.fullmatch("[a-f0-9]{40}", sha)
+                       for sha in pins.values())):
+        raise ValueError("Expected full Santa and Advent of Code commit IDs")
+    return pins
 
 
 def number(value):
@@ -68,7 +73,7 @@ def cli_measurements(registry, folder=RESULTS):
 
 
 def reversals(groups):
-    """Count series where four times the work took less CPU, a sign of a busy host."""
+    """Count series where the larger input took less CPU time."""
     pairs = [(sizes[min(sizes)]["series"][key]["cpu"]["median"], sizes[max(sizes)]["series"][key]["cpu"]["median"])
              for sizes in groups.values() for key in sizes[min(sizes)]["series"]]
     return dict(count=sum(large < small for small, large in pairs), total=len(pairs))
@@ -122,6 +127,7 @@ def puzzle_study(registry, folder=RESULTS):
         values = {m: measure(case, m) for m in registry}
         year, day = case[3:].split("_day")
         cases.append(dict(day=f"{year} / {day.replace('_2', ' B')}", values=values,
+                          path=f"{year}/santa-lang/{case}.santa",
                           silver=case not in scores["silver"]["misses"],
                           gold=case not in scores["gold"]["misses"],
                           verified=all(v["verified"] for v in values.values())))
@@ -135,10 +141,8 @@ def puzzle_study(registry, folder=RESULTS):
                           wall=median(t["wall"] for t in medians),
                           total=sum(t["cpu"] for t in medians),
                           memory=median(t["rss_kib"] for t in medians) / 1024,
-                          floor=median(t["rss_kib"] for t in medians) in HARNESS_KIB,
                           peak=max(r["values"][m]["peak_rss_kib"] for r in cases) / 1024)
     return dict(scores=scores, cases=cases, summary=summary,
-                floors=[kib / 1024 for kib in sorted(HARNESS_KIB)],
                 both=sum(r["gold"] for r in silver),
                 verified=sum(r["verified"] for r in cases))
 

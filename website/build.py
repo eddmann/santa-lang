@@ -405,6 +405,7 @@ def main():
     for key, (name, idea) in patterns.items():
         search.append((name, idea, f"playground/#example={key}.santa"))
     puzzles = worked_puzzles()
+    measured = studies.revisions()
     timings = studies.cli_measurements(registry)
     study = studies.puzzle_study(registry)
     checks = studies.conformance(registry)
@@ -481,7 +482,7 @@ def main():
             text += "\nSee how [first](../library/#fn-first) combines take and get in the standard library.\n"
             text += "\n## Before adding a feature" + checklist
         elif page == "benchmarks":
-            extra.update(timings=timings, study=study, checks=checks,
+            extra.update(timings=timings, study=study, measured=measured, checks=checks,
                          description="Measure five Santa engines on public examples and explore whole-puzzle scores.")
             text = env.get_template("benchmarks.md").render(
                 repo=REPO, checks=checks, reversals=studies.reversals(timings),
@@ -495,7 +496,9 @@ def main():
                 "Compare Lean evaluations to the live VM and read the proofs behind Santa's rules."
             ))
         elif page == "implementations":
-            text = env.get_template("implementations.md").render(pipeline=pipeline, engines=engines)
+            text = env.get_template("implementations.md").render(
+                pipeline=pipeline, engines=engines, repo=REPO, measured=measured,
+            )
         elif page == "implementations/prancer":
             text = read(SRC / "prancer-profile.md")
             extra["description"] = "Explore Prancer, the Santa 2.0 reference interpreter written in Santa itself."
@@ -503,7 +506,7 @@ def main():
             e = next(e for e in engines if page.endswith("/" + e["id"]))
             extra["description"] = e["intro"]
             text = env.get_template("engine.md").render(
-                **e, repo=REPO, pipeline=pipeline, results=study["summary"][e["id"]],
+                **e, repo=REPO, measured=measured, pipeline=pipeline, results=study["summary"][e["id"]],
                 total=study["scores"]["programs"],
             )
         else:
