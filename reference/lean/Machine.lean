@@ -50,6 +50,7 @@ structure Store where
   functions : Array Function := #[]
   streams : Array Cursor := #[]
   memo : List ((Nat × V) × V) := []
+  suffixLimit : Nat := 2048
   pulls : Nat := 0
   output : Array String := #[]
 

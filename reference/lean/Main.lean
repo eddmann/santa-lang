@@ -58,7 +58,7 @@ def session (depth : Nat) : IO Unit := do
   let folder := "../../implementations/dancer/unicode/"
   let tables : Unicode.Tables := ⟨← IO.FS.readBinFile (folder ++ "properties.bin"),
     ← IO.FS.readBinFile (folder ++ "case.bin")⟩
-  let (created,st) := ((bootstrap depth library).run).run {tables}
+  let (created,st) := ((bootstrap depth library).run).run {tables, suffixLimit := depth}
   if let .error e := created then throw (IO.userError s!"library failure: {repr e}")
   repeat
     let line ← input.getLine
