@@ -79,7 +79,10 @@ and filenames during traced parsing. Guest lambdas report their binding
 name when entered and balance that event when returning or propagating
 a break. The [adapter](adapter.py) records the most recent caller site on
 each entry, so a native arithmetic failure can still report guest frames.
-The linker announces the entry first and then each file it compiles. A
+The linker announces the entry first and then each file it compiles.
+If a read returns nil, it also announces the resolved path. Only that event
+allows the adapter to check for invalid UTF-8. Rejected imports never open a
+file, and quoted names in diagnostics keep their source spelling. A
 position in any other file carries that file's path from the entry's directory.
 A Set member and a dictionary key get an outer position for the hash check
 as well as the positions of the expression inside. When a lazy `unfold`

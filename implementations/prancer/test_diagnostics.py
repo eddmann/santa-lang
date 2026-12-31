@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 
+import bundle
 import verify
 
 HERE = Path(__file__).resolve().parent
@@ -80,6 +81,48 @@ class Diagnostics(unittest.TestCase):
                 self.assertIn(code + " at ", output)
                 self.assertIn("{line}:{column}: ".format(**point), output)
 
+    def test_rejected_import_never_inspects_a_neighbour(self):
+        self.library.write_bytes(b"\xff")
+        self.entry.write_text('import "math.santa"')
+        for flags in [(), ("--no-trace",), ("--runner",)]:
+            with self.subTest(flags=flags):
+                error = self.adapter(*flags)
+                self.assertEqual(error["code"], "Import")
+                self.assertEqual(error["message"], 'Cannot import "math.santa".')
+                self.assertEqual(error["location"], {"line": 1, "column": 1})
+
+    def test_failed_read_uses_resolved_file_and_retains_literal(self):
+        self.entry.write_text(r'import "./missing/../quoted\"name.santa"')
+        error = self.adapter()
+        self.assertEqual(error["message"], r'Cannot import "./missing/../quoted\"name.santa".')
+        self.entry.with_name('quoted"name.santa').write_bytes(b"\xff")
+        for flags in [(), ("--no-trace",)]:
+            with self.subTest(flags=flags):
+                error = self.adapter(*flags)
+                self.assertEqual(error["code"], "Syntax")
+                self.assertEqual(error["location"]["file"], 'quoted"name.santa')
+
+    def test_nul_before_normalisation(self):
+        self.library.write_text("42")
+        self.entry.write_text('import "./bad\0/../math.santa"')
+        self.assertEqual(self.adapter()["code"], "Import")
+        # All other valid path scalars, including U+0001, remain usable.
+        self.entry.write_text('import "./bad\x01/../math.santa"')
+        self.assertEqual(subprocess.check_output([HERE / "run", self.entry], text=True), "42\n")
+
+    def test_core_section_names_the_section_at_the_attribute(self):
+        self.entry.write_text('@slow test: { part_one: 1 }')
+        error = self.adapter()
+        self.assertEqual(error["code"], "Section")
+        self.assertEqual(error["message"], "`test` cannot go here.")
+        self.assertEqual(error["location"], {"line": 1, "column": 1})
+
+    def test_embedded_source_uses_santa_string_escapes(self):
+        literal = 'let x = "\x01"\r\n// literal \\u0001 and 🙂'
+        self.entry.write_text(bundle.quote(literal))
+        output = subprocess.check_output([HERE / "run", self.entry], timeout=60)
+        self.assertEqual(json.loads(output, strict=False), literal)
+
     def test_validation_before_linking(self):
         self.entry.write_text('import "./missing.santa"; part_one: 1; part_one: 2')
         self.assertEqual(self.adapter("--runner")["code"], "Section")
@@ -150,6 +193,7 @@ class Diagnostics(unittest.TestCase):
             ('"a\\"', 1, 5),
             ('"a\\q', 1, 3),
             ('"x\ny', 2, 2),
+            ('"\\\u0301"', 1, 2),
             ("{1, 2}", 1, 3),
             ("# [1]", 1, 1),
         ]:
@@ -180,6 +224,8 @@ class Diagnostics(unittest.TestCase):
             ("test: { part_one: { x: 1 } }; part_two: 2", 9),
             ("part_one: 1; part_one: 2; test: { 1 }", 14),
             ("part_one: 1; test: { 1 }", 14),
+            ("part_one: 3; test: ({part_one: 3})", 14),
+            ("part_one: 3; @slow test: ({part_one: 3})", 14),
         ]:
             with self.subTest(source=source):
                 self.entry.write_text(source)

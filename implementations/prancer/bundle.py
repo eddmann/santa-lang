@@ -10,6 +10,12 @@ HERE = Path(__file__).resolve().parent
 EDGE = re.compile(r'import "\./([a-z]+)\.santa"')
 
 
+def quote(text):
+    """Quote Santa data. Unnamed control scalars have no JSON-style escape."""
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+    return '"' + escaped.replace("\r", "\\r").replace("\n", "\\n") + '"'
+
+
 def package(entry="interpreter"):
     modules = {}
     visiting = set()

@@ -29,6 +29,10 @@ let set_source = |file| {
   if trace_files != nil { trace_files(["file", source]) }
 }
 
+let failed_read = |file| {
+  if trace_files != nil { trace_files(["failed_read", file]) }
+}
+
 let mark = |site| {
   if site {
     let [line, column, file] = site
@@ -104,5 +108,6 @@ let reset_site = || { current_site = [1, 1] }
   set_frames,
   reset_site,
   set_source,
+  failed_read,
   trace_call,
 }

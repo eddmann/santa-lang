@@ -165,7 +165,7 @@ let parse_unit = |sections, resolve, source| {
         if !quoted?(peek()) { error() }
         let token = current()
         pop()
-        resolve(unquote(token), anchor)
+        resolve(unquote(token), token[0], anchor)
       }
       "(" {
         let inner = expr(0, true, false, false)
@@ -268,16 +268,19 @@ let parse_unit = |sections, resolve, source| {
     } else if accept("break") {
       located(["break", region(false)], start)
     } else if peek() == "@" || (identifier?(peek()) && before?(":", false)) {
-      section_location = section_location ?? current()
       let attribute = if accept("@") {
         let attr = pop_name()
         separators()
         attr
       }
       let name = pop_name()
+      section_location = section_location ?? [name, start[1], start[3]]
       expect(":")
-      let suite = if peek() == "{" { block() } else { region(false) }
-      ["section", name, attribute, suite, [start[1], start[3]]]
+      // Grouping is erased inside expressions. Only an actual braced
+      // suite can declare the contents of a test.
+      let braced = peek() == "{"
+      let suite = if braced { block() } else { region(false) }
+      ["section", name, attribute, suite, [start[1], start[3]], braced]
     } else {
       region(false)
     }
@@ -308,14 +311,14 @@ let parse_unit = |sections, resolve, source| {
     )
   }
   if section_location && !sections {
-    let [name, line, _, column] = section_location
+    let [name, line, column] = section_location
     fail_at("Section", "`" + name + "` cannot go here.", line, column)
   }
   program
 }
 
 let parse_as = |sections, source|
-  parse_unit(sections, |path, _| ["import", path], source)
+  parse_unit(sections, |path, _, _| ["import", path], source)
 
 let parse = parse_as(false)
 
