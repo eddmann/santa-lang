@@ -3,16 +3,30 @@ use super::*;
 
 impl<'a> Analyzer<'a> {
     pub(super) fn hashable(&mut self, key: &Ty<'a>, at: usize) -> bool {
-        let bad = |x: &&Ty| x.0 & !(DICT | FUN | STREAM) == 0;
-        // Cap work on shared/nested list literals.
-        let mut inner = key.items().unwrap_or_default().iter();
-        let Some(found) = Some(key).filter(bad).or_else(|| inner.find(bad)) else {
-            return true;
-        };
-        let message = format!("Cannot use {} as a key or a Set member.", found.phrase());
-        self.issue(at, "Hash", message);
-        false
+        // §4 visits each List from left to right before the next sibling.
+        // Lists can share their element detail, e.g. let b = [a, a].
+        // A second traversal of the same slice cannot reveal an earlier error.
+        let mut seen = HashSet::new();
+        let mut stack = vec![std::slice::from_ref(key).iter()];
+        while let Some(items) = stack.last_mut() {
+            let Some(value) = items.next() else {
+                stack.pop();
+                continue;
+            };
+            if value.0 & !(DICT | FUN | STREAM) == 0 {
+                let message = format!("Cannot use {} as a key or a Set member.", value.phrase());
+                self.issue(at, "Hash", message);
+                return false;
+            }
+            if let Some(children) = value.items() {
+                if seen.insert(children.as_ptr()) {
+                    stack.push(children.iter());
+                }
+            }
+        }
+        true
     }
+
     pub(super) fn dictionary(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
         let mut fields = HashMap::new();
         let mut exact = true;
