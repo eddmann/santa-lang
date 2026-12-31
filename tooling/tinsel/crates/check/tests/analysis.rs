@@ -44,9 +44,9 @@ fn section_locations_and_order() {
     };
     assert_eq!(
         at("part_one: 1\n@slow test: { input: 2 }"),
-        ("Section", 2, 7)
+        ("Section", 2, 1)
     );
-    assert_eq!(at("if true { @slow test: {} }"), ("Section", 1, 17));
+    assert_eq!(at("if true { @slow test: {} }"), ("Section", 1, 11));
     // A mark matters only on a section that can go there.
     for (src, message) in [
         ("@slow other: 1", "`other` cannot go here."),

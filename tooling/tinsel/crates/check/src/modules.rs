@@ -34,9 +34,10 @@ struct Graph<'a> {
 
 // Each imported lambda must keep the original tokens available when the
 // checker later specializes it at a call in another file.
-fn rebase(n: &mut Node, base: usize) -> Option<usize> {
+// Returns the start and the name of a section, which has no place there.
+fn rebase(n: &mut Node, base: usize) -> Option<(usize, usize)> {
     if n.kind == Kind::Section {
-        return Some(n.kids[n.kids.len() - 2].start);
+        return Some((n.start, n.kids[n.kids.len() - 2].start));
     }
     n.start += base;
     n.end += base;
@@ -87,9 +88,9 @@ impl Graph<'_> {
         let (tokens, mut root) = tinsel_syntax::parse(&source).map_err(inside)?;
         let base = self.next_token;
         self.next_token += tokens.len();
-        if let Some(i) = rebase(&mut root, base) {
-            let message = format!("`{}` cannot go here.", tokens[i].text);
-            let e = Error::at(&source, tokens[i].offset, "Section", message);
+        if let Some((start, name)) = rebase(&mut root, base) {
+            let message = format!("`{}` cannot go here.", tokens[name].text);
+            let e = Error::at(&source, tokens[start].offset, "Section", message);
             return Err(inside(e));
         }
         let edges: Vec<_> = imports(&tokens)

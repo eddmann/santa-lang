@@ -263,7 +263,7 @@ impl<'a> Analyzer<'a> {
     fn nested(&mut self, n: &Node) {
         if n.kind == Section {
             self.issue(
-                n.kids[n.kids.len() - 2].start,
+                n.start,
                 "Section",
                 format!("`{}` cannot go here.", self.section(n)),
             );
@@ -312,16 +312,13 @@ impl<'a> Analyzer<'a> {
                     }
                     self.nested(last(node))
                 }
-                _ if last(node).kind == Block => {
-                    let label = node.kids[node.kids.len() - 2].start;
-                    self.sections(last(node), names, Some(label))
-                }
+                _ if last(node).kind == Block => self.sections(last(node), names, Some(node.start)),
                 _ => self.issue(node.start, "Section", "`test` needs a block in braces."),
             }
         }
-        if let Some(label) = test {
+        if let Some(start) = test {
             if !seen.contains("part_one") && !seen.contains("part_two") {
-                self.issue(label, "Section", "This test has nothing to check.")
+                self.issue(start, "Section", "This test has nothing to check.")
             }
         }
     }
