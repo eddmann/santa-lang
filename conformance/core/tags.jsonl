@@ -25,11 +25,11 @@
 {"id": "tags.firstTag", "source": "let f = |Integer(x), [y]| x; f(false, false)", "expect": {"error": "Type"}, "location": [1, 10], "frames": ["f", "<top-level>"], "sites": [[1, 10], [1, 30]]}
 {"id": "tags.firstShape", "source": "let f = |[x], Integer(y)| x; f(false, false)", "expect": {"error": "Pattern"}, "location": [1, 10], "frames": ["f", "<top-level>"], "sites": [[1, 10], [1, 30]]}
 {"id": "tags.evaluateFirst", "source": "let f = |Integer(x), y| x; f(false)(1 / 0)", "expect": {"error": "ZeroDivision"}, "location": [1, 39]}
-{"id": "tags.arityFirst", "source": "let f = |Integer(x)| x; f(false, 0)", "expect": {"error": "Arity"}, "location": [1, 25]}
+{"id": "tags.arityFirst", "source": "let f = |Integer(x)| x; f(false, 0)", "expect": {"error": "Arity"}, "location": [1, 25], "message": "`f` takes 1 argument, but got 2."}
 {"id": "tags.ignoreSurplus", "source": "let [Integer(x)] = [3, false]; x", "expect": {"value": "3"}}
 {"id": "tags.nestedIf", "source": "if let [Integer(x)] = [false] { x } else { 7 }", "expect": {"value": "7"}}
 {"id": "tags.nestedArm", "source": "match [false] { [Integer(x)] { x } [Boolean(b)] { b } }", "expect": {"value": "false"}}
-{"id": "tags.producerType", "source": "if let [x] = unfold(0, |_| 1 + []) { x } else { 3 }", "expect": {"error": "Type"}, "location": [1, 30], "frames": ["<lambda>", "<top-level>"], "sites": [[1, 30], [1, 8]]}
+{"id": "tags.producerType", "source": "if let [x] = unfold(0, |_| 1 + []) { x } else { 3 }", "expect": {"error": "Type"}, "location": [1, 30], "frames": ["<lambda>", "<top-level>"], "sites": [[1, 30], [1, 8]], "message": "Cannot use `+` on an Integer and a List."}
 {"id": "tags.producerPattern", "source": "match unfold(0, |_| []) { [x] { x } _ { 3 } }", "expect": {"error": "Pattern"}, "location": [1, 7]}
 {"id": "tags.lazyOrder", "source": "let [Integer(x), y] = unfold(0, |s| if s == 0 { [false, 1] } else { 1 / 0 })", "expect": {"error": "Type"}, "location": [1, 6]}
 {"id": "tags.lazyTag", "source": "let LazySequence(xs) = unfold(0, |_| 1 / 0); lazy?(xs)", "expect": {"value": "true"}}

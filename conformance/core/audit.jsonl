@@ -25,7 +25,7 @@
 {"id": "audit.subnormal", "source": "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005 > 0.0", "expect": {"value": "true"}}
 {"id": "audit.tieEven", "source": "9007199254740993.0 == 9007199254740992.0", "expect": {"value": "true"}}
 {"id": "audit.decimalOverflow", "source": "99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999.0", "expect": {"error": "Numeric"}, "static": true, "location": [1, 1]}
-{"id": "audit.wrongMod", "source": "1.0 % 0", "expect": {"error": "Type"}, "location": [1, 5]}
+{"id": "audit.wrongMod", "source": "1.0 % 0", "expect": {"error": "Type"}, "location": [1, 5], "message": "Cannot use `%` on a Decimal and an Integer."}
 {"id": "audit.unitJoin", "source": "size(\"e\" + \"́\")", "expect": {"value": "1"}}
 {"id": "audit.classOrder", "source": "regex_match_all(\"[z-a]\",\"a\")", "expect": {"error": "Regex"}, "location": [1, 1]}
 {"id": "audit.dollar", "source": "regex_match_all(\"a$\",\"a\\n\")", "expect": {"value": "[]"}}
@@ -34,8 +34,8 @@
 {"id": "audit.unsupportedEscape", "source": "regex_match_all(\"\\\\q\", \"q\")", "expect": {"error": "Regex"}, "location": [1, 1]}
 {"id": "audit.braces", "source": "let x = {1\n-2}; match x { Integer(n) { [\"Integer\", n] } }", "expect": {"value": "[\"Integer\", -2]"}}
 {"id": "audit.pipelineInput", "source": "let f = _ |> abs; f(-3)", "expect": {"value": "3"}}
-{"id": "audit.holeCap", "source": "unfold(_,id,0,1)", "expect": {"error": "Arity"}, "location": [1, 1]}
-{"id": "audit.memoCap", "source": "memoize(unfold)(_,id,0,1)", "expect": {"error": "Arity"}, "location": [1, 1]}
+{"id": "audit.holeCap", "source": "unfold(_,id,0,1)", "expect": {"error": "Arity"}, "location": [1, 1], "message": "`unfold` takes 2 arguments, but got 4."}
+{"id": "audit.memoCap", "source": "memoize(unfold)(_,id,0,1)", "expect": {"error": "Arity"}, "location": [1, 1], "message": "`unfold` takes 2 arguments, but got 4."}
 {"id": "audit.keyOrder", "source": "#{#{}:1/0}", "expect": {"error": "Hash"}, "location": [1, 3]}
 {"id": "audit.firstKey", "source": "let a=#[1,2]; let b=#[2,1]; keys(#{a:1,b:2})", "expect": {"value": "[#[1, 2]]"}}
 {"id": "audit.maxOrder", "source": "max(map(|i| if i==2 { 1/0 } else { [1,\"a\"][i] },0..3))", "expect": {"error": "Type"}, "location": [1, 1]}
@@ -51,10 +51,10 @@
 {"id": "audit.keyLift", "source": "[1,2][_]", "expect": {"error": "Type"}, "location": [1, 6]}
 {"id": "audit.groupHole", "source": "let f=(+)((_),2); f(4)", "expect": {"value": "6"}}
 {"id": "audit.spreadHole", "source": "id(.._)", "expect": {"error": "Syntax"}, "location": [1, 6]}
-{"id": "audit.capComposition", "source": "(unfold >> list)(_,id,0)", "expect": {"error": "Arity"}, "location": [1, 1]}
+{"id": "audit.capComposition", "source": "(unfold >> list)(_,id,0)", "expect": {"error": "Arity"}, "location": [1, 1], "message": "This function takes 2 arguments, but got 3."}
 {"id": "audit.partialCap", "source": "let f=unfold(0); let step=|i| [i,i+1]; [take(2,f(step)),take(3,f(_)(step))]", "expect": {"value": "[[0, 1], [0, 1, 2]]"}}
-{"id": "audit.partialWrapped", "source": "let f=unfold(0,_) >> list; f(_,0)", "expect": {"error": "Arity"}, "location": [1, 28]}
-{"id": "audit.capMemoPartial", "source": "memoize(unfold(0))(_,1,2)", "expect": {"error": "Arity"}, "location": [1, 1]}
+{"id": "audit.partialWrapped", "source": "let f=unfold(0,_) >> list; f(_,0)", "expect": {"error": "Arity"}, "location": [1, 28], "message": "This function takes 1 argument, but got 2."}
+{"id": "audit.capMemoPartial", "source": "memoize(unfold(0))(_,1,2)", "expect": {"error": "Arity"}, "location": [1, 1], "message": "`unfold` takes 1 argument, but got 3."}
 {"id": "audit.holesRest", "source": "let f=|x,..tail| [x,tail]; f(1,_,3,_)(_,5)(2,6)", "expect": {"value": "[1, [2, 3, 5, 6]]"}}
 {"id": "audit.keyCall", "source": "assoc(#{},1/0,#{})", "expect": {"error": "ZeroDivision"}, "location": [1, 12]}
 {"id": "audit.firstSet", "source": "let a=#[1,2]; let b=#[2,1]; [list(set([a,b])),get(b,#[a]),list(#[a]+#[b])]", "expect": {"value": "[[#[1, 2]], #[2, 1], [#[1, 2]]]"}}
