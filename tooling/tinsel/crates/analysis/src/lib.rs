@@ -359,8 +359,8 @@ impl<'a> Analyzer<'a> {
         };
         callable(min, variadic, Target::Named(name))
     }
-    fn signature(&self, n: &Node, env: &Env<'a>) -> Option<(usize, bool)> {
-        let n = ungroup(n);
+    /// The parameters of a lambda, written out or made by placeholders.
+    fn parameters(&self, n: &Node) -> Option<(usize, bool)> {
         if n.kind == Lambda {
             let params = &n.kids[0].kids;
             let rest = params.last().is_some_and(|x| x.kind == Prefix);
@@ -368,8 +368,13 @@ impl<'a> Analyzer<'a> {
         }
         let mut holes = vec![];
         self.free(n, &mut holes);
-        if !holes.is_empty() {
-            return Some((holes.len(), false));
+        (!holes.is_empty()).then_some((holes.len(), false))
+    }
+    /// The same for a function binding, which can also be memoized (§6.1).
+    fn signature(&self, n: &Node, env: &Env<'a>) -> Option<(usize, bool)> {
+        let n = ungroup(n);
+        if let Some(found) = self.parameters(n) {
+            return Some(found);
         }
         if matches!(n.kind, Call | Trailing)
             && ungroup(&n.kids[0]).kind == Atom
@@ -382,8 +387,9 @@ impl<'a> Analyzer<'a> {
             } else {
                 ungroup(&n.kids[1].kids[0])
             };
-            if arg.kind == Lambda {
-                return self.signature(arg, env);
+            // memoize(_) leaves its argument open and memoizes nothing yet.
+            if arg.kind != Atom {
+                return self.parameters(arg);
             }
         }
         None
@@ -480,7 +486,7 @@ impl<'a> Analyzer<'a> {
         self.region(suite, &mut env.clone())
     }
     /// Matching patterns are bound only once `verdict` admits the subject.
-    fn bind(&mut self, p: &'a Node, v: Ty<'a>, env: &mut Env<'a>, mutable: bool, mode: Mode) {
+    fn bind(&mut self, p: &'a Node, mut v: Ty<'a>, env: &mut Env<'a>, mutable: bool, mode: Mode) {
         let name = self.word(p);
         let expected = match p.kind {
             Tag => tag(name),
@@ -488,13 +494,16 @@ impl<'a> Analyzer<'a> {
             Dictionary => DICT,
             _ => ANY,
         };
-        if mode == Mode::Required && v.0 & expected == 0 {
+        let failed = mode == Mode::Required && v.0 & expected == 0;
+        if failed {
             let (code, name) = match p.kind {
                 Tag => ("Type", name),
                 List => ("Pattern", "List"),
                 _ => ("Pattern", "Dictionary"),
             };
             self.issue(p.start, code, words::expected(name, v.0) + &v.missing());
+            // No part of this pattern is tested, but its names still exist.
+            v = unknown();
         }
         match p.kind {
             Atom if self.tokens[p.start].class == Class::Name => {
@@ -509,7 +518,12 @@ impl<'a> Analyzer<'a> {
                     },
                 );
             }
-            Tag => self.bind(&p.kids[0], v.narrow(expected), env, mutable, mode),
+            Tag => {
+                if !failed {
+                    v = v.narrow(expected)
+                }
+                self.bind(&p.kids[0], v, env, mutable, mode)
+            }
             List => {
                 for (i, child) in p.kids.iter().enumerate() {
                     if self.rest(child) {

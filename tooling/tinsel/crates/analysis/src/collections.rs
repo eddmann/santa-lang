@@ -75,7 +75,8 @@ impl<'a> Analyzer<'a> {
             }
             if let (Some(items), Some(i)) = (xs.items(), key.int()) {
                 let i = if i < 0 { items.len() as i64 + i } else { i };
-                return items.get(i as usize).cloned().unwrap_or(ty(NIL));
+                let item = usize::try_from(i).ok().and_then(|i| items.get(i));
+                return item.cloned().unwrap_or(ty(NIL));
             }
         }
         unknown()
@@ -133,11 +134,7 @@ impl<'a> Analyzer<'a> {
             "vec_add" => {
                 if let (Some(a), Some(b)) = (first.items(), xs.items()) {
                     if a.len() != b.len() {
-                        self.issue(
-                            at,
-                            "Domain",
-                            "`vec_add` needs two vectors of the same length.",
-                        )
+                        self.failure(at, "Domain", name)
                     } else if a.iter().chain(b).any(|x| x.0 & NUM == 0) {
                         self.failure(at, "Type", name)
                     }

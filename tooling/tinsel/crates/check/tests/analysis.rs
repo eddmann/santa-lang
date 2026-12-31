@@ -57,6 +57,9 @@ fn binding_failures() {
     assert_eq!(codes("let Integer(i) = false"), ["Type"]);
     assert_eq!(codes("let [a,b] = 2"), ["Pattern"]);
     assert_eq!(codes("let f = |Integer(x)| x; f(false)"), ["Type"]);
+    // Nothing inside a pattern is tested once it has failed.
+    assert_eq!(codes("let String([a]) = 5; a"), ["Type"]);
+    assert_eq!(codes(r#"let [[a]] = "ab"; a"#), ["Pattern"]);
     assert_eq!(codes("let [x, ..mid, y, z]=[1,2]; x+y"), ["Type"]);
     assert!(codes("let [x, ..mid, y, z]=[1,2]; x+z").is_empty());
 }
@@ -330,6 +333,7 @@ fn pipeline_types_and_unicode_locations() {
 
 #[test]
 fn recursive_memoization_and_guarded_shifts() {
+    assert!(codes("let f = memoize(_ ?? f(1)); f(nil)").is_empty());
     for src in [
         "let fib=memoize |n| if n<2 {n} else {fib(n-1)+fib(n-2)}; fib(8)",
         "let shift=|m,d| if d<0 {bit_shift_right(m,-d)} else {bit_shift_left(m,d)}; [shift(1,-2),shift(1,2)]",
