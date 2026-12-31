@@ -164,6 +164,7 @@ mod pattern;
 mod reader;
 mod regex;
 mod runner;
+pub mod stack;
 mod syntax;
 mod text;
 mod value;

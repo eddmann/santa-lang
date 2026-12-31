@@ -314,11 +314,18 @@ pub enum Entry {
     Inspect,
     Transport,
 }
+/// Address space for the native stack, of which few programs touch a hundredth.
+/// Each of the 1,024 nested user calls that §7.2 requires has 256 KiB, which a
+/// call through dozens of lazy stages does not need.
+const STACK: usize = 256 << 20;
 pub fn main(entry: Entry, route: Route) -> std::process::ExitCode {
     let start = Instant::now();
     let thread = std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(move || invoke(entry, route, start))
+        .stack_size(STACK)
+        .spawn(move || {
+            stack::size(STACK);
+            invoke(entry, route, start)
+        })
         .unwrap();
     std::process::ExitCode::from(thread.join().unwrap())
 }
@@ -343,7 +350,7 @@ fn budget() -> usize {
     // The address space also holds the stack and the libraries, and a growing
     // buffer reserves pages before it uses them.
     let process = bound("/proc/self/limits", "Max address space")
-        .map(|bytes| (bytes.saturating_sub(256 << 20) / 3).max(16 << 20));
+        .map(|bytes| (bytes.saturating_sub(STACK + (192 << 20)) / 3).max(16 << 20));
     [
         bound("/proc/meminfo", "MemTotal:").map(|kib| kib.saturating_mul(512)),
         bound("/sys/fs/cgroup/memory.max", "").map(|n| n / 2),

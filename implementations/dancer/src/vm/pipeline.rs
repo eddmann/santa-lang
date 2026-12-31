@@ -48,24 +48,7 @@ impl Transform {
     }
 }
 impl Vm<'_> {
-    pub(crate) fn pull_pipeline(
-        &mut self,
-        source: &Value,
-        op: &Pipeline,
-        p: Pos,
-        roots: &dyn Trace,
-    ) -> Result<Option<(Value, Value)>> {
-        // The ordinary path consumes an application frame for each unfold.
-        // Preserve a depth limit for deeply nested native pipelines as well.
-        if self.depth >= MAX_CALLS {
-            return Err(Error::new("Resource", p));
-        }
-        self.depth += 1;
-        let result = self.next_item(source, op, p, roots);
-        self.depth -= 1;
-        result
-    }
-    fn next_item(
+    pub(crate) fn next_item(
         &mut self,
         source: &Value,
         op: &Pipeline,

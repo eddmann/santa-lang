@@ -58,6 +58,10 @@ A saturated call to the original `assoc` directly followed by an assignment can 
 
 General concatenation and rotation use ordered pushes to avoid a tree merge failure in im-rc 15.1. This can make large right operands more expensive. Converting a List to a List reuses its immutable value. Text slices keep unit offsets and detach below one eighth of a backing string of at least 64 KiB. Builders for into, join, replace and concrete transforms remain private until completion. Sorting merges pairs in the specified comparison order. Reductions and searches use a local cursor, applying callbacks through the VM and advancing lazy sources only on demand.
 
+## Nested calls
+
+An application inside another one is a native call, and so is each lazy stage, composition and nested pattern. The VM counts active user functions and stops at 4,096. Everything else that nests goes through one function, `nested` in [vm.rs](src/vm.rs), which compares the address of a local variable with the end of the [stack](src/stack.rs) before it goes one level deeper. A reserve covers native work that nests by itself within fixed bounds, such as hashing a Set of Sets. The check is about the bytes that are left, so it holds for the larger frames of a build without optimization too. In WebAssembly the address belongs to the stack in linear memory. The browser keeps another one that a module cannot measure, so `nested` also counts there.
+
 ## Messages
 
 The specification fixes [the words of a diagnostic](../../language/specification.md#115-messages). Dancer builds a message only when it raises an error. A failed `match` arm or `if let` returns a plain result, so it never builds one.

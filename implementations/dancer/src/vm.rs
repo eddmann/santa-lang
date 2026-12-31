@@ -17,15 +17,16 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use Value::*;
 
-/// Active applications, library callbacks included. One user call can hold up
-/// to three (sort calls a merge, which calls the comparator), so this keeps
-/// the 1,024 nested user calls that §7.2 requires. A browser gives a worker
-/// about 1 MiB of native stack that nothing can enlarge. Chromium fits 500 of
-/// the smallest applications in it, and running out would end the instance.
-pub(crate) const MAX_CALLS: usize = if cfg!(target_family = "wasm") {
+/// User functions that may be active at a time. A program reaches this before
+/// the end of the stack, unless each of them goes through many library calls.
+const MAX_CALLS: usize = 4096;
+/// Applications and lazy steps that may be active at a time. A browser keeps
+/// another stack of its own, about 1 MiB in a worker, and tells nobody how much
+/// is left. Chromium fits 500 of the smallest applications in it.
+const MAX_DEPTH: usize = if cfg!(target_family = "wasm") {
     320
 } else {
-    4096
+    usize::MAX
 };
 
 pub trait Host {
@@ -290,7 +291,10 @@ pub struct Vm<'a> {
     standard: Env,
     pub store: Store,
     pub host: &'a mut dyn Host,
+    floor: stack::Floor,
+    // Both count what is active now.
     depth: usize,
+    calls: usize,
     fast: bool,
     collect: bool,
     stress: bool,
@@ -331,7 +335,9 @@ impl<'a> Vm<'a> {
             standard: Env::default(),
             store: Store::default(),
             host,
+            floor: stack::Floor::new(),
             depth: 0,
+            calls: 0,
             fast: fast && std::env::var("SANTA_DANCER_FAST").as_deref() != Ok("0"),
             collect: mode != "off",
             stress: mode == "stress",
@@ -495,14 +501,11 @@ impl<'a> Vm<'a> {
                         let code = self.modules[*id].clone();
                         let mut local = self.standard.clone();
                         let mut child = Activation::new(&code, p);
+                        let roots = &(roots, &*env, &*frame);
                         // A module is a control boundary, not an extra user call.
-                        match self.execute(
-                            &code,
-                            &mut local,
-                            &mut child,
-                            None,
-                            &(roots, &*env, &*frame),
-                        ) {
+                        match self.nested(p, |vm| {
+                            vm.execute(&code, &mut local, &mut child, None, roots)
+                        }) {
                             Ok(Exit::Done(value)) => self.store.imports[*id] = Some(value),
                             Ok(Exit::Tail(..)) => unreachable!(),
                             Err(mut error) => {
@@ -693,7 +696,7 @@ impl<'a> Vm<'a> {
                 Op::Call(d, f, args) => {
                     let callee = std::mem::take(&mut r[*f]);
                     let mut slots = arguments(args, r);
-                    if self.fast && !self.stress && self.depth < MAX_CALLS && slots.len() == 3 {
+                    if self.fast && !self.stress && slots.len() == 3 {
                         if let Some((_, Op::Store(slot, src))) = code.code.get(pc) {
                             if src == d {
                                 let id = frame.cells[slot];
@@ -829,11 +832,21 @@ impl<'a> Vm<'a> {
         p: Pos,
         roots: &dyn Trace,
     ) -> Result<Value> {
-        if self.depth >= MAX_CALLS {
+        self.nested(p, |vm| vm.trampoline(f, args, p, roots))
+    }
+    /// One more level of native calls. Whatever can nest without limit has to
+    /// go through here.
+    #[inline(always)]
+    pub(crate) fn nested<T>(
+        &mut self,
+        p: Pos,
+        step: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        if self.depth >= MAX_DEPTH || self.floor.reached() {
             return Err(Error::new("Resource", p));
         }
         self.depth += 1;
-        let answer = self.trampoline(f, args, p, roots);
+        let answer = step(self);
         self.depth -= 1;
         answer
     }
@@ -970,6 +983,12 @@ impl<'a> Vm<'a> {
                             return Ok(value);
                         }
                     }
+                    if !proto.library {
+                        if self.calls >= MAX_CALLS {
+                            return Err(Error::new("Resource", p));
+                        }
+                        self.calls += 1;
+                    }
                     let (mut frame, mut env) = self
                         .frames
                         .pop()
@@ -1010,6 +1029,9 @@ impl<'a> Vm<'a> {
                         }
                         self.execute(proto, &mut env, &mut frame, origin, &(roots, &*writes))
                     })();
+                    if !proto.library {
+                        self.calls -= 1;
+                    }
                     if let Some(hidden) = hidden {
                         self.public = hidden;
                     }

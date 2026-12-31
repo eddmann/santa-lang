@@ -78,7 +78,11 @@ for (const deep of [
   'let f = |n| sort(|a, b| f(n + 1), [1, 2]); f(0)',
   'let f = |[a, #{b, "c": [d, ..e]}]| 1 + f([a, #{b: 1, "c": [1, 2, 3]}]); f([1, #{"b": 2, "c": [1]}])',
   'let f = |n| { let [[a, ..b], ..c] = map(|i| map(|j| f(n + 1), 1..), 1..); a }; f(0)',
+  'let f = |n| 1 + (f >> id >> id >> id >> id)(n + 1); f(0)',
+  'let f = |n| 1 + (map(f, seq([0, n + 1])) |> skip(1) |> limit(1) |> by(1) |> chunk(2) |> first)[0]; f(1)',
+  `let f = |n| { let ${'['.repeat(100)}a${']'.repeat(100)} = map(|_| f(n + 1), 1..); a }; f(0)`,
   'fold(1.., |s, _| map(id, s), 0..5000) |> first',
+  'fold(id, |f, _| f >> id, 0..5000)(1)',
   '1' + ' + 1'.repeat(5000),
   '['.repeat(5000),
 ]) assert.match(run(deep).output, /^Resource /, deep.slice(0, 80));

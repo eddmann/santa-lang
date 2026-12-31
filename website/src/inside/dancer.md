@@ -82,16 +82,16 @@ In source mode, Dancer bypasses library shortcuts even for an identical file. It
 
 ## Refuse an unsafe shortcut
 
-The six-number example never enters Dancer's specialised indexed loop. That path starts with `each` or `fold` on a finite range of at least 64 items. It checks the range length, call depth, callback instructions and captured values before trying a more compact representation.
+The six-number example never enters Dancer's specialised indexed loop. That path starts with `each` or `fold` on a finite range of at least 64 items. It checks the range length, callback instructions and captured values before trying a more compact representation.
 
 For an eligible loop the VM can work privately on integer data and publish the result after success. A failed bound or arithmetic check sends the calculation back through ordinary execution. Repeating a callback that already printed a line would be observable, so the specialised plan excludes arbitrary calls and I/O.
 
-@source src/vm/numeric.rs|if self.stress || self.depth|12
+@source src/vm/numeric.rs|if self.stress {|12
 
 ## Count calls before timing them
 
 A register machine still pays for calling a function. A normal call needs a target, arguments, a frame and somewhere to return. A tail call can replace the current work in a dispatch loop, so a long chain of tail calls need not consume one Rust stack frame per step.
 
-The VM checks the depth of nested calls and reports a resource error at its limit. Another important cost is how often callbacks run at all. In the exercise, changing a range to a concrete List increases the number of calls from three to one hundred while leaving the requested prefix unchanged.
+Before each nested step the VM compares its position with the end of the native stack and reports a resource error if too little is left. Another important cost is how often callbacks run at all. In the exercise, changing a range to a concrete List increases the number of calls from three to one hundred while leaving the requested prefix unchanged.
 
-@source src/vm.rs|if self.depth >= MAX_CALLS|7
+@source src/vm.rs|if self.depth >= MAX_DEPTH|7

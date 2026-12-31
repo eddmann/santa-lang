@@ -355,7 +355,7 @@ fn nested_blocks_parse_once() {
 }
 #[test]
 fn long_or_deep_source_is_a_resource_error() {
-    // The library runs on its caller's stack. The command line reserves 64 MiB.
+    // The library runs on its caller's stack. The command line reserves more.
     let run = std::thread::Builder::new().stack_size(64 << 20);
     run.spawn(long_or_deep_source).unwrap().join().unwrap();
 }

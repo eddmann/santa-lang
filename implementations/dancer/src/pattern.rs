@@ -95,6 +95,18 @@ impl Vm<'_> {
         p: Pos,
         roots: &dyn Trace,
     ) -> Result<Option<(Value, Value)>> {
+        let mut v = v;
+        // What a match has replayed in full leaves an empty layer behind, and
+        // the next match can put another one on top.
+        while let Lazy(s) = v {
+            let Stream::Replay(items, Some(tail)) = &**s else {
+                break;
+            };
+            if !items.is_empty() {
+                break;
+            }
+            v = tail;
+        }
         Ok(Some(match v {
             List(xs) => {
                 let Some(first) = xs.front() else {
@@ -132,7 +144,7 @@ impl Vm<'_> {
             Lazy(s) => match &**s {
                 Stream::Pipeline(source, op, origin) => {
                     return self
-                        .pull_pipeline(source, op, *origin, &(roots, v))
+                        .nested(*origin, |vm| vm.next_item(source, op, *origin, &(roots, v)))
                         .map_err(|e| self.deferred(e, op.name(), *origin, p))
                 }
                 Stream::Unfold(seed, f, origin, name) => {
@@ -154,16 +166,11 @@ impl Vm<'_> {
                     }
                 }
                 Stream::Replay(items, tail) => {
-                    if let Some(first) = items.front() {
-                        (
-                            first.clone(),
-                            Lazy(Rc::new(Stream::Replay(items.skip(1), tail.clone()))),
-                        )
-                    } else if let Some(xs) = tail {
-                        return self.probe(xs, p, roots);
-                    } else {
+                    let Some(first) = items.front() else {
                         return Ok(None);
-                    }
+                    };
+                    let rest = Stream::Replay(items.skip(1), tail.clone());
+                    (first.clone(), Lazy(Rc::new(rest)))
                 }
             },
             _ => return Err(Error::new("Type", p)),
@@ -271,7 +278,10 @@ impl Vm<'_> {
             return Ok(true);
         }
         let mut child = obs.positions.remove(&i).unwrap_or_default();
-        let ok = self.test(sub, x, &mut child, mode, current, out, &(roots, &*obs))?;
+        let roots = &(roots, &*obs);
+        let ok = self.nested(current.get(), |vm| {
+            vm.test(sub, x, &mut child, mode, current, out, roots)
+        })?;
         if matches!(mode, PatternMode::Match) && child.has_data() {
             obs.positions.insert(i, child);
         }
@@ -307,7 +317,9 @@ impl Vm<'_> {
                 if v.tag() != &**t {
                     return mode.mismatch(pat, v);
                 }
-                self.test(sub, v, obs, mode, current, out, roots)?
+                self.nested(current.get(), |vm| {
+                    vm.test(sub, v, obs, mode, current, out, roots)
+                })?
             }
             P::Dict(fields, rest) => {
                 let Dict(t) = v else {
@@ -319,15 +331,11 @@ impl Vm<'_> {
                         return Ok(false);
                     }
                     let mut child = obs.fields.remove(key).unwrap_or_default();
-                    let ok = self.test(
-                        sub,
-                        item.unwrap_or(&Nil),
-                        &mut child,
-                        mode,
-                        current,
-                        out,
-                        &(roots, &*obs),
-                    )?;
+                    let item = item.unwrap_or(&Nil);
+                    let roots = &(roots, &*obs);
+                    let ok = self.nested(current.get(), |vm| {
+                        vm.test(sub, item, &mut child, mode, current, out, roots)
+                    })?;
                     if m && child.has_data() {
                         obs.fields.insert(key.clone(), child);
                     }
