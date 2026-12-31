@@ -210,6 +210,36 @@ fn chains_of_lazy_stages_are_limited_by_memory_alone() {
 }
 
 #[test]
+fn a_missed_speculation_is_not_repeated_at_every_level() {
+    let fib = "let fib = |n| if n < 2 { n } else { fib(n - 1) + fib(n - 2) }\n";
+    let measure = |source: &str, value: &str| {
+        let start = Instant::now();
+        assert_eq!(run(&format!("{fib}{source}")), value, "{source}");
+        start.elapsed()
+    };
+    // The same work in calls that always succeed.
+    let limit =
+        measure("0..4000 |> map(|i| fib(18) + i) |> sum", "18334000") * 10 + Duration::from_secs(2);
+    for (source, value) in [
+        (
+            "let f = |n| if n == 0 { 0 } else { fib(18) % 2 + f(n - 1) }; f(4000)",
+            "0",
+        ),
+        (
+            "let f = |n| if n == 0 { 1 } else { fib(18) + 3 * f(n - 1) }; f(4000) % 7",
+            "2",
+        ),
+        (
+            "let f = |n, k| if n == 0 { k } else { f(n - 1, k + fib(18) % 2) }; f(10000, 1)",
+            "1",
+        ),
+    ] {
+        let spent = measure(source, value);
+        assert!(spent < limit, "{spent:?} exceeds {limit:?}: {source}");
+    }
+}
+
+#[test]
 fn deep_data_fits_beside_the_deepest_calls() {
     // Sets nested to their limit, with lists in between, at full call depth.
     let source = "let deep = || fold(#[], |a, x| (#[fold(a, |b, y| [b, y], 1..=40)]), 1..=950)

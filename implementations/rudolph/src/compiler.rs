@@ -292,7 +292,6 @@ struct Builder {
     next: usize,
     block: usize,
     lambda: bool,
-    own: Option<String>, // the binding whose lambda this is
     transfers: bool,
     parameters: Vars,
     mutable: Vars,
@@ -1028,7 +1027,7 @@ impl Emitter<'_> {
                     if self.optimized {
                         if let Some((value, slow)) = self
                             .guarded_call(f, &words[..args.len()])
-                            .or_else(|| self.native_call(f, &fun, &words[..args.len()], tail))
+                            .or_else(|| self.native_call(f, &fun, &words[..args.len()]))
                         {
                             let mut edges = vec![];
                             let end = self.fresh();
@@ -1048,7 +1047,7 @@ impl Emitter<'_> {
                     if self.optimized {
                         if let Some((value, slow)) = self
                             .guarded_call(f, &words)
-                            .or_else(|| self.native_call(f, &fun, &words, tail))
+                            .or_else(|| self.native_call(f, &fun, &words))
                         {
                             let mut edges = vec![];
                             let end = self.fresh();
@@ -1108,7 +1107,6 @@ impl Emitter<'_> {
                         c.packed_iteration(ps, b);
                         if let Some(name) = direct {
                             c.fast_tail(&name, ps, b);
-                            c.current.own = Some(name);
                         }
                         // The outer lambda block already owns its frame.
                         if let Kind::Block(items) = &b.kind {

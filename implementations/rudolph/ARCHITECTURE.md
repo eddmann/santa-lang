@@ -132,11 +132,11 @@ unboxed integers and a decreasing application budget. Internal edges
 need no call frame, heap argument vector or dispatch loop. Overflow,
 an unsuitable result or an exhausted budget returns the zero sentinel
 and resumes ordinary Santa with the original arguments. The budget is at
-most 512 nested calls, which also bounds the work an ordinary recursion
-repeats per level. A function never tries its own direct entry again from
-a tail call, because a loop longer than the budget would exhaust it on
-every step. Only pure computations can run twice. The ordinary path owns errors, stack
-traces and proper tail transfer.
+most 512 nested calls. After such a miss the next 16 calls of that function
+go straight to the ordinary path, and four times as many after each further
+miss in a row. A deep recursion or a long tail loop therefore repeats only a few
+attempts, not one per level. Only pure computations can run twice. The
+ordinary path owns errors, stack traces and proper tail transfer.
 
 ### Temporary ownership
 

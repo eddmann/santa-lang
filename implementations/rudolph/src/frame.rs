@@ -811,15 +811,14 @@ runtime! {
             if let Fun(fun)=&f.regs[a-FIRST] {
                 if let Target::Closure{module,id,..}=&fun.target {
                     if Rc::ptr_eq(module,&f.module) && module.data.functions[*id].direct==Some(b) {
-                        // Zero fuel abandons the attempt, so keep the speculation short.
-                        let nested=(f.ctx.room()/f.ctx.frame).min(512);
-                        return Ok(nested.min(MAX_CALLS-f.ctx.depth)+1)
+                        return Ok(f.ctx.budget(b))
                     }
                 }
             }
         }
-        Ok(1)
+        Ok(0)
     }
+    st_missed(f,s,a,b,c){f.ctx.attempts.entry(a).or_default().miss();Ok(1)}
     st_point(f,s,a,b,c){
         let coord=|w| integer_word(w).and_then(|n|i32::try_from(n).ok()).filter(|n| *n!=i32::MIN);
         if let (Some(x),Some(y))=(coord(a),coord(b)){

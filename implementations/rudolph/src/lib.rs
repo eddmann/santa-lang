@@ -132,6 +132,7 @@ struct Context {
     // Where the native stack counts as full, and the largest frame above it.
     floor: usize,
     frame: usize,
+    attempts: HandleTable<native::Attempts>,
     registers: Vec<V>,
     stack: Vec<(Rc<str>, Site)>,
     // Last user instruction on the active call chain. Hidden library frames

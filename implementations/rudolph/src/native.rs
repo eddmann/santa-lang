@@ -2,6 +2,34 @@
 //! guarded before entry. A miss leaves the original arguments intact.
 use super::*;
 use V::*;
+/// What became of the calls that tried a function's direct entry. The work of
+/// one that misses is repeated by ordinary calls. If each of those tried again,
+/// a deep recursion would repeat it at every level. So a miss makes the next
+/// calls go without, four times as many as after the miss before it.
+#[derive(Default)]
+pub(super) struct Attempts {
+    // Calls that still go without, of so many after the latest miss.
+    left: usize,
+    pause: usize,
+    missed: bool,
+}
+impl Attempts {
+    fn allow(&mut self) -> bool {
+        if self.left > 0 {
+            self.left -= 1;
+            return false;
+        }
+        if !std::mem::take(&mut self.missed) {
+            self.pause = 0;
+        }
+        true
+    }
+    pub fn miss(&mut self) {
+        self.missed = true;
+        self.pause = (4 * self.pause).clamp(16, 1 << 16);
+        self.left = self.pause;
+    }
+}
 pub(super) type Kernel = unsafe extern "C" fn(i64, i64, i64, i64) -> usize;
 
 fn small(x: &V) -> Option<i64> {
@@ -21,6 +49,15 @@ pub(super) fn element(xs: &Items, i: usize) -> Option<i64> {
     }
 }
 impl Context {
+    /// How deep the direct entry of this declaration may nest. Zero means that
+    /// the call should not try it.
+    pub(super) fn budget(&mut self, id: usize) -> usize {
+        if !self.attempts.entry(id).or_default().allow() {
+            return 0;
+        }
+        let nested = (self.room() / self.frame).min(512);
+        nested.min(MAX_CALLS - self.depth)
+    }
     pub(super) fn specialized(&self, fun: &V, args: &[V]) -> Option<V> {
         let Fun(call) = fun else { return None };
         let Target::Closure {

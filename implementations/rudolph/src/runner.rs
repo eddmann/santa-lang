@@ -310,6 +310,7 @@ pub fn run(
         depth: 0,
         floor: stack::floor() + frame,
         frame,
+        attempts: Default::default(),
         stack: vec![],
         caller_site: 0,
         registers: vec![],

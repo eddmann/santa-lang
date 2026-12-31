@@ -52,6 +52,7 @@ impl Call {
                 | "reserve"
                 | "put"
                 | "target"
+                | "missed"
                 | "scan"
                 | "assign"
         )
