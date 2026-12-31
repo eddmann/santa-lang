@@ -90,9 +90,7 @@ impl<'a> Analyzer<'a> {
         if self.word(n) != "let" {
             match env.get(name).cloned() {
                 Some(b) if self.uninitialized(n.start, &b) || b.mutable => {}
-                None if CATALOG.get(name).is_none()
-                    && !(n.start < self.entry_end && matches!(name, "read" | "puts")) =>
-                {
+                None if !self.builtin(n.start) => {
                     self.issue(n.start, "Name", words::unknown_name(name))
                 }
                 _ => self.issue(
@@ -114,11 +112,6 @@ impl<'a> Analyzer<'a> {
         let name = self.word(pat);
         if pat.kind == Atom && name != "_" {
             if let Some((min, rest)) = self.signature(last(n), env) {
-                if let Some(b) = env.reserved(name) {
-                    if let Some(Target::Forward(ready)) = b.value.function().map(|f| &f.target) {
-                        ready.set(true)
-                    }
-                }
                 env.insert(
                     name,
                     BindingInfo {
@@ -255,6 +248,8 @@ impl<'a> Analyzer<'a> {
                     let at = pair[0].end;
                     let op = self.tokens[at].text;
                     let stage = &pair[1];
+                    // The callee of an infix call comes before its operand.
+                    let infix = (op == "`").then(|| self.lookup(at + 1, env));
                     let rhs = if matches!(level, PIPE | COMPOSE) {
                         self.region(stage, env)
                     } else {
@@ -262,6 +257,10 @@ impl<'a> Analyzer<'a> {
                     };
                     if self.dead {
                         return unknown();
+                    }
+                    if let Some(f) = infix {
+                        lhs = self.apply(f, vec![Some(lhs), Some(rhs)], at);
+                        continue;
                     }
                     lhs = match op {
                         "|>" => self.apply(rhs, vec![Some(lhs)], stage.start),
@@ -274,10 +273,6 @@ impl<'a> Analyzer<'a> {
                             } else {
                                 ty(FUN)
                             }
-                        }
-                        "`" => {
-                            let f = self.lookup(at + 1, env);
-                            self.apply(f, vec![Some(lhs), Some(rhs)], at + 1)
                         }
                         // Even an unknown value is equal to itself.
                         "==" | "!=" if kids.len() == 2 && self.same(&kids[0], stage, env) => {

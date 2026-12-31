@@ -87,26 +87,54 @@ pub fn unknown_name(name: &str) -> String {
     format!("Unknown name `{name}`.")
 }
 
-/// Adds the closest other name in the file or the library to an unknown one.
-pub fn suggest(name: &str, file: &[Token]) -> String {
-    let message = unknown_name(name);
-    let allowed = match name.chars().count() {
-        0..=2 => return message,
-        3 | 4 => 1,
-        _ => 2,
-    };
-    let library = ARGUMENTS.lines().filter_map(|line| line.split(' ').next());
-    names(file)
-        .into_iter()
-        .chain(library)
-        .chain(["puts", "read"])
-        .map(|other| (distance(name, other), other))
-        .filter(|(n, _)| (1..=allowed).contains(n))
-        // The first of several equally close names.
-        .min_by_key(|(n, _)| *n)
-        .map_or(message.clone(), |(_, other)| {
-            format!("{message} Did you mean `{other}`?")
-        })
+/// The names an unknown one can be meant for: those in its file, then those of
+/// the library.
+pub struct Names<'t> {
+    all: Vec<&'t str>,
+    answers: HashMap<&'t str, String>,
+    /// How many names can still be compared before a file with too many
+    /// unknown ones goes without suggestions.
+    left: usize,
+}
+impl<'t> Names<'t> {
+    pub fn new(file: &[Token<'t>]) -> Self {
+        let mut all = names(file);
+        let library = ARGUMENTS.lines().filter_map(|line| line.split(' ').next());
+        all.extend(library.chain(["puts", "read"]));
+        let mut seen = HashSet::new();
+        all.retain(|name| seen.insert(*name));
+        Self {
+            all,
+            answers: HashMap::new(),
+            left: 1_000_000,
+        }
+    }
+    /// Adds the closest other name to an unknown one.
+    pub fn suggest(&mut self, name: &'t str) -> String {
+        if let Some(answer) = self.answers.get(name) {
+            return answer.clone();
+        }
+        let message = unknown_name(name);
+        let allowed = match name.chars().count() {
+            0..=2 => return message,
+            3 | 4 => 1,
+            _ => 2,
+        };
+        let Some(left) = self.left.checked_sub(self.all.len()) else {
+            return message;
+        };
+        self.left = left;
+        let names = self.all.iter().map(|other| (distance(name, other), other));
+        let answer = names
+            .filter(|(n, _)| (1..=allowed).contains(n))
+            // The first of several equally close names.
+            .min_by_key(|(n, _)| *n)
+            .map_or(message.clone(), |(_, other)| {
+                format!("{message} Did you mean `{other}`?")
+            });
+        self.answers.insert(name, answer.clone());
+        answer
+    }
 }
 /// The names in a file, except the labels and attributes of its sections. A
 /// colon follows a key as well, but only within a Dictionary.

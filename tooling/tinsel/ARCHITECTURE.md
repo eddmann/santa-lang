@@ -83,13 +83,18 @@ declares later is visible only to closures created in that Body.
 [flow.rs](crates/analysis/src/flow.rs) splits each condition into the facts for its
 two sides. A side without facts cannot happen, so its branch is skipped. For
 the side on which several operands could have decided `&&` or `||`, only what
-they agree on is kept. A `return` or `break` marks control as gone until the
+they agree on is kept. Facts concern the variables of one scope, so a condition
+says nothing about a name that it also declares. An operand or `else if` that
+may be skipped gets a scope of its own, and each name it declares joins the
+enclosing one with the old and the new value. A `return` or `break` marks control as gone until the
 branch or function ends.
 
 [words.rs](crates/analysis/src/words.rs) phrases types, arguments and unknown
 names as the engines do. It reads the argument types from the same catalog that
 the analysis uses. Every Syntax error names the token at its position, so the
-parser reports only where it stopped.
+parser reports only where it stopped. Similar names are looked up for each
+unknown one, until a file with thousands of them has used up a million
+comparisons.
 
 ## Choosing breaks
 

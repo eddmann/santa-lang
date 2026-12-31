@@ -120,7 +120,11 @@ def guest_error(host, messages, files=False):
     code, message = host["code"], host["message"]
     static = False
     entry = None
+    # The frames that a break has left. They matter only if nothing catches it.
+    broken = None
     for event in messages:
+        if event[0] in {"site", "enter", "leave"}:
+            broken = None
         match event:
             case ["file", file]:
                 # The linker announces the entry before any dependency.
@@ -133,9 +137,14 @@ def guest_error(host, messages, files=False):
                 name = title
             case ["leave"]:
                 name, line, col, path = callers.pop()
+            case ["break"]:
+                broken = broken or (name, path, callers[:])
+                name, line, col, path = callers.pop()
             case [kind, detail, row, column]:
                 code, message, line, col = kind, detail, row, column
                 static = kind in {"Syntax", "Section", "Import", "Numeric"}
+    if broken and code == "Control":
+        name, path, callers = broken
     if files and (error := module_error(code, message, path, entry or "")):
         return error
     where = place(line, col, path, entry)

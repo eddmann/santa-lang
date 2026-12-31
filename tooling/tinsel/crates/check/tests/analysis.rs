@@ -44,9 +44,19 @@ fn section_locations_and_order() {
     };
     assert_eq!(
         at("part_one: 1\n@slow test: { input: 2 }"),
-        ("Section", 2, 7)
+        ("Section", 2, 1)
     );
-    assert_eq!(at("if true { @slow test: {} }"), ("Section", 1, 17));
+    assert_eq!(at("if true { @slow test: {} }"), ("Section", 1, 11));
+    // A mark matters only on a section that can go there.
+    for (src, message) in [
+        ("@slow other: 1", "`other` cannot go here."),
+        (
+            "@slow input: 1",
+            "Only `test` can be marked, and only as `@slow`.",
+        ),
+    ] {
+        assert_eq!(check(src, false).diagnostics[0].message, message)
+    }
     // The entry's own sections are validated before its imports (§3.3).
     let src = "import \"./absent.santa\"\npart_one: 1\npart_one: 2";
     assert_eq!(at(src), ("Section", 3, 1));
@@ -57,6 +67,9 @@ fn binding_failures() {
     assert_eq!(codes("let Integer(i) = false"), ["Type"]);
     assert_eq!(codes("let [a,b] = 2"), ["Pattern"]);
     assert_eq!(codes("let f = |Integer(x)| x; f(false)"), ["Type"]);
+    // Nothing inside a pattern is tested once it has failed.
+    assert_eq!(codes("let String([a]) = 5; a"), ["Type"]);
+    assert_eq!(codes(r#"let [[a]] = "ab"; a"#), ["Pattern"]);
     assert_eq!(codes("let [x, ..mid, y, z]=[1,2]; x+y"), ["Type"]);
     assert!(codes("let [x, ..mid, y, z]=[1,2]; x+z").is_empty());
 }
@@ -181,6 +194,41 @@ fn facts_do_not_outlive_their_condition() {
     }
 }
 
+/// Every engine runs these programs without an error.
+#[test]
+fn a_declaration_that_may_not_run_keeps_both_values() {
+    for src in [
+        // An operand that is skipped changes nothing.
+        r#"let x = 5; int("1") || (let x = nil); x + 1"#,
+        r#"let x = 5; int("1") ?? (let x = nil); x + 1"#,
+        r#"let mut n = 0; let c = int("1"); c || (let n = 5); n = 2; n"#,
+        r#"let xs = [5]; let c = int("1"); c == 1 || (let xs = 3) == 3; xs[0] + size(xs)"#,
+        r#"let c = int("0"); c == 1 && (let size = 5) == 5; size([1, 2])"#,
+        // A condition can be about a variable it replaces before or after.
+        r#"let x = nil; let r = if x == nil && (let x = 5) == int("5") { 1 } else { nil }; r + 1"#,
+        r#"let x = nil; let r = if (let x = int("5")) == 5 && x != nil { 1 } else { nil }; r + 1"#,
+        r#"let k = 5; match int("3") { _ if (let k = nil) != nil || k != nil { 1 } _ { k + 1 } }"#,
+        // Subjects, initializers and further conditions are in this scope.
+        r#"let c = int("1"); c == 1 && (match (let y = 5) { _ { 1 } }); y"#,
+        "if let a = (let b = 5) { a }; b",
+        "if false { 1 } else if (let y = 5) == 5 { 2 }; y",
+        // Another declaration of a name does not undo a reservation.
+        "let f = || g(); size([let g = 5]); let g = || 7; f()",
+        "1 `max` (let max = 5)",
+        "let f = |x| match x { 5 if ({ return 1 }) { 2 } 6 { 3 } }; f(7) ?? 4",
+    ] {
+        assert!(codes(src).is_empty(), "{src}")
+    }
+    for (src, code) in [
+        ("let x = 5; size([let x = nil]); x + 1", "Type"),
+        ("if let a = (let b = nil) { a }; b + 1", "Type"),
+        ("if let a = 5 { a }; a", "Name"),
+        ("match 5 { x if (let y = 3) == 4 { 1 } _ { y } }", "Name"),
+    ] {
+        assert_eq!(codes(src), [code], "{src}")
+    }
+}
+
 #[test]
 fn library_results_keep_only_true_evidence() {
     for src in [
@@ -238,6 +286,20 @@ fn partials_and_holes() {
 
 #[test]
 fn sequences_and_demand() {
+    // What is left of a sequence does not begin with what was taken.
+    for src in [
+        r#"let [name, ..nums] = ["elf", 3, 4] |> seq; sum(nums)"#,
+        "let [_, ..r] = seq([0, 1]); 10 / first(r)",
+        "let [_, ..r] = seq([0, 1]) |> map(_ + 0); 10 / first(r)",
+        r#"match seq(["x", 2, 3]) { [a, ..r] { sum(r) } }"#,
+        "let [_, ..r] = chunk(2, seq([1, 2, 3])); r |> map(|[a, b]| if b == nil { a } else { a / 0 }) |> list",
+    ] {
+        assert!(codes(src).is_empty(), "{src}")
+    }
+    assert_eq!(
+        codes("let [_, ..r] = seq([1, 0]); 10 / first(r)"),
+        ["ZeroDivision"]
+    );
     for src in [
         "join(\"/\",\"ab\")",
         "chunk(2,#[1,2])",
@@ -281,6 +343,7 @@ fn pipeline_types_and_unicode_locations() {
 
 #[test]
 fn recursive_memoization_and_guarded_shifts() {
+    assert!(codes("let f = memoize(_ ?? f(1)); f(nil)").is_empty());
     for src in [
         "let fib=memoize |n| if n<2 {n} else {fib(n-1)+fib(n-2)}; fib(8)",
         "let shift=|m,d| if d<0 {bit_shift_right(m,-d)} else {bit_shift_left(m,d)}; [shift(1,-2),shift(1,2)]",
@@ -356,7 +419,14 @@ fn forward_uses_require_initialization() {
     ] {
         assert_eq!(codes(src), ["Name"], "{src}")
     }
-    assert!(codes("let f=|| g(); let g=|| 1; f()").is_empty());
+    for src in [
+        "let f=|| g(); let g=|| 1; f()",
+        // The nearest later declaration counts, but only for a lambda.
+        "let h=|| {let f=|| g(); let g=|| 2; f()}; h(); let g=|| 3",
+        "let h=|| {let r=g(); let g=|| 2; r}; let g=|| 3; h()",
+    ] {
+        assert!(codes(src).is_empty(), "{src}")
+    }
 }
 
 fn project(entry: &str, lib: &str) -> serde_json::Value {
@@ -431,18 +501,42 @@ fn module_resolution_and_isolation() {
         let report = project(r#"false && import "./lib.santa""#, lib);
         assert_eq!(report["diagnostics"][0]["code"], code, "{report}");
     }
+    let read = |_: &std::path::Path| Ok(b"1\n\"\xff".to_vec());
+    let entry = std::path::Path::new("/main.santa");
+    let report = tinsel_check::check_with(r#"import "./lib.santa""#, Some(entry), &read, false);
+    assert_eq!(
+        report.diagnostics[0].message,
+        "/lib.santa:2:2: The program is not valid UTF-8."
+    );
     for lib in ["secret", "puts(42)", r#"read("file")"#] {
         let report = project(r#"let secret = 42; import "./lib.santa""#, lib);
         assert_eq!(report["diagnostics"][0]["code"], "Name");
     }
 }
 
-/// The best of a few runs, so that a busy machine does not look like growth.
+/// Seconds of work by this thread, which a busy machine does not stretch.
+/// Linux counts them, and counts up to the present when the thread sleeps.
+/// Elsewhere the time of day has to do.
+fn clock() -> f64 {
+    std::thread::sleep(std::time::Duration::from_millis(1));
+    let count = std::fs::read_to_string("/proc/thread-self/schedstat");
+    let spent = count.ok().and_then(|s| s.split(' ').next()?.parse().ok());
+    spent.map_or_else(
+        || {
+            let now = std::time::SystemTime::now();
+            now.duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs_f64()
+        },
+        |nanoseconds: f64| nanoseconds / 1e9,
+    )
+}
+/// The best of a few runs.
 fn cost(mut run: impl FnMut()) -> f64 {
     let time = || {
-        let start = std::time::Instant::now();
+        let start = clock();
         run();
-        start.elapsed().as_secs_f64()
+        clock() - start
     };
     std::iter::repeat_with(time)
         .take(3)
@@ -469,6 +563,27 @@ fn closures_share_their_environment() {
     let small_stack = std::thread::Builder::new().stack_size(512 << 10);
     let worker = small_stack.spawn(move || codes(&src));
     assert!(worker.unwrap().join().unwrap().is_empty());
+}
+
+#[test]
+fn work_per_finding_and_call_is_limited() {
+    let checked = |n: usize| {
+        let lines = (0..n).map(|i| format!("let w{i} = qwert{i}x\n"));
+        let src: String = lines.collect();
+        cost(|| assert_eq!(codes(&src).len(), n))
+    };
+    let (small, large) = (checked(200), checked(3000));
+    assert!(large < 40. * small + 0.05, "{small} then {large}");
+    let mut src = "let a = 0\n".to_owned();
+    let mut call = "abs".to_owned();
+    for _ in 0..8 {
+        src += &format!("let a = [{}]\n", ["a"; 64].join(", "));
+        call = format!("map({call})")
+    }
+    assert!(codes(&format!("{src}{call}(a)")).is_empty());
+    let nested: String = (0..5000).map(|_| "let a = [a]\n").collect();
+    let types = check(&format!("let a = 1\n{nested}"), true).types;
+    assert!(types.iter().all(|t| t.message.len() < 100));
 }
 
 #[test]

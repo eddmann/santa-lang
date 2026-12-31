@@ -20,7 +20,7 @@ launch() {
 if [[ $# == 0 || ( $# == 1 && $1 == - ) ]]; then
   launch
 elif [[ $# == 2 && $1 == -e ]]; then
-  launch <<< "$2"
+  launch < <(printf %s "$2")
 elif [[ $# == 1 && $1 != -* ]]; then
   entry=$(realpath -ms -- "$1")
   launch < "$1"

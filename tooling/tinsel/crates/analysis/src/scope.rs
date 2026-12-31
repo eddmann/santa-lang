@@ -7,9 +7,15 @@ use super::*;
 pub(super) struct BindingInfo<'a> {
     pub value: Ty<'a>,
     pub mutable: bool,
-    /// The Body that will declare this function further down. Only lambdas
-    /// created directly in that Body can refer to it before then.
-    pub future: Option<usize>,
+    /// Set for a function that is declared further down.
+    pub future: Option<Rc<Future<'a>>>,
+}
+pub(super) struct Future<'a> {
+    /// Only lambdas created directly in this Body can refer to it before then.
+    pub body: usize,
+    /// What the name means to the rest of that Body, which is a function
+    /// declared further down in an enclosing one.
+    pub hidden: Option<BindingInfo<'a>>,
 }
 #[derive(Clone, Default)]
 pub(super) struct Env<'a> {
@@ -21,18 +27,28 @@ pub(super) struct Env<'a> {
 }
 impl<'a> Env<'a> {
     pub fn get(&self, name: &str) -> Option<&BindingInfo<'a>> {
-        self.names.get(name).filter(|b| {
-            b.future
-                .is_none_or(|id| self.body != Some(id) && !self.outer.contains(&id))
-        })
-    }
-    /// A function this Body has yet to declare.
-    pub fn reserved(&self, name: &str) -> Option<&BindingInfo<'a>> {
-        self.names
-            .get(name)
-            .filter(|b| b.future.is_some() && b.future == self.body)
+        let mut found = self.names.get(name)?;
+        while let Some(future) = &found.future {
+            if self.body != Some(future.body) && !self.outer.contains(&future.body) {
+                break;
+            }
+            found = future.hidden.as_ref()?
+        }
+        Some(found)
     }
     pub fn insert(&mut self, name: &'a str, info: BindingInfo<'a>) {
+        // A function this Body had yet to declare has a value from now on. An
+        // expression can also declare its name first. Then it counts as ready
+        // too early, which at worst leaves an error unreported.
+        if let Some(b) = self.names.get(name) {
+            let ours = |future: &Rc<Future>| Some(future.body) == self.body;
+            let target = b.value.function().map(|f| &f.target);
+            if let (true, Some(Target::Forward(ready))) =
+                (b.future.as_ref().is_some_and(ours), target)
+            {
+                ready.set(true)
+            }
+        }
         self.names.insert(name, info)
     }
     pub fn enter(&mut self, id: usize) {

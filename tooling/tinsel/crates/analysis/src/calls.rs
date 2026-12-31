@@ -29,9 +29,10 @@ impl<'a> Analyzer<'a> {
             return detail(FUN, Detail::Callable(f));
         }
         let args: Vec<_> = f.slots.into_iter().flatten().collect();
-        if self.depth >= 10 {
+        if self.depth >= 10 || self.calls == 0 {
             return unknown();
         }
+        self.calls -= 1;
         self.depth += 1;
         let result = match f.target {
             Target::Forward(_) => unknown(),

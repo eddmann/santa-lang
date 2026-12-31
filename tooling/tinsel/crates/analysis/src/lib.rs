@@ -8,7 +8,7 @@ mod scope;
 mod types;
 mod words;
 use matching::{Cover, Verdict};
-use scope::{BindingInfo, Captured, Env};
+use scope::{BindingInfo, Captured, Env, Future};
 use serde_json::{json, Value};
 use std::{
     cmp::Ordering,
@@ -64,6 +64,8 @@ struct Analyzer<'a> {
     report_types: bool,
     // A limit on specialization, independent of the cost of syntax/name checks.
     budget: usize,
+    // The same for all calls, since library functions can nest over lists.
+    calls: usize,
     depth: usize,
     preview: bool,
     holes: HashMap<usize, Ty<'a>>,
@@ -105,13 +107,16 @@ pub fn analyze_modules(
 
 /// What a Rest binds after `before` positions, with `after` more behind it.
 fn remainder<'a>(v: &Ty<'a>, before: usize, after: usize) -> Ty<'a> {
+    // Reading to the end for the later positions leaves a concrete List.
+    let kind = if after > 0 { LIST } else { v.0 };
     match v.items() {
-        Some(items) if v.0 == LIST => {
+        Some(items) if matches!(v.0, LIST | LAZY) => {
             let end = items.len().saturating_sub(after);
-            list(items.get(before..end).unwrap_or_default().to_vec())
+            let rest = items.get(before..end).unwrap_or_default().to_vec();
+            detail(kind, Detail::Items(rest))
         }
-        // Reading to the end for the later positions leaves a concrete List.
-        _ if after > 0 || v.0 == LIST => element(LIST, v.item()),
+        // What is known about the start of a lazy sequence is not known here.
+        _ if matches!(kind, LIST | LAZY) => element(kind, v.item()),
         _ => v.narrow(LIST | STREAM),
     }
 }
@@ -139,6 +144,7 @@ impl<'a> Analyzer<'a> {
             hints: BTreeMap::new(),
             report_types,
             budget: 2000,
+            calls: 100_000,
             depth: 0,
             preview: false,
             holes: HashMap::new(),
@@ -156,11 +162,16 @@ impl<'a> Analyzer<'a> {
                 starts.push(i + 1)
             }
         }
-        let finding = |mut at: usize, code, mut message: String| {
-            // Only now, since a preview can meet the same name many times.
+        // Only now, since a preview can meet the same name many times.
+        let mut names = HashMap::new();
+        let mut finding = |mut at: usize, code, mut message: String| {
             let name = self.tokens[at].text;
             if code == "Name" && message == words::unknown_name(name) {
-                message = words::suggest(name, self.file(at))
+                let file = self.file(at);
+                message = names
+                    .entry(file.start)
+                    .or_insert_with(|| words::Names::new(&self.tokens[file]))
+                    .suggest(name)
             }
             if at > root.end {
                 let files = &self.modules.files;
@@ -191,11 +202,11 @@ impl<'a> Analyzer<'a> {
         }
     }
     /// The tokens of the file that holds this one.
-    fn file(&self, at: usize) -> &'a [Token<'a>] {
+    fn file(&self, at: usize) -> std::ops::Range<usize> {
         let mut starts = self.modules.files.iter().map(|file| file.root.start);
         let end = starts.clone().find(|&i| i > at);
         let start = starts.rfind(|&i| i <= at).unwrap_or(0);
-        &self.tokens[start..end.unwrap_or(self.tokens.len())]
+        start..end.unwrap_or(self.tokens.len())
     }
     fn word(&self, n: &Node) -> &'a str {
         self.tokens[n.start].text
@@ -252,7 +263,7 @@ impl<'a> Analyzer<'a> {
     fn nested(&mut self, n: &Node) {
         if n.kind == Section {
             self.issue(
-                n.kids[n.kids.len() - 2].start,
+                n.start,
                 "Section",
                 format!("`{}` cannot go here.", self.section(n)),
             );
@@ -270,6 +281,14 @@ impl<'a> Analyzer<'a> {
                 continue;
             }
             let name = self.section(node);
+            let allowed = match name {
+                "input" | "part_one" | "part_two" => true,
+                _ => name == "test" && test.is_none(),
+            };
+            if !allowed {
+                self.issue(node.start, "Section", format!("`{name}` cannot go here."));
+                continue;
+            }
             if node.kids.len() == 3
                 && (name != "test" || self.word(&node.kids[0].kids[0]) != "slow")
             {
@@ -293,19 +312,13 @@ impl<'a> Analyzer<'a> {
                     }
                     self.nested(last(node))
                 }
-                "test" if test.is_none() && last(node).kind == Block => {
-                    let label = node.kids[node.kids.len() - 2].start;
-                    self.sections(last(node), names, Some(label))
-                }
-                "test" if test.is_none() => {
-                    self.issue(node.start, "Section", "`test` needs a block in braces.")
-                }
-                _ => self.issue(node.start, "Section", format!("`{name}` cannot go here.")),
+                _ if last(node).kind == Block => self.sections(last(node), names, Some(node.start)),
+                _ => self.issue(node.start, "Section", "`test` needs a block in braces."),
             }
         }
-        if let Some(label) = test {
+        if let Some(start) = test {
             if !seen.contains("part_one") && !seen.contains("part_two") {
-                self.issue(label, "Section", "This test has nothing to check.")
+                self.issue(start, "Section", "This test has nothing to check.")
             }
         }
     }
@@ -325,6 +338,11 @@ impl<'a> Analyzer<'a> {
             }
         }
         false
+    }
+    /// Whether the name of this token is a function that needs no declaration.
+    fn builtin(&self, i: usize) -> bool {
+        let name = self.tokens[i].text;
+        CATALOG.get(name).is_some() || i < self.entry_end && matches!(name, "read" | "puts")
     }
     fn lookup(&mut self, i: usize, env: &Env<'a>) -> Ty<'a> {
         let name = self.tokens[i].text;
@@ -351,8 +369,8 @@ impl<'a> Analyzer<'a> {
         };
         callable(min, variadic, Target::Named(name))
     }
-    fn signature(&self, n: &Node, env: &Env<'a>) -> Option<(usize, bool)> {
-        let n = ungroup(n);
+    /// The parameters of a lambda, written out or made by placeholders.
+    fn parameters(&self, n: &Node) -> Option<(usize, bool)> {
         if n.kind == Lambda {
             let params = &n.kids[0].kids;
             let rest = params.last().is_some_and(|x| x.kind == Prefix);
@@ -360,8 +378,13 @@ impl<'a> Analyzer<'a> {
         }
         let mut holes = vec![];
         self.free(n, &mut holes);
-        if !holes.is_empty() {
-            return Some((holes.len(), false));
+        (!holes.is_empty()).then_some((holes.len(), false))
+    }
+    /// The same for a function binding, which can also be memoized (§6.1).
+    fn signature(&self, n: &Node, env: &Env<'a>) -> Option<(usize, bool)> {
+        let n = ungroup(n);
+        if let Some(found) = self.parameters(n) {
+            return Some(found);
         }
         if matches!(n.kind, Call | Trailing)
             && ungroup(&n.kids[0]).kind == Atom
@@ -374,8 +397,9 @@ impl<'a> Analyzer<'a> {
             } else {
                 ungroup(&n.kids[1].kids[0])
             };
-            if arg.kind == Lambda {
-                return self.signature(arg, env);
+            // memoize(_) leaves its argument open and memoizes nothing yet.
+            if arg.kind != Atom {
+                return self.parameters(arg);
             }
         }
         None
@@ -392,11 +416,11 @@ impl<'a> Analyzer<'a> {
                 continue;
             }
             let key = self.word(&x.kids[0]);
+            let hidden = env.get(key).cloned();
             if !declared.insert(key)
-                || env.get(key).is_some()
-                || CATALOG.get(key).is_some()
+                || hidden.as_ref().is_some_and(|b| b.future.is_none())
                 || key == "_"
-                || x.start < self.entry_end && matches!(key, "read" | "puts")
+                || self.builtin(x.kids[0].start)
             {
                 continue;
             }
@@ -413,7 +437,7 @@ impl<'a> Analyzer<'a> {
                     BindingInfo {
                         value: callable(min, rest, Target::Forward(Rc::default())).named(key),
                         mutable: self.tokens[x.start + 1].text == "mut",
-                        future: Some(id),
+                        future: Some(Rc::new(Future { body: id, hidden })),
                     },
                 );
             }
@@ -472,7 +496,7 @@ impl<'a> Analyzer<'a> {
         self.region(suite, &mut env.clone())
     }
     /// Matching patterns are bound only once `verdict` admits the subject.
-    fn bind(&mut self, p: &'a Node, v: Ty<'a>, env: &mut Env<'a>, mutable: bool, mode: Mode) {
+    fn bind(&mut self, p: &'a Node, mut v: Ty<'a>, env: &mut Env<'a>, mutable: bool, mode: Mode) {
         let name = self.word(p);
         let expected = match p.kind {
             Tag => tag(name),
@@ -480,13 +504,16 @@ impl<'a> Analyzer<'a> {
             Dictionary => DICT,
             _ => ANY,
         };
-        if mode == Mode::Required && v.0 & expected == 0 {
+        let failed = mode == Mode::Required && v.0 & expected == 0;
+        if failed {
             let (code, name) = match p.kind {
                 Tag => ("Type", name),
                 List => ("Pattern", "List"),
                 _ => ("Pattern", "Dictionary"),
             };
             self.issue(p.start, code, words::expected(name, v.0) + &v.missing());
+            // No part of this pattern is tested, but its names still exist.
+            v = unknown();
         }
         match p.kind {
             Atom if self.tokens[p.start].class == Class::Name => {
@@ -501,7 +528,12 @@ impl<'a> Analyzer<'a> {
                     },
                 );
             }
-            Tag => self.bind(&p.kids[0], v.narrow(expected), env, mutable, mode),
+            Tag => {
+                if !failed {
+                    v = v.narrow(expected)
+                }
+                self.bind(&p.kids[0], v, env, mutable, mode)
+            }
             List => {
                 for (i, child) in p.kids.iter().enumerate() {
                     if self.rest(child) {

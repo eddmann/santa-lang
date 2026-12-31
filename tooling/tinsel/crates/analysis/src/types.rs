@@ -383,6 +383,10 @@ impl<'a> Ty<'a> {
         phrase(self.0)
     }
     pub fn describe(&self) -> String {
+        self.describe_to(8)
+    }
+    /// Nested sequences are described down to some depth.
+    fn describe_to(&self, depth: usize) -> String {
         if let Some(Detail::Missing(name, len)) = self.1.as_deref() {
             return format!("Nil (`{name}` is missing from a group of length {len})");
         }
@@ -393,10 +397,10 @@ impl<'a> Ty<'a> {
                 if f.variadic { "+" } else { "" }
             );
         }
-        if self.0 == LIST || self.0 == LAZY || self.0 == SET {
+        if depth > 0 && matches!(self.0, LIST | LAZY | SET) {
             let item = self.item();
             if !item.vague() {
-                return format!("{}<{}>", display(self.0), item.describe());
+                return format!("{}<{}>", display(self.0), item.describe_to(depth - 1));
             }
         }
         display(self.0)

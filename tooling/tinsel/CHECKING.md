@@ -29,8 +29,9 @@ start with a dash. The checker never writes to the files it checks.
 
 * Exit 0 means no diagnostics were found. Exit 1 means there are findings.
   Exit 2 means the invocation, tool lookup, input or output failed. A file
-  that is not UTF-8 is a `Syntax` finding. One that cannot be read is named on
-  stderr and left out of the report, while the others are still checked.
+  that is not UTF-8 is a `Syntax` finding. A file or directory that cannot be
+  read is named on stderr and left out of the report, while the others are
+  still checked.
 * Text output sends diagnostics to stderr and types and totals to stdout.
   Locations are one-based lines and Unicode scalar columns.
 * `--json` or `-o json` writes one object with counts `checked` and
@@ -122,7 +123,9 @@ A condition narrows the immutable variables it tests, differently for each
 library predicate such as `number?`, or test plain truth, and combine these
 with `!`, `&&` and `||`. The facts apply to later operands, to the branch or
 arm that is taken and, if the other branch returns, to the code that follows.
-A side that cannot happen is not checked. Calls fill holes before checking types or domains.
+A side that cannot happen is not checked. After a declaration that may have
+been skipped, as in `ready || (let x = 1)`, a name can have the value from
+before or the new one. Calls fill holes before checking types or domains.
 [Call rules](crates/analysis/src/calls.rs) specialize closures and propagate facts through
 composition. [Collection rules](crates/analysis/src/collections.rs) handle key restrictions,
 shapes and literal dictionary fields.
@@ -135,7 +138,7 @@ The checker deliberately leaves many results
 unknown, including mutable values, dynamic spreads, arbitrary producer
 behaviour, deep recursion and some early exits. Exact list shapes are
 tracked up to 64 items. Function specialization stops at depth 10 and
-after 2,000 lambda specializations per file. Integer literals outside
+after 2,000 lambda specializations or 100,000 calls per file. Integer literals outside
 the signed 64-bit range retain their Integer tag without a constant value.
 Santa itself still uses arbitrary-precision integers. The checker does
 not attempt to prove termination, simulate effects or validate puzzle
