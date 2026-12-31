@@ -16,7 +16,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libcurl4-openssl-dev libssl-dev pkg-config zlib1g-dev
           python3 tooling/engines.py build dancer
-          make verify-prancer
+          # Source mode interprets the library too. The deep display case
+          # constructs 100,000 nested lists before checking the result.
+          make verify-prancer OPTIONS="--timeout 900"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
