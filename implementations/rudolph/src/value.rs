@@ -322,7 +322,7 @@ pub fn binary(op: &str, a: &V, b: &V) -> R<V> {
                 fail("Type")
             }
         }
-        ("-", Set(x), Set(y)) if y.len() < x.len() => {
+        ("-", Set(x), Set(y)) if y.len() < x.len() / 3 => {
             let mut out = x.clone();
             for (key, _) in y.iter() {
                 if let Some(i) = out.position(key) {

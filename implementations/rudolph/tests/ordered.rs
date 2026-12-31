@@ -44,6 +44,17 @@ fn compact_vector_keys_widen_and_distinguish_trailing_lanes() {
 }
 
 #[test]
+fn removed_members_do_not_count_towards_the_depth_of_sets() {
+    check(
+        r#"
+        let after=|f| fold(#[0],|s,_| f(s),0..1500)
+        [after(|s| s+#[s]-#[s]),after(|s| uncons(#[s]+s)[1]),size(set(0..20)-set(1..19))]
+    "#,
+        "[#[0], #[0], 2]",
+    );
+}
+
+#[test]
 fn keys_ignore_representation_and_unused_inline_lanes() {
     check(
         r#"
