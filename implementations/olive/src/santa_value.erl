@@ -106,8 +106,16 @@ op('+',{K,_,_}=A,{K,Q,M},_) when K=:=set;K=:=dict ->
     queue:fold(fun(H,Acc) ->
         {Key,V}=maps:get(H,M), add(Acc,{H,Key},V)
     end,A,Q);
-op('-',{set,Q,M},{set,_,B},_) ->
-    {set,queue:filter(fun(H)->not maps:is_key(H,B) end,Q),maps:without(maps:keys(B),M)};
+op('-',{set,Q,M}=A,{set,_,B},_) ->
+    Gone=if map_size(B)<map_size(M) -> [H || H <- maps:keys(B),is_map_key(H,M)];
+            true -> [H || H <- maps:keys(M),is_map_key(H,B)]
+         end,
+    case length(Gone) of
+        0 -> A;
+        %% Finding a few in the queue is cheaper than looking up every member.
+        N when N=<8 -> {set,lists:foldl(fun queue:delete/2,Q,Gone),maps:without(Gone,M)};
+        _ -> {set,queue:filter(fun(H)->not is_map_key(H,B) end,Q),maps:without(Gone,M)}
+    end;
 op('*',{slots,_,_}=A,N,P) when is_integer(N) ->
     if N<0 -> negative(P);
        N>16#7fffffff -> fail('Resource',P);
