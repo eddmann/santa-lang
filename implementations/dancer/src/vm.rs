@@ -362,10 +362,17 @@ impl<'a> Vm<'a> {
     #[cold]
     pub(crate) fn reclaim(&mut self, p: Pos, roots: &dyn Trace) -> Result<()> {
         // Most memory is counted by reference. Only slots need a collection,
-        // and only a growing program is worth another one.
-        let grown = memory::used() - self.settled >= memory::step();
-        if self.collect && (self.stress || self.store.live() > 0 && grown) {
+        // and only a growing program is worth another one. At the limit even
+        // a small part of the memory can be what the program needs, but a pass
+        // that finds next to nothing would soon be followed by another.
+        let used = memory::used();
+        let full = memory::left() <= 0;
+        let grown = used - self.settled >= memory::step();
+        if self.collect && (self.stress || self.store.live() > 0 && (grown || full)) {
             self.sweep(roots);
+            if full && used - self.settled < memory::step() / 4 {
+                return Err(memory::exhausted(p));
+            }
         }
         memory::proceed(p)?;
         if self.stress {

@@ -75,6 +75,10 @@ pub(crate) fn used() -> isize {
 pub(crate) fn due() -> bool {
     used() >= MARK.load(Relaxed)
 }
+/// What the program may still use. Negative over the limit.
+pub(crate) fn left() -> isize {
+    LIMIT.load(Relaxed).saturating_sub(used())
+}
 /// The smallest growth that makes another collection worthwhile.
 pub(crate) fn step() -> isize {
     LIMIT.load(Relaxed) / 8
@@ -82,7 +86,7 @@ pub(crate) fn step() -> isize {
 /// Sets the next mark, or fails if the program is over its limit. The marks
 /// come closer together near the limit, but never closer than one step.
 pub(crate) fn proceed(p: Pos) -> Result<()> {
-    let left = LIMIT.load(Relaxed).saturating_sub(used());
+    let left = left();
     if left <= 0 {
         return Err(exhausted(p));
     }
