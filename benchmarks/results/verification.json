@@ -14,15 +14,15 @@
       "implementations/cupid/santa-mock": "4fe2d8e58cab779216994f76b41b75dac7b9c9dabe353c07f2b5b3a6ac0236dc"
     },
     "dancer": {
-      "implementations/dancer/target/release/santa": "2e453f452102a2c7e01481acf45f43bab94cf63770996fc617bfeea5abd98f9c",
-      "implementations/dancer/target/release/santa-core": "afbfd18d872ce715046ad1578bdd0eb197eea717764e2cefcadf5d90e3642130",
-      "implementations/dancer/target/release/santa-transport": "65674f4aa5315aa0ef9576c79c36c35018d55cfb4beabdbd6df32ecfe781eca9"
+      "implementations/dancer/target/release/santa": "a2d43f8ab9ccecddc052d95bfa5597687b47c1daa054c04ede41ee20b10b742f",
+      "implementations/dancer/target/release/santa-core": "ea3d18fd578d51ce31e591086639d9317d8abba174c0c5f611ff179975ec0050",
+      "implementations/dancer/target/release/santa-transport": "00cd6f955f342a1a22fad25d9b6274d09552ce7cee90cfede8db6c85537879b8"
     },
     "donner": {
-      "implementations/donner/build/donner.jar": "f406efba810df5e9438a1717bbb2fb847d833e70ebc48012d9fd908bb6de2bbb",
+      "implementations/donner/build/donner.jar": "4e94093c15ede9235a8eea3e4f3092fb84a07379ddaf6a8c4cc630d0ce2be71f",
       "implementations/donner/build/test-classes/donner/Adapter.class": "28bd009884f87107f7da2efef7c74f9e9c536d7c6ab8a783564d3e2e97441e5c",
       "implementations/donner/build/test-classes/donner/CollectionTest$Version.class": "4f521461f9c56cd0efef9b1948021e9bd289a18470758a132fe70acb02225919",
-      "implementations/donner/build/test-classes/donner/CollectionTest.class": "9f1982555e7ebd8fd2345bf35072c99a4c1a24f6b349a3bd8035b58837d10e1d",
+      "implementations/donner/build/test-classes/donner/CollectionTest.class": "e7a973163ac38dffa59b591f570dd96f520486907c872bf30a00fc53c1a33fc8",
       "implementations/donner/build/test-classes/donner/CompilerTest.class": "5c3790fa665fb57ddf5e9d4ee774bccf406913aeb3f46b825f06655702624d9a",
       "implementations/donner/build/test-classes/donner/HostTest.class": "d15860c8fb54ca2bf790972509b7f059c4e21510ee213e3837d6e251f6243cd4",
       "implementations/donner/build/test-classes/donner/PackedLoopTest.class": "e4497abbab328ff595e80063500c11d77e06e2c063d07c1f80eca1ebcff4f99d",
@@ -65,10 +65,10 @@
       "implementations/olive/tools/launch": "1e245e1eaa79211eb9cb3578c9831b46a3484e8b6d2d8ec558c7b4d3ec3c9081"
     },
     "rudolph": {
-      "implementations/rudolph/target/release/santa": "5f0b1a77a84a18346b4634eeb9daae55ed78a9fb1ac2300f194437588e4e55c5",
-      "implementations/rudolph/target/release/santa-core": "6ee3a3fc9f26dab44595ffa6d70cf548c4ce1530900679905fc3750fddcb020a",
-      "implementations/rudolph/target/release/santa-transport": "d709eca134ab385a4bf3a6ece68004d72f1ccd4ff5ea3330bd59d72019b65b23"
+      "implementations/rudolph/target/release/santa": "be46e3eae129dcd3c77c39412418932805ab47a83600a2794d00b6e6edbe0503",
+      "implementations/rudolph/target/release/santa-core": "7d30915794183ade6a22e59c7c66a78d238adaa58908b53c3316e9cc5ec829d8",
+      "implementations/rudolph/target/release/santa-transport": "0806b945c55cb5a953eae78643e75934a5047e9421d87121e07040857d0dd931"
     }
   },
-  "revision": "14130a9f69dd54cd300c3d0991546a26958a9005"
+  "revision": "84b0b7dcae1ecdfc6b2d1349fe27ca30b6bab7be"
 }
