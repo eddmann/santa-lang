@@ -26,7 +26,7 @@ let run_sections = |api, program, testing, include_slow| {
     fail_at,
   } = api
   // Registration keeps going so that the error nearest the start of the
-  // file is the one reported.
+  // file is the one reported, and there the first rule that is broken.
   let mut errors = []
   let section_error = |detail, point| {
     errors = push([point, detail], errors)
@@ -34,10 +34,10 @@ let run_sections = |api, program, testing, include_slow| {
   }
   let earlier = |a, b| {
     let [[[line, column]], [[other_line, other_column]]] = [a, b]
-    if line < other_line || (line == other_line && column < other_column) {
-      a
-    } else {
+    if other_line < line || (line == other_line && other_column < column) {
       b
+    } else {
+      a
     }
   }
   let marked = "Only `test` can be marked, and only as `@slow`."
@@ -77,10 +77,12 @@ let run_sections = |api, program, testing, include_slow| {
             sites = assoc(name, sites[name] ?? point, sites)
             suites = assoc(name, suite, suites)
           }
-          ["section", "test", _, _, point] if !fixture {
+          ["section", "test", attribute, _, point] if !fixture {
+            if attribute != nil && attribute != "slow" { section_error(marked, point) }
             section_error("`test` needs a block in braces.", point)
           }
-          ["section", _, attribute, _, point] if attribute != nil {
+          ["section", name, attribute, _, point] if
+            attribute != nil && (name == "input" || includes?(part_names, name)) {
             section_error(marked, point)
           }
           _ {
