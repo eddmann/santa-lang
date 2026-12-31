@@ -248,11 +248,11 @@ def build(md, render, search, out):
             for path in sorted(modules.glob("*.santa")):
                 if path.stem not in {"main", "regression", "parcels", "sections"}:
                     files["prancer/" + path.name] = path.read_text()
-            files["prancer/standard.santa"] = json.dumps(
-                (ROOT / "stdlib/standard.santa").read_text(), ensure_ascii=False
+            files["prancer/standard.santa"] = bundle.quote(
+                (ROOT / "stdlib/standard.santa").read_text()
             ) + "\n"
         if i == 14:
-            files["prancer/bundle.santa"] = json.dumps(bundle.interpreter(), ensure_ascii=False) + "\n"
+            files["prancer/bundle.santa"] = bundle.quote(bundle.interpreter()) + "\n"
         write_project(out / page, {"main.santa": step["source"] + "\n", **files})
         search.append((lesson["title"], "Building Santa in Santa", page + "/"))
         render(

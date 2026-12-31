@@ -23,7 +23,7 @@ def add_prancer(target):
         ("bundle", bundle.interpreter()),
         ("standard", (ROOT / "stdlib/standard.santa").read_text()),
     ]:
-        (target / f"{name}.santa").write_text(json.dumps(source, ensure_ascii=False) + "\n")
+        (target / f"{name}.santa").write_text(bundle.quote(source) + "\n")
 
 
 def main():

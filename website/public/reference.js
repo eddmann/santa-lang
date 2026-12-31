@@ -61,9 +61,9 @@
           tokens: "tokenize(guest) |> filter(|t| t[0] != \"\") |> map(|t| t[0])",
           tree: "parse(guest)",
           run: "interpret_core(guest)",
-          library: "interpret_source(" + JSON.stringify(library) + ", guest)",
+          library: "interpret_source(" + santaString(library) + ", guest)",
         }[action];
-        script = interpreter + '\nset_diagnostics(|kind, detail, _, _| puts(kind + ": " + detail))' + "\nlet guest = " + JSON.stringify(program) + "\n" + expression;
+        script = interpreter + '\nset_diagnostics(|kind, detail, _, _| puts(kind + ": " + detail))' + "\nlet guest = " + santaString(program) + "\n" + expression;
       }
       task.start("run", script, ({ok, output}) => {
         if (revision !== id) return;
