@@ -105,6 +105,6 @@ Some callbacks need the ordinary call path. A callback that prints can still fee
 
 For a short puzzle, generating machine code can take longer than solving it. Setting `SANTA_RUDOLPH_CACHE` to an absolute path in a private, trusted directory lets repeated CLI runs reuse machine code. Each run still reads the puzzle input and starts with fresh bindings. To measure repeated execution, compile once and time the resulting executable separately. Then try a callback with an observable effect. The extra dispatch and the loss of loop fusion can change which part of the program dominates.
 
-Native execution also has a finite call budget. Rudolph caps active applications at 4,096, including the library calls between yours. A recursive call that must return before its caller adds one keeps another application active. A tail call can hand its next function and arguments back to the dispatch loop and reuse the current application. This saves stack space even when the compiler cannot specialise the recursion.
+Native execution also has a finite call budget. Rudolph caps nested calls of your functions at 4,096. Library calls between them do not count. A recursive call that must return before its caller adds one keeps another application active. A tail call can hand its next function and arguments back to the dispatch loop and reuse the current application. This saves stack space even when the compiler cannot specialise the recursion.
 
 @source src/apply.rs|pub fn apply(&mut self, fun: V, args: Vec<V>, site: Site)|8
