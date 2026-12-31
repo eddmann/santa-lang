@@ -46,6 +46,10 @@ here=$PWD
     printf 'here' > note.txt
     test "$("$here/santa" -e '6 * 7' 2>&1)" = 42
     test "$("$here/santa" local.santa 2>&1)" = '"here"'
+    cp local.santa é.santa
+    case $(echo é.santa | LC_ALL=C "$here/tools/persistent" 2>&1) in
+        *decoy*) exit 1;; *'"exit":0'*) ;; *) exit 1;;
+    esac
     test "$("$here/santac" local.santa local.beam 2>&1)" = ''
     test "$("$here/santa-run" local.beam 2>&1)" = '"here"'
     case $("$here/santa-disasm" local.beam 2>&1) in *decoy*) exit 1;; esac
