@@ -104,6 +104,26 @@ class Diagnostics(unittest.TestCase):
                     {"function": "<top-level>", "line": caller, "column": 1},
                 ])
 
+    def test_uncaught_break_keeps_its_frames(self):
+        self.library.write_text("let leave = |x| { break x }\nleave")
+        self.entry.write_text(
+            'let f = import "./math.santa"\n'
+            "breakable(|| f(1))\nlet outer = |v| 1 + f(v)\n[2] |> map(outer)"
+        )
+        error = self.adapter()
+        self.assertEqual(error["code"], "Control")
+        self.assertEqual(error["location"], {"line": 1, "column": 19, "file": "math.santa"})
+        self.assertEqual(error["stack"], [
+            {"function": "leave", "line": 1, "column": 19, "file": "math.santa"},
+            {"function": "outer", "line": 3, "column": 21},
+            {"function": "<top-level>", "line": 4, "column": 5},
+        ])
+
+    def test_inline_source_ends_where_it_ends(self):
+        result = subprocess.run([HERE / "run", "-e", "count(id, true"],
+                                capture_output=True, text=True, timeout=60)
+        self.assertIn("Syntax at 1:15", result.stdout + result.stderr)
+
     def test_escape_after_newline_and_unicode_scalar(self):
         self.entry.write_text('let x = "ab\r\n🙂\\q"')
         doc = self.adapter()

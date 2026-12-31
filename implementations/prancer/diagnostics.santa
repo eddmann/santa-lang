@@ -56,10 +56,15 @@ let trace_call = |name, invoke| {
   |args| {
     trace_frames(["enter", name])
     let result = breakable(|| [completed, invoke(args)])
-    trace_frames(["leave"])
     match result {
-      List([tag, value]) if tag == completed { value }
-      _ { break result }
+      List([tag, value]) if tag == completed {
+        trace_frames(["leave"])
+        value
+      }
+      _ {
+        trace_frames(["break"])
+        break result
+      }
     }
   }
 }
