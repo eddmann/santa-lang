@@ -318,12 +318,17 @@ pub enum Entry {
 /// Each of the 1,024 nested user calls that §7.2 requires has 256 KiB, which a
 /// call through dozens of lazy stages does not need.
 const STACK: usize = 256 << 20;
+/// Limited address space is needed for other things too.
+fn stack_size() -> usize {
+    address_space().map_or(STACK, |bytes| (bytes / 8).clamp(64 << 20, STACK))
+}
 pub fn main(entry: Entry, route: Route) -> std::process::ExitCode {
     let start = Instant::now();
+    let size = stack_size();
     let thread = std::thread::Builder::new()
-        .stack_size(STACK)
+        .stack_size(size)
         .spawn(move || {
-            stack::size(STACK);
+            stack::size(size);
             invoke(entry, route, start)
         })
         .unwrap();
@@ -331,6 +336,15 @@ pub fn main(entry: Entry, route: Route) -> std::process::ExitCode {
 }
 pub fn direct(url: &url::Url) -> Option<url::Url> {
     Some(url.clone())
+}
+/// The first number after the name of a field in a file of the system.
+fn bound(path: &str, field: &str) -> Option<usize> {
+    let text = fs::read_to_string(path).ok()?;
+    let line = text.lines().find_map(|line| line.strip_prefix(field))?;
+    line.split_whitespace().next()?.parse().ok()
+}
+fn address_space() -> Option<usize> {
+    bound("/proc/self/limits", "Max address space")
 }
 /// The memory a program may use, in bytes. Half of what the machine, container
 /// or process allows leaves room for one more copy of everything.
@@ -342,15 +356,10 @@ fn budget() -> usize {
             return mib.max(2).saturating_mul(1 << 20);
         }
     }
-    let bound = |path: &str, field: &str| -> Option<usize> {
-        let text = fs::read_to_string(path).ok()?;
-        let line = text.lines().find_map(|line| line.strip_prefix(field))?;
-        line.split_whitespace().next()?.parse().ok()
-    };
     // The address space also holds the stack and the libraries, and a growing
     // buffer reserves pages before it uses them.
-    let process = bound("/proc/self/limits", "Max address space")
-        .map(|bytes| (bytes.saturating_sub(STACK + (192 << 20)) / 3).max(16 << 20));
+    let process = address_space()
+        .map(|bytes| (bytes.saturating_sub(stack_size() + (192 << 20)) / 3).max(16 << 20));
     [
         bound("/proc/meminfo", "MemTotal:").map(|kib| kib.saturating_mul(512)),
         bound("/sys/fs/cgroup/memory.max", "").map(|n| n / 2),

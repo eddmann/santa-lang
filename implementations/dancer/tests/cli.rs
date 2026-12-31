@@ -162,3 +162,31 @@ fn a_closed_or_full_output_ends_the_run() {
         assert_eq!(String::from_utf8(result.stderr).unwrap().lines().count(), 1);
     }
 }
+
+#[test]
+fn limited_address_space_is_shared_with_the_stack() {
+    for (kib, source, status, expected) in [
+        ("250000", "1 + 1", 0, "2"),
+        (
+            "250000",
+            "let f = |n| if n == 0 { 0 } else { 1 + f(n - 1) }; f(1024)",
+            0,
+            "1024",
+        ),
+        (
+            "250000",
+            "let f = |n| 1 + f(n + 1); f(0)",
+            2,
+            "Resource error",
+        ),
+    ] {
+        let out = Command::new("sh")
+            .args(["-c", "ulimit -v $1; shift; exec \"$@\"", "sh", kib])
+            .args([env!("CARGO_BIN_EXE_santa"), "-e", source])
+            .output()
+            .unwrap();
+        let text = String::from_utf8(out.stdout).unwrap() + &String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(status), "{kib} {text}");
+        assert!(text.starts_with(expected), "{kib} {text}");
+    }
+}
