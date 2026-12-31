@@ -403,25 +403,37 @@ public final class Values {
 
     /**
      * Ordered entries and hash buckets are separate persistent vectors.
-     * Buckets contain absolute positions, so a tail can drop its first entry
-     * without renumbering any others. Rehashing compacts discarded positions.
+     * Buckets contain absolute positions, so an entry can go without renumbering
+     * any others. It leaves null in the rows, except that the first row is always
+     * live. Rehashing compacts discarded positions, at the latest once they
+     * outnumber the entries.
      */
     public static final class Dict implements Iterable<Object> {
         private record Slot(int index, Slot next) {}
         private static final Vec INITIAL = Vec.of(new Object[8]);
         private final Vec rows, buckets;
-        private final int offset;
+        private final int offset, size;
         private int cachedHash; // Zero means unknown.
 
-        public Dict() { this(Vec.EMPTY, INITIAL, 0); }
+        public Dict() { this(Vec.EMPTY, INITIAL, 0, 0); }
 
-        private Dict(Vec rows, Vec buckets, int offset) {
+        private Dict(Vec rows, Vec buckets, int offset, int size) {
             this.rows = rows;
             this.buckets = buckets;
             this.offset = offset;
+            this.size = size;
         }
 
-        public int size() { return rows.size(); }
+        private static Dict indexed(Vec rows, int capacity) {
+            Slot[] index = new Slot[capacity];
+            for (int i = 0; i < rows.size(); i++) {
+                int b = bucket(((Vec) rows.get(i)).get(0), capacity);
+                index[b] = new Slot(i, index[b]);
+            }
+            return new Dict(rows, Vec.of((Object[]) index), 0, rows.size());
+        }
+
+        public int size() { return size; }
 
         private Vec row(int index) { return (Vec) rows.get(index); }
 
@@ -435,7 +447,8 @@ public final class Values {
             int b = bucket(key, buckets.size());
             for (Slot p = (Slot) buckets.get(b); p != null; p = p.next) {
                 if (p.index < offset) break;
-                if (row(p.index - offset).get(0).equals(key)) return p.index - offset;
+                Vec entry = row(p.index - offset);
+                if (entry != null && entry.get(0).equals(key)) return p.index - offset;
             }
             return -1;
         }
@@ -452,40 +465,62 @@ public final class Values {
             if (pos >= 0) {
                 Vec original = row(pos);
                 if (original.get(1) == value) return this;
-                return new Dict(rows.replace(pos, Vec.of(original.get(0), value)), buckets, offset);
+                return new Dict(rows.replace(pos, Vec.of(original.get(0), value)), buckets, offset, size);
             }
-            int next = offset + size();
-            Vec updated = rows.add(Vec.of(key, value));
+            int next = offset + rows.size();
+            Vec entry = Vec.of(key, value);
             if (next == buckets.size()) {
                 int capacity = buckets.size();
-                if (updated.size() > capacity / 2) {
+                if (size >= capacity / 2) {
                     if (capacity == (1 << 30)) throw new Fault("Resource");
                     capacity *= 2;
                 }
-                Slot[] index = new Slot[capacity];
-                for (int i = 0; i < updated.size(); i++) {
-                    int b = bucket(((Vec) updated.get(i)).get(0), capacity);
-                    index[b] = new Slot(i, index[b]);
-                }
-                return new Dict(updated, Vec.of((Object[]) index), 0);
+                return indexed(Vec.from(this).add(entry), capacity);
             }
             int b = bucket(key, buckets.size());
             Slot head = new Slot(next, (Slot) buckets.get(b));
-            return new Dict(updated, buckets.replace(b, head), offset);
+            return new Dict(rows.add(entry), buckets.replace(b, head), offset, size + 1);
+        }
+
+        public Dict remove(Object key) {
+            int pos = find(key);
+            if (pos < 0) return this;
+            if (pos == 0) return tail();
+            var rest = new Dict(rows.replace(pos, null), buckets, offset, size - 1);
+            if (rows.size() - rest.size <= rest.size) return rest;
+            int capacity = buckets.size();
+            while (capacity > 8 && capacity / 4 >= rest.size) capacity /= 2;
+            return indexed(Vec.from(rest), capacity);
         }
 
         private Dict tail() {
-            return size() == 1 ? new Dict() : new Dict(rows.slice(1, size()), buckets, offset + 1);
+            if (size == 1) return new Dict();
+            int first = 1;
+            while (rows.get(first) == null) first++;
+            return new Dict(rows.slice(first, rows.size()), buckets, offset + first, size - 1);
         }
 
-        @Override public Iterator<Object> iterator() { return rows.iterator(); }
+        @Override public Iterator<Object> iterator() {
+            var all = rows.iterator();
+            if (rows.size() == size) return all;
+            return new Iterator<>() {
+                private int left = size;
+                public boolean hasNext() { return left > 0; }
+                public Object next() {
+                    if (left-- <= 0) throw new NoSuchElementException();
+                    Object row = all.next();
+                    while (row == null) row = all.next();
+                    return row;
+                }
+            };
+        }
 
         @Override public boolean equals(Object other) {
             if (this == other) return true;
             if (!(other instanceof Dict d) || size() != d.size()) return false;
             if (cachedHash != 0 && d.cachedHash != 0 && cachedHash != d.cachedHash) return false;
-            for (int i = 0; i < size(); i++) {
-                Vec pair = row(i);
+            for (Object row : this) {
+                Vec pair = (Vec) row;
                 int j = d.find(pair.get(0));
                 if (j < 0 || !pair.get(1).equals(d.row(j).get(1))) return false;
             }
@@ -495,7 +530,7 @@ public final class Values {
         @Override public int hashCode() {
             int hash = cachedHash;
             if (hash != 0) return hash;
-            for (Object pair : rows) hash += mix(pair.hashCode());
+            for (Object pair : this) hash += mix(pair.hashCode());
             return cachedHash = hash;
         }
     }
@@ -507,6 +542,10 @@ public final class Values {
         private Bag(Dict entries) { this.entries = entries; }
         public int size() { return entries.size(); }
         public Bag add(Object key) { return new Bag(entries.put(key, NIL)); }
+        public Bag remove(Object key) {
+            Dict rest = entries.remove(key);
+            return rest == entries ? this : new Bag(rest);
+        }
         public boolean contains(Object key) { return entries.contains(key); }
 
         @Override public Iterator<Object> iterator() {
@@ -722,6 +761,10 @@ public final class Values {
             }
             case "-" -> {
                 if (a instanceof Bag x && b instanceof Bag y) {
+                    if (y.size() < x.size()) {
+                        for (Object item : y) x = x.remove(item);
+                        return x;
+                    }
                     Bag result = new Bag();
                     for (Object item : x) if (!y.contains(item)) result = result.add(item);
                     return result;

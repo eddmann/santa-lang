@@ -11,6 +11,7 @@ public class Tests {
     public static void main(String[] args) throws Exception {
         CompilerTest.main(args);
         PackedLoopTest.main(args);
+        CollectionTest.main(args);
         SegmentTest.main(args);
         TextIndexTest.run();
         HostTest.main(args);

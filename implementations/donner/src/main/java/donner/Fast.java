@@ -2,6 +2,7 @@ package donner;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -243,6 +244,7 @@ final class Fast {
             }
             return builder.finish();
         }
+        if (op.equals("filter")) return filter(callback, xs);
         Object out = xs instanceof Bag ? new Bag() : new Dict();
         for (Object item : items(xs)) {
             Object x = value(xs, item);
@@ -250,6 +252,23 @@ final class Fast {
             if (y == null) continue;
             if (out instanceof Dict d) out = d.put(((Vec) item).get(0), y);
             else out = push(y, out);
+        }
+        return out;
+    }
+
+    // Add the items that stay to a new collection or remove the others from
+    // the old one, whichever are fewer.
+    private static Object filter(Fn.Callback callback, Object xs) {
+        var stays = new BitSet();
+        int size = 0;
+        for (Object item : items(xs)) stays.set(size++, truth(callback.invoke(value(xs, item))));
+        boolean add = stays.cardinality() < size / 2;
+        Object out = !add ? xs : xs instanceof Bag ? new Bag() : new Dict();
+        int i = 0;
+        for (Object item : items(xs)) {
+            if (stays.get(i++) != add) continue;
+            if (add) out = push(item, out);
+            else out = out instanceof Bag s ? s.remove(item) : ((Dict) out).remove(((Vec) item).get(0));
         }
         return out;
     }

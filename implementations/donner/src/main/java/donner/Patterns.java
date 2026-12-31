@@ -142,12 +142,8 @@ final class Patterns {
             if (!walk(field.pattern(), probe.field(field.key()))) return false;
         }
         if (p.rest() != null && !p.rest().name().equals("_")) {
-            Values.Dict rest = new Values.Dict();
-            outer: for (Object pair : d) {
-                Vec item = (Vec) pair;
-                for (Field f : p.fields()) if (f.key().equals(item.get(0))) continue outer;
-                rest = rest.put(item.get(0), item.get(1));
-            }
+            Values.Dict rest = d;
+            for (Field f : p.fields()) rest = rest.remove(f.key());
             c.put(p.rest().name(), rest, mutable);
         }
         return true;

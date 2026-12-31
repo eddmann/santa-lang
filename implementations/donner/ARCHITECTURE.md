@@ -158,7 +158,10 @@ that decision. The source-library path always takes the ordinary body.
 Lists use balanced trees with compact array leaves. Dictionaries combine an
 ordered persistent vector of entries with a persistent hash index. Sets
 reuse dictionary storage. Updates preserve previous roots, first key
-representatives and traversal order. Santa integers use `BigInteger` at
+representatives and traversal order. A removal clears one row and copies
+only the path to it. Once cleared rows outnumber entries, the storage is
+rebuilt. `-` and `filter` remove items one by one if that touches fewer than
+building the result anew. Santa integers use `BigInteger` at
 ordinary call boundaries. Mixed numeric comparisons use the exact mathematical
 value of binary64 operands.
 
