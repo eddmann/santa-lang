@@ -76,3 +76,17 @@ fn a_local_binding_stops_forward_lookup_at_the_nearest_lambda() {
         assert!(check(&src).diagnostics.is_empty(), "{src}");
     }
 }
+
+#[test]
+fn a_shadowed_memoize_cannot_enable_forward_lookup_through_groups() {
+    for call in ["memoize(|| 1)", "(memoize)(|| 1)"] {
+        let src = format!("let g = || f(); let [memoize] = [id]; let f = {call}; g()");
+        let report = check(&src);
+        assert_eq!(report.diagnostics.len(), 1, "{src}");
+        assert_eq!(report.diagnostics[0].code, "Name");
+        assert_eq!(report.diagnostics[0].column, 12);
+
+        let src = format!("let g = || f(); let f = {call}; g()");
+        assert!(check(&src).diagnostics.is_empty(), "{src}");
+    }
+}

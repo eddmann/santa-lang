@@ -22,7 +22,7 @@ impl<'a> Analyzer<'a> {
             return self.expr(n, env);
         }
         let (min, rest) = if n.kind == Lambda {
-            self.signature(n, env).unwrap()
+            self.parameters(n).unwrap()
         } else {
             (holes.len(), false)
         };
@@ -111,7 +111,7 @@ impl<'a> Analyzer<'a> {
         let pat = &n.kids[0];
         let name = self.word(pat);
         if pat.kind == Atom && name != "_" {
-            if let Some((min, rest)) = self.signature(last(n), env) {
+            if let Some((min, rest)) = self.signature(last(n), env.get("memoize").is_none()) {
                 env.insert(
                     name,
                     BindingInfo {

@@ -381,7 +381,7 @@ impl<'a> Analyzer<'a> {
         (!holes.is_empty()).then_some((holes.len(), false))
     }
     /// The same for a function binding, which can also be memoized (§6.1).
-    fn signature(&self, n: &Node, env: &Env<'a>) -> Option<(usize, bool)> {
+    fn signature(&self, n: &Node, standard_memoize: bool) -> Option<(usize, bool)> {
         let n = ungroup(n);
         if let Some(found) = self.parameters(n) {
             return Some(found);
@@ -389,7 +389,7 @@ impl<'a> Analyzer<'a> {
         if matches!(n.kind, Call | Trailing)
             && ungroup(&n.kids[0]).kind == Atom
             && self.word(ungroup(&n.kids[0])) == "memoize"
-            && env.get("memoize").is_none()
+            && standard_memoize
             && (n.kind == Trailing || n.kids[1].kids.len() == 1)
         {
             let arg = if n.kind == Trailing {
@@ -442,11 +442,9 @@ impl<'a> Analyzer<'a> {
                     continue;
                 }
                 // A local memoize is an ordinary call, even if it aliases a function.
-                let local_memoize = declared.contains("memoize")
-                    && matches!(ungroup(last(x)).kind, Call | Trailing)
-                    && self.word(ungroup(last(x))) == "memoize";
-                let signature = if pattern.kind == Atom && !local_memoize {
-                    self.signature(last(x), env)
+                let signature = if pattern.kind == Atom {
+                    let standard = !declared.contains("memoize") && env.get("memoize").is_none();
+                    self.signature(last(x), standard)
                 } else {
                     None
                 };

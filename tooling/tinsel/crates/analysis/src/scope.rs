@@ -7,7 +7,7 @@ use super::*;
 pub(super) struct BindingInfo<'a> {
     pub value: Ty<'a>,
     pub mutable: bool,
-    /// Set for a function that is declared further down.
+    /// Set during the scan for later function declarations and barriers.
     pub future: Option<Rc<Future<'a>>>,
 }
 pub(super) struct Future<'a> {
