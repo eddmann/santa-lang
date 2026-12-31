@@ -92,7 +92,9 @@ branch or function ends.
 [words.rs](crates/analysis/src/words.rs) phrases types, arguments and unknown
 names as the engines do. It reads the argument types from the same catalog that
 the analysis uses. Every Syntax error names the token at its position, so the
-parser reports only where it stopped.
+parser reports only where it stopped. Similar names are looked up for each
+unknown one, until a file with thousands of them has used up a million
+comparisons.
 
 ## Choosing breaks
 

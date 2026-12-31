@@ -497,12 +497,29 @@ fn module_resolution_and_isolation() {
     }
 }
 
-/// The best of a few runs, so that a busy machine does not look like growth.
+/// Seconds of work by this thread, which a busy machine does not stretch.
+/// Linux counts them, and counts up to the present when the thread sleeps.
+/// Elsewhere the time of day has to do.
+fn clock() -> f64 {
+    std::thread::sleep(std::time::Duration::from_millis(1));
+    let count = std::fs::read_to_string("/proc/thread-self/schedstat");
+    let spent = count.ok().and_then(|s| s.split(' ').next()?.parse().ok());
+    spent.map_or_else(
+        || {
+            let now = std::time::SystemTime::now();
+            now.duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs_f64()
+        },
+        |nanoseconds: f64| nanoseconds / 1e9,
+    )
+}
+/// The best of a few runs.
 fn cost(mut run: impl FnMut()) -> f64 {
     let time = || {
-        let start = std::time::Instant::now();
+        let start = clock();
         run();
-        start.elapsed().as_secs_f64()
+        clock() - start
     };
     std::iter::repeat_with(time)
         .take(3)
@@ -529,6 +546,27 @@ fn closures_share_their_environment() {
     let small_stack = std::thread::Builder::new().stack_size(512 << 10);
     let worker = small_stack.spawn(move || codes(&src));
     assert!(worker.unwrap().join().unwrap().is_empty());
+}
+
+#[test]
+fn work_per_finding_and_call_is_limited() {
+    let checked = |n: usize| {
+        let lines = (0..n).map(|i| format!("let w{i} = qwert{i}x\n"));
+        let src: String = lines.collect();
+        cost(|| assert_eq!(codes(&src).len(), n))
+    };
+    let (small, large) = (checked(200), checked(3000));
+    assert!(large < 40. * small + 0.05, "{small} then {large}");
+    let mut src = "let a = 0\n".to_owned();
+    let mut call = "abs".to_owned();
+    for _ in 0..8 {
+        src += &format!("let a = [{}]\n", ["a"; 64].join(", "));
+        call = format!("map({call})")
+    }
+    assert!(codes(&format!("{src}{call}(a)")).is_empty());
+    let nested: String = (0..5000).map(|_| "let a = [a]\n").collect();
+    let types = check(&format!("let a = 1\n{nested}"), true).types;
+    assert!(types.iter().all(|t| t.message.len() < 100));
 }
 
 #[test]

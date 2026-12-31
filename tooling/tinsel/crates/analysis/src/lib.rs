@@ -64,6 +64,8 @@ struct Analyzer<'a> {
     report_types: bool,
     // A limit on specialization, independent of the cost of syntax/name checks.
     budget: usize,
+    // The same for all calls, since library functions can nest over lists.
+    calls: usize,
     depth: usize,
     preview: bool,
     holes: HashMap<usize, Ty<'a>>,
@@ -142,6 +144,7 @@ impl<'a> Analyzer<'a> {
             hints: BTreeMap::new(),
             report_types,
             budget: 2000,
+            calls: 100_000,
             depth: 0,
             preview: false,
             holes: HashMap::new(),
@@ -159,11 +162,16 @@ impl<'a> Analyzer<'a> {
                 starts.push(i + 1)
             }
         }
-        let finding = |mut at: usize, code, mut message: String| {
-            // Only now, since a preview can meet the same name many times.
+        // Only now, since a preview can meet the same name many times.
+        let mut names = HashMap::new();
+        let mut finding = |mut at: usize, code, mut message: String| {
             let name = self.tokens[at].text;
             if code == "Name" && message == words::unknown_name(name) {
-                message = words::suggest(name, self.file(at))
+                let file = self.file(at);
+                message = names
+                    .entry(file.start)
+                    .or_insert_with(|| words::Names::new(&self.tokens[file]))
+                    .suggest(name)
             }
             if at > root.end {
                 let files = &self.modules.files;
@@ -194,11 +202,11 @@ impl<'a> Analyzer<'a> {
         }
     }
     /// The tokens of the file that holds this one.
-    fn file(&self, at: usize) -> &'a [Token<'a>] {
+    fn file(&self, at: usize) -> std::ops::Range<usize> {
         let mut starts = self.modules.files.iter().map(|file| file.root.start);
         let end = starts.clone().find(|&i| i > at);
         let start = starts.rfind(|&i| i <= at).unwrap_or(0);
-        &self.tokens[start..end.unwrap_or(self.tokens.len())]
+        start..end.unwrap_or(self.tokens.len())
     }
     fn word(&self, n: &Node) -> &'a str {
         self.tokens[n.start].text

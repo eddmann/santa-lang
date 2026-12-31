@@ -137,7 +137,7 @@ The checker deliberately leaves many results
 unknown, including mutable values, dynamic spreads, arbitrary producer
 behaviour, deep recursion and some early exits. Exact list shapes are
 tracked up to 64 items. Function specialization stops at depth 10 and
-after 2,000 lambda specializations per file. Integer literals outside
+after 2,000 lambda specializations or 100,000 calls per file. Integer literals outside
 the signed 64-bit range retain their Integer tag without a constant value.
 Santa itself still uses arbitrary-precision integers. The checker does
 not attempt to prove termination, simulate effects or validate puzzle
