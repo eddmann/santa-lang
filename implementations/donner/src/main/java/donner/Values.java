@@ -486,7 +486,18 @@ public final class Values {
             int pos = find(key);
             if (pos < 0) return this;
             if (pos == 0) return tail();
-            return new Dict(rows.replace(pos, null), buckets, offset, size - 1).compact();
+            int b = bucket(key, buckets.size());
+            Vec index = buckets.replace(b, without((Slot) buckets.get(b), offset + pos));
+            return new Dict(rows.replace(pos, null), index, offset, size - 1).compact();
+        }
+
+        // Keeps the others in descending order, where find can stop early.
+        private static Slot without(Slot chain, int index) {
+            var newer = new ArrayDeque<Slot>();
+            for (; chain.index != index; chain = chain.next) newer.push(chain);
+            Slot result = chain.next;
+            for (Slot p : newer) result = new Slot(p.index, result);
+            return result;
         }
 
         private Dict tail() {
@@ -764,7 +775,7 @@ public final class Values {
             }
             case "-" -> {
                 if (a instanceof Bag x && b instanceof Bag y) {
-                    if (y.size() < x.size()) {
+                    if (y.size() < x.size() / 3) {
                         for (Object item : y) x = x.remove(item);
                         return x;
                     }

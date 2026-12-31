@@ -82,6 +82,10 @@ final class CollectionTest {
         long start = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
         for (int i = 0; i < 100_000; i++) for (Object _ : Values.items(gap)) {}
         check(ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - start < 1_000_000_000);
+        // One item leaves and comes back.
+        start = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
+        check(Tests.result("0..20000 |> fold(set(0..20000), |s, _| (s - #[5]) + #[5]) |> last").equals(BigInteger.valueOf(5)));
+        check(ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - start < 1_000_000_000);
         System.out.println("Set and Dictionary versions and the cost of removal passed");
     }
 }
