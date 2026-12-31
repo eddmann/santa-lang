@@ -1,126 +1,87 @@
 # Santa 2.0 measurements
 
-The website shows two different experiments. All five engines used the same
-source within each comparison. The public programs are small enough to try
-in the playground. The whole-puzzle study measures complete CLI commands.
+[Santa 5b652652](https://github.com/eddmann/santa-lang/tree/5b652652a4073c5304793212bd720996c96356dc)
+ran the programs at [Advent of Code de1bd244](https://github.com/eddmann/advent-of-code/tree/de1bd2446ef5e933d5792524bc2b3a409813a884).
+[revisions.json](revisions.json) supplies these links to the website.
+All five engines used the same inputs within each comparison.
+
+The shared Linux x86-64 host had a four-CPU quota. The toolchains were
+OCaml 5.3.0, Rust 1.85.1, LLVM 19, Java 25 and Erlang/OTP 27. CPU time
+includes user and system time of the CLI and children it waited for.
+Elapsed time includes scheduling delays. The [C launcher](../peak.c) uses
+Linux wait4 to record peak resident memory in KiB, excluding the Python
+driver. Peaks from separate processes are never added together.
 
 ## Public programs
 
-[cli.csv](cli.csv) covers five public workloads at two sizes on Cupid, Dancer,
-Rudolph, Donner and Olive. A sixth series reuses a compiled Rudolph executable.
-All 180 timed answers and the warmup answers were checked. The program text,
-size and expected answer come from the benchmark workload definitions.
+[cli.csv](cli.csv) covers five workloads at two sizes. Five series start
+the CLI from source. The sixth runs a prebuilt Rudolph executable and
+records compilation separately. Each measurement starts a fresh process.
+All 180 measured results and 60 warmups matched the expected answers.
 
-Each row gives three CPU and elapsed times in milliseconds and three peak
-resident sizes in KiB, paired by trial. The chart uses their medians. The last
-two columns record one separate compilation for each prebuilt executable.
-The Linux wait4 launcher measures the resident high-water mark. Compiler
-children can contribute to the peak. Memory is not summed across processes.
+Each row records three CPU and elapsed times in milliseconds and three
+peak RSS readings. The website displays medians and lets you inspect all
+three trials. We measured one public command at a time on a single logical
+CPU. In 8 of 30 comparisons, the larger input took less median CPU time.
+Startup and machine load affect short programs. Repeat on your own hardware
+before drawing conclusions from small differences.
 
-The measured Santa source tree is recorded in commit `eeb7fa1a10abe623f150177c2a9b3134cdc53afe`. The local
-toolchains were OCaml 5.3.0, Rust 1.85.1, LLVM 19, Java 25 and Erlang/OTP 27.
-The host ran Linux x86-64 with a shared quota of four CPUs. We measured one
-public command at a time with a 180-second deadline while other tests ran.
-
-**These times are from an earlier build.** Every engine's optimisations have changed
-since `eeb7fa1`, so both timing studies need to be repeated.
-
-**These times are noisy.** In 16 of the 30 engine and workload pairs, the median
-CPU time is lower for the input four times larger. In 23 of the 60 rows, the
-slowest trial used at least twice the CPU of the fastest, and up to 9.6 times.
-Elapsed times include scheduling delays as well. Each engine ran all its
-workloads before the next one started, so a busy spell counts against a single
-engine. Compare orders of magnitude, and measure again on an idle host before
-you rank engines. The memory columns come from the small C launcher and vary
-much less.
-
-After building all five engines, run from the repository root on Linux with
-Python 3.10+, a C compiler and the engine toolchains on your path.
+After building all engines on Linux with a C compiler available, run
 
 ```sh
 python3 benchmarks/site_results.py --measure --output build/comparison
 ```
 
-The raw reports remain in `build/site-results/`. To refresh the tracked
-snapshot after reviewing them, pass `--reports build/site-results` without
-the output override. The site build validates the source digests, answers,
-sizes and engine coverage.
+Raw reports stay in `build/site-results/`. After review, use
+`--reports build/site-results` without the output override to update the CSV.
 
 ## Whole programs
 
-[puzzles.csv](puzzles.csv) contains CPU seconds, elapsed seconds and peak RSS
-in KiB. Three shuffled rounds covered 156 files, including two solutions to
-the same puzzle. The timed set omits 2015 Day 4, 2016 Day 5 and the
-legacy 2020 Day 25 file. Three migrated programs have only slow tests.
-The study includes one of those three, 2016 Day 14, because it measures
-the puzzle command separately from the test runner.
-Each CLI invocation ran from its source directory on one logical CPU. Four
-workers shared the host with other builds and checks. Elapsed times include
-scheduling delays and should only be compared within this experiment.
-The same load affected CPU times. Of the 780 engine and program pairs, 23
-finished under 12 CPU seconds in some trials and missed it in others, so a
-few Silver and Gold results could change in a quiet repeat.
-The benchmark used local inputs.
+[puzzles.csv](puzzles.csv) contains CPU seconds, elapsed seconds and peak
+RSS in KiB. Three shuffled rounds timed the same 156 files listed in
+[programs.txt](programs.txt), including two solutions for Rope Bridge.
+The inventory excludes 2015 Day 4, 2016 Day 5 and the Santa 1.x program
+for 2020 Day 25. Each fresh invocation ran in its source directory.
+Three workers used one logical CPU each. Other verification jobs ran on
+the same host. Compare broad magnitudes and allow for variation near the
+thresholds. The previous snapshot used different engine and puzzle
+sources, a different worker count and a memory measurement that included
+the Python driver's resident size.
 
-[corpus.py](../corpus.py) runs one program at a time, so this snapshot comes from
-merged reports. The repository has no step that merges several reports or builds
-the retry tables, and the committed tools alone cannot repeat the study as it
-was run. For a comparable new one, make a single serial run over the whole corpus.
+The SHA-256 digest of the 156 source checksums is `83b0a2409eab04703f8831209a43f6fa96621b3bb4137ff07417d30419a8191a`.
+Sort the repository-relative program paths, emit one `sha256sum` line
+per file with two spaces before the path and an LF terminator, then hash
+that list. The repository contains no private input or answer manifest.
 
-**Peak RSS has a floor of 16,260 or 16,464 KiB.** The study started each engine
-directly from Python, and Linux counted Python's resident memory in the reading.
-Most Cupid and Dancer trials show exactly one of those two values, so read
-them as upper bounds. The website marks them with “≤”. `corpus.py` has since
-moved to the C launcher that the public programs use, so a new study will not
-have this floor. Do not mix readings from the two.
+- Silver requires three correct runs under 12 CPU seconds on each of
+  the five engines. Gold requires all three Rudolph runs under 5 CPU
+  seconds. The snapshot has **150 Silver, 152 Gold and 148 meeting both**.
+- Of 2,340 scored trials, 2,306 finished within the budget, five completed
+  with the correct answers over budget and 29 timed out. Linux CPU limit
+  enforcement can lag. A timeout has no verified answer. A group missing a
+  completed run has no median.
+- Nine engine and program pairs still needed an answer after scoring.
+  Further trials used budgets of 60, 120 and 300 CPU seconds, stopping at
+  the first completed result per pair. The 13 follow-ups leave the scores
+  unchanged. **All 780 pairs produced the expected answers** at least once.
 
-[programs.txt](programs.txt) lists the 156 timed programs from the Santa 2.0
-Advent of Code branch. The website checks results against that list. The SHA-256
-digest of the 156 source checksums is `f67ad642b6fed6a4ec3dd81b63b6d01d4e59ca31322e18e0ae6a7d61a9e06e6a`.
-To reproduce it, sort the repository-relative program paths, emit one
-`sha256sum` line per file with two spaces before the path and an LF terminator,
-then hash that list. Inputs and puzzle answers stay out of the results.
-
-- Trials 1–3 count toward Silver and Gold. Silver requires every run on every
-  engine to return the correct answers under 12 CPU seconds. Gold requires all
-  three Rudolph runs under 5 CPU seconds. Each completed run was verified
-  against the expected answers for all declared parts.
-- An `over` row completed correctly after the budget. A `timeout` was
-  interrupted and has no final answer. Limit enforcement can lag. Incomplete
-  groups have no median. Their peak still shows the memory reached before the
-  interruption, subject to the floor above.
-- The main run also imposed a 90-second wall limit. A process interrupted
-  after consuming its CPU budget counts as a timeout even if the wall limit
-  stopped it first. A completed run above the target still counts as over.
-- Trial 4 allows 60 CPU seconds for unconfirmed pairs. Trial 5 allows 120 CPU
-  seconds for any still unresolved. Trial 6 raises the limit to 300 CPU seconds.
-  These checks never change the scores. Limits use Linux RLIMIT_CPU and
-  enforcement can lag substantially on a shared host. The table records
-  measured consumption, including any overrun.
-
-The benchmark guide describes how to run your own local corpus. To refresh
-the puzzle snapshot, `--puzzles DIRECTORY` reads a three-trial `cold.json`
-report plus `followups.csv`, `extended.csv` and the optional `additional.csv`
-for the three retry budgets.
+See [the study instructions](../README.md#repeat-the-website-puzzle-study)
+for the private manifest format, worker selection and retry procedure.
 
 ## Conformance
 
-[conformance.csv](conformance.csv) summarises the five saved automated suite
-reports. The two Core columns count the same cases with the Santa source
-library and native optimisations. Each case counts once in the automated total.
-Run `make conformance IMPL=all` and `make compare-core IMPL=all` in a clean
-build directory, then `python3 benchmarks/site_results.py --checks build`.
+[conformance.csv](conformance.csv) records 6,021 automated cases per engine.
+Each Core column covers the same 5,084 cases, once with the Santa library
+and once with optimisations. The automated total counts each ID once.
+[verification.json](verification.json) records the tested revision,
+case ID digests and hashes of the executable and runtime payloads.
 
-[verification.json](verification.json) records the engine revision, digests of
-the selected case IDs and hashes of the executables and runtime files.
-The 13 text presentations per engine received a separate review against the
-binaries of revision eeb7fa1. Their output is unchanged in this snapshot, and two
-cases added since are checked automatically. Both help forms agreed, all version forms named the engine and
-2.0.0, script output preserved quoting and line order, and the two parts
-appeared in order. Pass, skip and failure summaries agreed with their totals.
-The division error went to stderr with a location and a top-level frame.
-This review adds no extra cases to the automated total.
+Run `make conformance IMPL=all` and `make compare-core IMPL=all`, then
+`python3 benchmarks/site_results.py --checks build`. The Donner source
+comparison was repeated with a 240-second per-case deadline after two
+deep List cases exceeded the initial 45 seconds.
 
-In this snapshot, 780 of 780 engine and program pairs returned every
-expected answer at least once across the three scored trials and 24
-follow-up runs. No completed run returned an incorrect answer.
+We also reviewed the 22 text outputs per engine flagged for presentation.
+Both help forms matched, each version named the engine and 2.0.0, test
+totals agreed and partial results appeared in order before an error.
+These checks add no extra cases to the automated total.
