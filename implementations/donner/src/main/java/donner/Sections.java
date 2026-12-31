@@ -26,7 +26,6 @@ final class Sections {
 
     private void misplaced(Declared section) { reject(section, Messages.misplaced(section.name())); }
 
-
     private void program(List<Declared> sections) {
         var solutions = new HashSet<String>();
         for (Declared s : sections) if (!s.name().equals("test")) value(s, solutions);
@@ -41,7 +40,8 @@ final class Sections {
                 if (PARTS.contains(field.name()) && !solutions.contains(field.name()))
                     reject(field, "There is no `" + field.name() + "` to test.");
             }
-            if (fields.stream().noneMatch(PARTS::contains)) reject(test, "This test has nothing to check.");
+            if (test.children().stream().noneMatch(field -> field.direct() && PARTS.contains(field.name())))
+                reject(test, "This test has nothing to check.");
         }
     }
 

@@ -55,6 +55,7 @@ final class HostTest {
                 {"test: { part_one: 1; foo: 2 }; part_one: 1; bad: 3", 22}, {"let f = || { part_one: 1 }; bad: 1", 14},
                 {"test: { part_one: 1; part_one: 2 }", 9}, {"part_one: 1; test: { part_one: { part_one: 1 } }", 34},
                 {"part_one: { let f = || { @slow test: 1 }; 1 }", 26}, {"part_one: 1; @slow test: {}", 14},
+                {"test: { let y = 1; { part_one: 1 } }", 1}, {"part_one: 1; test: { if true { part_one: 1 } }", 14},
                 {"part_one: 1; test: { @slow part_one: 1 }", 22}, {"import \"./absent.santa\"; bad: 1", 26}})
             equal("{\"Section\",{1," + test[1] + "},[]}", eval((String) test[0]));
     }
