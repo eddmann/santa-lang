@@ -8,7 +8,7 @@ mod scope;
 mod types;
 mod words;
 use matching::{Cover, Verdict};
-use scope::{BindingInfo, Captured, Env};
+use scope::{BindingInfo, Captured, Env, Future};
 use serde_json::{json, Value};
 use std::{
     cmp::Ordering,
@@ -329,6 +329,11 @@ impl<'a> Analyzer<'a> {
         }
         false
     }
+    /// Whether the name of this token is a function that needs no declaration.
+    fn builtin(&self, i: usize) -> bool {
+        let name = self.tokens[i].text;
+        CATALOG.get(name).is_some() || i < self.entry_end && matches!(name, "read" | "puts")
+    }
     fn lookup(&mut self, i: usize, env: &Env<'a>) -> Ty<'a> {
         let name = self.tokens[i].text;
         if let Some(b) = env.get(name) {
@@ -395,11 +400,11 @@ impl<'a> Analyzer<'a> {
                 continue;
             }
             let key = self.word(&x.kids[0]);
+            let hidden = env.get(key).cloned();
             if !declared.insert(key)
-                || env.get(key).is_some()
-                || CATALOG.get(key).is_some()
+                || hidden.as_ref().is_some_and(|b| b.future.is_none())
                 || key == "_"
-                || x.start < self.entry_end && matches!(key, "read" | "puts")
+                || self.builtin(x.kids[0].start)
             {
                 continue;
             }
@@ -416,7 +421,7 @@ impl<'a> Analyzer<'a> {
                     BindingInfo {
                         value: callable(min, rest, Target::Forward(Rc::default())).named(key),
                         mutable: self.tokens[x.start + 1].text == "mut",
-                        future: Some(id),
+                        future: Some(Rc::new(Future { body: id, hidden })),
                     },
                 );
             }

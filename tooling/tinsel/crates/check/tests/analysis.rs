@@ -181,6 +181,41 @@ fn facts_do_not_outlive_their_condition() {
     }
 }
 
+/// Every engine runs these programs without an error.
+#[test]
+fn a_declaration_that_may_not_run_keeps_both_values() {
+    for src in [
+        // An operand that is skipped changes nothing.
+        r#"let x = 5; int("1") || (let x = nil); x + 1"#,
+        r#"let x = 5; int("1") ?? (let x = nil); x + 1"#,
+        r#"let mut n = 0; let c = int("1"); c || (let n = 5); n = 2; n"#,
+        r#"let xs = [5]; let c = int("1"); c == 1 || (let xs = 3) == 3; xs[0] + size(xs)"#,
+        r#"let c = int("0"); c == 1 && (let size = 5) == 5; size([1, 2])"#,
+        // A condition can be about a variable it replaces before or after.
+        r#"let x = nil; let r = if x == nil && (let x = 5) == int("5") { 1 } else { nil }; r + 1"#,
+        r#"let x = nil; let r = if (let x = int("5")) == 5 && x != nil { 1 } else { nil }; r + 1"#,
+        r#"let k = 5; match int("3") { _ if (let k = nil) != nil || k != nil { 1 } _ { k + 1 } }"#,
+        // Subjects, initializers and further conditions are in this scope.
+        r#"let c = int("1"); c == 1 && (match (let y = 5) { _ { 1 } }); y"#,
+        "if let a = (let b = 5) { a }; b",
+        "if false { 1 } else if (let y = 5) == 5 { 2 }; y",
+        // Another declaration of a name does not undo a reservation.
+        "let f = || g(); size([let g = 5]); let g = || 7; f()",
+        "1 `max` (let max = 5)",
+        "let f = |x| match x { 5 if ({ return 1 }) { 2 } 6 { 3 } }; f(7) ?? 4",
+    ] {
+        assert!(codes(src).is_empty(), "{src}")
+    }
+    for (src, code) in [
+        ("let x = 5; size([let x = nil]); x + 1", "Type"),
+        ("if let a = (let b = nil) { a }; b + 1", "Type"),
+        ("if let a = 5 { a }; a", "Name"),
+        ("match 5 { x if (let y = 3) == 4 { 1 } _ { y } }", "Name"),
+    ] {
+        assert_eq!(codes(src), [code], "{src}")
+    }
+}
+
 #[test]
 fn library_results_keep_only_true_evidence() {
     for src in [
@@ -370,7 +405,14 @@ fn forward_uses_require_initialization() {
     ] {
         assert_eq!(codes(src), ["Name"], "{src}")
     }
-    assert!(codes("let f=|| g(); let g=|| 1; f()").is_empty());
+    for src in [
+        "let f=|| g(); let g=|| 1; f()",
+        // The nearest later declaration counts, but only for a lambda.
+        "let h=|| {let f=|| g(); let g=|| 2; f()}; h(); let g=|| 3",
+        "let h=|| {let r=g(); let g=|| 2; r}; let g=|| 3; h()",
+    ] {
+        assert!(codes(src).is_empty(), "{src}")
+    }
 }
 
 fn project(entry: &str, lib: &str) -> serde_json::Value {

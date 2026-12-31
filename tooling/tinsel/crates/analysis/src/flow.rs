@@ -146,13 +146,30 @@ impl<'a> Analyzer<'a> {
             (ended, kept)
         }
     }
+    /// What a chain of operands says once it has been evaluated. A test of a
+    /// name that they also declare can be about either variable, so nothing
+    /// is known of that name.
+    fn facts(&self, kids: &[Node], all: bool, env: &Env<'a>) -> Split<'a> {
+        let mut env = env.clone();
+        let mut names = vec![];
+        kids.iter().for_each(|n| declared(n, &mut names));
+        for x in names {
+            let info = BindingInfo {
+                value: unknown(),
+                mutable: true,
+                future: None,
+            };
+            env.insert(self.word(x), info)
+        }
+        self.split_chain(kids, all, &env)
+    }
     /// The sides of an evaluated condition.
     fn sides(&self, n: &Node, v: &Ty<'a>, env: &Env<'a>) -> Split<'a> {
         let mut holes = vec![];
         self.free(n, &mut holes);
         // With a placeholder the condition is a function, not a test.
         let (yes, no) = if holes.is_empty() {
-            self.split(n, env)
+            self.facts(std::slice::from_ref(n), true, env)
         } else {
             Default::default()
         };
@@ -163,8 +180,8 @@ impl<'a> Analyzer<'a> {
         }
     }
     /// The value of a branch that control can get past.
-    fn branch(&mut self, n: &'a Node, mut env: Env<'a>) -> Option<Ty<'a>> {
-        let v = self.region(n, &mut env);
+    fn branch(&mut self, n: &'a Node, env: &mut Env<'a>) -> Option<Ty<'a>> {
+        let v = self.region(n, env);
         (!std::mem::take(&mut self.dead)).then_some(v)
     }
     fn join(&mut self, values: &[Ty<'a>]) -> Ty<'a> {
@@ -178,6 +195,7 @@ impl<'a> Analyzer<'a> {
         let (yes, no) = if cond.kind == Binding && self.word(cond) == "let" {
             let (pat, init) = (&cond.kids[0], last(cond));
             let v = self.initializer(cond, &mut inner);
+            self.adopt(init, &inner, env);
             let name = self.variable(init, env).map(|(name, _)| name);
             let fact = |v| Some(name.map(|name| (name, v)).into_iter().collect());
             // Nil selects the alternative whatever the pattern.
@@ -209,21 +227,25 @@ impl<'a> Analyzer<'a> {
         }
         let first = yes
             .is_some()
-            .then(|| self.branch(&n.kids[1], inner))
+            .then(|| self.branch(&n.kids[1], &mut inner))
             .flatten();
+        let mut other = env.clone();
         let second = no.as_ref().and_then(|facts| {
             let Some(x) = n.kids.get(2) else {
                 return Some(ty(NIL));
             };
-            let mut env = env.clone();
-            refine(&mut env, facts);
-            self.branch(x, env)
+            refine(&mut other, facts);
+            self.branch(x, &mut other)
         });
         // Past an early exit the other side of the condition holds.
         match (&first, &second) {
             (Some(_), None) => refine(env, &yes.unwrap()),
             (None, Some(_)) => refine(env, &no.unwrap()),
             _ => {}
+        }
+        // The condition of an else if belongs to the scope around it.
+        if let (Some(_), Some(x)) = (&second, n.kids.get(2)) {
+            self.adopt(x, &other, env)
         }
         let values: Vec<_> = first.into_iter().chain(second).collect();
         self.join(&values)
@@ -247,7 +269,7 @@ impl<'a> Analyzer<'a> {
                     return unknown();
                 }
                 self.dead = false;
-                let (yes, no) = self.split_chain(&n.kids[..i], all, env);
+                let (yes, no) = self.facts(&n.kids[..i], all, env);
                 refine(env, &(if all { no } else { yes }).unwrap_or_default());
                 return boolean(!all);
             }
@@ -256,7 +278,7 @@ impl<'a> Analyzer<'a> {
                 Some(_) => {}
                 None => certain = false,
             }
-            let (yes, no) = self.split(x, &scope);
+            let (yes, no) = self.facts(std::slice::from_ref(x), true, &scope);
             let Some(facts) = (if all { yes } else { no }) else {
                 return boolean(!all);
             };
@@ -299,15 +321,29 @@ impl<'a> Analyzer<'a> {
     /// to the enclosing scope, but what its own conditions imply does not.
     fn optional(&mut self, n: &'a Node, scope: &mut Env<'a>, env: &mut Env<'a>) -> Ty<'a> {
         let v = self.expr(n, scope);
+        if !self.dead {
+            self.adopt(n, scope, env)
+        }
+        v
+    }
+    /// Take over what an expression declared in a scope of its own. It may
+    /// not have run, so each name can also mean what it did before.
+    fn adopt(&self, n: &'a Node, scope: &Env<'a>, env: &mut Env<'a>) {
         let mut names = vec![];
         declared(n, &mut names);
         for x in names {
             let name = self.word(x);
-            if let Some(b) = scope.get(name).cloned() {
-                env.insert(name, b)
+            let Some(mut b) = scope.get(name).cloned() else {
+                continue;
+            };
+            if let Some(old) = env.get(name) {
+                b.value = union(&[old.value.clone(), b.value]);
+                b.mutable |= old.mutable
+            } else if self.builtin(x.start) {
+                b.value = ty(b.value.0 | FUN)
             }
+            env.insert(name, b)
         }
-        v
     }
 
     pub(super) fn matching(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
@@ -340,24 +376,25 @@ impl<'a> Analyzer<'a> {
             let mut guarded = false;
             if let [_, guard, _] = &arm.kids[..] {
                 let v = self.region(guard, &mut local);
-                let (yes, no) = if std::mem::take(&mut self.dead) {
-                    Default::default()
-                } else {
-                    self.sides(guard, &v, &local)
-                };
+                if std::mem::take(&mut self.dead) {
+                    // Control leaves from here, if the pattern matches at all.
+                    if verdict == Verdict::Always {
+                        done = true;
+                        break;
+                    }
+                    continue;
+                }
+                let (yes, no) = self.sides(guard, &v, &local);
                 if let Some(facts) = no {
                     guarded = true;
                     if verdict == Verdict::Always {
                         subject = self.unguarded(source, pat, facts, subject, &mut scope)
                     }
                 }
-                let Some(yes) = yes else {
-                    done |= !guarded;
-                    continue;
-                };
+                let Some(yes) = yes else { continue };
                 refine(&mut local, &yes);
             }
-            values.extend(self.branch(last(arm), local));
+            values.extend(self.branch(last(arm), &mut local));
             if guarded {
                 continue;
             }
@@ -415,14 +452,15 @@ fn bound<'n>(p: &'n Node, out: &mut Vec<&'n Node>) {
         _ => p.kids.iter().for_each(|x| bound(x, out)),
     }
 }
-/// The names an expression declares in its own scope.
+/// Collects the names an expression declares in the scope it stands in.
 fn declared<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
     match n.kind {
-        Lambda | Block | Match => {}
-        If => {
-            if n.kids[0].kind != Binding {
-                declared(&n.kids[0], out)
-            }
+        Lambda | Block => {}
+        // Arms and an if let have scopes of their own.
+        Match => declared(&n.kids[0], out),
+        If if n.kids[0].kind == Binding => {
+            declared(last(&n.kids[0]), out);
+            n.kids[1..].iter().for_each(|x| declared(x, out))
         }
         Binding => {
             bound(&n.kids[0], out);
