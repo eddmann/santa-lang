@@ -142,6 +142,11 @@ async function copy(button, text) {
   clearTimeout(button.restore);
   button.restore = setTimeout(() => (button.innerHTML = button.label), 1200);
 }
+// Santa permits literal control characters and has no JSON-style Unicode escapes.
+function santaString(text) {
+  return '"' + text.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("\r", "\\r").replaceAll("\n", "\\n") + '"';
+}
+
 // Cancel in-flight work on any edit, including a reset or navigation.
 function workerTask(seconds = 8) {
   let current, timer, finish;
@@ -244,7 +249,7 @@ function initPipeline(panel) {
     });
     // The input is data. Only the fixed stages can contribute executable code.
     const prefix = stages.slice(0, current + 1).map(b => b.dataset.stage);
-    const program = [JSON.stringify(input.value), ...prefix].join("\n  |> ");
+    const program = [santaString(input.value), ...prefix].join("\n  |> ");
     $("[data-open-stage]", panel).href = root + "playground/#" + new URLSearchParams({code: program});
     output.textContent = "Running…";
     delay = setTimeout(() => {
