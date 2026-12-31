@@ -8,6 +8,8 @@ shows that the check happens when the call saturates and not when a callback run
 import json
 from pathlib import Path
 
+import messages
+
 VALUES = {
     "Nil": "nil",
     "Boolean": "true",
@@ -63,4 +65,6 @@ def cases():
                     "source": f"{name}({', '.join(args)})",
                     "expect": {"error": "Type"},
                     "location": [1, 1],
+                    "message": messages.argument(name, parameter, tag),
+                    "frames": ["<top-level>"],
                 }

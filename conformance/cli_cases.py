@@ -241,12 +241,41 @@ def recursion():
         ("update", '1 + update("k", |_| f(n - 1), #{})["k"]', 1023),
         ("find", "1 + find_map(|x| f(x), [n - 1])", 1023),
         ("sort", "1 + (sort(|a, b| { let x = f(n - 1); x - x - 1 }, [n - 1, 0]) |> size) - 2", 1),
+        ("iterate", "1 + (iterate(f, n - 1) |> second)", 1023),
+        ("zip", "1 + (zip(map(f, seq([n - 1])), 0..) |> first)[0]", 1023),
+        ("chunk", "1 + (chunk(2, map(f, seq([n - 1]))) |> first)[0]", 1023),
+        ("by", "1 + (by(1, map(f, seq([n - 1]))) |> first)", 1023),
+        ("skip", "1 + (map(f, seq([0, n - 1])) |> skip(1) |> first)", 1023),
+        ("take", "1 + sum(take(1, filter(number?, map(f, (n - 1)..=(n - 1)))))", 1023),
+        ("spread", "1 + [..map(f, seq([n - 1]))][0]", 1023),
+        ("pattern", "let [x, .._] = map(f, seq([n - 1])); 1 + x", 1023),
+        ("composition", "1 + (f >> id >> id >> id >> id)(n - 1)", 1023),
+        (
+            "stages",
+            "1 + ([n - 1] |> seq |> map(f) |> filter(number?) |> map(id) |> limit(1)"
+            " |> by(1) |> scan(0, +) |> second)",
+            1023,
+        ),
+        (
+            "body",
+            "".join(f"let v{i} = n * {i} + n % 3; " for i in range(200))
+            + "1 + f(n - 1) + v199 - v199",
+            1023,
+        ),
     ]:
         yield cli(
             "recursion." + key,
             f"let f = |n| if n == 0 {{ 0 }} else {{ {body} }}; f(1023)",
             {"value": str(value)},
         )
+    # Half of these 1,024 calls are the lambda and one is g.
+    yield cli(
+        "recursion.lambda",
+        "let f = |n| if n == 0 { 0 } else"
+        " { 1 + (0..1 |> map(|_| f(n - 1)) |> by(1) |> scan(0, +) |> second) }\n"
+        "let g = |n| 0 + f(n); g(511)",
+        {"value": "511"},
+    )
     yield cli(
         "recursion.memo",
         "let f = memoize(|n| if n < 2 { n } else { f(n - 1) + f(n - 2) }); f(1023) % 1000007",
@@ -278,6 +307,28 @@ def large_programs():
         "large.groups",
         "size([" + ", ".join(f'[list("a{i}"), upper("b")]' for i in range(1500)) + "])",
         {"value": "1500"},
+    )
+    yield cli(
+        "large.table",
+        "let table = ["
+        + ",\n".join(
+            "[" + ", ".join(str(-(40 * row + n)) for n in range(1, 41)) + "]" for row in range(40)
+        )
+        + "]\n[size(table), table |> map(sum) |> sum]",
+        {"value": "[40, -1280800]"},
+    )
+    # A puzzle state often holds the same grid as every other state.
+    grid = "let grid = 1..=100 |> map(|y| 1..=100 |> map(_ + y) |> list) |> list\n"
+    yield cli(
+        "large.sharedEqual",
+        grid + "let states = || 1..=2000 |> map(|i| [grid, i]) |> list\nstates() == states()",
+        {"value": "true"},
+    )
+    yield cli(
+        "large.sharedItems",
+        grid + "let states = 1..=20000 |> map(|i| [i, grid]) |> list\n"
+        "states |> rotate(1) |> filter(|[i, _]| i % 2 == 0) |> size",
+        {"value": "10000"},
     )
     yield cli(
         "large.arms",
