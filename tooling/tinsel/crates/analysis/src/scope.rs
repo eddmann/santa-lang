@@ -13,6 +13,9 @@ pub(super) struct BindingInfo<'a> {
 pub(super) struct Future<'a> {
     /// Only lambdas created directly in this Body can refer to it before then.
     pub body: usize,
+    /// An ordinary declaration here blocks a lambda from looking further
+    /// out for a future declaration. Direct reads still see the outer one.
+    pub blocked: bool,
     /// What the name means to the rest of that Body, which is a function
     /// declared further down in an enclosing one.
     pub hidden: Option<BindingInfo<'a>>,
@@ -30,7 +33,7 @@ impl<'a> Env<'a> {
         let mut found = self.names.get(name)?;
         while let Some(future) = &found.future {
             if self.body != Some(future.body) && !self.outer.contains(&future.body) {
-                break;
+                return (!future.blocked).then_some(found);
             }
             found = future.hidden.as_ref()?
         }
