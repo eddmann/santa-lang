@@ -39,7 +39,16 @@ fn tinsel_forwards_commands_arguments_streams_and_status() {
     use std::{fs, io::Write, os::unix::fs::PermissionsExt, process::Stdio};
     let dir = tempfile::tempdir().unwrap();
     let cli = dir.path().join("santa");
-    fs::copy(env!("CARGO_BIN_EXE_santa"), &cli).unwrap();
+    // Another test can start a process while this one still has a new
+    // executable open, which keeps it busy. Let a child write it instead.
+    let install = |from: &std::path::Path, to: &std::path::Path| {
+        assert!(Command::new("cp")
+            .args([from, to])
+            .status()
+            .unwrap()
+            .success())
+    };
+    install(env!("CARGO_BIN_EXE_santa").as_ref(), &cli);
     let bin = dir.path().join("bin");
     fs::create_dir(&bin).unwrap();
     let invoke = |command: &str| {
@@ -64,8 +73,10 @@ fn tinsel_forwards_commands_arguments_streams_and_status() {
         let script = format!(
             "#!/bin/sh\nread line\necho \"$# $1 $2 $3 $line\"\necho warning >&2\nexit {status}\n"
         );
-        fs::write(&helper, script).unwrap();
-        fs::set_permissions(&helper, fs::Permissions::from_mode(0o700)).unwrap();
+        let draft = dir.path().join("draft");
+        fs::write(&draft, script).unwrap();
+        fs::set_permissions(&draft, fs::Permissions::from_mode(0o700)).unwrap();
+        install(&draft, &helper);
         for command in ["fmt", "check"] {
             let mut child = invoke(command);
             child.stdin.take().unwrap().write_all(b"input\n").unwrap();
