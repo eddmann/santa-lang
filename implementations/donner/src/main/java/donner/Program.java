@@ -139,7 +139,18 @@ public final class Program {
             }
             Session session = new Session(library, Services.scope());
             session.run();
+            rehearse();
             return session.definitions();
+        }
+
+        /** Report one failure before any program runs. The JVM initializes a class on first
+         * use, and a class whose initializer overflows is lost for the rest of the process. */
+        private static void rehearse() {
+            try {
+                Fn.apply(Fn.of(0, 0, _ -> { throw new StackOverflowError(); }), new Object[0], 0);
+            } catch (Fault fault) {
+                fault.frame("<top-level>", 0).getMessage();
+            }
         }
     }
 }

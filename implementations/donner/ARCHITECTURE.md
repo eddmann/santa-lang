@@ -90,7 +90,10 @@ discards the writes made pending inside its handler. Non-tail calls use JVM
 frames. On failure the runtime reconstructs Santa frames from the active
 calls. The dispatch loop also translates a JVM stack overflow, heap exhaustion
 or unrepresentable integer into `Resource` at the call that met it, and keeps
-the innermost 4,096 frames. Generated code tracks UTF-16 offsets, converted by the host to
+the innermost 4,096 frames. The JVM initializes a class on first use, and a class
+whose initializer fails is lost for the rest of the process. `Program` therefore
+reports one failure while it loads the standard library, and `--persistent` runs
+one failing program before its first request. Generated code tracks UTF-16 offsets, converted by the host to
 one-based scalar locations. Library calls retain the responsible user site,
 including calls made later during a pull.
 

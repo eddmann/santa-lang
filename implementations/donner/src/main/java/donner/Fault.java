@@ -60,9 +60,10 @@ public class Fault extends RuntimeException {
         return this;
     }
 
-    /** Keep the arguments of the failed call for the message. */
+    /** Keep the arguments of the failed call for the message. Only a Type error
+     * describes them. Others must not hold on to values that fill the heap. */
     Fault given(long site, Object[] args) {
-        if (message == null && site != 0 && pos == (int) site && label == Fn.label(site)) given = args;
+        if (message == null && code.equals("Type") && site != 0 && pos == (int) site && label == Fn.label(site)) given = args;
         return this;
     }
 

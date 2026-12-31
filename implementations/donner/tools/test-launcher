@@ -50,8 +50,29 @@ for source in '["x" * 100000000] * 50' 'fold([], |a, _| [a], 0..1000000)'; do
     grep -q '"code":"Resource"' "$dir/out" || fail "Expected Resource"
     [ ! -s "$dir/err" ] || fail "Unexpected diagnostics"
 done
+
+# Each of these meets its first error in a new process, with no stack or heap left.
+endless='let f = |n| 1 + f(n + 1); f(1)'
+printf '%s\n' "$endless" > "$dir/endless.santa"
+printf '%s\n' "part_one: { $endless }" > "$dir/part.santa"
+printf '%s\n' "part_one: 1; test: { part_one: { $endless } }" > "$dir/test.santa"
+for format in text json jsonl; do
+    for option in endless.santa part.santa '-t test.santa'; do
+        run 2 sh -c 'cd "$1" && exec bin/santa -o $2 $3' sh "$dir" "$format" "$option"
+        cat "$dir/out" "$dir/err" | grep -q 'needs too much memory or too many nested calls' || fail "Expected Resource"
+    done
+done
+for source in '1.. |> each(|x| puts("x" * 1000))' \
+        'let mut d = #{}; 0.. |> each(|i| { d = assoc(i, "a" + i, d) })'; do
+    run 2 timeout 60 "${JAVA_HOME:+$JAVA_HOME/bin/}java" -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xmx24m \
+        -jar build/donner.jar -o json -e "$source"
+    grep -q '"code":"Resource"' "$dir/out" || fail "Expected Resource"
+done
+
 printf '%s\n' '["x" * 100000000] * 50' > "$dir/large.santa"
 printf '%s\n' 42 > "$dir/small.santa"
-run 0 sh -c 'printf "%s\n" "$1/large.santa" "$1/small.santa" | ./santa --persistent' sh "$dir"
-grep -q '"id":1,"exit":2' "$dir/out" && grep -q '"id":2,"exit":0' "$dir/out" || fail "The server did not survive"
+run 0 sh -c 'printf "$1/%s.santa\n" endless small large small | ./santa --persistent' sh "$dir"
+for reply in 1,2 2,0 3,2 4,0; do
+    grep -q "\"id\":${reply%,*},\"exit\":${reply#*,}," "$dir/out" || fail "The server did not survive"
+done
 echo "Launcher, output failure and memory limit checks passed"

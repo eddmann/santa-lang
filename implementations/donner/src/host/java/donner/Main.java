@@ -93,6 +93,7 @@ public final class Main {
 
     private static int diagnostic(Fault fault, String source, Runner runner,
                                   Options options, PrintStream out, PrintStream err) {
+        if (runner != null) runner.abandon();
         var stack = new ArrayList<Diagnostic.Place>();
         var places = new HashMap<Integer,Diagnostic.Place>(); // Recursion repeats a few sites.
         for (var frame : fault.frames())

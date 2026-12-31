@@ -73,6 +73,9 @@ final class Runner {
         started = true;
     }
 
+    /** A failed result has no console. It may be what filled the heap that the report needs. */
+    void abandon() { console.clear(); }
+
     boolean fail(Map<String,Object> error) {
         if (!started || !streaming()) return false;
         patch(replace("/status","error"), object("op","add","path","/error","value",error));

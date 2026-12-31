@@ -41,6 +41,11 @@ final class Persistent {
         args[flags.length] = "-o";
         args[flags.length + 1] = "jsonl";
         args[flags.length + 2] = "--";
+        // A class that fails to initialize on a full stack or heap is lost to all later
+        // requests. This one loads and initializes what every request needs.
+        var nowhere = new PrintStream(OutputStream.nullOutputStream());
+        Main.invoke(new String[]{"-o", "jsonl", "-e", "1 / 0"}, InputStream.nullInputStream(), nowhere, nowhere,
+                cwd, false, transport);
         var reader = new BufferedReader(new InputStreamReader(in, UTF_8.newDecoder()));
         out.println(Json.encode(object("type","ready","protocol",1)));
         long id = 0;
