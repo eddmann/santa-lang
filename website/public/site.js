@@ -474,7 +474,7 @@ function initEditor(panel) {
     if (!project) return;
     const { files } = project.snapshot(), found = lastDiagnostic(text);
     const place = found
-      ? { file: found[1] in files ? found[1] : entry, line: Number(found[2]), column: Number(found[3]) }
+      ? { file: Object.hasOwn(files, found[1]) ? found[1] : entry, line: Number(found[2]), column: Number(found[3]) }
       : sourceLocation(text.slice(text.lastIndexOf("\n") + 1), files);
     if (!place) return;
     $("[data-diagnostics]", analysis).replaceChildren(locationButton(place, "Show in the editor"));

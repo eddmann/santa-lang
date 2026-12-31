@@ -3,7 +3,9 @@
 The conformance suite only compares answers, so an optimisation that converts a
 whole collection on each step passes it. Each workload here runs at a size and
 at four times that size. Linear work costs about four times as much CPU and
-quadratic work sixteen, so the limit sits between them. Short runs always pass.
+quadratic work sixteen, so the limit sits between them. A run below one second
+always passes, so on a fast engine a pass only says that the work is cheap at
+this size.
 
 Usage: python3 tooling/scaling.py ENGINE|all [--match REGEX]
 """
@@ -36,11 +38,13 @@ WORKLOADS = {
     "update": ("let mut xs = list(0..N); 0..N |> each |i| { xs = update(i, |x| [x], xs) }; size(xs)", 8000),
     "table": ("let mut dp = [1] + [0] * N; [1, 5, 10] |> each |c| { c..=N |> each |i| { dp = assoc(i, dp[i] + dp[i - c], dp) } }; dp[-1] > 0", 5000),
     "stride": ("let xs = fold([0] * N, |a, i| assoc(i, 0.5, a), 0..N); size(by(2, xs))", 8000),
+    "padding": ("let a = fold([0] * N, |a, i| assoc(i, \"x\", a), 0..N); size(fold(a, |a, _| a + [0] * 1024, 0..(N / 100)))", 12500),
     # Reading a large collection from a small loop
     "lookup": ("let d = 0..N |> map(|i| [i, (i * 7 + 3) % N]) |> dict; let run = |state, n| { let [pos, acc] = state; if n == 0 { return acc }; run([d[pos], acc + pos], n - 1) }; run([0, 0], N)", 5000),
     "rows": ("let d = dict(map(|i| [i, i], 0..N)); map(|y| fold(0, |a, x| a + (d[y + x] ?? 0), 0..70), 0..(N / 50)) |> list |> sum", 10000),
     "nested": ("let xs = list(0..N); let mut n = 0; 0..(N / 100) |> each |y| { 0..70 |> each |x| { n = n + xs[y * 100 + x] } }; n", 20000),
     "ends": ("let xs = list(0..N); 0..N |> map(|i| xs[i] + xs[-1 - i]) |> sum", 8000),
+    "columns": ("let col = |k| 0..N |> map(_ * k) |> list; let [a, b, c, d, e, f] = [col(1), col(2), col(3), col(4), col(5), col(6)]; fold(0, |t, i| t + a[i] + b[i] + c[i] + d[i] + e[i] + f[i], 0..N)", 10000),
     "rewrites": ("let mut d = dict(map(|x| [x, x], list(0..N))); 0..(N / 4) |> each |r| { 0..40 |> each |j| { d = assoc(j, r, d) } }; sum(d)", 5000),
     "chains": ("let grid = dict(map(|i| [[i, 0], [i, 0]], 0..N)); let root = |n| { let go = |i| if i < 2 { i } else { go(i / 2) }; go(n) }; fold(0, |a, i| a + root(i), 0..N) + size(grid)", 10000),
     # State held in closures while large values stay live
@@ -53,6 +57,7 @@ WORKLOADS = {
     "reverse": ("[reverse(1..=N) |> size, 1..=N |> set |> reverse |> size]", 20000),
     "setkeys": ("0..N |> map(|i| #[i, i * 3 + 1, i * 7 + 2]) |> set |> size", 5000),
     "union": ("size(fold(#[], |s, i| s + #[i, i + 1], 0..N))", 10000),
+    "removals": ("size(fold(set(0..N), |s, i| s - #[i], 0..N))", 10000),
     # Text
     "compare": ("let a = \"abcdefghij\" * (N / 10); let b = a + \"!\"; 0..N |> count(|i| a[i] == b[i])", 10000),
     "accents": ("let a = \"abcdéfghij\" * (N / 10); let b = a + \"!\"; 0..N |> count(|i| a[i] == b[i])", 4000),

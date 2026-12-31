@@ -5,7 +5,9 @@ import sys
 import unittest
 from argparse import Namespace
 
+import messages
 import run
+from protocol import static_error
 
 
 class Protocol(unittest.TestCase):
@@ -58,6 +60,81 @@ class Protocol(unittest.TestCase):
         diagnostic.pop("code")
         with self.assertRaisesRegex(ValueError, "unclassified"):
             self.check("num.div0", diagnostic, 2)
+
+    def wording(self, key, message, *names, at=None):
+        """Check an invented diagnostic, by default at the expected position."""
+        case = self.cases[key]
+        line, column, *path = at or case["location"]
+        place = {"line": line, "column": column, **({"file": path[0]} if path else {})}
+        code = case["expect"]["error"]
+        static = static_error(case)
+        stack = [] if static else [dict(place, function=n) for n in (*names, "<top-level>")]
+        messages.check(case, dict(code=code, message=message, location=place, stack=stack))
+
+    def test_wording(self):
+        for key, message in [
+            ("messages.tokenLines", 'Did not expect `"ab` here.'),
+            ("messages.wordAfterNumber", "Did not expect `a` here."),
+            ("messages.unknownFirst", "Unknown name `hat`. Did you mean `cat`?"),
+            ("messages.importedName", "Unknown name `totl`. Did you mean `total`?"),
+            ("messages.argumentUnion",
+             "`sum` needs a List, Set, Dictionary, range or lazy sequence, but got nil."),
+            ("messages.requireHash", "A `require` check failed."),
+        ]:
+            self.wording(key, message)
+        for key, message in [
+            ("messages.tokenLines", "Did not expect `ab` here."),
+            ("messages.wordAfterNumber", "Did not expect `ab` here."),
+            ("messages.unknownFirst", "Unknown name `hat`. Did you mean `bat`?"),
+            ("messages.unknownFirst", "Unknown name `hat`."),
+            ("messages.immutable", "Cannot change `y`. Declare it with `let mut` to allow that."),
+            ("messages.argumentUnion", "`sum` needs a List, but got nil."),
+            ("messages.item", "`fold` got a value of the wrong type."),
+            ("messages.hash", "A `require` check failed."),
+            ("messages.zero", "Cannot divide by zero"),
+        ]:
+            with self.subTest(case=key, message=message), self.assertRaises(ValueError):
+                self.wording(key, message)
+
+    def test_every_error_is_worded(self):
+        for key, case in self.cases.items():
+            code = case["expect"].get("error")
+            if code in (None, "Resource") or case.get("invalid_utf8"):
+                continue
+            with self.subTest(case=key), self.assertRaises(ValueError):
+                self.wording(key, "Something went wrong.", at=case.get("location", [1, 1]))
+
+    def test_frames_name_program_functions(self):
+        message = "`sum` got a value of the wrong type."
+        self.wording("messages.item", message)
+        self.wording("messages.item", message, "<lambda>")
+        with self.assertRaisesRegex(ValueError, "no program function"):
+            self.wording("messages.item", message, "sum")
+
+    def test_library_argument_types(self):
+        types = [case for key, case in self.cases.items() if key.startswith("types.")]
+        self.assertGreater(len(types), 900)
+        for case in types:
+            point = {"line": 1, "column": 1}
+            diagnostic = {
+                "type": "error",
+                "code": "Type",
+                "message": case["message"],
+                "location": point,
+                "stack": [dict(point, function="<top-level>")],
+            }
+            self.assertEqual(run.compare(case, 2, json.dumps(diagnostic)), diagnostic)
+            messages.check(case, diagnostic)
+            for wrong in (
+                dict(diagnostic, message=case["message"].replace("needs", "wants")),
+                dict(diagnostic, stack=[dict(point, function="sum"), *diagnostic["stack"]]),
+            ):
+                with self.assertRaises(ValueError):
+                    run.compare(case, 2, json.dumps(wrong))
+        self.assertEqual(
+            {c["id"]: c["message"] for c in types}["types.sum_xs_String"],
+            "`sum` needs a List, Set, Dictionary, range or lazy sequence, but got a String.",
+        )
 
     def test_assertions(self):
         data = {
