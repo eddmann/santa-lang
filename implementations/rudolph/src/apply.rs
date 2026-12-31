@@ -353,7 +353,18 @@ impl Context {
             let h = args.iter().filter(|x| matches!(x, Hole)).count();
             if h != 0 {
                 let max = f.max - args.len() + h;
-                return Ok(callable(h, max, Target::Partial(Fun(f), args)));
+                // A definition such as `list` that got no arguments keeps its name.
+                let target = match via {
+                    Some(p) if p.min == h => match &p.target {
+                        Target::Partial(Fun(q), _) if self.label(q).is_some() => {
+                            Target::Partial(Fun(q.clone()), vec![Hole; h])
+                        }
+                        _ if self.label(&p).is_some() => Target::Partial(Fun(p), vec![Hole; h]),
+                        _ => Target::Partial(Fun(f), args),
+                    },
+                    _ => Target::Partial(Fun(f), args),
+                };
+                return Ok(callable(h, max, target));
             }
             match &f.target {
                 Target::Partial(..) => unreachable!(),

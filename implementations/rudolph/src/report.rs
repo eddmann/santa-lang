@@ -311,7 +311,13 @@ impl Context {
         if fault.sealed {
             return Flow::Error(fault);
         }
-        let call = match (&fun.target, self.label(via.unwrap_or(fun))) {
+        let applied = via.unwrap_or(fun);
+        // `list()` waits for the arguments of `list` and shares its name.
+        let label = self.label(applied).or_else(|| match &applied.target {
+            Target::Partial(Fun(f), _) => self.label(f),
+            _ => None,
+        });
+        let call = match (&fun.target, label) {
             (_, Some((name, stored))) => (name, given.skip(stored)),
             (Target::Builtin("require"), _) if matches!(fault.words, Words::Required) => {
                 return Flow::Error(fault)
@@ -356,7 +362,7 @@ impl Context {
     }
     /// A definition such as `list = into([])` is a partial without a name of
     /// its own. Find the public name and the number of arguments it stores.
-    fn label(&self, f: &Rc<Callable>) -> Option<(Rc<str>, usize)> {
+    pub(super) fn label(&self, f: &Rc<Callable>) -> Option<(Rc<str>, usize)> {
         let stored = match &f.target {
             Target::Partial(_, slots) => slots.iter().filter(|v| !matches!(v, Hole)).count(),
             Target::Compose(..) => 0,

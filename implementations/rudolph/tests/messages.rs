@@ -59,6 +59,13 @@ fn every_route_uses_the_same_words() {
             "scan(0, upper, 1..) |> list",
             "`upper` takes 1 argument, but got 2.",
         ),
+        // A call without arguments keeps the name of a derived definition.
+        (
+            "list()()(5)",
+            "`list` needs a collection or sequence, but got an Integer.",
+        ),
+        ("rest(_)(5)", "`rest` needs a sequence, but got an Integer."),
+        ("repeat()(1, 2)", "`repeat` takes 1 argument, but got 2."),
         // Operators and callbacks speak for themselves.
         ("sort(<, [1, nil])", "Cannot use `<` on nil and an Integer."),
         (
