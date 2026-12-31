@@ -319,6 +319,12 @@ resource_test_() ->
             ?assertEqual({15,2},Site(<<"let s=|x| s(x + x); s(\"ab\")">>)),
             ?assertEqual({6,1},Site(<<"\"ab\" * 1000000000 |> size">>)),
             ?assertEqual({8,1},Site(<<"[1, 2] * 1000000000 |> size">>)),
+            Long= <<"let s=\"a\"*10000000; ">>,
+            [?assertEqual({S,{21,1}},{S,Site(<<Long/binary,S/binary>>)}) || S <- [
+                <<"join(\"\",[s]*100000)">>,<<"join(s,0..100000)">>,<<"replace(\"a\",s,s)">>,
+                <<"into(\"\",[s]*100000)">>]],
+            ?assertEqual({ok,20000000},santa:eval(<<"replace(\"a\",\"b\"*100,\"a\"*200000) |> size">>)),
+            ?assertEqual({ok,30000004},santa:eval(<<Long/binary,"replace(\"b\",s,s+\"b\"+s+\"cdef\") |> size">>)),
             ?assertMatch({ok,_},santa:eval(<<"let f=|n| if n==0 { 0 } else { 1+f(n-1) }; f(20000)">>))
         end),
         %% OTP bounds an integer to about four million bits.

@@ -48,6 +48,11 @@ test "$(cat "$tmp/out")" = 'Test 1  pass
 Test 2  fail
   Part one  expected 3, got 2'
 
+# The arguments of one call may be a String that is far too long together.
+status ./santa -e 'let s = "a" * 10000000; puts(..[s] * 100000)' > "$tmp/out" 2> "$tmp/err"
+test "$code" = 2
+test "$(head -n 1 "$tmp/err")" = 'Resource error at line 1, column 25'
+
 # Stop when nobody can read the output, with one line about it.
 stopped() {
     test "$(cat "$tmp/code")" = 1

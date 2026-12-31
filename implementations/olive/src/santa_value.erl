@@ -2,7 +2,7 @@
 %% and cons lists have their native BEAM representations. Ordered maps keep
 %% first representatives separately from typed, order-independent keys.
 -module(santa_value).
--export([type/1,truth/1,display/1,text/1,equal/2,op/4,unary/3,
+-export([type/1,truth/1,display/1,text/1,string/2,equal/2,op/4,unary/3,
          empty/1,key/2,add/3,entries/1,lookup/2,without/2,union_items/3,
          index/3,probe/2,materialize/2,positions/2,replay/2,lazy/3]).
 -import(santa_rt,[fail/2,say/3,misuse/3]).
@@ -97,7 +97,7 @@ op('+',S,B,P) when is_binary(S) ->
     %% for a String that keeps growing, not for a million short ones.
     if N=<64 -> iolist_to_binary([S,T]);
        true ->
-           N<1 bsl 24 orelse santa_limit:fits(N) orelse fail('Resource',P),
+           santa_limit:fits(N) orelse fail('Resource',P),
            <<S/binary,T/binary>>
     end;
 op('+',A,B,_) when (is_list(A) orelse element(1,A)=:=slots) andalso
@@ -290,6 +290,10 @@ clip(X,N) -> max(0,min(X,N)).
 inc(true) -> 1;
 inc(false) -> 0.
 
+%% A String from parts, which may repeat a long one many times.
+string(Parts,P) ->
+    santa_limit:fits(iolist_size(Parts)) orelse fail('Resource',P),
+    iolist_to_binary(Parts).
 text(B) when is_binary(B) -> B;
 text(X) -> display(X).
 display(X) -> iolist_to_binary(show(X)).

@@ -239,7 +239,7 @@ builtin(lower,[S],_) when is_binary(S) -> santa_unicode:lower(S);
 builtin(md5,[S],_) when is_binary(S) -> binary:encode_hex(erlang:md5(S),lowercase);
 builtin(K,[R,S],P) when is_binary(R),is_binary(S),(K=:=regex_match orelse K=:=regex_match_all) ->
     santa_regex:run(K,R,S,label(K,P));
-builtin(puts,Xs,_) -> santa_runner:puts(Xs);
+builtin(puts,Xs,P) -> santa_runner:puts(Xs,P);
 builtin(read,[Path],_) when is_binary(Path) -> santa_host:read(Path);
 builtin(_,_,{lib,_,_}=P) -> fail('Type',P);
 builtin(K,Args,P) -> say('Type',P,santa_message:text('Type',atom_to_binary(K),types(Args))).

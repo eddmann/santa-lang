@@ -17,7 +17,11 @@ run(<<"lines">>,[S],_) when is_binary(S) ->
         Rev -> lists:reverse(Rev)
     end,
     [santa_unicode:detach(B) || B <- Fields];
-run(<<"replace">>,[Old,New,S],_) when is_binary(Old),Old=/= <<>>,is_binary(New),is_binary(S) ->
+run(<<"replace">>,[Old,New,S],P) when is_binary(Old),Old=/= <<>>,is_binary(New),is_binary(S) ->
+    Grown=byte_size(New)-byte_size(Old),
+    %% Count the matches only where the most there can be would not fit.
+    santa_limit:fits(byte_size(S)+max(0,Grown)*(byte_size(S) div byte_size(Old))) orelse
+        santa_limit:fits(byte_size(S)+Grown*length(binary:matches(S,Old))) orelse fail('Resource',P),
     binary:replace(S,Old,New,[global]);
 run(<<"includes?">>,[Xs,X],P) -> contains(Xs,X,P);
 run(<<"excludes?">>,[Xs,X],P) ->
@@ -49,13 +53,13 @@ run(<<"into">>,[[],S],_) when is_binary(S),byte_size(S)>=1024 ->
 run(<<"into">>,[L,Xs],P) when is_list(L);element(1,L)=:=slots ->
     santa_slots:concat(L,santa_value:positions(Xs,P));
 run(<<"into">>,[B,Xs],P) when is_binary(B) ->
-    iolist_to_binary([B|build(text,Xs,[],P,santa_store:boundary())]);
+    santa_value:string([B|build(text,Xs,[],P,santa_store:boundary())],P);
 run(<<"into">>,[{Tag,_,_}=T,Xs],P) when Tag=:=set; Tag=:=dict ->
     build(Tag,Xs,T,P,santa_store:boundary());
 run(<<"join">>,[_,{dict,_,_}],_) -> fallback;
 run(<<"join">>,[Sep,Xs],P) when is_binary(Sep) ->
     Items=santa_value:materialize(Xs,P),
-    iolist_to_binary(lists:join(Sep,[santa_value:text(X) || X <- Items]));
+    santa_value:string(lists:join(Sep,[santa_value:text(X) || X <- Items]),P);
 %% Retain the existing whole-list fast paths after an indexed split
 %% or spread. Prefixes use direct indexing without flattening the input.
 run(Op,[{slots,_,_}=S],P) when Op=:= <<"sum">>;Op=:= <<"reverse">> ->

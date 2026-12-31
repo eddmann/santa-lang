@@ -74,9 +74,9 @@ others(Pid,Allowed) ->
     erlang:memory(binary)-Own.
 
 %% One large allocation can fail before the heap limit is checked again. An
-%% append also reserves room to grow. An unset budget is an atom, which compares
-%% greater than any number.
-fits(Bytes) -> 4*Bytes=<get(santa_memory).
+%% append also reserves room to grow. Small ones always pass. An unset budget is
+%% an atom, which compares greater than any number.
+fits(Bytes) -> Bytes<1 bsl 24 orelse 4*Bytes=<get(santa_memory).
 
 %% Garbage collection copies the live data, so the heap gets half of this.
 %% Stay clear of a smaller limit set on the machine, container or process.

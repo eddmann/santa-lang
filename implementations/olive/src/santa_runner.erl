@@ -1,7 +1,7 @@
 %% Plans contain compiled setup and suite thunks. Snapshots consist only
 %% of the persistent environment and store, never the clock or event stream.
 -module(santa_runner).
--export([run/2,puts/1]).
+-export([run/2,puts/2]).
 -define(PARTS,[part_one,part_two]).
 -import(santa_value,[display/1]).
 
@@ -131,9 +131,9 @@ assertion(K,Program,Input,Snapshot,Sections,Parts) ->
     Passed=santa_value:equal(Expected,Actual),
     #{expected=>display(Expected),actual=>display(Actual),passed=>Passed}.
 
-puts([]) -> nil;
-puts(Xs) ->
-    Msg=iolist_to_binary(lists:join(<<" ">>,[santa_value:text(V)||V<-Xs])),
+puts([],_) -> nil;
+puts(Xs,P) ->
+    Msg=santa_value:string(lists:join(<<" ">>,[santa_value:text(V)||V<-Xs]),P),
     Event=#{message=>Msg,timestamp_ms=>time_ms()},
     put(santa_console,[Event|get(santa_console)]),
     case get(santa_format) of
