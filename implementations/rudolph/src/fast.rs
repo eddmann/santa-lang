@@ -443,6 +443,14 @@ impl Context {
         if matches!(xs, Str(_)) {
             return fail("Type");
         }
+        if let ("sum", Range(a, Some(b), inclusive)) = (name, xs) {
+            // The number of terms times the sum of the first and last, halved.
+            let step = Integer::from(if b < a { -1 } else { 1 });
+            let count = &(b - a).abs() + &Integer::from(*inclusive as u8);
+            let end = if *inclusive { b.clone() } else { b - &step };
+            let twice = count.product(&(a + &end)).ok_or(Flow::Code("Resource"))?;
+            return Ok(Int(&twice >> 1));
+        }
         let mut cur = Cursor::new(xs, true);
         if name == "sum" {
             let mut sum = fusion::Sum::default();

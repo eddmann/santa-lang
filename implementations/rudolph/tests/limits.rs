@@ -288,6 +288,22 @@ fn a_set_keeps_its_order_and_its_older_versions_after_a_removal() {
 }
 
 #[test]
+fn a_range_is_summed_without_visiting_it() {
+    for (source, value) in [
+        ("0..1000000000000 |> sum", "499999999999500000000000"),
+        ("let r = 0..1000000000000; sum(r)", "499999999999500000000000"),
+        ("[sum(10..=1), sum(10..1), sum(3..3), sum(3..=3), sum(-4..=4), sum(-4..4)]", "[55, 54, 0, 3, 0, -4]"),
+        (
+            "let r = |a, b| [sum(a..b), sum(a..=b)]; [r(10, 1), r(3, 3), r(-4, 4), r(4611686018427387904, 4611686018427387902)]",
+            "[[54, 55], [0, 3], [-4, 0], [9223372036854775807, 13835058055282163709]]",
+        ),
+        ("sum(-4611686018427387904..=4611686018427387903)", "-4611686018427387904"),
+    ] {
+        assert_eq!(run(source), value, "{source}");
+    }
+}
+
+#[test]
 fn deep_data_fits_beside_the_deepest_calls() {
     // Sets nested to their limit, with lists in between, at full call depth.
     let source = "let deep = || fold(#[], |a, x| (#[fold(a, |b, y| [b, y], 1..=40)]), 1..=950)

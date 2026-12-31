@@ -210,6 +210,31 @@ impl Emitter<'_> {
         }
     }
 
+    // The number of terms times the sum of the first and last, halved.
+    fn range_sum(&mut self, first: &str, last: &str, inclusive: bool, slow: usize) -> Reg {
+        let r = self.fresh();
+        writeln!(
+            self.current.buf,
+            "  ; fused range stages=0 sink=sum
+  %up{r} = icmp sle i64 {first}, {last}
+  %step{r} = select i1 %up{r}, i64 1, i64 -1
+  %rise{r} = sub i64 {last}, {first}
+  %span{r} = mul i64 %rise{r}, %step{r}
+  %before{r} = sub i64 {last}, %step{r}"
+        )
+        .unwrap();
+        let (count, end) = if inclusive {
+            let count = self.checked("+", &format!("%span{r}"), "1", slow);
+            (count, last.to_owned())
+        } else {
+            (format!("%span{r}"), format!("%before{r}"))
+        };
+        let ends = self.checked("+", first, &end, slow);
+        let twice = self.checked("*", &count, &ends, slow);
+        writeln!(self.current.buf, "  %half{r} = ashr exact i64 {twice}, 1").unwrap();
+        self.tagged(&format!("%half{r}"), slow)
+    }
+
     pub(super) fn pipeline(&mut self, e: &Expr, slow: usize) -> Option<Reg> {
         let mut ops = Vec::new();
         let range = source(e, &mut ops);
@@ -263,6 +288,9 @@ impl Emitter<'_> {
             };
             (self.input(lo, slow)?, self.input(hi, slow)?, *inc)
         };
+        if !list && ops.is_empty() && matches!(terminal, Stage::Sum) {
+            return Some(self.range_sum(&first, &last, inclusive, slow));
+        }
         let seed = early.unwrap_or_else(|| seed(self))?;
         let mut found = None;
         let mut flags = vec![];

@@ -402,7 +402,8 @@ cover aliases, overflow, snapshots, descending ranges and partial commits.
   reversal, and uses signed word operations with a BigInt fallback. Sorting
   alternates between two arrays while calling the comparator in Santa’s
   prescribed merge order, including inconsistent and effectful comparators.
-* `sum` streams its input. It keeps the exact Integer total until a Decimal
+* `sum` computes the total of a bounded range from its ends, in generated code
+  as well as in the runtime. It streams any other input. It keeps the exact Integer total until a Decimal
   arrives. When the next addition could round in binary64, it starts a
   parallel Decimal total from the still exact prefix. Decimal failures stay
   deferred until the entire input has been validated and are discarded for
