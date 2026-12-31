@@ -443,6 +443,8 @@ growth_test_() ->
         {"growing",<<"let mut xs=[0]; 0..N |> each |i| { xs=assoc(i*4,i,xs) }; xs">>},
         {"update",<<"let mut xs=list(0..N); 0..N |> each |i| { xs=update(i,|x| [x],xs) }; xs">>},
         {"reads",<<"let xs=list(0..N); list(0..N) |> map(|i| [xs[i],xs[-1-i]])">>},
+        {"reads in turn",<<"let xs=0..12 |> map(|k| list(k..N+k)) |> list; 0..N |> fold(0,|a,i| a+xs[i%12][i]+xs[5][-1-i])">>},
+        {"edits of one list",<<"let xs=list(0..N); 0..N |> fold(0,|a,i| a+size(assoc(i,0,xs)))">>},
         {"scan",<<"scan(0,|a,x| [x],list(0..N))">>},
         {"sort",<<"0..N |> map(|x| x*7919%10007) |> sort(<)">>},
         {"reverse",<<"[reverse(0..N),reverse(set(0..N))]">>},
@@ -490,6 +492,12 @@ builder_test() ->
     ?assertEqual(<<"[4, 1, 1]">>,value(
         "let mut n=0; let s=unfold(0,|i| { n=n+1; if i==0 { [4,i+1] } });"
         "[fold(0,|a,x| { break x },s),n,size(join(\"\",[\"e\",\"\x{301}\"]))]")).
+
+%% Removing few members and many must leave the same order.
+removal_test() ->
+    ?assertEqual(<<"[#[0, 2, 5, 1], #[], true, #[99], #[]]">>,value(
+        "let s=set(0..100); let t=#[0,1,2,3,[4],5];"
+        "[t-#[3,[4],9]-#[1]+#[1],t-set(3..6)-set(0..3)-#[3,[4]],t-#[7]==t,s-set(-9..99),s-s]")).
 
 capture_test() ->
     {fn,_,_,{user,_,_,_,{Names,Fwd}}}=run_local(
