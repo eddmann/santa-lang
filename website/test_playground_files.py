@@ -147,6 +147,17 @@ def check_locations(page, url):
         expect_opened("oops")
         page.unroute("**/worker.js")
 
+    # A name that every object inherits is not a file of the project.
+    page.goto(link(url, "1.. |> each(|x| x)"))
+    stub_worker(page, [{"ok": False, "output": "Type error in toString, line 1, column 1\n\nprinted"}])
+    page.click(".run")
+    expect(diagnostics).to_contain_text("1:1")
+    diagnostics.click()
+    expect(tabs.locator("[aria-pressed=true]")).to_have_text("main.santa")
+    expect(tabs.locator("button")).to_have_count(1)
+    expect(editor).to_have_value("1.. |> each(|x| x)")
+    page.unroute("**/worker.js")
+
     # Formatting can finish or be undone while another file is open.
     page.goto(link(url, "1", **{"b.santa": "2*3"}))
     tabs.get_by_text("b.santa").click()
