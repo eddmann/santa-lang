@@ -40,7 +40,11 @@ class WorkflowPlan(unittest.TestCase):
                 self.assertEqual(ci.plan(["website/build.py", path]), ci.plan())
 
     def test_docs_and_site(self):
-        self.assert_checks(["README.md", "CONTRIBUTING.md"])
+        self.assert_checks(["CONTRIBUTING.md"])
+        for path in ("README.md", "conformance/README.md", "conformance/host-coverage.md",
+                     "reference/README.md", "reference/lean/README.md"):
+            with self.subTest(path=path):
+                self.assert_checks([path], ["spec"])
         self.assert_checks(["website/src/start.md"], ["website"])
         self.assert_checks(["language/writing.md"], ["spec", "tinsel", "website"])
         self.assert_checks(["benchmarks/results/puzzles.csv"], ["spec", "website"])
