@@ -5,11 +5,11 @@ These fixtures target [santa-lang 2.0](../language/specification.md), conformanc
 | Profile | Added by this layer | Cumulative |
 | --- | ---: | ---: |
 | Core | 5,078 | 5,078 |
-| Runner | 474 | 5,552 |
-| CLI | 444 | 5,996 |
-| CLI with an instrumented HTTPS transport | 11 | 6,007 |
+| Runner | 476 | 5,554 |
+| CLI | 444 | 5,998 |
+| CLI with an instrumented HTTPS transport | 11 | 6,009 |
 
-A separate section-free adapter adds three `coreapi.` checks to Core only. The combined inventory is 6,010 cases.
+A separate section-free adapter adds three `coreapi.` checks to Core only. The combined inventory is 6,012 cases.
 
 For a focused run or to inspect the generated Santa programs, use the group selector. For a conformance claim run the complete relevant profile and record any limitations.
 
@@ -23,7 +23,7 @@ python3 conformance/run.py --profile cli --jobs 4 --report full.json -- ./santa
 
 ## Runner · §10
 
-[runner_cases.py](runner_cases.py) generates 403 cases. The other 71 are written by hand. The 38 cases of `runner.` and `fixture.` include two complete puzzle examples, the 13 of `audit.` exercise scope, validation, effect order and identity across snapshots, the 4 of `modules.` import files, and the 16 of `messages.` show the wording and the order of `Section` errors. Runner adapters only need file input, JSON reporting and the test and slow switches. Console observations belong to CLI.
+[runner_cases.py](runner_cases.py) generates 403 cases. The other 73 are written by hand. The 38 cases of `runner.` and `fixture.` include two complete puzzle examples, the 13 of `audit.` exercise scope, validation, effect order and identity across snapshots, the 4 of `modules.` import files, and the 18 of `messages.` show the wording and the order of `Section` errors. Runner adapters only need file input, JSON reporting and the test and slow switches. Console observations belong to CLI.
 
 | Clause | Cases | Observable requirement |
 | --- | --- | --- |

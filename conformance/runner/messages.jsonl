@@ -14,3 +14,5 @@
 {"id": "messages.sectionMarkTwice", "source": "part_one: 1; @slow part_one: 2", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 14], "message": "Only `test` can be marked, and only as `@slow`."}
 {"id": "messages.sectionMarkBlock", "source": "part_one: 1; @fast test: 5", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 14], "message": "Only `test` can be marked, and only as `@slow`."}
 {"id": "messages.sectionMarkUnsolved", "source": "part_one: 1; test: { part_one: 1; @slow part_two: 1 }", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 35], "message": "Only `test` can be marked, and only as `@slow`."}
+{"id": "messages.sectionMarkEmpty", "source": "part_one: 1; @fast test: {}", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 14], "message": "Only `test` can be marked, and only as `@slow`."}
+{"id": "messages.sectionMarkInner", "source": "part_one: 1; test: { part_one: 1; @slow test: { part_one: 1 } }", "profile": "runner", "expect": {"error": "Section"}, "location": [1, 35], "message": "`test` cannot go here."}
