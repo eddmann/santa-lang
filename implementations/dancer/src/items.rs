@@ -472,7 +472,8 @@ impl Items {
         let len = self.len().saturating_add(other.len());
         if let (Self::Filled(n, x, a), Self::Filled(m, y, b)) = (&mut *self, other) {
             if len <= 1 << 26 && same_scalar(x, y) {
-                if !a.is_empty(len) {
+                // A shortened list may still hold old values past its end.
+                if a.map.range(a.key(*n)..a.key(len)).next().is_some() {
                     a.trim(*n);
                 }
                 for (i, v) in b.iter(*m) {

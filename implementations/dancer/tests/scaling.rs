@@ -79,6 +79,13 @@ fn single_steps_through_large_collections() {
     }
 }
 #[test]
+fn repeated_items_after_many_edits() {
+    grows_linearly(
+        "let a = fold([0] * N, |a, i| assoc(i, \"x\", a), 0..N); size(fold(a, |a, _| a + [0] * 1024, 0..N / 40))",
+        8000,
+    );
+}
+#[test]
 fn numbers_in_a_large_filled_list() {
     grows_linearly(
         "let mut g = [0] * N; 0..N / 100 |> each |y| { 0..70 |> each |x| { g = assoc(y * 100 + x, x + y, g) } }; sum(g)",
