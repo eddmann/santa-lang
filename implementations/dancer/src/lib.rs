@@ -166,6 +166,7 @@ mod regex;
 mod runner;
 pub mod stack;
 mod syntax;
+mod table;
 mod text;
 mod value;
 mod vm;

@@ -121,7 +121,7 @@ impl Vm<'_> {
                 (Str(s.slice(0, 1)), Str(s.slice(1, s.count())))
             }
             Dict(t) | Set(t) => {
-                let Some(k) = t.order.front() else {
+                let Some(k) = t.first() else {
                     return Ok(None);
                 };
                 let mut tail = (**t).clone();
@@ -326,7 +326,7 @@ impl Vm<'_> {
                     return mode.mismatch(pat, v);
                 };
                 for (key, sub) in fields {
-                    let item = t.data.get(&Value::string(&**key));
+                    let item = t.stored(&Value::string(&**key));
                     if item.is_none() && m {
                         return Ok(false);
                     }
@@ -344,11 +344,9 @@ impl Vm<'_> {
                     }
                 }
                 if let Some(n) = rest.as_ref().filter(|s| &***s != "_") {
-                    let mut tail = Table::default();
-                    for k in &t.order {
-                        if !matches!(k,Str(s) if fields.iter().any(|(name,_)|**name==**s)) {
-                            tail.insert(k.clone(), t.get(k).unwrap())
-                        }
+                    let mut tail = (**t).clone();
+                    for (key, _) in fields {
+                        tail.remove(&Value::string(&**key));
                     }
                     out.push((n.clone(), Dict(Rc::new(tail))))
                 }

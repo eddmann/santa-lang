@@ -106,7 +106,7 @@ impl Work {
                 };
                 (xs.len(), share)
             }
-            Dict(t) => (t.order.len(), if access == Access::Read { 1 } else { 4 }),
+            Dict(t) => (t.len(), if access == Access::Read { 1 } else { 4 }),
             _ => return None,
         };
         if len > n.saturating_mul(share).min(1 << 26) {
@@ -132,14 +132,11 @@ impl Work {
         }
         let Dict(table) = value else { return None };
         let mut t = Self {
-            keys: Vec::with_capacity(table.order.len()),
-            limit: n
-                .saturating_add(table.order.len())
-                .saturating_mul(8)
-                .min(1 << 26),
+            keys: Vec::with_capacity(table.len()),
+            limit: n.saturating_add(table.len()).saturating_mul(8).min(1 << 26),
             ..Self::default()
         };
-        for k in &table.order {
+        for k in table.iter() {
             let (Int(key), Int(value)) = (k, table.get(k)?) else {
                 return None;
             };

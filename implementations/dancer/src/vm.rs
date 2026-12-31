@@ -6,6 +6,7 @@ mod pipeline;
 use super::{
     bytecode::*,
     pattern::{Observations, PatternMode},
+    table::{Table, EMPTY},
     value::*,
     *,
 };
@@ -1244,7 +1245,7 @@ fn arguments(args: &[Arg], regs: &mut [Value]) -> Slots {
 fn stored_length(v: &Value) -> Option<BigInt> {
     match v {
         List(xs) => Some(xs.len().into()),
-        Set(t) | Dict(t) => Some(t.order.len().into()),
+        Set(t) | Dict(t) => Some(t.len().into()),
         Str(s) => Some(s.count().into()),
         Range(r) => r.len(),
         _ => None,

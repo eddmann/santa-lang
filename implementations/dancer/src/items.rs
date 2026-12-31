@@ -164,7 +164,7 @@ impl Pages {
                 .segment(begin, self.values.len().min(begin + WIDTH))
                 .iter()
                 .map(|&v| {
-                    if v == crate::value::EMPTY {
+                    if v == crate::table::EMPTY {
                         Nil
                     } else {
                         Int(v.into())
@@ -267,7 +267,7 @@ impl Items {
     // Append to a private buffer, including sparse overrides. A failed
     // conversion discards the buffer and leaves both input lists untouched.
     fn append_numbers(&self, values: &mut Vec<i32>) -> Option<()> {
-        use crate::value::EMPTY;
+        use crate::table::EMPTY;
         fn number(x: &Value) -> Option<i32> {
             match x {
                 Nil => Some(EMPTY),
@@ -332,7 +332,7 @@ impl Items {
                 let (values, offset) = self.packed_view()?;
                 let mut total = 0i128;
                 for &x in values.segments(offset, offset + self.len()).flatten() {
-                    if x == crate::value::EMPTY {
+                    if x == crate::table::EMPTY {
                         return None;
                     }
                     total += i128::from(x);
@@ -688,7 +688,7 @@ mod tests {
                 assert!(items.integer_sum().is_none_or(|n| Some(n) == sum));
                 if let Some(cells) = items.numbers() {
                     let same = |(c, x): (&i32, &Value)| match x {
-                        Nil => *c == crate::value::EMPTY,
+                        Nil => *c == crate::table::EMPTY,
                         x => *x == Int((*c).into()),
                     };
                     assert_eq!(cells.len(), model.len());

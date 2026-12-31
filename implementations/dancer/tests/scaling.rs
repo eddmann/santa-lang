@@ -79,6 +79,17 @@ fn single_steps_through_large_collections() {
     }
 }
 #[test]
+fn removing_a_few_shares_the_rest() {
+    for program in [
+        "size(fold(set(0..N), |s, i| s - #[i * 7919 % N], 0..N))",
+        "let s = set(0..N); sum(map(|i| size(s - #[i]), list(0..N)))",
+        "fold(set(0..N), |s, i| s + #[-i] - #[-i, 5], list(0..N)) |> last",
+        "let d = assoc(\"a\", 1, dict(zip(0..N, 0..N))); sum(map(|_| { let #{a, ..r} = d; size(r) }, list(0..N)))",
+    ] {
+        grows_linearly(program, 8000);
+    }
+}
+#[test]
 fn repeated_items_after_many_edits() {
     grows_linearly(
         "let a = fold([0] * N, |a, i| assoc(i, \"x\", a), 0..N); size(fold(a, |a, _| a + [0] * 1024, 0..N / 40))",
