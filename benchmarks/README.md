@@ -210,6 +210,26 @@ CPU times as well as elapsed times. A wrong answer, failure or over-budget
 trial makes the command exit nonzero. Only fully passing groups get medians.
 The report contains measurements and digests, with no puzzle output.
 
+## Repeat the website puzzle study
+
+Use the same private manifest format with [study.py](study.py) to run three
+shuffled 12 CPU second rounds on all five engines. The default is one
+pinned worker. To match the saved comparison, pass `--workers 3` on a Linux
+host with at least three available logical CPUs. Each worker uses one CPU.
+The output directory must be new.
+
+```sh
+python3 benchmarks/study.py "$MANIFEST" "$PUZZLES" --workers 3 --output build/puzzle-study
+python3 benchmarks/site_results.py --puzzles build/puzzle-study --output build/comparison
+```
+
+The first three rounds determine the scores. If all three attempts for a
+program and engine timed out, try once with 60 CPU seconds, then 120 and
+300 if still needed. A correct answer over budget verifies the solution.
+Any wrong answer, execution error or wall timeout fails the study. Confirm
+the complete program inventory, revision links and input checksums before
+replacing the published CSV.
+
 ## Score whole solutions
 
 Use the same manifest, budget, filters and repetition count on both
