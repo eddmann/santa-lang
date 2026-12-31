@@ -300,6 +300,21 @@ long_source_test_() ->
         ?assertEqual(N,Run(["let f=|..xs| size(xs); f(",Each(fun(I) -> ["upper(\"",I,"\")"] end,","),")"])),
         ?assertEqual(N+1,Run(["let f=|x,a| match x {",Each(fun(I) -> [I,"{ a+",I," }"] end," "),"};"
                               "f(",integer_to_binary(N-1),",2)"])),
+        Table=fun(Rows,Columns,Cell) ->
+            Row=["[",lists:join(",",lists:duplicate(Columns,Cell)),"]"],
+            ["[",lists:join(",",lists:duplicate(Rows,Row)),"]"]
+        end,
+        ?assertEqual(lists:duplicate(60,lists:duplicate(60,-1)),Run([Table(60,60,"-1")])),
+        ?assertEqual(lists:duplicate(33,lists:duplicate(33,2)),Run(["let x=1; ",Table(33,33,"x+1")])),
+        ?assertEqual([1200,1,2],Run(["let x=1; let f=|..a| size(a[0])*size(a[1]); [f(",Table(40,40,"x"),",",
+                                     Table(30,1,"[x,-x]"),"),..#{x: ",Table(33,33,"x"),"}[1][0][0..1],2]"])),
+        %% A constant costs no more code for being long.
+        Text=binary:copy(<<"12 34 \xc3\xa9\\n">>,60000),
+        limited("800",fun() ->
+            ?assertEqual({ok,[60000,-1.5]},santa:eval(<<"[lines(\"",Text/binary,"\") |> size,-1.5]">>))
+        end),
+        ?assertEqual([-1,0.0,nil,[[]],<<"a">>],Run(["[-(1),-0.0,nil,[[]],\"a\"]"])),
+        ?assertEqual({'Type',1,2},at(<<"[-nil,1]">>)),
         ?assertEqual(N,Run(["let f=|z| {",Each(fun(I) -> ["let a",I,"=z"] end,";"),
                             "; (|| ",Each(fun(I) -> ["a",I] end,"+"),")() }; f(1)"])),
         ?assertEqual(N,Run(["let f=|",Each(fun(I) -> ["a",I] end,","),"| ",
@@ -308,10 +323,8 @@ long_source_test_() ->
 
 %% Exhaustion must end the program, never the VM, and name a call site.
 resource_test_() ->
-    {timeout,60,fun() ->
-        Old=os:getenv("SANTA_OLIVE_MEMORY"),
-        os:putenv("SANTA_OLIVE_MEMORY","200"),
-        try
+    {timeout,120,fun() ->
+        limited("200",fun() ->
             Site=fun(S) ->
                 {error,#{code:='Resource',location:=#{column:=C},stack:=Stack}}=santa:eval(S),
                 {C,length(Stack)}
@@ -321,10 +334,16 @@ resource_test_() ->
             ?assertEqual({15,2},Site(<<"let s=|x| s(x + x); s(\"ab\")">>)),
             ?assertEqual({6,1},Site(<<"\"ab\" * 1000000000 |> size">>)),
             ?assertEqual({8,1},Site(<<"[1, 2] * 1000000000 |> size">>)),
+            Long= <<"let s=\"a\"*10000000; ">>,
+            [?assertEqual({S,{21,1}},{S,Site(<<Long/binary,S/binary>>)}) || S <- [
+                <<"join(\"\",[s]*100000)">>,<<"join(s,0..100000)">>,<<"replace(\"a\",s,s)">>,
+                <<"into(\"\",[s]*100000)">>]],
+            %% The library in Santa would take minutes for these.
+            [?assertEqual({ok,N},santa:eval(<<Long/binary,S/binary>>)) || os:getenv("SANTA_OLIVE_FAST")=/="off", {N,S} <- [
+                {20000000,<<"replace(\"a\",\"b\"*100,\"a\"*200000) |> size">>},
+                {30000004,<<"replace(\"b\",s,s+\"b\"+s+\"cdef\") |> size">>}]],
             ?assertMatch({ok,_},santa:eval(<<"let f=|n| if n==0 { 0 } else { 1+f(n-1) }; f(20000)">>))
-        after
-            case Old of false -> os:unsetenv("SANTA_OLIVE_MEMORY"); _ -> os:putenv("SANTA_OLIVE_MEMORY",Old) end
-        end,
+        end),
         %% OTP bounds an integer to about four million bits.
         ?assertEqual({'Resource',1,3},at(<<"1+bit_shift_left(1, 4200000)">>)),
         ?assertEqual({'Resource',1,12},at(<<"let f=|p| p*p; f(bit_shift_left(1, 2200000))">>)),
@@ -332,6 +351,53 @@ resource_test_() ->
         ?assertEqual({'Resource',1,1},at(<<"int(\"1\" * 1300000)">>)),
         ?assertEqual({'Resource',1,4},at(<<"0+ ",(binary:copy(<<"9">>,1300000))/binary>>)),
         ?assertEqual(<<"true">>,value("bit_shift_left(1, 4000000) > 0"))
+    end}.
+
+limited(MiB,Body) ->
+    Old=os:getenv("SANTA_OLIVE_MEMORY"),
+    os:putenv("SANTA_OLIVE_MEMORY",MiB),
+    try Body()
+    after
+        case Old of false -> os:unsetenv("SANTA_OLIVE_MEMORY"); _ -> os:putenv("SANTA_OLIVE_MEMORY",Old) end
+    end.
+
+%% Values that share a grid are small, and copies of them in another process
+%% are not. The watching process must do without, whatever ends the program.
+shared_data_test_() ->
+    {timeout,120,fun() ->
+        Grid= <<"let grid=[list(0..1000)]*20 |> list; let xs=1..=150000 |> map(|_| grid) |> list;">>,
+        limited("100",fun() ->
+            Run=fun(S) -> santa:eval(<<Grid/binary,S/binary>>) end,
+            Code=fun(S) -> {error,#{code:=Code,message:=Text}}=Run(S),{Code,Text} end,
+            ?assertEqual({ok,150000},Run(<<"xs |> map(id) |> size">>)),
+            ?assertEqual({'Type',<<"`join` needs a String, but got a List.">>},Code(<<"join(xs,xs)">>)),
+            ?assertEqual({'Type',<<"Cannot use `+` on a List and an Integer.">>},
+                         Code(<<"map(|x| { x+1 },[xs,xs])">>)),
+            ?assertEqual({'Control',<<"`break` has nothing to stop.">>},Code(<<"break xs">>)),
+            %% A result crosses to the caller, where nothing limits it.
+            {Resource,_}=Code(<<"xs">>),
+            ?assertEqual('Resource',Resource),
+            ?assertEqual({'Resource',1,1},at(<<"1..=80 |> fold([],|a,_| [a,a])">>)),
+            ?assertEqual({'Resource',1,1},at(<<"let x=1..=80 |> fold([],|a,_| #{1: a, 2: a}); |_| x">>)),
+            ?assertEqual({ok,lists:seq(0,99999)},santa:eval(<<"list(0..100000)">>))
+        end)
+    end}.
+
+%% Memory that the host itself uses is not the program's.
+host_memory_test_() ->
+    {timeout,120,fun() ->
+        limited("200",fun() ->
+            Run=fun() -> santa:eval(<<"let f=|n,t| if n==0 { t } else { f(n-1,t+size([n])) }; f(1000000,0)">>) end,
+            {Pid,Ref}=spawn_monitor(fun() ->
+                timer:sleep(100),
+                Held=binary:copy(<<"x">>,300 bsl 20),
+                receive stop -> exit({held,byte_size(Held)}) end
+            end),
+            ?assertEqual({ok,1000000},Run()),
+            Pid ! stop,
+            receive {'DOWN',Ref,process,Pid,Reason} -> ?assertEqual({held,300 bsl 20},Reason) end,
+            ?assertMatch({'Resource',1,_},at(<<"let s=\"a\"*30000000; 0..20 |> list |> map(|i| s+i) |> size">>))
+        end)
     end}.
 
 runner_test() ->
@@ -399,6 +465,8 @@ growth_test_() ->
         {"growing",<<"let mut xs=[0]; 0..N |> each |i| { xs=assoc(i*4,i,xs) }; xs">>},
         {"update",<<"let mut xs=list(0..N); 0..N |> each |i| { xs=update(i,|x| [x],xs) }; xs">>},
         {"reads",<<"let xs=list(0..N); list(0..N) |> map(|i| [xs[i],xs[-1-i]])">>},
+        {"reads in turn",<<"let xs=0..12 |> map(|k| list(k..N+k)) |> list; 0..N |> fold(0,|a,i| a+xs[i%12][i]+xs[5][-1-i])">>},
+        {"edits of one list",<<"let xs=list(0..N); 0..N |> fold(0,|a,i| a+size(assoc(i,0,xs)))">>},
         {"scan",<<"scan(0,|a,x| [x],list(0..N))">>},
         {"sort",<<"0..N |> map(|x| x*7919%10007) |> sort(<)">>},
         {"reverse",<<"[reverse(0..N),reverse(set(0..N))]">>},
@@ -446,6 +514,12 @@ builder_test() ->
     ?assertEqual(<<"[4, 1, 1]">>,value(
         "let mut n=0; let s=unfold(0,|i| { n=n+1; if i==0 { [4,i+1] } });"
         "[fold(0,|a,x| { break x },s),n,size(join(\"\",[\"e\",\"\x{301}\"]))]")).
+
+%% Removing few members and many must leave the same order.
+removal_test() ->
+    ?assertEqual(<<"[#[0, 2, 5, 1], #[], true, #[99], #[]]">>,value(
+        "let s=set(0..100); let t=#[0,1,2,3,[4],5];"
+        "[t-#[3,[4],9]-#[1]+#[1],t-set(3..6)-set(0..3)-#[3,[4]],t-#[7]==t,s-set(-9..99),s-s]")).
 
 capture_test() ->
     {fn,_,_,{user,_,_,_,{Names,Fwd}}}=run_local(

@@ -9,10 +9,10 @@ text('Numeric',_,_) -> <<"This number is out of range.">>;
 text('ZeroDivision',_,_) -> <<"Cannot divide by zero.">>;
 text('Control',_,_) -> <<"`break` has nothing to stop.">>;
 text('Resource',_,_) -> <<"The program needs too much memory or too many nested calls.">>;
-text('Type',Name,Args) ->
-    case misfit(maps:get(Name,signatures(),[]),Args) of
+text('Type',Name,Given) ->
+    case misfit(maps:get(Name,signatures(),[]),Given) of
         none -> join([quoted(Name)," got a value of the wrong type."]);
-        {Types,X} -> join([quoted(Name)," needs ",alternatives(Types),", but got ",kind(X),"."])
+        {Types,T} -> join([quoted(Name)," needs ",alternatives(Types),", but got ",phrase(T),"."])
     end;
 text('Pattern',Name,_) -> join([quoted(Name)," got a value of the wrong shape."]);
 text('Domain',Name,_) -> range(Name);
@@ -68,20 +68,20 @@ signatures() -> #{Name=>[field(F) || F <- Fields] || [Name|Fields] <- listed()}.
 field(<<"..",Types/binary>>) -> {rest,field(Types)};
 field(Types) -> binary:split(Types,<<"|">>,[global]).
 
-%% The first argument that the signature does not accept.
-misfit([{rest,Types}],Args) -> misfit([Types || _ <- Args],Args);
-misfit([Types|Fields],[X|Args]) ->
-    case lists:any(fun(T) -> accepts(T,X) end,Types) of
-        true -> misfit(Fields,Args);
-        false -> {Types,X}
+%% The type of the first argument that the signature does not accept.
+misfit([{rest,Types}],Given) -> misfit([Types || _ <- Given],Given);
+misfit([Types|Fields],[T|Given]) ->
+    case lists:any(fun(Wanted) -> accepts(Wanted,T) end,Types) of
+        true -> misfit(Fields,Given);
+        false -> {Types,T}
     end;
 misfit(_,_) -> none.
 accepts(<<"Value">>,_) -> true;
-accepts(<<"Number">>,X) -> is_number(X);
-accepts(<<"Iterable">>,X) ->
-    not lists:member(santa_value:type(X),[<<"Nil">>,<<"Boolean">>,<<"Integer">>,<<"Decimal">>,<<"Function">>]);
-accepts(<<"Sequence">>,X) -> accepts(<<"Iterable">>,X) andalso santa_value:type(X)=/= <<"Dictionary">>;
-accepts(T,X) -> phrase(T)=:=kind(X).
+accepts(<<"Number">>,T) -> T=:= <<"Integer">> orelse T=:= <<"Decimal">>;
+accepts(<<"Iterable">>,T) ->
+    not lists:member(T,[<<"Nil">>,<<"Boolean">>,<<"Integer">>,<<"Decimal">>,<<"Function">>]);
+accepts(<<"Sequence">>,T) -> accepts(<<"Iterable">>,T) andalso T=/= <<"Dictionary">>;
+accepts(Wanted,T) -> phrase(Wanted)=:=phrase(T).
 alternatives([T]) -> phrase(T);
 alternatives([T|Types]) ->
     {Middle,[Last]}=lists:split(length(Types)-1,Types),

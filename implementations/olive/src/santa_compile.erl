@@ -2,12 +2,14 @@
 %% before execution. The only syntax consumed by the runtime is pattern
 %% descriptors. Lambdas are emitted as BEAM funs with a captured environment.
 -module(santa_compile).
--export([compile/3, forms/3, load/3, build/2]).
+-export([compile/3, forms/3, load/3, build/2, core_transform/2]).
 
 compile(Module,Source,Mode) ->
     Forms=forms(Module,Source,Mode),
-    case compile:forms(Forms,[binary,deterministic,return_errors,return_warnings,
-                               no_spawn_compiler_process]) of
+    Compiled=compile:forms(Forms,[binary,deterministic,return_errors,return_warnings,
+                               no_spawn_compiler_process,{core_transform,?MODULE}]),
+    erase(santa_literals),
+    case Compiled of
         {ok,Module,Bin,_} -> Bin;
         %% The BEAM format bounds registers, arities and literals per function.
         _ -> santa_message:static(source(Source),fun() -> throw({static,'Resource',{1,1}}) end)
@@ -40,7 +42,7 @@ forms(Module,Source,Mode) ->
     %% A conformance override is ordinary Santa even when byte-identical.
     put(santa_canonical,Mode=:=library andalso Module=:=santa_standard andalso
         canonical_source(Source)),
-    put(santa_locals,#{}),put(santa_var,0),
+    put(santa_locals,#{}),put(santa_var,0),put(santa_literals,{0,#{}}),
     Plan=tuple([program(Setup,Modules),suites(Parts),
                 pieces([tuple([lit(Slow),setup(Helpers),suites(Assertions)])
                         || {Slow,Helpers,Assertions} <- Tests])]),
@@ -67,15 +69,69 @@ site(Pos) -> case get(santa_library) of true -> lit(library); false -> lit(Pos) 
 var(X) -> {var,1,X}.
 tuple(Es) -> {tuple,1,Es}.
 list(Es) -> lists:foldr(fun(E,T)->{cons,1,E,T} end,{nil,1},Es).
+
+%% As abstract forms a long String or table takes a node for each character or
+%% value through all passes of the compiler. Leave a call in its place until
+%% core_transform/2 can put the finished term there.
+constant({group,_,E}) -> constant(E);
+constant({lit,_,X}) -> {ok,X};
+constant({unary,P,'-',E}) ->
+    case constant(E) of
+        {ok,N} when is_number(N) -> {ok,santa_value:unary('-',N,P)};
+        _ -> none
+    end;
+constant({list,_,Es}) -> constants(Es,[]);
+constant(_) -> none.
+constants([],Xs) -> {ok,lists:reverse(Xs)};
+constants([E|Es],Xs) ->
+    case constant(E) of {ok,X} -> constants(Es,[X|Xs]); none -> none end.
+literal(X) ->
+    case erlang:external_size(X)<1024 of
+        true -> lit(X);
+        false ->
+            {N,Known}=get(santa_literals),
+            put(santa_literals,{N+1,Known#{N=>X}}),call(?MODULE,literal,[lit(N)])
+    end.
+core_transform(Core,_) ->
+    {_,Literals}=get(santa_literals),
+    case map_size(Literals) of
+        0 -> Core;
+        _ -> cerl_trees:map(fun(Node) -> finished(Node,Literals) end,Core)
+    end.
+finished(Node,Literals) ->
+    case cerl:is_c_call(Node) andalso [cerl:call_module(Node),cerl:call_name(Node)|cerl:call_args(Node)] of
+        [M,F,N] ->
+            case lists:all(fun cerl:is_literal/1,[M,F,N]) andalso
+                 {cerl:concrete(M),cerl:concrete(F)} of
+                {?MODULE,literal} -> cerl:abstract(maps:get(cerl:concrete(N),Literals));
+                _ -> Node
+            end;
+        _ -> Node
+    end.
+
 %% Every element of a list under construction occupies a stack slot until the
-%% list is complete, and a BEAM function has at most 1,023 of those. Build the
-%% pieces of a long one in functions of their own, which also compile faster.
--define(PIECE,64).
-pieces(Es) when length(Es)=< ?PIECE -> list(Es);
-pieces(Es) -> call(santa_slots,pieces,[pieces([thunk(list(Piece)) || Piece <- chunks(Es)])]).
-chunks([]) -> [];
-chunks(Es) when length(Es)=< ?PIECE -> [Es];
-chunks(Es) -> {Piece,Rest}=lists:split(?PIECE,Es),[Piece|chunks(Rest)].
+%% list is complete, and so do those of the lists inside it. A BEAM function has
+%% at most 1,023 of those. Build the pieces of a big one in functions of their
+%% own, which also compile faster. An element counts by the size of its code.
+-define(LEAST,2).
+-define(PIECE,128).
+pieces(Codes) -> weighed([{?LEAST,Code} || Code <- Codes]).
+weighed(Items) ->
+    case chunks(Items,0,[]) of
+        [_,_|_]=Pieces -> call(santa_slots,pieces,[pieces([thunk(list(Piece)) || Piece <- Pieces])]);
+        _ -> list([Code || {_,Code} <- Items])
+    end.
+chunks([],_,[]) -> [];
+chunks([],_,Piece) -> [lists:reverse(Piece)];
+chunks([{W,Code}|Rest],Sum,Piece) when Piece=:=[];Sum+W=< ?PIECE -> chunks(Rest,Sum+W,[Code|Piece]);
+chunks(Items,_,Piece) -> [lists:reverse(Piece)|chunks(Items,0,[])].
+weight(E) -> max(?LEAST,leaves(E)).
+leaves({K,_,_}) when K=:=lit;K=:=var -> 1;
+leaves({lambda,_,_,_}) -> 1;
+leaves({list,_,Es}=L) -> case constant(L) of none -> leaves(Es); _ -> 1 end;
+leaves(T) when is_tuple(T) -> leaves(tuple_to_list(T));
+leaves(Es) when is_list(Es) -> lists:sum([leaves(E) || E <- Es]);
+leaves(_) -> 0.
 clause(V,Body) -> {clause,1,V,[],[Body]}.
 fn(V,Body) -> {'fun',1,{clauses,[clause(V,Body)]}}.
 thunk(E) -> fn([],E).
@@ -260,7 +316,7 @@ parameters(Params,Bound,Capture,Args) ->
     end.
 
 expr({import,P,Id},_) -> rt(import,[lit(Id),site(P)]);
-expr({lit,_,X},_) -> lit(X);
+expr({lit,_,X},_) -> literal(X);
 expr({operator,_,K},_) -> rt(operator,[lit(K)]);
 expr({var,P,N},_) -> maps:get(N,get(santa_locals),env(read,[lit(N),site(P)]));
 expr({lambda,_,_,_}=L,_) -> lambda(L,<<"<lambda>">>);
@@ -286,7 +342,11 @@ expr({set,_,Items},_) ->
     end,lit(santa_value:empty(set)),Items);
 expr({index,_,P,A,K},_) ->
     value(index,[expr(A,false),expr(K,false),site(P)]);
-expr({unary,P,K,E},_) -> value(unary,[lit(K),expr(E,false),site(P)]);
+expr({unary,P,K,E}=U,_) ->
+    case constant(U) of
+        {ok,X} -> lit(X);
+        none -> value(unary,[lit(K),expr(E,false),site(P)])
+    end;
 expr({bin,_,_,K,A,B},_) when K=:='&&';K=:='||' ->
     Bool=value(truth,[expr(B,false)]),
     Test=value(truth,[expr(A,false)]),
@@ -316,26 +376,25 @@ expr({match,_,Subject,Arms},Tail) ->
     Cases=[tuple([lit(Pat),thunk(expr(Guard,false)),thunk(expr(B,Tail))])
            || {Pat,Guard,B} <- Arms],
     %% Construct the closures of later arms only when a match gets there.
-    env(match,[expr(Subject,false),case length(Cases)=< ?PIECE of
-        true -> list(Cases);
-        false -> pieces([thunk(list(Piece)) || Piece <- chunks(Cases)])
+    env(match,[expr(Subject,false),case chunks([{?LEAST,C} || C <- Cases],0,[]) of
+        [_,_|_]=Pieces -> pieces([thunk(list(Piece)) || Piece <- Pieces]);
+        _ -> list(Cases)
     end]).
 
 elements(Es,Kind) ->
+    case constants(Es,[]) of
+        {ok,Xs} -> literal(Xs);
+        none -> computed(Es,Kind)
+    end.
+computed(Es,Kind) ->
     case {lists:splitwith(fun(E) -> element(1,E)=/=spread end,Es),Kind} of
-        {{_,[]},_} ->
-            Values=[expr(E,false) || E <- Es],
-            %% The compiler folds literals into one constant.
-            case lists:all(fun(E) -> element(1,E)=:=lit end,Es) of
-                true -> list(Values);
-                false -> pieces(Values)
-            end;
+        {{_,[]},_} -> weighed([{weight(E),expr(E,false)} || E <- Es]);
         %% Function arguments keep the ordinary cons-list protocol.
-        {_,arguments} -> call(lists,append,[pieces([segment(E,materialize) || E <- Es])]);
+        {_,arguments} -> call(lists,append,[weighed([{weight(E),segment(E,materialize)} || E <- Es])]);
         %% Preserve cheap prepending to a trailing spread.
         {{Head,[Last]},_} ->
-            call(santa_slots,concat,[pieces([expr(E,false) || E <- Head]),segment(Last,positions)]);
-        _ -> call(santa_slots,join,[pieces([segment(E,positions) || E <- Es])])
+            call(santa_slots,concat,[weighed([{weight(E),expr(E,false)} || E <- Head]),segment(Last,positions)]);
+        _ -> call(santa_slots,join,[weighed([{weight(E),segment(E,positions)} || E <- Es])])
     end.
 segment({spread,P,E},Collect) -> value(Collect,[expr(E,false),site(P)]);
 segment(E,_) -> list([expr(E,false)]).

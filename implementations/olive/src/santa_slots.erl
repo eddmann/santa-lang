@@ -41,8 +41,18 @@ assoc(I,V,{slots,A,Off}=S) ->
                _ -> assoc(I,V,push(S,nil))
            end
     end;
-assoc(I,V,L) when I>=?WIDE -> assoc(I,V,indexed(L));
+assoc(I,V,L) when I>=?WIDE -> assoc(I,V,base(L));
 assoc(I,V,L) -> replace(I,V,L).
+%% Several edits may start from one list. Keep the index of the last one.
+base(L) ->
+    Known=case get(santa_list_base) of
+        {Base,Found} -> erts_debug:same(Base,L) andalso Found;
+        undefined -> false
+    end,
+    case Known of
+        false -> S=indexed(L),put(santa_list_base,{L,S}),S;
+        _ -> Known
+    end.
 replace(0,V,[]) -> [V];
 replace(0,V,[_|T]) -> [V|T];
 replace(I,V,[]) -> [nil|replace(I-1,V,[])];
@@ -55,7 +65,7 @@ concat([],B) -> B;
 concat(A,B) when is_list(A),is_list(B) ->
     N=length(A),
     case N>=?WIDE andalso not longer(B,N div 8) of
-        true -> concat(indexed(A),B);
+        true -> concat(base(A),B);
         false -> A++B
     end;
 concat(A,B) when is_list(B) ->
@@ -141,36 +151,46 @@ probe({slots,A,I}=S) ->
     end,
     {array:get(I,A),Tail}.
 
-%% Repeated reads far into the same cons list walk it only until the steps
-%% taken exceed its length. After that a tuple answers them. The cache holds
-%% a few recent lists, which it recognizes by identity in constant time.
-%% Each entry has the steps so far and the count at which to compare next.
--define(VIEWS,4).
+%% A read far into a cons list walks it. Once such walks have taken more steps
+%% than four times the length of the list at hand, a tuple of its values is a
+%% small extra. That answers later reads. The cache recognizes a list by identity in constant time
+%% and holds the most recent ones: always a few, and more while they are small.
+%% It also has the steps so far and the count at which to compare next.
+-define(VIEWS,32).
+-define(CELLS,(1 bsl 22)).
 nth(L,I) when I>=0,I<?WIDE -> walk(L,I);
 nth(L,I) ->
-    Views=case get(santa_list_views) of undefined -> []; Found -> Found end,
-    {View,Rest}=view(L,Views,[]),
-    case View of
-        {_,T} -> at(T,I);
-        {_,Steps,Check} ->
+    {Views,Steps,Check}=case get(santa_list_views) of
+        undefined -> {[],0,16*?WIDE};
+        Found -> Found
+    end,
+    case view(L,Views,[]) of
+        {T,first} -> at(T,I);
+        {T,Moved} -> put(santa_list_views,{Moved,Steps,Check}),at(T,I);
+        none ->
             {K,Cost}=if I<0 -> N=length(L),{N+I,N}; true -> {I,I} end,
             Total=Steps+Cost,
-            case Total>=Check andalso Total<16#ffffff andalso not longer(L,Total) of
-                true ->
-                    T=list_to_tuple(L),
-                    put(santa_list_views,[{L,T}|Rest]),at(T,I);
-                false ->
-                    Next=if Total>=Check -> 2*Total; true -> Check end,
-                    put(santa_list_views,lists:sublist([{L,Total,Next}|Rest],?VIEWS)),
-                    walk(L,K)
+            if Total<Check -> put(santa_list_views,{Views,Total,Check}),walk(L,K);
+               true ->
+                    case longer(L,min(Total div 4,16#ffffff)) of
+                        true -> put(santa_list_views,{Views,Total,2*Total}),walk(L,K);
+                        false ->
+                            T=list_to_tuple(L),
+                            put(santa_list_views,{recent([{L,T}|Views],0,0),0,16*?WIDE}),
+                            at(T,I)
+                    end
             end
     end.
-view(L,[],Seen) -> {{L,0,4*?WIDE},lists:reverse(Seen)};
-view(L,[V|T],Seen) ->
-    case erts_debug:same(element(1,V),L) of
-        true -> {V,lists:reverse(Seen,T)};
-        false -> view(L,T,[V|Seen])
+view(_,[],_) -> none;
+view(L,[{Known,T}=V|Rest],Seen) ->
+    case erts_debug:same(Known,L) of
+        true when Seen=:=[] -> {T,first};
+        true -> {T,[V|lists:reverse(Seen,Rest)]};
+        false -> view(L,Rest,[V|Seen])
     end.
+recent([{_,T}=V|Rest],N,Cells) when N<4;N<?VIEWS,Cells+tuple_size(T)=< ?CELLS ->
+    [V|recent(Rest,N+1,Cells+tuple_size(T))];
+recent(_,_,_) -> [].
 at(T,I) ->
     N=tuple_size(T),K=if I<0 -> N+I; true -> I end,
     if K<0;K>=N -> nil; true -> element(K+1,T) end.

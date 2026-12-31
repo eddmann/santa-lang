@@ -2,7 +2,7 @@
 %% and cons lists have their native BEAM representations. Ordered maps keep
 %% first representatives separately from typed, order-independent keys.
 -module(santa_value).
--export([type/1,truth/1,display/1,text/1,equal/2,op/4,unary/3,
+-export([type/1,truth/1,display/1,text/1,string/2,equal/2,op/4,unary/3,
          empty/1,key/2,add/3,entries/1,lookup/2,without/2,union_items/3,
          index/3,probe/2,materialize/2,positions/2,replay/2,lazy/3]).
 -import(santa_rt,[fail/2,say/3,misuse/3]).
@@ -97,7 +97,7 @@ op('+',S,B,P) when is_binary(S) ->
     %% for a String that keeps growing, not for a million short ones.
     if N=<64 -> iolist_to_binary([S,T]);
        true ->
-           N<1 bsl 24 orelse santa_limit:fits(N) orelse fail('Resource',P),
+           santa_limit:fits(N) orelse fail('Resource',P),
            <<S/binary,T/binary>>
     end;
 op('+',A,B,_) when (is_list(A) orelse element(1,A)=:=slots) andalso
@@ -106,8 +106,16 @@ op('+',{K,_,_}=A,{K,Q,M},_) when K=:=set;K=:=dict ->
     queue:fold(fun(H,Acc) ->
         {Key,V}=maps:get(H,M), add(Acc,{H,Key},V)
     end,A,Q);
-op('-',{set,Q,M},{set,_,B},_) ->
-    {set,queue:filter(fun(H)->not maps:is_key(H,B) end,Q),maps:without(maps:keys(B),M)};
+op('-',{set,Q,M}=A,{set,_,B},_) ->
+    Gone=if map_size(B)<map_size(M) -> [H || H <- maps:keys(B),is_map_key(H,M)];
+            true -> [H || H <- maps:keys(M),is_map_key(H,B)]
+         end,
+    case length(Gone) of
+        0 -> A;
+        %% Finding a few in the queue is cheaper than looking up every member.
+        N when N=<8 -> {set,lists:foldl(fun queue:delete/2,Q,Gone),maps:without(Gone,M)};
+        _ -> {set,queue:filter(fun(H)->not is_map_key(H,B) end,Q),maps:without(Gone,M)}
+    end;
 op('*',{slots,_,_}=A,N,P) when is_integer(N) ->
     if N<0 -> negative(P);
        N>16#7fffffff -> fail('Resource',P);
@@ -282,6 +290,10 @@ clip(X,N) -> max(0,min(X,N)).
 inc(true) -> 1;
 inc(false) -> 0.
 
+%% A String from parts, which may repeat a long one many times.
+string(Parts,P) ->
+    santa_limit:fits(iolist_size(Parts)) orelse fail('Resource',P),
+    iolist_to_binary(Parts).
 text(B) when is_binary(B) -> B;
 text(X) -> display(X).
 display(X) -> iolist_to_binary(show(X)).

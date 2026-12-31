@@ -53,4 +53,4 @@ plan(Items) ->
 
 split(Items) ->
     {[E || E <- Items,element(1,E)=/=section],
-     maps:from_list([{binary_to_existing_atom(N),E} || {section,_,_,N,E} <- Items,N=/= <<"test">>])}.
+     maps:from_list([{binary_to_atom(N),E} || {section,_,_,N,E} <- Items,N=/= <<"test">>])}.

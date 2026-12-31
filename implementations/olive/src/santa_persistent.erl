@@ -9,18 +9,26 @@ main() ->
     io:setopts(standard_io,[binary,{encoding,latin1}]),
     io:setopts(standard_error,[binary,{encoding,latin1}]),
     reply(#{type=>ready,protocol=>1}),
-    loop(1,none).
+    loop(1,none,open_port({fd,0,1},[binary,eof,in,{line,65536}])).
 
 reply(X) -> file:write(standard_io,[json:encode(X),$\n]).
 output(out,Bytes) -> file:write(standard_io,Bytes);
 output(err,Bytes) -> file:write(standard_error,Bytes).
 
-loop(Id,Previous) ->
-    case io:get_line("") of
-        eof -> ok;
-        {error,_} -> halt(1);
+%% A line as bytes. A last one without an end counts too.
+line(Port,Read) ->
+    receive
+        {Port,{data,{noeol,Part}}} -> line(Port,<<Read/binary,Part/binary>>);
+        {Port,{data,{eol,Part}}} -> <<Read/binary,Part/binary>>;
+        {Port,eof} when Read=:= <<>> -> eof;
+        {Port,eof} -> self() ! {Port,eof},Read
+    end.
+
+loop(Id,Previous,Port) ->
+    case line(Port,<<>>) of
+        eof -> halt(0);
         Line ->
-            [Command|_]=binary:split(Line,[<<"\r\n">>,<<"\n">>]),
+            [Command|_]=binary:split(Line,<<"\r">>),
             {Pid,Ref}=spawn_monitor(fun() ->
                 exit({result,request(Command,Previous)})
             end),
@@ -29,7 +37,7 @@ loop(Id,Previous) ->
                 {'DOWN',Ref,process,Pid,_} -> {2,false,none}
             end,
             reply(#{type=>done,id=>Id,exit=>Status,cache_hit=>Hit}),
-            loop(Id+1,Next)
+            loop(Id+1,Next,Port)
     end.
 
 request(<<":prepare ",Path/binary>>,Previous) -> prepare(Path,Previous,true);

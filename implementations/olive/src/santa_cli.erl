@@ -25,6 +25,7 @@ boot([Mode]) ->
     case Mode of
         compile -> santa:compile_main();
         inspect -> santa:inspect_main();
+        persistent -> santa_persistent:main();
         _ -> main([Mode])
     end.
 fail(Message) -> file:write(standard_error,Message),halt(1).

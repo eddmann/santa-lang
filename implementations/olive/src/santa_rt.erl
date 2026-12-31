@@ -13,10 +13,13 @@
 %% A call from the program into the library turns its site P into a label
 %% {lib,Name,P} with the public name of the callee. Callbacks and lazy recipes
 %% carry the label, so a failure in any of them can name the function that the
-%% program called. The frame keeps the arguments of that call in given.
+%% program called. The frame keeps the types of its arguments in given. Another
+%% process reads the frame, so it must not hold the arguments themselves.
 label(_,{lib,_,_}=P) -> P;
 label(Name,P) when is_atom(Name) -> label(atom_to_binary(Name),P);
 label(Name,P) -> {lib,Name,P}.
+given(P,Args) -> {P,types(Args)}.
+types(Args) -> [santa_value:type(X) || X <- Args].
 plain({lib,_,P}) -> P;
 plain({own,P}) -> plain(P);
 plain(P) -> P.
@@ -156,7 +159,7 @@ invoke({{user,Name,Lib,Code,Capture},Self},Args,At,{Parents,Boundary},Pending) -
     end,
     Frame=case Library of
         true when element(1,At)=:=lib -> Here#frame{library=true,site=P};
-        true -> Here#frame{library=true,site=P,given={P,Args}};
+        true -> Here#frame{library=true,site=P,given=given(P,Args)};
         false -> #frame{name=Name,parents=Stack,site=P}
     end,
     put(santa_frame,Frame),
@@ -181,7 +184,7 @@ invoke({{public,Name,F},_},Args,At,Parents,Pending) ->
     P=label(Name,At),
     case At of
         {lib,_,_} -> ok;
-        _ -> put(santa_frame,(get(santa_frame))#frame{given={P,Args}})
+        _ -> put(santa_frame,(get(santa_frame))#frame{given=given(P,Args)})
     end,
     drive(F,Args,P,Parents,Pending);
 invoke({{operator,Op},_},[A,B],P,_,Pending) ->
@@ -226,8 +229,8 @@ builtin(require,[Ok,Code],P) when is_boolean(Ok),is_binary(Code) ->
     case lists:member(Code,Valid) of
         false -> fail('Domain',label(require,P));
         true when Ok -> nil;
-        true when element(1,P)=:=lib -> fail(binary_to_existing_atom(Code),P);
-        true -> say(binary_to_existing_atom(Code),P,"A `require` check failed.")
+        true when element(1,P)=:=lib -> fail(binary_to_atom(Code),P);
+        true -> say(binary_to_atom(Code),P,"A `require` check failed.")
     end;
 builtin(split,[<<>>,S],_) when is_binary(S) -> santa_slots:from_list(santa_unicode:units(S));
 builtin(split,[Sep,S],_) when is_binary(Sep),is_binary(S) -> [santa_unicode:detach(B) || B <- binary:split(S,Sep,[global])];
@@ -236,10 +239,10 @@ builtin(lower,[S],_) when is_binary(S) -> santa_unicode:lower(S);
 builtin(md5,[S],_) when is_binary(S) -> binary:encode_hex(erlang:md5(S),lowercase);
 builtin(K,[R,S],P) when is_binary(R),is_binary(S),(K=:=regex_match orelse K=:=regex_match_all) ->
     santa_regex:run(K,R,S,label(K,P));
-builtin(puts,Xs,_) -> santa_runner:puts(Xs);
+builtin(puts,Xs,P) -> santa_runner:puts(Xs,P);
 builtin(read,[Path],_) when is_binary(Path) -> santa_host:read(Path);
 builtin(_,_,{lib,_,_}=P) -> fail('Type',P);
-builtin(K,Args,P) -> say('Type',P,santa_message:text('Type',atom_to_binary(K),Args)).
+builtin(K,Args,P) -> say('Type',P,santa_message:text('Type',atom_to_binary(K),types(Args))).
 
 ret(V,P) ->
     case get(santa_frame) of
@@ -277,12 +280,12 @@ misuse(Op,Args,P) ->
     end.
 fail(Code,P) ->
     At=site(P),
-    {Name,Args}=case {At,(get(santa_frame))#frame.given} of
+    {Name,Types}=case {At,(get(santa_frame))#frame.given} of
         {_,{At,Given}} -> {element(2,At),Given};
         {{lib,N,_},_} -> {N,[]};
         _ -> {<<"?">>,[]}
     end,
-    say(Code,At,santa_message:text(Code,Name,Args)).
+    say(Code,At,santa_message:text(Code,Name,Types)).
 say(Code,P,Text) -> throw({language,runtime_error(Code,site(P),Text)}).
 runtime_error(Code,At,Text) ->
     P=plain(At),
@@ -298,8 +301,9 @@ diagnostic(Error,P,Stack) ->
     #{type=>error,code=>element(1,Error),location=>point(P),message=>Message,
       stack=>[(point(S))#{function=>Name} || {Name,S} <- Stack]}.
 %% Blame the innermost call known from outside the failed worker. Millions of
-%% frames may be waiting, so keep the innermost ones and the program's.
-exhausted(none) -> diagnostic('Resource',{1,1},[{(#frame{})#frame.name,{1,1}}]);
+%% frames may be waiting, so keep the innermost ones and the program's. There is
+%% no frame before the program runs.
+exhausted(undefined) -> diagnostic('Resource',{1,1},[{(#frame{})#frame.name,{1,1}}]);
 exhausted(#frame{library=false,top=false,parents=[{_,P}|_]=Stack}) -> exhausted(P,Stack);
 exhausted(#frame{name=N,site=At,parents=Parents}) -> P=plain(At),exhausted(P,[{N,P}|Parents]).
 exhausted(P,Stack) ->
