@@ -5,13 +5,17 @@ use V::*;
 /// What became of the calls that tried a function's direct entry. The work of
 /// one that misses is repeated by ordinary calls. If each of those tried again,
 /// a deep recursion would repeat it at every level. So a miss makes the next
-/// calls go without, four times as many as after the miss before it.
+/// calls go without, four times as many as after the miss before it. That is
+/// forgotten once as many calls in a row have succeeded, because shallow calls
+/// may succeed between the misses of a deep recursion.
 #[derive(Default)]
 pub(super) struct Attempts {
     // Calls that still go without, of so many after the latest miss.
     left: usize,
     pause: usize,
     missed: bool,
+    // Calls that succeeded since the latest miss.
+    won: usize,
 }
 impl Attempts {
     fn allow(&mut self) -> bool {
@@ -20,12 +24,16 @@ impl Attempts {
             return false;
         }
         if !std::mem::take(&mut self.missed) {
-            self.pause = 0;
+            self.won += 1;
+            if self.won >= self.pause {
+                self.pause = 0;
+            }
         }
         true
     }
     pub fn miss(&mut self) {
         self.missed = true;
+        self.won = 0;
         self.pause = (4 * self.pause).clamp(16, 1 << 16);
         self.left = self.pause;
     }

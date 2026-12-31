@@ -213,21 +213,21 @@ impl Emitter<'_> {
     // The number of terms times the sum of the first and last, halved.
     fn range_sum(&mut self, first: &str, last: &str, inclusive: bool, slow: usize) -> Reg {
         let r = self.fresh();
+        let rise = self.checked("-", last, first, slow);
         writeln!(
             self.current.buf,
             "  ; fused range stages=0 sink=sum
   %up{r} = icmp sle i64 {first}, {last}
   %step{r} = select i1 %up{r}, i64 1, i64 -1
-  %rise{r} = sub i64 {last}, {first}
-  %span{r} = mul i64 %rise{r}, %step{r}
   %before{r} = sub i64 {last}, %step{r}"
         )
         .unwrap();
+        let span = self.checked("*", &rise, &format!("%step{r}"), slow);
         let (count, end) = if inclusive {
-            let count = self.checked("+", &format!("%span{r}"), "1", slow);
+            let count = self.checked("+", &span, "1", slow);
             (count, last.to_owned())
         } else {
-            (format!("%span{r}"), format!("%before{r}"))
+            (span, format!("%before{r}"))
         };
         let ends = self.checked("+", first, &end, slow);
         let twice = self.checked("*", &count, &ends, slow);

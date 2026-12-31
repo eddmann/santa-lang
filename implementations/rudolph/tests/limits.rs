@@ -229,6 +229,11 @@ fn a_missed_speculation_is_not_repeated_at_every_level() {
             "let f = |n| if n == 0 { 1 } else { fib(18) + 3 * f(n - 1) }; f(4000) % 7",
             "2",
         ),
+        // Shallow calls that succeed between the misses.
+        (
+            "let f = |n| if n <= 0 { 0 } else { fib(18) % 2 + f(n % 3 - 1) % 2 + f(n - 1) }; f(4000)",
+            "0",
+        ),
         (
             "let f = |n, k| if n == 0 { k } else { f(n - 1, k + fib(18) % 2) }; f(10000, 1)",
             "1",
@@ -291,6 +296,15 @@ fn a_set_keeps_its_order_and_its_older_versions_after_a_removal() {
 fn a_range_is_summed_without_visiting_it() {
     for (source, value) in [
         ("0..1000000000000 |> sum", "499999999999500000000000"),
+        // The ends are further apart than a machine word can say.
+        (
+            "-9000000000000000000..=9000000000000000001 |> sum",
+            "9000000000000000001",
+        ),
+        (
+            "9000000000000000000..-9000000000000000000 |> sum",
+            "9000000000000000000",
+        ),
         ("let r = 0..1000000000000; sum(r)", "499999999999500000000000"),
         ("[sum(10..=1), sum(10..1), sum(3..3), sum(3..=3), sum(-4..=4), sum(-4..4)]", "[55, 54, 0, 3, 0, -4]"),
         (
