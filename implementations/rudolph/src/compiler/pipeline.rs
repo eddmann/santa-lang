@@ -217,17 +217,18 @@ impl Emitter<'_> {
             self.current.buf,
             "  ; fused range stages=0 sink=sum
   %up{r} = icmp sle i64 {first}, {last}
-  %step{r} = select i1 %up{r}, i64 1, i64 -1
-  %rise{r} = sub i64 {last}, {first}
-  %span{r} = mul i64 %rise{r}, %step{r}
-  %before{r} = sub i64 {last}, %step{r}"
+  %step{r} = select i1 %up{r}, i64 1, i64 -1"
         )
         .unwrap();
+        // Both endpoints can fit even when their distance does not. In
+        // descending order the difference can also be i64::MIN.
+        let step = format!("%step{r}");
+        let rise = self.checked("-", last, first, slow);
+        let span = self.checked("*", &rise, &step, slow);
         let (count, end) = if inclusive {
-            let count = self.checked("+", &format!("%span{r}"), "1", slow);
-            (count, last.to_owned())
+            (self.checked("+", &span, "1", slow), last.to_owned())
         } else {
-            (format!("%span{r}"), format!("%before{r}"))
+            (span, self.checked("-", last, &step, slow))
         };
         let ends = self.checked("+", first, &end, slow);
         let twice = self.checked("*", &count, &ends, slow);
