@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+# Find the installation even when started through symbolic links.
+self=$0
+while [ -L "$self" ]; do
+    target=$(readlink "$self")
+    case $target in
+        /*) self=$target ;;
+        *) self=$(dirname -- "$self")/$target ;;
+    esac
+done
+dir=$(CDPATH='' cd -- "$(dirname -- "$self")" && pwd)
+# Java decodes arguments and file names with the locale's character set.
+if [ "$(locale charmap 2>/dev/null)" != UTF-8 ]; then
+    export LC_ALL=C.UTF-8
+fi
+exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -Xss64m -Xmx1200m -cp "$dir/build/donner.jar:$dir/build/test-classes" donner.Adapter --core "$@"

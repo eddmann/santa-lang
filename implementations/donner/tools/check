@@ -1,0 +1,33 @@
+#!/bin/sh
+# Use the unmodified Santa harness with a fresh invocation in a shared JVM.
+set -eu
+root=$(CDPATH='' cd -- "$1" && pwd)
+shift
+here=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+revision=$(git -C "$here" rev-parse HEAD 2>/dev/null || echo "local sources")
+tmp=$(mktemp -d)
+export DONNER_SOCKET="$tmp/server"
+unset SANTA_CLI_SESSION_TOKEN SANTA_CONFORMANCE_LIBRARY SANTA_CONFORMANCE_AOC_ORIGIN
+mode=runner
+timeout=45
+for arg in "$@"; do
+  # Core source mode builds and releases 100,000 nested Lists in Santa.
+  # Give those cases room on a busy runner without relaxing the CLI limit.
+  if [ "$arg" = --core-api ]; then mode=core; timeout=240; fi
+done
+cc -O2 -o "$tmp/client" "$here/tools/client.c"
+# The santa command runs programs on a thread with this stack size.
+"${JAVA_HOME:+$JAVA_HOME/bin/}java" -Xss64m -Xmx1200m \
+  -cp "$here/build/test-classes:$here/build/donner.jar" donner.Worker "$DONNER_SOCKET" "$mode" &
+pid=$!
+cleanup() {
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
+while [ ! -S "$DONNER_SOCKET" ]; do kill -0 "$pid" || exit 1; sleep 0.05; done
+python3 "$root/conformance/run.py" --jobs 1 --timeout "$timeout" \
+  --implementation-revision "$revision" --limits 'Java 25, -Xss64m -Xmx1200m, fresh invocation per case in a shared JVM. Loopback reads only.' \
+  "$@" -- "$tmp/client"

@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+# Find the installation even when started through symbolic links.
+self=$0
+while [ -L "$self" ]; do
+    target=$(readlink "$self")
+    case $target in
+        /*) self=$target ;;
+        *) self=$(dirname -- "$self")/$target ;;
+    esac
+done
+dir=$(CDPATH='' cd -- "$(dirname -- "$self")" && pwd)
+case ${1-} in
+    fmt|check)
+        if [ -x "$dir/tinsel" ]; then exec "$dir/tinsel" "$@"; fi
+        if command -v tinsel >/dev/null 2>&1; then exec tinsel "$@"; fi
+        echo "santa $1 requires tinsel next to santa or on PATH" >&2
+        exit 2 ;;
+esac
+# Java decodes arguments and file names with the locale's character set.
+if [ "$(locale charmap 2>/dev/null)" != UTF-8 ]; then
+    export LC_ALL=C.UTF-8
+fi
+exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -Xms16m -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xmx1200m -jar "$dir/build/donner.jar" "$@"
