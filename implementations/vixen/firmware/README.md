@@ -10,7 +10,9 @@ filesystem, network, GPIO API or Tinsel installation.
 
 Activate [ESP-IDF 5.4.2](https://github.com/espressif/esp-idf/releases/tag/v5.4.2)
 with the ESP32-S3 tools installed. The tested compiler is Xtensa GCC 14.2.
-Use GNU Make and a POSIX shell. Neither target flashes a board.
+Use GNU Make, Ninja and a POSIX shell. ESP-IDF generates a separate Ninja
+build for each target. Set `JOBS` to control build parallelism (default 2).
+Neither target flashes a board.
 
 ```sh
 . "$IDF_PATH/export.sh"
