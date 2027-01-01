@@ -111,6 +111,12 @@ tools/check ../.. --profile core --core-api --library-mode optimized --report _b
 
 Optimized mode is the default. It runs the compiled, bundled library with eligible native replacements. In source mode the harness supplies the path to `standard.santa` through `SANTA_CONFORMANCE_LIBRARY`. The bridge and `./santa-core` compile that file as ordinary Santa, even when the bytes match the bundled library. Both library replacements and indexed numeric loops are disabled. The production CLI ignores this test setting.
 
+The test helper uses a 512 MiB budget by default so that runaway recursion
+reaches a Resource diagnostic on shared hosts. Set `SANTA_PRANCER_MEMORY` to
+override this. The bridge allows 120 seconds per request and the external
+harness allows 130 seconds to include relay overhead. The report records
+both the memory budget and the timeout.
+
 The test helper starts one local VM and a private socket. A small C relay forwards the arguments, working directory, raw stdin and selected environment variables. It acknowledges every output chunk after writing it. The server creates one monitored Erlang process per request, compiles each program, reinitializes all bindings, and uses the CLI path for parsing, execution and output. In source mode it rereads the designated library and reuses compiled code only for byte-identical library contents. The test transport accepts loopback HTTP and translates the exact Advent of Code HTTPS origin to the supplied loopback endpoint after constructing the request. Public egress is refused by the adapter. The production CLI has no test transport flag.
 
 ## Access, limits and review
