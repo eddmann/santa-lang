@@ -1,4 +1,17 @@
-site
-runner/node_modules
-docs/assets/*.js
-docs/assets/*.wasm
+/site/
+
+__pycache__/
+.ruff_cache/
+/language/dist/
+
+/core-source.json
+/core-optimized.json
+
+/website/dist/
+/website/public/dancer.wasm
+/website/public/tinsel.wasm
+/build/
+.venv/
+
+# Private sibling used by the desktop dialect launcher
+.sleigh-*.santa
