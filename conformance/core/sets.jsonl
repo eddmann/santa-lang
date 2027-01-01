@@ -1,0 +1,27 @@
+{"id": "sets.empty", "source": "[#[], #{}, {}]", "expect": {"value": "[#[], #{}, nil]"}}
+{"id": "sets.single", "source": "[#[7], {7}]", "expect": {"value": "[#[7], 7]"}}
+{"id": "sets.nested", "source": "#[#[1], #[], [#[2]]]", "expect": {"value": "#[#[1], #[], [#[2]]]"}}
+{"id": "sets.trailingComma", "source": "#[\n  1,\n  2,\n]", "expect": {"value": "#[1, 2]"}}
+{"id": "sets.spread", "source": "#[0, ..[1, 0], ..#[2]]", "expect": {"value": "#[0, 1, 2]"}}
+{"id": "sets.lines", "source": "#[\n1\n,\n2 +\n3\n]", "expect": {"value": "#[1, 5]"}}
+{"id": "sets.comment", "source": "#[1, // one\n2]", "expect": {"value": "#[1, 2]"}}
+{"id": "sets.index", "source": "#[4, 5][5]", "expect": {"value": "5"}}
+{"id": "sets.member", "source": "#{\"a\": #[1]}[\"a\"][1]", "expect": {"value": "1"}}
+{"id": "sets.lambda", "source": "(|x| #[x])(1)", "expect": {"value": "#[1]"}}
+{"id": "sets.hole", "source": "[1, 2] |> map(#[_])", "expect": {"error": "Hash"}, "location": [1, 17]}
+{"id": "sets.condition", "source": "if #[] { 1 } else { 2 }", "expect": {"value": "2"}}
+{"id": "sets.subject", "source": "match #[1] { Set(s) { size(s) } }", "expect": {"value": "1"}}
+{"id": "sets.operand", "source": "#[1, 2] + #[3] - #[1]", "expect": {"value": "#[2, 3]"}}
+{"id": "sets.stage", "source": "#[1, 2]\n|> size", "expect": {"value": "2"}}
+{"id": "sets.blockValue", "source": "let x = { #[1] }; x", "expect": {"value": "#[1]"}}
+{"id": "sets.braces", "source": "{1, 2}", "expect": {"error": "Syntax"}, "location": [1, 3]}
+{"id": "sets.bracesSpread", "source": "{..[1]}", "expect": {"error": "Syntax"}, "location": [1, 2]}
+{"id": "sets.noComma", "source": "#[1 2]", "expect": {"error": "Syntax"}, "location": [1, 5]}
+{"id": "sets.unclosed", "source": "#[1", "expect": {"error": "Syntax"}, "location": [1, 4]}
+{"id": "sets.mismatched", "source": "#[1}", "expect": {"error": "Syntax"}, "location": [1, 4]}
+{"id": "sets.spaced", "source": "# [1]", "expect": {"error": "Syntax"}, "location": [1, 1]}
+{"id": "sets.entry", "source": "#[1: 2]", "expect": {"error": "Syntax"}, "location": [1, 4]}
+{"id": "sets.semicolon", "source": "#[1; 2]", "expect": {"error": "Syntax"}, "location": [1, 4]}
+{"id": "sets.pattern", "source": "match #[1] { #[1] { 1 } }", "expect": {"error": "Syntax"}, "location": [1, 14]}
+{"id": "sets.binding", "source": "let #[x] = 1", "expect": {"error": "Syntax"}, "location": [1, 5]}
+{"id": "sets.adjacent", "source": "id #[1]", "expect": {"error": "Syntax"}, "location": [1, 4]}

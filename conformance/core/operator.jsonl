@@ -1,0 +1,11 @@
+{"id": "operator.plus", "source": "let f = +; f(7,2)", "expect": {"value": "9"}}
+{"id": "operator.minus", "source": "let f = -; f(7,2)", "expect": {"value": "5"}}
+{"id": "operator.multiply", "source": "let f = *; f(7,2)", "expect": {"value": "14"}}
+{"id": "operator.divide", "source": "let f = /; f(7,2)", "expect": {"value": "3"}}
+{"id": "operator.modulo", "source": "let f = %; f(7,2)", "expect": {"value": "1"}}
+{"id": "operator.eq", "source": "let f = ==; f(7,2)", "expect": {"value": "false"}}
+{"id": "operator.ne", "source": "let f = !=; f(7,2)", "expect": {"value": "true"}}
+{"id": "operator.lt", "source": "let f = <; f(7,2)", "expect": {"value": "false"}}
+{"id": "operator.le", "source": "let f = <=; f(7,2)", "expect": {"value": "false"}}
+{"id": "operator.gt", "source": "let f = >; f(7,2)", "expect": {"value": "true"}}
+{"id": "operator.ge", "source": "let f = >=; f(7,2)", "expect": {"value": "true"}}
