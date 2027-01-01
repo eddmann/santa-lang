@@ -1,0 +1,29 @@
+(rule
+ (target standard.ml)
+ (deps stdlib/standard.santa)
+ (action
+  (with-stdout-to %{target}
+   (progn
+    (echo "let source = {santa|")
+    (cat %{deps})
+    (echo "|santa}")))))
+
+(rule
+ (target arguments.ml)
+ (deps stdlib/arguments.txt)
+ (action
+  (with-stdout-to %{target}
+   (progn
+    (echo "let source = {santa|")
+    (cat %{deps})
+    (echo "|santa}")))))
+
+(library
+ (name santa_lang)
+ (modules (:standard \ main core mock))
+ (libraries zarith yojson unix))
+
+(executables
+ (names main core mock)
+ (modules main core mock)
+ (libraries santa_lang))
