@@ -1,0 +1,49 @@
+let rows = lines(read("rows.txt"))
+let lengths = rows |> map(ints >> first)
+
+// Count ways to put k marks in n slots, with at least gap empty slots between marks.
+let placements = |gap, n| {
+  let mut visits = 0
+  let ways = memoize |slots, k| {
+    visits = visits + 1
+    if k == 0 { return 1 }
+    if slots <= 0 { return 0 }
+    ways(slots - 1, k) + ways(slots - gap - 1, k - 1)
+  }
+  let count = ways(n, n / 3)
+  [count, visits]
+}
+
+let evaluate = |ops|
+  |row| {
+    split(" ", row)
+      |> fold([]) |stack, token| {
+        if !(ops `includes?` token) { return push(int(token), stack) }
+        let a = stack[-2]
+        let b = stack[-1]
+        let value = if ops[token] == 1 { a + b } else { a * b }
+        push(value, stack[0..size(stack) - 2])
+      }
+      |> last
+  }
+
+let measures = lengths |> map(placements(1))
+let values = rows |> map(evaluate(#{"+": 1, "*": 2}))
+
+// An immutable container still reaches a shared, mutable location.
+let mut position = 0
+
+let next = |_| {
+  position = position + 1
+  position
+}
+
+let table = #{"next": next}
+let positions = lengths |> map(|n| table["next"](n))
+
+// Equal keys reuse the first representative, including its insertion order.
+let remember = memoize(list)
+let order = |n| if n % 2 == 0 { remember(#[1, 2]) } else { remember(#[2, 1]) }
+let heads = lengths |> map(order >> first)
+
+[measures, values, measures |> map(first) |> sum, sum(values), positions, heads]

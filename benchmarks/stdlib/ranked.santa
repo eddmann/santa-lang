@@ -1,0 +1,5 @@
+let scores = 0..n |> map(|i| (i * 37) % 101)
+scores
+  |> sort(|a, b| a > b)
+  |> take(20)
+  |> sum

@@ -1,0 +1,5 @@
+let mut seen = #[]
+0..n |> each |i| {
+  if !includes?(seen, i) { seen = seen + #[i] }
+}
+size(seen)

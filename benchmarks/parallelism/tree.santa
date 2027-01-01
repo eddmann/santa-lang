@@ -1,0 +1,2 @@
+let #{parse_as} = import "../../shared/santa/frontend/parser.santa"
+parse_as(true, read("/dev/stdin"))

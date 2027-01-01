@@ -1,0 +1,11 @@
+let counts =
+  0..n
+    |> fold(#{}) |freq, i| {
+      let key = (i * 17) % 97
+      assoc(key, (freq[key] ?? 0) + 1, freq)
+    }
+
+counts
+  |> values
+  |> map(|k| k * k)
+  |> sum

@@ -1,0 +1,16 @@
+// Same updates in each run. Change n to study retained versions.
+let n = 256
+let width = 64
+let run = |every| {
+  let mut xs = [0] * width
+  let mut saved = []
+  0..n |> each |i| {
+    xs = assoc(i % width, i + 1, xs)
+    if every > 0 && (i + 1) % every == 0 {
+      saved = push(xs, saved)
+    }
+  }
+  let checksum = saved |> map(sum) |> sum
+  [sum(xs), size(saved), checksum]
+}
+[run(0), run(16), run(1)]

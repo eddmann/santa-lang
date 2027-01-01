@@ -1,0 +1,3 @@
+let mut total = 0
+1..=n |> each |i| { total = total + i }
+total

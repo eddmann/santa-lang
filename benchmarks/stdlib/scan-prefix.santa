@@ -1,0 +1,6 @@
+// A finite demand on an unbounded source.
+1..
+  |> filter(|i| i % 2 == 1)
+  |> scan(0, |a, x| a + x)
+  |> limit(n)
+  |> sum

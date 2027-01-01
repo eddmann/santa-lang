@@ -1,0 +1,95 @@
+{
+  "programs": 158,
+  "parts": 312,
+  "santa": "0ea69d0b561c6a42aadb879671164ead19f4d47a",
+  "aoc": "9cb6b4249b2c67750ec257ea3061e76abb40995f",
+  "trials": 1,
+  "budget": 12,
+  "shared": 114,
+  "engines": {
+    "dasher": {
+      "ok": 145,
+      "timeout": 12,
+      "over": 1,
+      "error": 0,
+      "cpu_ms": 403.385,
+      "rss_mib": 49.2
+    },
+    "dancer": {
+      "ok": 154,
+      "timeout": 3,
+      "over": 1,
+      "error": 0,
+      "cpu_ms": 80.224,
+      "rss_mib": 9.53
+    },
+    "prancer": {
+      "ok": 153,
+      "timeout": 4,
+      "over": 1,
+      "error": 0,
+      "cpu_ms": 825.862,
+      "rss_mib": 65.46
+    },
+    "vixen": {
+      "ok": 114,
+      "timeout": 41,
+      "over": 3,
+      "error": 0,
+      "cpu_ms": 625.117,
+      "rss_mib": 7.04
+    },
+    "comet": {
+      "ok": 127,
+      "timeout": 29,
+      "over": 2,
+      "error": 0,
+      "cpu_ms": 395.549,
+      "rss_mib": 76.77
+    },
+    "cupid": {
+      "ok": 153,
+      "timeout": 4,
+      "over": 1,
+      "error": 0,
+      "cpu_ms": 69.48,
+      "rss_mib": 8.75
+    },
+    "donner": {
+      "ok": 155,
+      "timeout": 2,
+      "over": 1,
+      "error": 0,
+      "cpu_ms": 806.257,
+      "rss_mib": 52.74
+    },
+    "blitzen": {
+      "ok": 145,
+      "timeout": 12,
+      "over": 1,
+      "error": 0,
+      "cpu_ms": 712.548,
+      "rss_mib": 90.38
+    },
+    "rudolph": {
+      "ok": 154,
+      "timeout": 4,
+      "over": 0,
+      "error": 0,
+      "cpu_ms": 94.153,
+      "rss_mib": 36.95
+    }
+  },
+  "source_sha256": "c34b6312d0f41963e25e8e4a01e98ef7e6f703a21afb2adbfca2807697baaf98",
+  "runtime_sha256": {
+    "dasher": "c4a26cdc07589ae322e5711dce8b9aa158cd54aabe13db08b489dea4845e9722",
+    "dancer": "0331fd906e558fdc449579c3e9f9f6614989add5e9c390471a5f3aca14081e94",
+    "prancer": "482aa8c5b4985c2c72b7e7a8b535cb2380fcc8b74e12cf00671e9e1455083ecb",
+    "vixen": "292c0073bdfb82fb93829a9f3b981b822a00533ba2768713a697e3455f77cc8f",
+    "comet": "f96d3fff78c6717426419c4306c2f4977f6654fa84bf615b817a315efea152ec",
+    "cupid": "2526ee19cc0857cc56a584ed12c8e456c32c6f4362c37c4afa956a20c9b837d9",
+    "donner": "1a0f7cd60c86a881a55e314c6af18680bd90d9195ebc08c42e19f6dc9ae69648",
+    "blitzen": "d5d459115e3725099ec709aff0e4af366fbaaffc99778de7fa9d1d9293d43ce3",
+    "rudolph": "f78c83638b4593bec0a800c2c66f20e33ddf18ec23449e6c5841eaa61ffb131e"
+  }
+}
