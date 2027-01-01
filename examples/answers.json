@@ -1,5 +1,6 @@
 {
   "fundamentals/double.santa": "42",
+  "fundamentals/deliveries.santa": "#{2: \"Dasher\", 4: \"Dancer\", 6: \"Prancer\", 8: \"Dasher\", 10: \"Dancer\"}",
   "fundamentals/groups.santa": "[\"é·🇬🇧·!\", [[3, 1], [2]]]",
   "fundamentals/partial.santa": "42",
   "fundamentals/pipeline.santa": "42",

@@ -1,20 +1,26 @@
 <p align="center"><img src="website/public/hat.svg" width="76" alt=""></p>
 
-# santa-lang 2.0
+# santa-lang
 
-**Do a lot with a little.** Santa is a functional language for solving [Advent of Code](https://adventofcode.com/) puzzles. Compose ordinary functions into a vocabulary for the problem at hand.
+**Do a lot with a little.** Santa is a functional language for solving [Advent of Code](https://adventofcode.com/) puzzles.
+
+Three reindeer take turns visiting the even-numbered houses. Who visits the first five?
 
 ```santa
-let square = |n| n * n
+let team = cycle(["Dasher", "Dancer", "Prancer"])
 
 1..
-  |> filter(|n| n % 2 == 0)
-  |> map(square)
+  |> filter(_ % 2 == 0)
+  |> zip(_, team)
   |> take(5)
-  |> sum
+  |> dict
 ```
 
-The answer is `220`. The open range produces only the values needed for the first five even squares.
+```text
+#{2: "Dasher", 4: "Dancer", 6: "Prancer", 8: "Dasher", 10: "Dancer"}
+```
+
+Both the house numbers and the rotating team go on forever. `take(5)` asks for just five deliveries.
 
 ## Try it
 
@@ -23,7 +29,7 @@ pkg-config and the development headers for libcurl, OpenSSL and zlib.
 
 ```sh
 make build
-./santa examples/fundamentals/squares.santa
+./santa examples/fundamentals/deliveries.santa
 ./santa -t examples/advent-of-code/floors.santa
 ./santa check examples/
 ./santa --list

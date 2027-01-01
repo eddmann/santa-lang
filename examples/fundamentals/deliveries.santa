@@ -1,0 +1,7 @@
+let team = cycle(["Dasher", "Dancer", "Prancer"])
+
+1..
+  |> filter(_ % 2 == 0)
+  |> zip(_, team)
+  |> take(5)
+  |> dict
