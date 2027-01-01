@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link rel="canonical" href="https://eddmann.com/santa-lang/inside/cupid/execution/">
+<meta property="og:url" content="https://eddmann.com/santa-lang/inside/cupid/execution/">
+<title>Cupid · Executing expressions · santa-lang</title>
+<meta name="description" content="Follow the left side of a pipe · Cupid · Executing expressions">
+<meta property="og:title" content="Cupid · Executing expressions · santa-lang">
+<meta property="og:description" content="Follow the left side of a pipe · Cupid · Executing expressions">
+<meta property="og:image" content="https://eddmann.com/santa-lang/social.png">
+<meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../favicon.svg">
+<link rel="stylesheet" href="../../../site.css">
+<script>try { if (localStorage.theme === 'dark') document.documentElement.dataset.theme='dark' } catch {}</script>
+<script src="../../../site.js" defer></script>
+
+
+<link rel="stylesheet" href="../../../inside.css">
+<script src="../../../inside.js" defer></script>
+
+</head>
+<body data-root="../../../" data-page="inside/cupid/execution">
+<a class="skip" href="#main">Skip to content</a>
+
+<header><div class="wrap top">
+
+<a class="brand" href="../../../"><img src="../../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+
+<nav id="nav" aria-label="Main">
+<a href="../../../learn/" >Learn</a><a href="../../../examples/" >Examples</a><a href="../../../library/" >Library</a><a href="../../../inside/" aria-current="page">Inside Santa</a><a href="../../../specification/" >Spec</a><a href="../../../playground/" >Playground</a>
+</nav>
+<div class="actions">
+<button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
+<button class="icon" id="theme" aria-label="Switch color theme"><svg aria-hidden="true" class="i-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/></svg><svg aria-hidden="true" class="i-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+<a class="icon github" href="https://github.com/eddmann/santa-lang" aria-label="GitHub repository"><svg aria-hidden="true" class="i-github" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.2.7-3.9-1.4-3.9-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a12 12 0 0 1 5.9 0C17.4 4.9 18.4 5.2 18.4 5.2c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg></a>
+<button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" class="i-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<main id="main" tabindex="-1">
+<div class="wrap reader">
+<div class="rail">
+<a class="back-home" href="../../../inside/"><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg> Inside Santa</a>
+<details open><summary>
+<svg aria-hidden="true" class="badge cupid" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path d="M6 0h4v4H9v2h5v4h2v5h-5v-5h1V8H4v2h1v5H0v-5h2V6h5V4H6z"/>
+</svg>
+ Cupid<svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<nav aria-label="Chapters">
+
+<a href="../../../inside/cupid/" ><span>01</span>Architecture</a>
+
+<a href="../../../inside/cupid/parsing/" ><span>02</span>Lexing and parsing</a>
+
+<a href="../../../inside/cupid/values/" ><span>03</span>Representing values</a>
+
+<a href="../../../inside/cupid/execution/" aria-current="page"><span>04</span>Executing expressions</a>
+
+<a href="../../../inside/cupid/functions/" ><span>05</span>Closures and partials</a>
+
+<a href="../../../inside/cupid/patterns/" ><span>06</span>Pattern matching</a>
+
+<a href="../../../inside/cupid/collections/" ><span>07</span>Immutable collections</a>
+
+<a href="../../../inside/cupid/sequences/" ><span>08</span>Lazy sequences</a>
+
+<a href="../../../inside/cupid/memory/" ><span>09</span>Memory management</a>
+
+<a href="../../../inside/cupid/library/" ><span>10</span>Standard library</a>
+
+<a href="../../../inside/cupid/optimisation/" ><span>11</span>Optimisation</a>
+
+<a href="../../../inside/cupid/performance/" ><span>12</span>Performance and limits</a>
+</nav></details>
+</div>
+<div class="lesson">
+<nav class="switch" aria-label="Compare this chapter">
+<a href="../../../inside/dasher/execution/" >
+<svg aria-hidden="true" class="badge dasher" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path d="M0 2h3v8h2V6h2v4h2V2h3v12H8v-2H5v2H0zM13 2h3v3h-3zm0 5h3v7h-3z"/>
+</svg>
+Dasher</a><a href="../../../inside/dancer/execution/" >
+<svg aria-hidden="true" class="badge dancer" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path fill-rule="evenodd" d="M3 0h2v2h2V0h2v2h2V0h2v2h1v1h2v2h-2v2h2v2h-2v2h2v2h-2v1h-1v2h-2v-2H9v2H7v-2H5v2H3v-2H2v-1H0v-2h2V9H0V7h2V5H0V3h2V2h1zM4 4v8h8V4zm2 2h4v4H6z"/>
+</svg>
+Dancer</a><a href="../../../inside/prancer/execution/" >
+<svg aria-hidden="true" class="badge prancer" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path d="M0 2h7v5H0zm9 0h7v5H9zM0 9h7v5H0zm9 0h7v5H9z"/>
+</svg>
+Prancer</a><a href="../../../inside/vixen/execution/" >
+<svg aria-hidden="true" class="badge vixen" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path fill-rule="evenodd" d="M0 1h2v2h2v2h8V3h2V1h2v9h-2v2h-3v2H9v2H7v-2H5v-2H2v-2H0zm3 6v2h3V7zm7 0v2h3V7zm-3 4v2h2v-2z"/>
+</svg>
+Vixen</a><a href="../../../inside/comet/execution/" >
+<svg aria-hidden="true" class="badge comet" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path d="M14 0h2v2h-2v2h-2v2h-2V4h2V2h2zM8 0h2v2H8v2H6V2h2zm6 6h2v2h-2v2h-2V8h2z"/><path fill-rule="evenodd" d="M3 6h5v2h2v5H8v2H3v-2H1V8h2zm1 2v1H3v2h2V9h2V8z"/>
+</svg>
+Comet</a><a href="../../../inside/cupid/execution/" aria-current="page">
+<svg aria-hidden="true" class="badge cupid" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path d="M6 0h4v4H9v2h5v4h2v5h-5v-5h1V8H4v2h1v5H0v-5h2V6h5V4H6z"/>
+</svg>
+Cupid</a><a href="../../../inside/donner/execution/" >
+<svg aria-hidden="true" class="badge donner" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path fill-rule="evenodd" d="M3 0h2v2H4v2H2V2h1zm5 0h2v2H9v2H7V2h1zM1 5h14v6h-4v2H3v-2H1zm10 2v2h2V7zM0 14h14v2H0z"/>
+</svg>
+Donner</a><a href="../../../inside/blitzen/execution/" >
+<svg aria-hidden="true" class="badge blitzen" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path fill-rule="evenodd" d="M3 0h4v2H5v2H3v8h2v2h2v2H3v-2H1V2h2zm6 0h4v2h2v12h-2v2H9v-2h2v-2h2V4h-2V2H9zM6 6h4v4H6z"/>
+</svg>
+Blitzen</a><a href="../../../inside/rudolph/execution/" >
+<svg aria-hidden="true" class="badge rudolph" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path d="M8 0h6v2h-2v2h-2v2h4v2h-2v2h-2v2H8v2H6v2H4v-4h1V9H1V7h2V5h2V3h2V1h1z"/>
+</svg>
+Rudolph</a>
+</nav>
+<div class="kicker">Cupid &nbsp; / &nbsp; 04 &nbsp; Executing expressions</div>
+<h1>Follow the left side of a pipe</h1>
+
+<div class="lesson-jumps"><a href="#source">Cupid source</a> · <a href="#exercise">Try this example</a></div>
+<div class="prose"><p>Start at the outermost <code>Binary</code> node. Cupid evaluates its left child first. That child is another pipe, so the interpreter descends again until it reaches <code>1..=6</code>. It evaluates the endpoints and constructs the interval. No multiplication has happened yet.</p>
+<p>The inner pipe evaluates <code>map(double)</code> and calls the resulting function with the interval. The result is a lazy producer. Only now does the outer pipe look up <code>sum</code> and call it with that producer. The tiny branch for <code>|&gt;</code> below accounts for both calls. You can predict their order without knowing anything about how either library function works.</p>
+</div>
+
+<figure class="call-view">
+<figcaption>Cupid · Inside <code>double(x)</code></figcaption>
+<div class="arguments" role="group" aria-label="Choose an input to double">
+<b>x =</b><button aria-pressed="false" data-x="1">1</button><button aria-pressed="false" data-x="2">2</button><button aria-pressed="true" data-x="3">3</button><button aria-pressed="false" data-x="4">4</button><button aria-pressed="false" data-x="5">5</button><button aria-pressed="false" data-x="6">6</button>
+</div>
+<div aria-live="polite">
+
+<div data-frame="1" hidden>
+
+<div class="tree">
+<div><small>Binary *</small><strong>2</strong></div>
+<svg aria-hidden="true" viewBox="0 0 220 32" preserveAspectRatio="none"><path d="M110 0V16H1V32M110 16H219V32" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+<div><small>Slot 0</small><strong>1</strong></div><div><small>Int 2</small><strong>2</strong></div>
+</div>
+<p>Slot 0 supplies 1. The right child stays fixed. Multiplication returns 2 to the caller.</p>
+
+</div>
+
+<div data-frame="2" hidden>
+
+<div class="tree">
+<div><small>Binary *</small><strong>4</strong></div>
+<svg aria-hidden="true" viewBox="0 0 220 32" preserveAspectRatio="none"><path d="M110 0V16H1V32M110 16H219V32" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+<div><small>Slot 0</small><strong>2</strong></div><div><small>Int 2</small><strong>2</strong></div>
+</div>
+<p>Slot 0 supplies 2. The right child stays fixed. Multiplication returns 4 to the caller.</p>
+
+</div>
+
+<div data-frame="3" >
+
+<div class="tree">
+<div><small>Binary *</small><strong>6</strong></div>
+<svg aria-hidden="true" viewBox="0 0 220 32" preserveAspectRatio="none"><path d="M110 0V16H1V32M110 16H219V32" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+<div><small>Slot 0</small><strong>3</strong></div><div><small>Int 2</small><strong>2</strong></div>
+</div>
+<p>Slot 0 supplies 3. The right child stays fixed. Multiplication returns 6 to the caller.</p>
+
+</div>
+
+<div data-frame="4" hidden>
+
+<div class="tree">
+<div><small>Binary *</small><strong>8</strong></div>
+<svg aria-hidden="true" viewBox="0 0 220 32" preserveAspectRatio="none"><path d="M110 0V16H1V32M110 16H219V32" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+<div><small>Slot 0</small><strong>4</strong></div><div><small>Int 2</small><strong>2</strong></div>
+</div>
+<p>Slot 0 supplies 4. The right child stays fixed. Multiplication returns 8 to the caller.</p>
+
+</div>
+
+<div data-frame="5" hidden>
+
+<div class="tree">
+<div><small>Binary *</small><strong>10</strong></div>
+<svg aria-hidden="true" viewBox="0 0 220 32" preserveAspectRatio="none"><path d="M110 0V16H1V32M110 16H219V32" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+<div><small>Slot 0</small><strong>5</strong></div><div><small>Int 2</small><strong>2</strong></div>
+</div>
+<p>Slot 0 supplies 5. The right child stays fixed. Multiplication returns 10 to the caller.</p>
+
+</div>
+
+<div data-frame="6" hidden>
+
+<div class="tree">
+<div><small>Binary *</small><strong>12</strong></div>
+<svg aria-hidden="true" viewBox="0 0 220 32" preserveAspectRatio="none"><path d="M110 0V16H1V32M110 16H219V32" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+<div><small>Slot 0</small><strong>6</strong></div><div><small>Int 2</small><strong>2</strong></div>
+</div>
+<p>Slot 0 supplies 6. The right child stays fixed. Multiplication returns 12 to the caller.</p>
+
+</div>
+
+</div>
+</figure>
+
+
+<p><a class="inside-link" href="../../../inside/?engine=cupid#trace">Inspect the syntax tree for double.santa →</a></p>
+
+<section class="source-view" id="source">
+<div class="filename"><b>eval.ml</b><span>Lines 287–293</span></div>
+<pre tabindex="0" aria-label="Cupid source"><span aria-hidden="true">287</span>| Binary(a,op,b) -&gt;
+<span aria-hidden="true">288</span>    let x=run a in
+<span aria-hidden="true">289</span>    (match op with
+<span aria-hidden="true">290</span>     | &#34;??&#34; -&gt; if x=Nil then result b else x
+<span aria-hidden="true">291</span>     | &#34;&amp;&amp;&#34; -&gt; Bool(truth x &amp;&amp; truth (run b))
+<span aria-hidden="true">292</span>     | &#34;||&#34; -&gt; Bool(truth x || truth (run b))
+<span aria-hidden="true">293</span>     | &#34;|&gt;&#34; -&gt; let fn=run b in call tail ctx p fn [Some x]</pre>
+</section>
+<section class="exercise" id="exercise">
+<h2>Try it yourself</h2>
+
+<p>Follow the Santa definitions of <a href="../../../library/#fn-map">map</a>, <a href="../../../library/#fn-transform">transform</a> and <a href="../../../library/#fn-sum">sum</a>.</p>
+
+<p>Run the pipeline. Replace sum with list to see the values that cross the last pipe.</p>
+<p class="hint">Edit the code or choose the second example. The browser runs Dancer. The source excerpt above comes from Cupid.</p>
+<div style="--rows:3">
+
+<div class="editor" data-editor>
+<div class="bar"><span class="lights"><i></i><i></i><i></i></span>
+<label class="choose"><select aria-label="Choose example">
+<option value="0">double.santa</option>
+<option value="1">intermediate.santa</option></select><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></label>
+<button data-copy class="icon" title="Copy code" aria-label="Copy code"><svg aria-hidden="true" class="i-copy" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M9 9h12v12H9z"/></svg></button>
+</div>
+
+<div class="code">
+<div class="numbers" aria-hidden="true"></div>
+<div class="source"><pre aria-hidden="true"></pre><textarea aria-label="Santa source code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off">let double = |x| x * 2
+1..=6 |&gt; map(double) |&gt; sum</textarea></div>
+</div>
+
+<div class="result">
+
+<div class="readout"><span class="prompt" aria-hidden="true"><svg aria-hidden="true" class="i-terminal" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h7"/></svg></span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">42</output></div>
+
+<button class="run" title="Run (Ctrl or Command + Enter)"><svg aria-hidden="true" class="i-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4 20 12 6 20Z"/></svg>Run</button></div>
+
+
+<div class="extras"><span>Dancer · WebAssembly</span><button data-bytecode>Bytecode</button><button data-reset>Reset</button></div>
+
+</div>
+<script type="application/json" id="samples">[{"name": "double.santa", "source": "let double = |x| x * 2\n1..=6 |\u003e map(double) |\u003e sum", "value": "42"}, {"name": "intermediate.santa", "source": "let double = |x| x * 2\n1..=6 |\u003e map(double) |\u003e list", "value": "[2, 4, 6, 8, 10, 12]"}]</script></div>
+<details><summary>Why this result? <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary><p>The pipe supplies the missing argument to map(double). The final consumer determines whether we see six individual values or their sum.</p></details>
+</section>
+<nav class="pager" aria-label="Continue reading">
+<a href="../../../inside/cupid/values/"><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg> Representing values</a>
+<a href="../../../inside/cupid/functions/">Closures and partials <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</nav>
+</div></div>
+</main>
+<footer><div class="wrap"><div>
+<a class="brand" href="../../../"><img src="../../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
+<nav aria-label="Footer">
+<a href="../../../start/">Get started</a><a href="../../../examples/">Examples</a><a href="../../../writing/">Writing Santa</a><a href="../../../tinsel/">Tinsel</a><a href="../../../implementations/">Engines</a><a href="../../../inside/interpreter/">Interpreting Santa</a><a href="../../../inside/compiler/">Compiling Santa</a><a href="../../../inside/lean/">Santa in Lean</a><a href="../../../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</nav></div></footer>
+<dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
+</body>
+</html>

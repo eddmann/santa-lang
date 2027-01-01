@@ -1,0 +1,96 @@
+let #{unexpected} = import "../diagnostics.santa"
+let #{identifier?} = import "../syntax/lexer.santa"
+
+// Token access and lookahead live here.
+let token_cursor = |tokens| {
+  let mut pos = 0
+  let current = || tokens[pos]
+  let previous = || tokens[pos - 1]
+  let ahead = || tokens[pos + 1][0]
+  let peek = || tokens[pos][0]
+  let broken? = |i| i > 0 && tokens[i - 1][2] != tokens[i][1]
+  let newline? = || broken?(pos)
+  // Outside delimiters a line break ends a lone name, so a following = or :
+  // must share its line.
+  let before? = |word, delimited| ahead() == word && (delimited || !broken?(pos + 1))
+  let reject = |[word, line, _, column]| unexpected(word, line, column)
+  let error = || reject(current())
+  let pop = || {
+    let word = peek()
+    if !word { error() }
+    pos = pos + 1
+    word
+  }
+  let pop_name = || {
+    if !identifier?(peek()) { error() }
+    pop()
+  }
+  let accept = |word| {
+    if peek() == word {
+      pop()
+      true
+    } else {
+      false
+    }
+  }
+  let expect = |word| { if !accept(word) { error() } }
+
+  let series = |end, item| {
+    let loop = |xs| {
+      if accept(end) {
+        xs
+      } else {
+        let more = push(item(), xs)
+        if accept(",") {
+          loop(more)
+        } else {
+          expect(end)
+          more
+        }
+      }
+    }
+    loop([])
+  }
+
+  // In -(x, y) the minus is a function. In -(x) it is a prefix.
+  // Commas between single bars separate lambda parameters.
+  let minus_call? = || {
+    let scan = |i, depth, params| {
+      let word = tokens[i][0]
+      if word == "" || (depth == 0 && word == ")") {
+        false
+      } else if depth == 0 && word == "|" {
+        scan(i + 1, depth, !params)
+      } else if depth == 0 && word == "," && !params {
+        true
+      } else if includes?(#["(", "[", "{", "#[", "#{"], word) {
+        scan(i + 1, depth + 1, params)
+      } else if includes?(#[")", "]", "}"], word) {
+        scan(i + 1, depth - 1, params)
+      } else {
+        scan(i + 1, depth, params)
+      }
+    }
+    peek() == "(" &&
+      (includes?(#[")", ".."], tokens[pos + 1][0]) || scan(pos + 1, 0, false))
+  }
+
+  #{
+    current,
+    previous,
+    ahead,
+    peek,
+    newline?,
+    before?,
+    pop,
+    pop_name,
+    reject,
+    error,
+    accept,
+    expect,
+    series,
+    minus_call?,
+  }
+}
+
+#{token_cursor}

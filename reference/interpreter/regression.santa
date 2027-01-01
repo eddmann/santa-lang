@@ -1,0 +1,175 @@
+// The final list names every failed check. The same file runs on the host
+// and inside both the normal and source-library interpreters.
+let mut failures = []
+
+let check = |label, actual, expected| {
+  if actual != expected { failures = push([label, actual, expected], failures) }
+}
+
+check("precedence", 2 + 3 * 4, 14)
+check("associativity", 12 / 3 / 2, 2)
+check("division", [-7 / 2, 7 % -3], [-4, -2])
+check("literals", [1_234, 2.5 + 1, 2 == 2.0], [1234, 3.5, false])
+check("escapes", "a\n\"b\\c" |> size, 6)
+check("coalescing", [nil ?? 3, false ?? true, 0 ?? 8], [3, false, 0])
+check(
+  "short circuit",
+  [false && (1 / 0), true || (1 / 0), 0 ?? (1 / 0)],
+  [false, true, 0],
+)
+check("range", [..3..=1], [3, 2, 1])
+check("slice", [1, 2, 3, 4][1..-1], [2, 3])
+check("sets", #[1, 3, 1] + #[4] - #[1] |> list, [3, 4])
+check("unicode", "é🇬🇧!"[1], "🇬🇧")
+check("fallback", #{"k": false}["k"] ?? 12, false)
+check(
+  "lazy",
+  1..
+    |> filter(_ % 2 == 0)
+    |> map(|n| n * n)
+    |> take(5)
+    |> sum,
+  220,
+)
+
+let triple = |a, b, c| [a, b, c]
+check("holes", triple(_, nil, _)(false)(3), [false, nil, 3])
+check("spread", triple(..[1, nil], false), [1, nil, false])
+let pair = |a, b| [a, b]
+let both = pair >> reverse
+check("partial composition", both(false)(nil), [nil, false])
+let plus = _ + _
+check("infix", 2 `plus` 3 * 2, 10)
+check("nested holes", [1, 2, 3] |> map(_ * 2) |> fold(0, _ + _), 12)
+let pack = |first, ..tail| [first, tail]
+check("rest argument", pack(false, nil, 3), [false, [nil, 3]])
+check(
+  "trailing lambda",
+  [1, 2]
+    |> map |x| x + 1
+    |> sum,
+  5,
+)
+
+let outer = 10
+let remember = || outer
+let outer = 15
+check("lexical scope", [remember(), outer], [10, 15])
+
+let counter = |start| {
+  let mut n = start
+  || {
+    n = n + 1
+    n
+  }
+}
+
+let next = counter(40)
+check("captured cell", [next(), next(), counter(0)()], [41, 42, 1])
+let even? = |n| if n == 0 { true } else { odd?(n - 1) }
+let odd? = |n| if n == 0 { false } else { even?(n - 1) }
+check("mutual recursion", [odd?(9), even?(8)], [true, true])
+
+let head_or = |xs| {
+  if let [head, _] = uncons(xs) { return head }
+  999
+}
+
+check("return", [head_or([]), head_or([nil]), head_or([false])], [999, nil, false])
+check("break", breakable(|| { break 42 }), 42)
+
+let [a, ..mid, b] = [0, false, nil, 3]
+check("middle rest", [a, mid, b], [0, [false, nil], 3])
+let [present, missing] = [false]
+check("lenient binding", [present, missing], [false, nil])
+
+let classify = |x| match x {
+  [nil, Boolean(flag)] if !flag { "matched" }
+  [a, b] { "pair" }
+  _ { "other" }
+}
+
+check("pattern length", [classify([nil, false]), classify([nil])], ["matched", "other"])
+let key = "flag"
+let d = #{key: false, "other": nil}
+let #{flag, ..more} = d
+check("dictionary", [flag, more], [false, #{"other": nil}])
+check("shorthand", #{flag}, #{"flag": false})
+check("if let", if let f = flag { f } else { 99 }, false)
+check("if nil", if let f = nil { f } else { 99 }, 99)
+
+check("combining mark", size("e" + "́"), 1)
+check("decimal tie", 9007199254740993.0, 9007199254740992.0)
+check("subtraction call", -(8, 2), 6)
+check("value binding", (let inside = 3) + inside, 6)
+check("block and set", [{ 2 }, #[2]], [2, #[2]])
+check(
+  "descending pattern",
+  match 3 {
+    4..2 { true }
+  },
+  true,
+)
+check(
+  "open pattern",
+  match 7 {
+    8.. { false }
+    6.. { true }
+  },
+  true,
+)
+let [_, ..suffix] = 4..
+check("range tail", suffix, 5..)
+
+let wide = |a, b, c, d, e, f, g, ..xs| [a + b + c + d + e + f + g, xs]
+let pending = wide(_, _, 3, _, _, _, 7, 8, 9)
+check("positional partial", pending(1, _, 4, 5, 6)(2), [28, [8, 9]])
+
+let at_call = |use_local| {
+  use_local && (let g = || 1)
+  let f = || g()
+  let g = || 2
+  [f(), g()]
+}
+
+let g = || 3
+check("forward visibility", [at_call(true), at_call(false), g()], [[1, 2], [2, 2], 3])
+
+let mut pulls = 0
+
+let observed =
+  1..
+    |> map(
+      |x| {
+        pulls = pulls + 1
+        x
+      },
+    )
+
+let prefix = match [observed] {
+  [[_, _]] { false }
+  [[head, ..tail]] { [head, pulls, take(3, tail), pulls] }
+}
+
+check("probe replay", prefix, [1, 3, [2, 3, 4], 4])
+
+let stop = |x| {
+  if x < 0 { return nil }
+  break x
+}
+
+check("break across return", breakable(|| stop(12) + 1), 12)
+
+// A guard is not a nested Body. Its lambda finds the function below.
+let mut kept = nil
+
+match 1 {
+  _ if (kept = || below(20)) { nil }
+}
+
+let below = |n| n * 2
+check("guard capture", kept(), 40)
+check("bare minus", [- && true, size([-, -])], [true, 2])
+check("open range operand", 1.. && false, false)
+
+failures

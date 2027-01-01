@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link rel="canonical" href="https://eddmann.com/santa-lang/writing/">
+<meta property="og:url" content="https://eddmann.com/santa-lang/writing/">
+<title>Writing Santa · santa-lang</title>
+<meta name="description" content="Write idiomatic Santa with small functions, pipelines, destructuring and lazy sequences.">
+<meta property="og:title" content="Writing Santa · santa-lang">
+<meta property="og:description" content="Write idiomatic Santa with small functions, pipelines, destructuring and lazy sequences.">
+<meta property="og:image" content="https://eddmann.com/santa-lang/social.png">
+<meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="../site.css">
+<script>try { if (localStorage.theme === 'dark') document.documentElement.dataset.theme='dark' } catch {}</script>
+<script src="../site.js" defer></script>
+
+
+</head>
+<body data-root="../" data-page="writing">
+<a class="skip" href="#main">Skip to content</a>
+
+<header><div class="wrap top">
+
+<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+
+<nav id="nav" aria-label="Main">
+<a href="../learn/" aria-current="page">Learn</a><a href="../examples/" >Examples</a><a href="../library/" >Library</a><a href="../inside/" >Inside Santa</a><a href="../specification/" >Spec</a><a href="../playground/" >Playground</a>
+</nav>
+<div class="actions">
+<button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
+<button class="icon" id="theme" aria-label="Switch color theme"><svg aria-hidden="true" class="i-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/></svg><svg aria-hidden="true" class="i-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+<a class="icon github" href="https://github.com/eddmann/santa-lang" aria-label="GitHub repository"><svg aria-hidden="true" class="i-github" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.2.7-3.9-1.4-3.9-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a12 12 0 0 1 5.9 0C17.4 4.9 18.4 5.2 18.4 5.2c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg></a>
+<button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" class="i-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<main id="main" tabindex="-1">
+<div class="wrap docs">
+<aside aria-label="Site sections"><nav aria-label="Documentation">
+
+<h3>Learn</h3>
+
+<a href="../start/" >Getting started</a><a href="../learn/" >Learn Santa</a><a href="../learn/sleigh/" >Learn Sleigh</a><a href="../writing/" aria-current="page">Writing Santa</a><a href="../formatting/" >Formatting Santa</a><a href="../tinsel/" >Tinsel</a><a href="../philosophy/" >Philosophy</a>
+
+<h3>Examples</h3>
+
+<a href="../examples/" >Examples</a><a href="../advent-of-code/" >Advent of Code</a>
+
+<h3>Reference</h3>
+
+<a href="../library/" >Standard library</a><a href="../specification/" >Specification</a><a href="../playground/" >Playground</a>
+
+<h3>Inside Santa</h3>
+<a href="../inside/">Interactive guide</a>
+<a href="../implementations/" >Compare engines</a><a href="../benchmarks/" >Benchmarks</a><a href="../inside/interpreter/" >Interpreting Santa</a><a href="../inside/compiler/" >Compiling Santa</a><a href="../reference/interpreter/" >Interpreter guide</a><a href="../inside/santa-in-santa/" >Run the interpreter</a><a href="../inside/lean/" >Santa in Lean</a><a href="../inside/sleigh/" >Sleigh in Sleigh</a><a href="../implementations/dasher/" >Dasher</a><a href="../implementations/dancer/" >Dancer</a><a href="../implementations/prancer/" >Prancer</a><a href="../implementations/vixen/" >Vixen</a><a href="../implementations/comet/" >Comet</a><a href="../implementations/cupid/" >Cupid</a><a href="../implementations/donner/" >Donner</a><a href="../implementations/blitzen/" >Blitzen</a><a href="../implementations/rudolph/" >Rudolph</a>
+
+</nav></aside>
+<article>
+<div class="article-title">
+<div><div class="kicker">Learn</div>
+<h1>Writing Santa</h1></div>
+</div>
+
+<details class="jump-menu"><summary>On this page <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<nav aria-label="Page sections"><a href="#a-solution-in-one-screen">A solution in one screen</a><a href="#1-show-the-path-of-a-value">1. Show the path of a value</a><a href="#2-give-reusable-transformations-a-name">2. Give reusable transformations a name</a><a href="#3-let-the-parts-say-what-they-compute">3. Let the parts say what they compute</a><a href="#4-choose-the-smallest-clear-callback">4. Choose the smallest clear callback</a><a href="#5-extract-a-calculation-when-its-name-helps">5. Extract a calculation when its name helps</a><a href="#6-make-the-cases-easy-to-scan">6. Make the cases easy to scan</a><a href="#learn-from-complete-solutions">Learn from complete solutions</a><a href="#before-sharing-a-solution">Before sharing a solution</a></nav></details>
+
+
+
+
+
+
+
+
+
+
+
+<p class="guide-links"><a href="../writing.md" download>Download Markdown</a> · <a href="../tinsel/">Try Tinsel</a></p>
+<p class="guide-links">For programs that read puzzle input, use <strong>Run tests</strong> in the playground or open a <a href="../advent-of-code/calories/">worked puzzle with sample input</a>.</p>
+
+
+
+
+
+<p><strong>santa-lang 2.0 · A guide for authors</strong></p>
+<p>Give the ideas in your problem names. Then show how those ideas fit together.
+A reader should be able to follow a solution from its input to its answer
+before looking inside any one calculation.</p>
+<p>These are recommendations. The <a href="../specification/">language specification</a>
+defines what a program means. <a href="../formatting/">Formatting Santa</a> defines what
+Tinsel may change. Choosing a helper, moving a declaration or replacing a
+callback with a partial application is the author's job.</p>
+<h2 id="a-solution-in-one-screen">A solution in one screen</h2>
+<p>In <em>Calorie Counting</em> (2022, day 1), a blank line separates each elf's
+inventory. One part asks for the largest total. The other asks for the sum
+of the largest three.</p>
+<pre><code class="language-santa">input: read(&quot;aoc://2022/1&quot;)
+
+let calories = split(&quot;\n\n&quot;) &gt;&gt; map(ints &gt;&gt; sum)
+
+part_one: calories(input) |&gt; max
+
+part_two:
+  calories(input)
+    |&gt; sort(&gt;)
+    |&gt; take(3)
+    |&gt; sum
+
+test: {
+  input: &quot;1000\n2000\n\n4000\n\n500&quot;
+  part_one: 4000
+  part_two: 7500
+}
+</code></pre>
+<p>Save this as <code>calories.santa</code> and run <code>santa -t calories.santa</code>. The test
+exercises the split, the inventory sum and both parts without fetching
+puzzle input. For another test, add a fourth inventory to catch a solution
+that forgets <code>take(3)</code>.</p>
+<p>The following six decisions describe how to write code like this. The
+<a href="../formatting/#7-source-and-width">layout rules</a> cover decisions 7–20.</p>
+<h2 id="1-show-the-path-of-a-value">1. Show the path of a value</h2>
+<p>A pipeline reads from the value to its destination. Keep one or two short
+steps together, as in <code>lines(input) |&gt; north |&gt; load</code>. Give each stage its
+own line when there are three or more pipes, when a two-pipe expression
+contains an explicit lambda, or when the line would be too long. Indent
+the stages two spaces beyond the input.</p>
+<pre><code class="language-santa">let even? = |n| n % 2 == 0
+let square = |n| n * n
+
+1..
+  |&gt; filter(even?)
+  |&gt; map(square)
+  |&gt; take(5)
+  |&gt; sum
+</code></pre>
+<p>The answer is <code>220</code>. Read from the bottom as well. The sum needs only five
+squares. The filter draws as many integers as necessary to supply them.
+Moving <code>take(5)</code> before the filter would change the question.</p>
+<p>Design your own functions to work in that position. Put configuration first
+and the data last. Given <code>increases(gap, depths)</code>, the expression
+<code>depths |&gt; increases(3)</code> reads in the same way as <code>depths |&gt; take(3)</code>.</p>
+<p>Use an ordinary call when it reads more naturally. In <code>zip(xs, ys)</code> the two
+sequences have equally important roles.</p>
+<h2 id="2-give-reusable-transformations-a-name">2. Give reusable transformations a name</h2>
+<p>Use <code>&gt;&gt;</code> to build a function and <code>|&gt;</code> to pass a value. In <code>ints &gt;&gt; sum</code>,
+<code>ints</code> extracts the integers and <code>sum</code> consumes them. The composition is
+itself an argument to <code>map</code>.</p>
+<pre><code class="language-santa">let calories = split(&quot;\n\n&quot;) &gt;&gt; map(ints &gt;&gt; sum)
+let largest = calories &gt;&gt; max
+
+largest(&quot;1000\n2000\n\n4000&quot;)
+</code></pre>
+<p>This returns <code>4000</code>. Name the transformation at the level at which a reader
+will use it. Both parts speak about calories, so both can use <code>calories</code>.
+There is little benefit in giving the two calls inside <code>map</code> separate names.</p>
+<p>Keep short compositions together. For a longer composition put the first
+function beneath the assignment and lead each continuation with <code>&gt;&gt;</code>.
+The trailing comma in this example keeps the replacement table expanded.</p>
+<pre><code class="language-santa">let replacements = #{
+  &quot;A&quot;: 4,
+  &quot;B&quot;: 8,
+  &quot;C&quot;: 15,
+}
+
+let scores = lines &gt;&gt; map(|code| replacements[code] ?? 0)
+
+scores(&quot;B\nC\nA&quot;) |&gt; sum
+</code></pre>
+<p>The result is <code>27</code>. Here a named parameter helps.
+<code>code</code> tells us what the dictionary is indexed by. See
+<a href="../formatting/#13-pipelines-and-composition">composition layout</a> for a
+longer example.</p>
+<h3>Share a function across files</h3>
+<p>If several programs need the same calculation, finish its file with a
+small Dictionary such as <code>#{score, rank}</code>. Bring the names you need into
+scope with <code>let #{score} = import &quot;./game.santa&quot;</code>. A file with one useful
+value can end with that value directly. Keep setup and puzzle sections in
+the entry file. Every file already has the standard library.</p>
+<h2 id="3-let-the-parts-say-what-they-compute">3. Let the parts say what they compute</h2>
+<p>Use a single expression when a part needs only one. Put a longer expression
+on the next line. Reach for a block when a part needs local names, multiple
+statements or an explicit control transfer.</p>
+<pre><code class="language-santa">input: [2, 9, 4]
+
+part_one: input |&gt; max
+
+part_two: {
+  let highest = max(input)
+  let lowest = min(input)
+
+  highest - lowest
+}
+
+test: {
+  input: [4, 2, 9]
+  part_one: 9
+  part_two: 7
+}
+</code></pre>
+<p>A useful file order is input, shared constants and parsers, other helpers,
+part one, part two, then tests. Leave a blank line between top-level
+sections. Keep simple test fields together. Place <code>@slow</code> directly above a
+test whose cost warrants opting in.</p>
+<p>The Runner evaluates the input once for a solution and gives each part its
+own snapshot. Pass <code>input</code> explicitly to a top-level helper. The binding
+provided to the parts is outside the helper's lexical scope. In test mode,
+supply the input in each test that needs it. The real input section is
+skipped. See <a href="../specification/#s10">Runner semantics</a>.</p>
+<p>In a script without puzzle parts, put the result expression at the end.
+The same naming, pipeline and grouping conventions apply.</p>
+<h2 id="4-choose-the-smallest-clear-callback">4. Choose the smallest clear callback</h2>
+<p>Start with a function you already have. Use a partially applied function
+when only some arguments are known. Use a placeholder for a small, obvious
+expression. Give parameters names as soon as their roles matter.</p>
+<table>
+<thead>
+<tr>
+<th>Intent</th>
+<th>Form</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Use a function directly</td>
+<td><code>map(ints)</code></td>
+</tr>
+<tr>
+<td>Supply initial arguments</td>
+<td><code>fold(0, +)</code></td>
+</tr>
+<tr>
+<td>Leave a particular argument open</td>
+<td><code>get(_, scores)</code></td>
+</tr>
+<tr>
+<td>Transform a single value</td>
+<td><code>map(_ * 2)</code></td>
+</tr>
+<tr>
+<td>Explain the units</td>
+<td><code>map(|seconds| seconds * 1000)</code></td>
+</tr>
+<tr>
+<td>Name the pieces of a pair</td>
+<td><code>map(|[x, y]| x * y)</code></td>
+</tr>
+<tr>
+<td>Select fields by name</td>
+<td><code>map(|#{name, score}| [name, score])</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each free placeholder in an expression takes a distinct argument. <code>_ * _</code>
+multiplies <strong>two</strong> inputs. Write <code>|n| n * n</code> to square one. A bare hole
+in a call such as <code>get(_, scores)</code> reserves a position in that call.</p>
+<p>In <em>Sonar Sweep</em> (2021, day 1), two adjacent windows of three readings
+share their middle two readings. Comparing the outgoing reading with the
+incoming one gives the same answer as comparing the sums.</p>
+<pre><code class="language-santa">let increases = |gap, depths| {
+  zip(depths, skip(gap, depths)) |&gt; count(|[before, after]| after &gt; before)
+}
+
+let depths = [199, 200, 208, 210, 200, 207, 240, 269, 260, 263]
+
+[increases(1, depths), increases(3, depths)]
+</code></pre>
+<p>The result is <code>[7, 5]</code>. Destructuring explains the direction of the comparison
+at the point where the pair arrives. Use <code>_</code> for a piece you mean to ignore
+and a rest binding for the part you want to keep.</p>
+<p>Keep short callbacks inside the call. If a local calculation needs several
+lines, a trailing lambda gives its body room.</p>
+<pre><code class="language-santa">[&quot;2x3x4&quot;, &quot;1x1x10&quot;]
+  |&gt; map |line| {
+    let [length, width, height] = ints(line)
+    length * width * height
+  }
+  |&gt; sum
+</code></pre>
+<p>This returns <code>34</code>. A trailing lambda after a call appends an argument.
+Check the argument order before using that spelling. For example,
+<code>map(xs) |x| { x * 2 }</code> supplies <code>xs</code> first, whereas <code>map</code> expects the
+function first. In the pipeline above, <code>map</code> receives the callback first
+and waits for the data. Keep parentheses or a block around a pipeline
+that belongs <strong>inside</strong> the callback.</p>
+<h2 id="5-extract-a-calculation-when-its-name-helps">5. Extract a calculation when its name helps</h2>
+<p>In <em>I Was Told There Would Be No Math</em> (2015, day 2), each box needs paper
+and ribbon. Each calculation is used just once. Naming them lets us read
+both answers without holding the geometry in our heads.</p>
+<pre><code class="language-santa">input: read(&quot;aoc://2015/2&quot;)
+
+let boxes = lines &gt;&gt; map(ints)
+let volume = fold(1, *)
+
+let paper = |[l, w, h]| {
+  let sides = [l * w, w * h, h * l]
+  2 * sum(sides) + min(sides)
+}
+
+let ribbon = |dimensions| {
+  let [a, b] = dimensions |&gt; sort(&lt;) |&gt; take(2)
+
+  2 * (a + b) + volume(dimensions)
+}
+
+part_one: boxes(input) |&gt; map(paper) |&gt; sum
+
+part_two: boxes(input) |&gt; map(ribbon) |&gt; sum
+
+test: {
+  input: &quot;2x3x4\n1x1x10&quot;
+  part_one: 101
+  part_two: 48
+}
+</code></pre>
+<p>The definition of <code>volume</code> is just a multiplication fold. Look for a
+combination of ordinary public operations before inventing a special case.
+A short calculation such as <code>2 * (a + b)</code> can stay where it is used.</p>
+<p>Use <code>snake_case</code> for names and a final <code>?</code> for predicates such as <code>even?</code>.
+Keep short names local to a familiar formula. A longer-lived binding
+deserves a name that describes what it holds. Group related definitions
+together and separate distinct steps with a blank line.</p>
+<h2 id="6-make-the-cases-easy-to-scan">6. Make the cases easy to scan</h2>
+<p>Use <code>match</code> when the shape of the data tells you which operation to
+perform. Keep one arm per line and expand only the bodies that need the
+space. Let the cases read in the order they are tried.</p>
+<pre><code class="language-santa">let score = |value| match value {
+  Integer(n) { n }
+  String(s) { int(s) ?? 0 }
+  List(items) {
+    let scores = map(score, items)
+    sum(scores)
+  }
+  _ { 0 }
+}
+
+score([40, &quot;2&quot;, nil])
+</code></pre>
+<p>This returns <code>42</code>. The final arm deliberately makes every other value worth
+zero. When a missing case should be an error, choose that behaviour
+explicitly. Use a guard for an extra condition on a matched value, and an
+ordinary <code>if</code> for a simple choice between two expressions.</p>
+<p>When a function requires a single type, put that requirement in its
+parameter. Use a pattern for the parts you need and <code>require</code> for an
+additional constraint.</p>
+<pre><code class="language-santa">let scale = |Integer(n), [x, y]| {
+  require(n &gt;= 0, &quot;Domain&quot;)
+  [n * x, n * y]
+}
+
+scale(3, [4, 5])
+</code></pre>
+<p>This returns <code>[12, 15]</code>. Passing <code>false</code> for <code>n</code> raises <code>Type</code>. A second
+argument that cannot be unpacked by position raises <code>Pattern</code>. The
+checks happen when both arguments are supplied.</p>
+<p>Pay attention to absence. <code>??</code> supplies a fallback only for <code>nil</code>. A valid
+<code>false</code> or <code>0</code> survives. When taking a sequence apart, an element containing
+<code>nil</code> is still an element.</p>
+<pre><code class="language-santa">let first_or = |fallback, xs| match uncons(xs) {
+  [head, _] { head }
+  nil { fallback }
+}
+
+[first_or(9, [nil]), first_or(9, []), false ?? true]
+</code></pre>
+<p>This returns <code>[nil, 9, false]</code>. The two patterns make the difference visible
+without a type query or a count of the entire input.</p>
+<h2 id="learn-from-complete-solutions">Learn from complete solutions</h2>
+<p>In <a href="../advent-of-code/dish/">Parabolic Reflector Dish</a>,
+<code>tilt(true)</code> packs each row towards its start. Naming the two directions
+lets a reader follow a spin without remembering what the flag means.
+Each direction reuses the results for rows it has already seen. Transposition brings the columns into the same representation.</p>
+<pre><code class="language-santa">let west = tilt(true)
+let east = tilt(false)
+let north = transpose &gt;&gt; west &gt;&gt; transpose
+let south = transpose &gt;&gt; east &gt;&gt; transpose
+let spin = north &gt;&gt; west &gt;&gt; south &gt;&gt; east
+</code></pre>
+<p>The <a href="../advent-of-code/">worked puzzles</a> also show when to use a
+local predicate, carry state through a fold, or change the direction of a
+search. Each file includes sample input and expected answers.</p>
+<h2 id="before-sharing-a-solution">Before sharing a solution</h2>
+<p>Read the parts aloud, then read the helper names. Check that an open range
+has a consumer that can finish. Try a small fixture that distinguishes the
+right answer from a plausible wrong one. Leave a comment where a reader
+would otherwise have to rediscover an insight, such as the overlapping
+windows in Sonar Sweep.</p>
+<p>For exact whitespace, wrapping, punctuation and file handling, follow
+<a href="../formatting/">Formatting Santa</a>. The <a href="../philosophy/">design principles</a>
+explain how the same approach applies to the standard library.</p>
+
+
+
+
+<a class="next" href="../advent-of-code/calories/">Run Calorie Counting <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</article>
+<aside class="outline" aria-label="Page outline"><nav aria-label="Contents"><h3>On this page</h3><a href="#a-solution-in-one-screen">A solution in one screen</a><a href="#1-show-the-path-of-a-value">1. Show the path of a value</a><a href="#2-give-reusable-transformations-a-name">2. Give reusable transformations a name</a><a href="#3-let-the-parts-say-what-they-compute">3. Let the parts say what they compute</a><a href="#4-choose-the-smallest-clear-callback">4. Choose the smallest clear callback</a><a href="#5-extract-a-calculation-when-its-name-helps">5. Extract a calculation when its name helps</a><a href="#6-make-the-cases-easy-to-scan">6. Make the cases easy to scan</a><a href="#learn-from-complete-solutions">Learn from complete solutions</a><a href="#before-sharing-a-solution">Before sharing a solution</a></nav></aside>
+</div>
+</main>
+<footer><div class="wrap"><div>
+<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
+<nav aria-label="Footer">
+<a href="../start/">Get started</a><a href="../examples/">Examples</a><a href="../writing/">Writing Santa</a><a href="../tinsel/">Tinsel</a><a href="../implementations/">Engines</a><a href="../inside/interpreter/">Interpreting Santa</a><a href="../inside/compiler/">Compiling Santa</a><a href="../inside/lean/">Santa in Lean</a><a href="../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</nav></div></footer>
+<dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
+</body>
+</html>

@@ -1,0 +1,1444 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link rel="canonical" href="https://eddmann.com/santa-lang/library/">
+<meta property="og:url" content="https://eddmann.com/santa-lang/library/">
+<title>Standard library · santa-lang</title>
+<meta name="description" content="Explore the public functions, run their examples and follow calls through the Santa source.">
+<meta property="og:title" content="Standard library · santa-lang">
+<meta property="og:description" content="Explore the public functions, run their examples and follow calls through the Santa source.">
+<meta property="og:image" content="https://eddmann.com/santa-lang/social.png">
+<meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="../site.css">
+<script>try { if (localStorage.theme === 'dark') document.documentElement.dataset.theme='dark' } catch {}</script>
+<script src="../site.js" defer></script>
+
+
+</head>
+<body data-root="../" data-page="library">
+<a class="skip" href="#main">Skip to content</a>
+
+<header><div class="wrap top">
+
+<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+
+<nav id="nav" aria-label="Main">
+<a href="../learn/" >Learn</a><a href="../examples/" >Examples</a><a href="../library/" aria-current="page">Library</a><a href="../inside/" >Inside Santa</a><a href="../specification/" >Spec</a><a href="../playground/" >Playground</a>
+</nav>
+<div class="actions">
+<button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
+<button class="icon" id="theme" aria-label="Switch color theme"><svg aria-hidden="true" class="i-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/></svg><svg aria-hidden="true" class="i-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+<a class="icon github" href="https://github.com/eddmann/santa-lang" aria-label="GitHub repository"><svg aria-hidden="true" class="i-github" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.2.7-3.9-1.4-3.9-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a12 12 0 0 1 5.9 0C17.4 4.9 18.4 5.2 18.4 5.2c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg></a>
+<button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" class="i-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<main id="main" tabindex="-1">
+<div class="wrap docs">
+<aside aria-label="Site sections"><nav aria-label="Documentation">
+
+<h3>Learn</h3>
+
+<a href="../start/" >Getting started</a><a href="../learn/" >Learn Santa</a><a href="../learn/sleigh/" >Learn Sleigh</a><a href="../writing/" >Writing Santa</a><a href="../formatting/" >Formatting Santa</a><a href="../tinsel/" >Tinsel</a><a href="../philosophy/" >Philosophy</a>
+
+<h3>Examples</h3>
+
+<a href="../examples/" >Examples</a><a href="../advent-of-code/" >Advent of Code</a>
+
+<h3>Reference</h3>
+
+<a href="../library/" aria-current="page">Standard library</a><a href="../specification/" >Specification</a><a href="../playground/" >Playground</a>
+
+<h3>Inside Santa</h3>
+<a href="../inside/">Interactive guide</a>
+<a href="../implementations/" >Compare engines</a><a href="../benchmarks/" >Benchmarks</a><a href="../inside/interpreter/" >Interpreting Santa</a><a href="../inside/compiler/" >Compiling Santa</a><a href="../reference/interpreter/" >Interpreter guide</a><a href="../inside/santa-in-santa/" >Run the interpreter</a><a href="../inside/lean/" >Santa in Lean</a><a href="../inside/sleigh/" >Sleigh in Sleigh</a><a href="../implementations/dasher/" >Dasher</a><a href="../implementations/dancer/" >Dancer</a><a href="../implementations/prancer/" >Prancer</a><a href="../implementations/vixen/" >Vixen</a><a href="../implementations/comet/" >Comet</a><a href="../implementations/cupid/" >Cupid</a><a href="../implementations/donner/" >Donner</a><a href="../implementations/blitzen/" >Blitzen</a><a href="../implementations/rudolph/" >Rudolph</a>
+
+</nav></aside>
+<article>
+<div class="article-title">
+<div><div class="kicker">Reference</div>
+<h1>Standard library</h1></div>
+</div>
+
+<details class="jump-menu"><summary>On this page <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<nav aria-label="Page sections"><a href="#group-1">Conversion and inspection</a><a href="#group-2">Access and persistent modification</a><a href="#group-3">Transformation</a><a href="#group-4">Reductions and search</a><a href="#group-5">Aggregation</a><a href="#group-6">Sequence operations</a><a href="#group-7">Generators</a><a href="#group-8">Numbers and bits</a><a href="#group-9">Text</a></nav></details>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<p class="counts"><strong>83 functions.</strong> <a href="#fn-first">72 written in Santa</a> and <a href="#fn-int">11 services</a> supplied by each engine.</p>
+<p>Open a function to try its example. Follow the linked names in its source to see how the pieces fit together.</p>
+<div class="function-filters">
+<div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" id="filter" placeholder="Filter 83 functions" aria-label="Filter functions"></div>
+<select id="function-kind" aria-label="Implementation">
+<option value="">All functions</option>
+<option value="Santa">Written in Santa</option>
+<option value="Service">Engine services</option>
+</select>
+</div>
+<div id="function-count" role="status"></div>
+
+<section class="library"><h2 id="group-1">Conversion and inspection</h2>
+
+<details id="fn-int" class="fn" data-kind="Service">
+<summary><strong>int</strong><small>Service</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>int(x) → Integer | Nil</code><p>Integer is unchanged. Boolean yields 1 or 0. Decimal rounds to the nearest Integer with ties away from zero. For String trim Unicode White_Space at both ends, accept exactly an optional ASCII plus or minus followed by one or more ASCII digits, and convert in base ten. Invalid text gives nil. The valid text <code>&quot;0&quot;</code> gives Integer zero. Use <code>int(text) ?? 0</code> to request a fallback. Reject other tags.</p>
+
+<h4>Example</h4><pre><code class="language-santa">int(&quot;+0012&quot;)  // 12
+</code></pre>
+
+
+<p><a href="../specification/#fn-int">Read the specification →</a></p></div></details>
+
+<details id="fn-ints" class="fn" data-kind="Santa">
+<summary><strong>ints</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>ints(s: String) → List</code><p>Scan left to right for non-overlapping maximal occurrences of <code>-?[0-9]+</code> and apply int to each. Keep all runs regardless of magnitude and ignore intervening text. A leading zero never makes a valid run disappear. Thus <code>&quot;3-4 +5&quot;</code> gives <code>[3, -4, 5]</code>.</p>
+
+<h4>Example</h4><pre><code class="language-santa">ints(&quot;no numbers&quot;)  // []
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let ints = regex_match_all(&#34;-?[0-9]+&#34;) &gt;&gt; map(int)</code></pre>
+<p><a href="../specification/#fn-ints">Read the specification →</a></p></div></details>
+
+<details id="fn-into" class="fn" data-kind="Santa">
+<summary><strong>into</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>into(target: List | Set | String | Dictionary, xs: Iterable) → List | Set | String | Dictionary</code><p>Starting with target, apply push(item, current) to each enumerated item and use the result as the next target. Return the final target, preserving its kind. Stop at the first failure. This traversal installs no Break handler.</p>
+
+<h4>Example</h4><pre><code class="language-santa">into([0], 1..=3)  // [0, 1, 2, 3]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let into = |target, xs| {
+  require(collection?(target), &#34;Type&#34;)
+  let loop = |out, rest| {
+    if let [x, tail] = uncons(rest) { loop(push(x, out), tail) } else { out }
+  }
+  loop(target, xs)
+}</code></pre>
+<p><a href="../specification/#fn-into">Read the specification →</a></p></div></details>
+
+<details id="fn-list" class="fn" data-kind="Santa">
+<summary><strong>list</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>list(xs: Iterable) → List</code><p>Materialize xs in order, using <code>[key, value]</code> for each dictionary entry.</p>
+
+<h4>Example</h4><pre><code class="language-santa">list(#{1: &quot;x&quot;})  // [[1, &quot;x&quot;]]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let list = into([])</code></pre>
+<p><a href="../specification/#fn-list">Read the specification →</a></p></div></details>
+
+<details id="fn-set" class="fn" data-kind="Santa">
+<summary><strong>set</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>set(xs: Iterable) → Set</code><p>Insert each element of xs, collapsing duplicates.</p>
+
+<h4>Example</h4><pre><code class="language-santa">set(&quot;aba&quot;) == #[&quot;a&quot;,&quot;b&quot;]  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let set = into(#[])</code></pre>
+<p><a href="../specification/#fn-set">Read the specification →</a></p></div></details>
+
+<details id="fn-dict" class="fn" data-kind="Santa">
+<summary><strong>dict</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>dict(xs: Iterable) → Dictionary</code><p>For each enumerated item require it to be a List of exactly two values (<code>Pattern</code> on failure). Insert first as key and second as value, last duplicate winning.</p>
+
+<h4>Example</h4><pre><code class="language-santa">dict(#{1:2}) == #{1:2}  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let dict = into(#{})</code></pre>
+<p><a href="../specification/#fn-dict">Read the specification →</a></p></div></details>
+
+<details id="fn-number-predicate" class="fn" data-kind="Santa">
+<summary><strong>number?</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>number?(x) → Boolean</code><p>Return true exactly for Integer and Decimal. Inspect only the tag. Boolean and numeric text return false.</p>
+
+<h4>Example</h4><pre><code class="language-santa">number?(1.5)  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let number? = |x| match x {
+  Integer(_) { true }
+  Decimal(_) { true }
+  _ { false }
+}</code></pre>
+<p><a href="../specification/#fn-number-predicate">Read the specification →</a></p></div></details>
+
+<details id="fn-id" class="fn" data-kind="Santa">
+<summary><strong>id</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>id(x) → Value</code><p>Return x unchanged, preserving identity.</p>
+
+<h4>Example</h4><pre><code class="language-santa">id(nil)  // nil
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let id = |x| x</code></pre>
+<p><a href="../specification/#fn-id">Read the specification →</a></p></div></details>
+
+<details id="fn-memoize" class="fn" data-kind="Service">
+<summary><strong>memoize</strong><small>Service</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>memoize(f) → Function</code><p>Return a wrapper of the same remaining shape and its own initially empty cache. After saturation require a hashable List of arguments supplied to this wrapper, including variadic elements in order. Exclude values already stored by a wrapped partial. Cache keys use Equal, so <code>let f=memoize(list); [f(#[1,2]),f(#[2,1])]</code> gives <code>[[1, 2], [1, 2]]</code>. On a hit return the stored value. On a miss call f once and store its normal result including nil. Never cache an error, Break or incomplete computation. Recursive reentry before storage is a miss. Retain entries for the wrapper's lifetime subject to resource failure. Memoizing a function with effects skips those effects on cache hits.</p>
+
+<h4>Example</h4><pre><code class="language-santa">let f = memoize(|x| x+1); f(4)  // 5
+</code></pre>
+
+
+<p><a href="../specification/#fn-memoize">Read the specification →</a></p></div></details>
+</section>
+
+<section class="library"><h2 id="group-2">Access and persistent modification</h2>
+
+<details id="fn-get" class="fn" data-kind="Santa">
+<summary><strong>get</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>get(k, xs: Iterable) → Value</code><p>The evaluator implements subscript directly and get delegates to that operation. For Dictionary return the value of k or nil. For Set return k if present or nil. For List and String with Range k slice by §8.2. In remaining cases use positional lookup.</p>
+
+<h4>Example</h4><pre><code class="language-santa">get(0, &quot;ab&quot;)  // &quot;a&quot;
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let get = |k, xs| xs[k]</code></pre>
+<p><a href="../specification/#fn-get">Read the specification →</a></p></div></details>
+
+<details id="fn-collection-predicate" class="fn" data-kind="Santa">
+<summary><strong>collection?</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>collection?(xs) → Boolean</code><p>Return true exactly for List, Set, String and Dictionary, the concrete targets of <code>into</code>. Inspect only the tag, without traversing the subject.</p>
+
+<h4>Example</h4><pre><code class="language-santa">collection?(#{})  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let collection? = |xs| match xs {
+  List(_) { true }
+  String(_) { true }
+  Set(_) { true }
+  Dictionary(_) { true }
+  _ { false }
+}</code></pre>
+<p><a href="../specification/#fn-collection-predicate">Read the specification →</a></p></div></details>
+
+<details id="fn-positional-predicate" class="fn" data-kind="Santa">
+<summary><strong>positional?</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>positional?(xs) → Boolean</code><p>Return true exactly for List, BoundedRange, UnboundedRange and LazySequence. These accept positional destructuring directly (§6.2). Inspect only the tag, without requesting an item.</p>
+
+<h4>Example</h4><pre><code class="language-santa">positional?(1..)  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let positional? = |xs| match xs {
+  List(_) { true }
+  _ { lazy?(xs) }
+}</code></pre>
+<p><a href="../specification/#fn-positional-predicate">Read the specification →</a></p></div></details>
+
+<details id="fn-sequence-predicate" class="fn" data-kind="Santa">
+<summary><strong>sequence?</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>sequence?(xs) → Boolean</code><p>Return true exactly for the Sequence tags, namely List, Set, String, BoundedRange, UnboundedRange and LazySequence. A Dictionary is iterable but requires explicit conversion here. Inspect only the tag, without requesting an item.</p>
+
+<h4>Example</h4><pre><code class="language-santa">sequence?(&quot;hello&quot;)  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let sequence? = |xs| match xs {
+  Dictionary(_) { false }
+  _ { iterable?(xs) }
+}</code></pre>
+<p><a href="../specification/#fn-sequence-predicate">Read the specification →</a></p></div></details>
+
+<details id="fn-iterable-predicate" class="fn" data-kind="Santa">
+<summary><strong>iterable?</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>iterable?(xs) → Boolean</code><p>Return true exactly for the Iterable tags in §8, including Dictionary. Inspect only the tag. No traversal occurs.</p>
+
+<h4>Example</h4><pre><code class="language-santa">iterable?(#{})  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let iterable? = |xs| collection?(xs) || lazy?(xs)</code></pre>
+<p><a href="../specification/#fn-iterable-predicate">Read the specification →</a></p></div></details>
+
+<details id="fn-lazy-predicate" class="fn" data-kind="Santa">
+<summary><strong>lazy?</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>lazy?(xs) → Boolean</code><p>Return true exactly for BoundedRange, UnboundedRange and LazySequence. No traversal occurs.</p>
+
+<h4>Example</h4><pre><code class="language-santa">lazy?(map(id, 3..))  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let lazy? = |xs| match xs {
+  BoundedRange(_) { true }
+  UnboundedRange(_) { true }
+  LazySequence(_) { true }
+  _ { false }
+}</code></pre>
+<p><a href="../specification/#fn-lazy-predicate">Read the specification →</a></p></div></details>
+
+<details id="fn-uncons" class="fn" data-kind="Santa">
+<summary><strong>uncons</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>uncons(xs: Iterable) → List | Nil</code><p>Make one §8 probe. Return nil on End, otherwise a new List <code>[item, tail]</code>. List, String, Set and Dictionary tails retain their kind with the first element, unit, member or entry removed. A nonempty bounded range tail advances its start by the derived step, keeping its end and inclusivity. Derive direction afresh, including for a singleton. After the final term return the empty exclusive range with both endpoints at the old end. An open range advances by one. A lazy tail is a fresh LazySequence over the saved continuation. Thus <code>uncons([nil])</code> returns <code>[nil, []]</code>.</p>
+
+<h4>Example</h4><pre><code class="language-santa">uncons([nil, 1])  // [nil, [1]]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let uncons = |xs| match xs {
+  [x, ..tail] { [x, tail] }
+  String(text) { if text { [text[0], text[1..]] } }
+  Set(items) {
+    match [..items] {
+      [x, .._] { [x, items - #[x]] }
+    }
+  }
+  Dictionary(d) {
+    match [..d] {
+      [entry, ..others] { [entry, into(#{}, others)] }
+    }
+  }
+  _ { require(positional?(xs), &#34;Type&#34;) }
+}</code></pre>
+<p><a href="../specification/#fn-uncons">Read the specification →</a></p></div></details>
+
+<details id="fn-seq" class="fn" data-kind="Santa">
+<summary><strong>seq</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>seq(xs: Iterable) → Lazy</code><p>Return a fresh lazy view of the iterable, equivalent to <code>unfold(xs, uncons)</code> after input validation. Construction performs no pull, including on an already lazy source.</p>
+
+<h4>Example</h4><pre><code class="language-santa">seq([3,4,5]) |&gt; map(_ * 2) |&gt; take(2)  // [6, 8]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let seq = |xs| {
+  require(iterable?(xs), &#34;Type&#34;)
+  unfold(xs, uncons)
+}</code></pre>
+<p><a href="../specification/#fn-seq">Read the specification →</a></p></div></details>
+
+<details id="fn-size" class="fn" data-kind="Santa">
+<summary><strong>size</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>size(xs: Iterable) → Integer</code><p>Count all elements of xs, counting entries for a Dictionary and units for a String. Traverse a lazy input once to End, preserving all callback effects. For example <code>size(unfold(0, |i| if i &lt; 3 { [i,i+1] }))</code> returns 3.</p>
+
+<h4>Example</h4><pre><code class="language-santa">size(#{1:nil})  // 1
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let size = |xs| match xs {
+  BoundedRange(r) { if r[0] == nil { 0 } else { abs(r[-1] - r[0]) + 1 } }
+  _ {
+    let loop = |n, rest| {
+      if let [_, tail] = uncons(rest) { return loop(n + 1, tail) }
+      n
+    }
+    loop(0, xs)
+  }
+}</code></pre>
+<p><a href="../specification/#fn-size">Read the specification →</a></p></div></details>
+
+<details id="fn-first" class="fn" data-kind="Santa">
+<summary><strong>first</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>first(xs: Sequence) → Value</code><p>Pull once. Return the first item or nil on End.</p>
+
+<h4>Example</h4><pre><code class="language-santa">first([])  // nil
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let first = take(1) &gt;&gt; get(0)</code></pre>
+<p><a href="../specification/#fn-first">Read the specification →</a></p></div></details>
+
+<details id="fn-second" class="fn" data-kind="Santa">
+<summary><strong>second</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>second(xs: Sequence) → Value</code><p>Skip one item and return the next or nil on End.</p>
+
+<h4>Example</h4><pre><code class="language-santa">second(&quot;xy&quot;)  // &quot;y&quot;
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let second = take(2) &gt;&gt; get(1)</code></pre>
+<p><a href="../specification/#fn-second">Read the specification →</a></p></div></details>
+
+<details id="fn-last" class="fn" data-kind="Santa">
+<summary><strong>last</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>last(xs: Sequence) → Value</code><p>Return the last item of xs or nil if empty.</p>
+
+<h4>Example</h4><pre><code class="language-santa">last(3..3)  // nil
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let last = |xs| {
+  require(sequence?(xs), &#34;Type&#34;)
+  if let Set(items) = xs { list(items)[-1] } else { xs[-1] }
+}</code></pre>
+<p><a href="../specification/#fn-last">Read the specification →</a></p></div></details>
+
+<details id="fn-rest" class="fn" data-kind="Santa">
+<summary><strong>rest</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>rest(xs: Sequence) → Sequence</code><p>Drop the first String unit and return the remaining String, empty if exhausted. Otherwise apply skip(1,xs).</p>
+
+<h4>Example</h4><pre><code class="language-santa">rest(&quot;a&quot;)  // &quot;&quot;
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let rest = skip(1)</code></pre>
+<p><a href="../specification/#fn-rest">Read the specification →</a></p></div></details>
+
+<details id="fn-keys" class="fn" data-kind="Santa">
+<summary><strong>keys</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>keys(d: Dictionary) → List</code><p>List the keys of d in traversal order.</p>
+
+<h4>Example</h4><pre><code class="language-santa">keys(#{true:0})  // [true]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let keys = |Dictionary(d)| map(|[key, _]| key, list(d))</code></pre>
+<p><a href="../specification/#fn-keys">Read the specification →</a></p></div></details>
+
+<details id="fn-values" class="fn" data-kind="Santa">
+<summary><strong>values</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>values(xs: Iterable) → Iterable</code><p>For Dictionary return a List of values in key order, preserving duplicates. For any other Iterable return xs unchanged, preserving identity.</p>
+
+<h4>Example</h4><pre><code class="language-santa">values(#{1:2,2:2})  // [2, 2]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let values = |xs| match xs {
+  Dictionary(entries) { map(|[_, value]| value, list(entries)) }
+  _ if sequence?(xs) { xs }
+  _ { require(false, &#34;Type&#34;) }
+}</code></pre>
+<p><a href="../specification/#fn-values">Read the specification →</a></p></div></details>
+
+<details id="fn-push" class="fn" data-kind="Santa">
+<summary><strong>push</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>push(x, xs: List | Set | String | Dictionary) → List | Set | String | Dictionary</code><p>Append x to a List, insert it in a Set or append Text(x) to a String. For a Dictionary require a concrete two-element List x (<code>Pattern</code> otherwise), then insert or replace its first element as key with its second as value. Return the updated collection of the same type.</p>
+
+<h4>Example</h4><pre><code class="language-santa">size(push(1,#[1]))  // 1
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let push = |x, xs| match [xs, x] {
+  [List(items), v] { items + [v] }
+  [Set(items), v] { items + #[v] }
+  [String(text), v] { text + v }
+  [Dictionary(d), List([k, v])] { d + #{k: v} }
+  [Dictionary(_), _] { require(false, &#34;Pattern&#34;) }
+  _ { require(false, &#34;Type&#34;) }
+}</code></pre>
+<p><a href="../specification/#fn-push">Read the specification →</a></p></div></details>
+
+<details id="fn-assoc" class="fn" data-kind="Santa">
+<summary><strong>assoc</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>assoc(k, x, xs: List | Dictionary) → List | Dictionary</code><p>Insert or replace k with x. For List require Integer k, normalize negatives once by length and raise <code>Domain</code> if still negative. Extend with nil through missing intermediate positions. Return the updated collection.</p>
+
+<h4>Example</h4><pre><code class="language-santa">assoc(-1,0,[1,2])  // [1, 0]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let assoc = |k, x, xs| match [xs, k] {
+  [Dictionary(d), key] { d + #{key: x} }
+  [List(items), Integer(index)] {
+    let n = size(items)
+    let i = if index &lt; 0 { n + index } else { index }
+    require(i &gt;= 0, &#34;Domain&#34;)
+    if i &gt;= n {
+      items + ([nil] * (i - n)) + [x]
+    } else {
+      items[0..i] + [x] + items[i + 1..]
+    }
+  }
+  _ { require(false, &#34;Type&#34;) }
+}</code></pre>
+<p><a href="../specification/#fn-assoc">Read the specification →</a></p></div></details>
+
+<details id="fn-update" class="fn" data-kind="Santa">
+<summary><strong>update</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>update(k, f, xs: List | Dictionary) → List | Dictionary</code><p>Validate the destination as for assoc. Call f with the old value, nil if absent, and assoc the result at k.</p>
+<p>For a nil fallback use <code>update(k, |v| (v ?? 0) + 1, d)</code>. To distinguish a stored nil from absence, test <code>includes?(d, k)</code> first.</p>
+
+<h4>Example</h4><pre><code class="language-santa">update(0,id,[])  // [nil]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let update = |k, Function(f), xs| {
+  match [xs, k] {
+    [Dictionary(d), key] { assoc(key, f(d[key]), d) }
+    [List(items), Integer(i)] {
+      require(i &gt;= -size(items), &#34;Domain&#34;)
+      assoc(i, f(items[i]), items)
+    }
+    _ { require(false, &#34;Type&#34;) }
+  }
+}</code></pre>
+<p><a href="../specification/#fn-update">Read the specification →</a></p></div></details>
+</section>
+
+<section class="library"><h2 id="group-3">Transformation</h2>
+
+<details id="fn-transform" class="fn" data-kind="Santa">
+<summary><strong>transform</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>transform(f, xs: Iterable) → Iterable</code><p>Call f exactly once per visited item. A nil result skips it. A concrete singleton List emits its element, including nil for <code>[nil]</code>. Any other result raises <code>Pattern</code> at that step. A Dictionary passes only its value to f and pairs a retained result with its original key. For example map is <code>transform(|x| [f(x)], xs)</code>.</p>
+
+<h4>Example</h4><pre><code class="language-santa">transform(|x| if x &gt; 1 { [nil] }, [1,2])  // [nil]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let transform = |Function(f), xs| {
+  let [keyed?, collect] = match xs {
+    Dictionary(_) { [true, dict] }
+    Set(_) { [false, set] }
+    _ if lazy?(xs) { [false, id] }
+    _ { [false, list] }
+  }
+  let next = |rest| {
+    if let [item, tail] = uncons(rest) {
+      let x = if keyed? { item[1] } else { item }
+      match f(x) {
+        nil { return next(tail) }
+        List([value]) {
+          let output = if keyed? { [item[0], value] } else { value }
+          return [output, tail]
+        }
+        _ { require(false, &#34;Pattern&#34;) }
+      }
+    }
+    nil
+  }
+  collect(unfold(xs, next))
+}</code></pre>
+<p><a href="../specification/#fn-transform">Read the specification →</a></p></div></details>
+
+<details id="fn-map" class="fn" data-kind="Santa">
+<summary><strong>map</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>map(f, xs: Iterable) → Iterable</code><p>Emit f's result for every item, including nil and false.</p>
+
+<h4>Example</h4><pre><code class="language-santa">map(upper, &quot;ab&quot;)  // [&quot;A&quot;, &quot;B&quot;]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let map = |Function(f), xs| transform(|x| [f(x)], xs)</code></pre>
+<p><a href="../specification/#fn-map">Read the specification →</a></p></div></details>
+
+<details id="fn-filter" class="fn" data-kind="Santa">
+<summary><strong>filter</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>filter(f, xs: Iterable) → Iterable</code><p>Emit the original item exactly when f's result is truthy.</p>
+
+<h4>Example</h4><pre><code class="language-santa">filter(_ == 0,#{1:0,2:1}) == #{1:0}  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let filter = |Function(f), xs| transform(|x| if f(x) { [x] }, xs)</code></pre>
+<p><a href="../specification/#fn-filter">Read the specification →</a></p></div></details>
+
+<details id="fn-filter_map" class="fn" data-kind="Santa">
+<summary><strong>filter_map</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>filter_map(f, xs: Iterable) → Iterable</code><p>Emit f's result exactly when that result is non-nil. Preserve false, both zeros and all empty values. Check hashability only on insertion. Never call f twice to test and emit.</p>
+
+<h4>Example</h4><pre><code class="language-santa">filter_map(_ - 1, #{1:1,2:2}) == #{1:0,2:1}  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let filter_map = |Function(f), xs| transform(|x| if let y = f(x) { [y] }, xs)</code></pre>
+<p><a href="../specification/#fn-filter_map">Read the specification →</a></p></div></details>
+
+<details id="fn-flat_map" class="fn" data-kind="Santa">
+<summary><strong>flat_map</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>flat_map(f, xs: Iterable) → List | Lazy</code><p>Flatten exactly one level. Each callback must produce a List, Range or Lazy, otherwise raise <code>Type</code> when that result is encountered. Call f once per visited outer item, using Dictionary values. Exhaust the current group before requesting the next outer item. For a List, String, Set or Dictionary source return a List eagerly. For Range or Lazy input return a fresh LazySequence. Only open a group on demand, skipping empty groups in order. For example <code>flat_map(_ * 2, [[1,2]])</code> yields <code>[1, 2, 1, 2]</code> by List repetition. <code>list(flat_map(|x| [x,x], 1..3))</code> yields <code>[1, 1, 2, 2]</code>. With infinite groups, request a lazy source first. <code>seq([3]) |&gt; flat_map(repeat) |&gt; take(3)</code> yields <code>[3, 3, 3]</code>.</p>
+
+<h4>Example</h4><pre><code class="language-santa">flat_map(id,[[[1]],[]])  // [[1]]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let flat_map = |Function(f), xs| {
+  let next = |[outer, inner]| {
+    if let [x, tail] = uncons(inner) { return [x, [outer, tail]] }
+    if let [v, rest] = uncons(outer) {
+      let group = f(v)
+      require(positional?(group), &#34;Type&#34;)
+      return next([rest, group])
+    }
+    nil
+  }
+  let stream = unfold([values(xs), []], next)
+  if lazy?(xs) { stream } else { list(stream) }
+}</code></pre>
+<p><a href="../specification/#fn-flat_map">Read the specification →</a></p></div></details>
+
+<details id="fn-each" class="fn" data-kind="Santa">
+<summary><strong>each</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>each(f, xs: Iterable) → Nil</code><p>Breakable. Invoke f for each element in order, discarding results. Return nil on End or Break.</p>
+
+<h4>Example</h4><pre><code class="language-santa">let mut n = 0; each(|x| { n = n + x },1..=3); n  // 6
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let each = |Function(f), xs| {
+  let visit = |_, x| {
+    f(x)
+    nil
+  }
+  fold(nil, visit, xs)
+  nil
+}</code></pre>
+<p><a href="../specification/#fn-each">Read the specification →</a></p></div></details>
+</section>
+
+<section class="library"><h2 id="group-4">Reductions and search</h2>
+
+<details id="fn-breakable" class="fn" data-kind="Service">
+<summary><strong>breakable</strong><small>Service</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>breakable(f) → Value</code><p>Call f() once with ordinary application under a fresh dynamic Break handler. Remove the handler on exit. Return its normal result or the payload of the first Break that reaches it, including nil. A required argument left open by f() produces a partial as usual. Neither errors nor ordinary returns are intercepted by this handler.</p>
+
+<h4>Example</h4><pre><code class="language-santa">breakable(|| { break 99 })  // 99
+</code></pre>
+
+
+<p><a href="../specification/#fn-breakable">Read the specification →</a></p></div></details>
+
+<details id="fn-require" class="fn" data-kind="Service">
+<summary><strong>require</strong><small>Service</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>require(ok: Boolean, code: String) → Nil</code><p>Accept exactly the codes <code>Type</code>, <code>Arity</code>, <code>Pattern</code>, <code>Domain</code>, <code>Empty</code>, <code>Hash</code>, <code>Numeric</code>, <code>ZeroDivision</code> and <code>Regex</code>. An unsupported code raises <code>Domain</code> even on success. If ok is true return nil. Otherwise terminate with the given error at the call. This function never recovers from an error.</p>
+
+<h4>Example</h4><pre><code class="language-santa">require(true, &quot;Domain&quot;)  // nil
+</code></pre>
+
+
+<p><a href="../specification/#fn-require">Read the specification →</a></p></div></details>
+
+<details id="fn-reduce" class="fn" data-kind="Santa">
+<summary><strong>reduce</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>reduce(f, xs: Iterable) → Value</code><p>Use the first item as accumulator, raising <code>Empty</code> if absent. Step through the rest and return the final accumulator. A singleton requires no calls.</p>
+
+<h4>Example</h4><pre><code class="language-santa">reduce(-,[10,3,2])  // 5
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let reduce = |Function(f), xs| {
+  breakable(
+    || {
+      if let [seed, tail] = uncons(values(xs)) {
+        fold(seed, f, tail)
+      } else {
+        require(false, &#34;Empty&#34;)
+      }
+    },
+  )
+}</code></pre>
+<p><a href="../specification/#fn-reduce">Read the specification →</a></p></div></details>
+
+<details id="fn-fold" class="fn" data-kind="Santa">
+<summary><strong>fold</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>fold(seed, f, xs: Iterable) → Value</code><p>Step from seed through all items. Return the final accumulator or seed for empty input.</p>
+
+<h4>Example</h4><pre><code class="language-santa">fold(1, |a,[k,v]| a + v + k, seq(#{2:3}))  // 6
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let fold = |seed, Function(f), xs| {
+  let loop = |acc, rest| {
+    if let [x, tail] = uncons(rest) { loop(f(acc, x), tail) } else { acc }
+  }
+  breakable(|| loop(seed, values(xs)))
+}</code></pre>
+<p><a href="../specification/#fn-fold">Read the specification →</a></p></div></details>
+
+<details id="fn-scan" class="fn" data-kind="Santa">
+<summary><strong>scan</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>scan(seed, f, xs: Iterable) → Value</code><p>Emit seed, then each successive accumulator. A Break reaching eager scan returns its payload directly, of any tag. A concrete input gives an eager List, including <code>[seed]</code> for empty input. A range or Lazy gives a fresh LazySequence. Emit seed before pulling any item. Each later step probes one input item and calls f once if present. Deferred steps run under the consumer’s active handlers. Construction installs no persistent Break handler.</p>
+
+<h4>Example</h4><pre><code class="language-santa">scan(1,*,[2,3])  // [1, 2, 6]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let scan = |seed, Function(f), xs| {
+  if !lazy?(xs) {
+    return fold([seed], |history, x| push(f(history[-1], x), history), xs)
+  }
+  let next = |[Boolean(start), acc, rest]| {
+    if start { return [acc, [false, acc, rest]] }
+    if let [x, tail] = uncons(rest) {
+      let y = f(acc, x)
+      return [y, [false, y, tail]]
+    }
+    nil
+  }
+  unfold([true, seed, xs], next)
+}</code></pre>
+<p><a href="../specification/#fn-scan">Read the specification →</a></p></div></details>
+
+<details id="fn-find" class="fn" data-kind="Santa">
+<summary><strong>find</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>find(f, xs: Iterable) → Value</code><p>Return the first original item for which f is truthy, nil on exhaustion.</p>
+
+<h4>Example</h4><pre><code class="language-santa">find(_ == 0,[0,1])  // 0
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let find = |Function(f), xs| {
+  // A matching nil must stop the search too.
+  if let [hit] = find_map(|x| if f(x) { [x] }, xs) { hit }
+}</code></pre>
+<p><a href="../specification/#fn-find">Read the specification →</a></p></div></details>
+
+<details id="fn-find_map" class="fn" data-kind="Santa">
+<summary><strong>find_map</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>find_map(f, xs: Iterable) → Value</code><p>Return the first non-nil result of f, including false or zero, and nil on exhaustion. Call once per visited element.</p>
+
+<h4>Example</h4><pre><code class="language-santa">find_map(_ * 2, [0,3])  // 0
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let find_map = |Function(f), xs| {
+  let loop = |rest| {
+    if let [x, tail] = uncons(rest) {
+      let y = f(x)
+      if y != nil { return y }
+      return loop(tail)
+    }
+    nil
+  }
+  loop(values(xs))
+}</code></pre>
+<p><a href="../specification/#fn-find_map">Read the specification →</a></p></div></details>
+
+<details id="fn-count" class="fn" data-kind="Santa">
+<summary><strong>count</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>count(f, xs: Iterable) → Integer</code><p>Count items in xs for which f is truthy.</p>
+
+<h4>Example</h4><pre><code class="language-santa">count(id,&quot;ab&quot;)  // 2
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let count = |Function(f), xs| {
+  let loop = |n, rest| {
+    if let [x, tail] = uncons(rest) {
+      let add = if f(x) { 1 } else { 0 }
+      return loop(n + add, tail)
+    }
+    n
+  }
+  loop(0, values(xs))
+}</code></pre>
+<p><a href="../specification/#fn-count">Read the specification →</a></p></div></details>
+
+<details id="fn-any-predicate" class="fn" data-kind="Santa">
+<summary><strong>any?</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>any?(f, xs: Iterable) → Boolean</code><p>Return true at the first truthy result of f, false on exhaustion.</p>
+
+<h4>Example</h4><pre><code class="language-santa">any?(_ == 3,1..)  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let any? = |Function(f), xs| find_map(|x| if f(x) { true }, xs) != nil</code></pre>
+<p><a href="../specification/#fn-any-predicate">Read the specification →</a></p></div></details>
+
+<details id="fn-all-predicate" class="fn" data-kind="Santa">
+<summary><strong>all?</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>all?(f, xs: Iterable) → Boolean</code><p>Return false at the first falsey result of f, true on exhaustion.</p>
+
+<h4>Example</h4><pre><code class="language-santa">all?(_ &lt; 3,1..4)  // false
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let all? = |Function(f), xs| !any?(|x| !f(x), xs)</code></pre>
+<p><a href="../specification/#fn-all-predicate">Read the specification →</a></p></div></details>
+
+<details id="fn-includes-predicate" class="fn" data-kind="Santa">
+<summary><strong>includes?</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>includes?(xs: Iterable, x) → Boolean</code><p>For Dictionary test key presence, even for stored nil. For Set test membership. For String require String x and look for a contiguous scalar substring, including the empty substring. For Range test Integer membership arithmetically, returning false for other tags. On an open range <code>a..</code> membership means x ≥ a. On a bounded range use its direction and endpoint inclusion. Otherwise search for the first Equal item. Return false when exhausted.</p>
+
+<h4>Example</h4><pre><code class="language-santa">includes?(#{&quot;a&quot;:nil},&quot;a&quot;)  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let includes? = |xs, x| match [xs, x] {
+  [Dictionary(d), k] { d + #{k: d[k]} == d }
+  [Set(s), v] { s + #[v] == s }
+  [String(s), t] { t == &#34;&#34; || size(split(t, s)) &gt; 1 }
+  [UnboundedRange(r), Integer(i)] { i &gt;= r[0] }
+  [UnboundedRange(_), _] { false }
+  [BoundedRange(r), Integer(i)] if r[0] != nil {
+    let a = r[0]
+    let b = r[-1]
+    if a &lt;= b { a &lt;= i &amp;&amp; i &lt;= b } else { b &lt;= i &amp;&amp; i &lt;= a }
+  }
+  [BoundedRange(_), _] { false }
+  _ { any?(|v| v == x, xs) }
+}</code></pre>
+<p><a href="../specification/#fn-includes-predicate">Read the specification →</a></p></div></details>
+
+<details id="fn-excludes-predicate" class="fn" data-kind="Santa">
+<summary><strong>excludes?</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>excludes?(xs: Iterable, x) → Boolean</code><p>Negate includes? with identical evaluation, validation and demand.</p>
+
+<h4>Example</h4><pre><code class="language-santa">excludes?(&quot;abc&quot;,&quot;bc&quot;)  // false
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let excludes? = |xs, x| !includes?(xs, x)</code></pre>
+<p><a href="../specification/#fn-excludes-predicate">Read the specification →</a></p></div></details>
+</section>
+
+<section class="library"><h2 id="group-5">Aggregation</h2>
+
+<details id="fn-sum" class="fn" data-kind="Santa">
+<summary><strong>sum</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>sum(xs: List | Set | Dictionary | Range | Lazy) → Number</code><p>Traverse once, validating each item as pulled and immediately rejecting the first nonnumeric item with Type. Finish validation before reporting conversion or arithmetic errors. If any item is Decimal, add all values converted to Decimal in traversal order from 0.0, even those before the first Decimal. Otherwise add as Integers from 0. Empty input gives Integer 0. Implementations may buffer values to choose the type without repeating effects.</p>
+
+<h4>Example</h4><pre><code class="language-santa">sum([1.0, -1])  // 0.0
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let sum = |xs| {
+  if let String(_) = xs { require(false, &#34;Type&#34;) }
+  // Validate on each pull. A later Decimal changes the initial zero.
+  let mut decimal = false
+  let check = |x| match x {
+    Decimal(v) {
+      decimal = true
+      v
+    }
+    Integer(v) { v }
+    _ { require(false, &#34;Type&#34;) }
+  }
+  let items = values(xs) |&gt; map(check) |&gt; list
+  let zero = if decimal { 0.0 } else { 0 }
+  fold(zero, +, items)
+}</code></pre>
+<p><a href="../specification/#fn-sum">Read the specification →</a></p></div></details>
+
+<details id="fn-max" class="fn" data-kind="Santa">
+<summary><strong>max</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>max(x, ..more) → Value</code><p>With one argument require a List, Set, Dictionary, Range or Lazy. Use Dictionary values. With two or more use the arguments themselves after ordinary argument evaluation. Pull the first item as the candidate, returning nil on End. Then pull one item at a time and immediately compare it to the candidate before requesting another. Replace the candidate only for a strictly larger item. Stop on any error or transfer. A singleton performs no comparison. Install no Break handler. Thus <code>max(map(|i| if i==2 { 1/0 } else { [1,&quot;a&quot;][i] },0..3))</code> raises Type on the second item without evaluating the third.</p>
+
+<h4>Example</h4><pre><code class="language-santa">max(1, 1.0)  // 1
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let max = |x, ..more| {
+  let xs = if more { [x, ..more] } else { x }
+  let value = match xs {
+    Dictionary(_) { get(1) }
+    String(_) { require(false, &#34;Type&#34;) }
+    _ { id }
+  }
+  let loop = |best, remaining| {
+    if let [item, tail] = uncons(remaining) {
+      let v = value(item)
+      if v &gt; best { return loop(v, tail) }
+      return loop(best, tail)
+    }
+    best
+  }
+  if let [item, tail] = uncons(xs) { loop(value(item), tail) }
+}</code></pre>
+<p><a href="../specification/#fn-max">Read the specification →</a></p></div></details>
+
+<details id="fn-min" class="fn" data-kind="Santa">
+<summary><strong>min</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>min(x, ..more) → Value</code><p>As max, replacing only for a strictly smaller candidate.</p>
+
+<h4>Example</h4><pre><code class="language-santa">min(&quot;b&quot;,&quot;a&quot;)  // &quot;a&quot;
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let min = |x, ..more| {
+  let xs = if more { [x, ..more] } else { x }
+  let value = match xs {
+    Dictionary(_) { get(1) }
+    String(_) { require(false, &#34;Type&#34;) }
+    _ { id }
+  }
+  let loop = |best, remaining| {
+    if let [item, tail] = uncons(remaining) {
+      let v = value(item)
+      if v &lt; best { return loop(v, tail) }
+      return loop(best, tail)
+    }
+    best
+  }
+  if let [item, tail] = uncons(xs) { loop(value(item), tail) }
+}</code></pre>
+<p><a href="../specification/#fn-min">Read the specification →</a></p></div></details>
+</section>
+
+<section class="library"><h2 id="group-6">Sequence operations</h2>
+
+<details id="fn-skip" class="fn" data-kind="Santa">
+<summary><strong>skip</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>skip(n, xs: Sequence) → Sequence</code><p>Require n ≥ 0 (<code>Domain</code> otherwise). Drop at most n items. List, String and Set return the same kind. Strings drop units and Sets drop the earliest members. For BoundedRange with items remaining advance the start by n original steps, preserve the endpoint and inclusive flag, then derive direction again. Thus <code>skip(1,3..=2) == 2..=2</code> is true. This applies also to rest, uncons and bracket tails. On exhaustion return the empty exclusive descriptor with both endpoints at the old end and step +1, including for empty input. Open ranges and Lazy yield a LazySequence dropping on the first demand of each traversal. Pull through the skipped prefix even if no item remains. Stop immediately on End. A consumer making no request triggers no drop.</p>
+
+<h4>Example</h4><pre><code class="language-santa">list(skip(2,5..1))  // [3, 2]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let skip = |Integer(n), xs| {
+  require(sequence?(xs), &#34;Type&#34;)
+  require(n &gt;= 0, &#34;Domain&#34;)
+  match xs {
+    String(s) { return s[n..] }
+    List(items) { return items[n..] }
+  }
+  let drop = |left, rest| {
+    if left == 0 { return rest }
+    if let [_, tail] = uncons(rest) { return drop(left - 1, tail) }
+    rest
+  }
+  match xs {
+    Set(items) { return drop(n, items) }
+    BoundedRange(r) { return drop(n, r) }
+  }
+  let next = |[Integer(left), rest]| {
+    if let [x, tail] = uncons(rest) {
+      if left &gt; 0 { return next([left - 1, tail]) }
+      return [x, [0, tail]]
+    }
+  }
+  unfold([n, xs], next)
+}</code></pre>
+<p><a href="../specification/#fn-skip">Read the specification →</a></p></div></details>
+
+<details id="fn-limit" class="fn" data-kind="Santa">
+<summary><strong>limit</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>limit(n, xs: Iterable) → Lazy</code><p>Require n ≥ 0 (<code>Domain</code> otherwise). Return a fresh LazySequence. Construction validates both arguments without probing xs. At zero remaining items answer End without probing. Otherwise probe xs once. On End stop, on Yield emit the item and continue with the returned tail and one fewer remaining item. Dictionary input enumerates entries. Strings yield units. An early End never pads the result.</p>
+
+<h4>Example</h4><pre><code class="language-santa">list(limit(3, 1..))  // [1, 2, 3]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let limit = |Integer(n), xs| {
+  require(iterable?(xs), &#34;Type&#34;)
+  require(n &gt;= 0, &#34;Domain&#34;)
+  unfold(
+    [n, xs],
+    |[Integer(left), rest]| {
+      if left == 0 { return nil }
+      if let [x, tail] = uncons(rest) { [x, [left - 1, tail]] }
+    },
+  )
+}</code></pre>
+<p><a href="../specification/#fn-limit">Read the specification →</a></p></div></details>
+
+<details id="fn-take" class="fn" data-kind="Santa">
+<summary><strong>take</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>take(n, xs: Sequence) → List | String</code><p>Require n ≥ 0 (<code>Domain</code> otherwise). Return up to n items in traversal order as a List, except that a String gives the corresponding String prefix in units. Stop at End or n, whichever comes first.</p>
+
+<h4>Example</h4><pre><code class="language-santa">take(0,repeat(42))  // []
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let take = |Integer(n), xs| {
+  require(sequence?(xs), &#34;Type&#34;)
+  if let String(text) = xs {
+    require(n &gt;= 0, &#34;Domain&#34;)
+    return text[0..n]
+  }
+  list(limit(n, xs))
+}</code></pre>
+<p><a href="../specification/#fn-take">Read the specification →</a></p></div></details>
+
+<details id="fn-by" class="fn" data-kind="Santa">
+<summary><strong>by</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>by(n, xs: Sequence) → List | String | Lazy</code><p>Require n &gt; 0 (<code>Domain</code> otherwise). Retain source positions 0, n, 2n and so on. The source determines direction and endpoint inclusion. For List or Set return a List in traversal order. For String rejoin the selected units. For Range or Lazy return a fresh LazySequence. Pull the first item only when requested. For each subsequent output skip n−1 items then pull one, stopping on End. All skipped source effects occur. A request that discovers End can consume a trailing incomplete stride. <code>10..1 |&gt; by(2) |&gt; list</code> gives <code>[10, 8, 6, 4, 2]</code>. This operation is independent of the signed inclusive <code>range</code> constructor.</p>
+
+<h4>Example</h4><pre><code class="language-santa">list(by(2,10..1))  // [10, 8, 6, 4, 2]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let by = |Integer(n), xs| {
+  require(sequence?(xs), &#34;Type&#34;)
+  require(n &gt; 0, &#34;Domain&#34;)
+  let next = |[Integer(gap), remaining]| {
+    if let [x, tail] = uncons(remaining) {
+      if gap &gt; 0 { return next([gap - 1, tail]) }
+      return [x, [n - 1, tail]]
+    }
+  }
+  let stream = unfold([0, xs], next)
+  if lazy?(xs) { return stream }
+  if let String(_) = xs { return into(&#34;&#34;, stream) }
+  list(stream)
+}</code></pre>
+<p><a href="../specification/#fn-by">Read the specification →</a></p></div></details>
+
+<details id="fn-sort" class="fn" data-kind="Santa">
+<summary><strong>sort</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>sort(f, xs: Sequence) → List</code><p>Collect xs into a List once before comparing. Stable order. A Boolean comparator specifies that its first argument strictly precedes its second. An Integer comparator specifies this by a negative result. Raise <code>Type</code> for any other result. Thus <code>sort(&lt;, [3,1,2])</code> gives <code>[1, 2, 3]</code> and <code>sort(&gt;, [3,1,2])</code> gives <code>[3, 2, 1]</code>.</p>
+<p>For deterministic callback order, start with singleton runs. Merge adjacent runs in pairs left to right, carrying a spare run unchanged. At each comparison call f(rightHead, leftHead) once. Take the right head if the answer is true or a negative Integer, otherwise the left. This preserves ties for strict predicates. When either run is exhausted append the remainder without further calls. Repeat until at most one run remains. Empty gives empty. Even an inconsistent comparator follows this schedule. Sorting <code>[3,1,2]</code> with <code>&lt;</code> compares <code>(1,3)</code>, <code>(2,1)</code> and <code>(2,3)</code> in that order.</p>
+
+<h4>Example</h4><pre><code class="language-santa">sort(|[x,_],[y,_]| x-y,[[1,3],[1,2],[0,4]])  // [[0, 4], [1, 3], [1, 2]]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let sort = |Function(f), xs| {
+  require(sequence?(xs), &#34;Type&#34;)
+  let merge_runs = |a, b| {
+    let na = size(a)
+    let nb = size(b)
+    let step = |i, j, out| {
+      if i == na { return out + b[j..] }
+      if j == nb { return out + a[i..] }
+      // Compare the right item first. Ties stay in the left run.
+      let right_first? = match f(b[j], a[i]) {
+        Boolean(v) { v }
+        Integer(n) { n &lt; 0 }
+        _ { require(false, &#34;Type&#34;) }
+      }
+      if right_first? { return step(i, j + 1, out + [b[j]]) }
+      step(i + 1, j, out + [a[i]])
+    }
+    step(0, 0, [])
+  }
+  let pass = |runs| {
+    if !runs { return [] }
+    if size(runs) == 1 { return runs[0] }
+    // An unpaired run has no right neighbour on this pass.
+    let combine = |[List(left), right]| {
+      if let List(items) = right { merge_runs(left, items) } else { left }
+    }
+    let merged = runs |&gt; chunk(2) |&gt; map(combine)
+    pass(merged)
+  }
+  pass(map(|x| [x], list(xs)))
+}</code></pre>
+<p><a href="../specification/#fn-sort">Read the specification →</a></p></div></details>
+
+<details id="fn-reverse" class="fn" data-kind="Santa">
+<summary><strong>reverse</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>reverse(xs: Sequence) → List | String</code><p>Collect xs once and reverse traversal order. Return joined units for String, a List otherwise.</p>
+
+<h4>Example</h4><pre><code class="language-santa">reverse(map(id,1..4))  // [3, 2, 1]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let reverse = |xs| {
+  require(sequence?(xs), &#34;Type&#34;)
+  let items = list(xs)
+  let result =
+    0..size(items)
+      |&gt; map(|i| items[-1 - i])
+      |&gt; list
+  if let String(_) = xs { join(&#34;&#34;, result) } else { result }
+}</code></pre>
+<p><a href="../specification/#fn-reverse">Read the specification →</a></p></div></details>
+
+<details id="fn-rotate" class="fn" data-kind="Santa">
+<summary><strong>rotate</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>rotate(n, xs: Sequence) → List</code><p>Collect xs into a List once. Move item i to (i + n) mod length using nonnegative mod. Positive rotates right, negative left. Empty yields empty.</p>
+
+<h4>Example</h4><pre><code class="language-santa">rotate(-4,[1,2,3])  // [2, 3, 1]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let rotate = |Integer(n), xs| {
+  require(sequence?(xs), &#34;Type&#34;)
+  let items = list(xs)
+  let length = size(items)
+  if length == 0 { return [] }
+  let i = length - (n % length)
+  items[i..] + items[0..i]
+}</code></pre>
+<p><a href="../specification/#fn-rotate">Read the specification →</a></p></div></details>
+
+<details id="fn-chunk" class="fn" data-kind="Santa">
+<summary><strong>chunk</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>chunk(n, xs: Sequence) → List | Lazy</code><p>Require n &gt; 0 (<code>Domain</code> otherwise). Partition from the start into consecutive nonempty chunks of n, retaining a shorter final chunk. List and Set inputs give a List of Lists. For a Set, use first-insertion order after duplicate removal. String input gives a List of Strings of consecutive original units. Range and Lazy inputs yield a fresh lazy sequence of Lists. Pull up to n items on demand for each chunk. Never probe ahead after a full chunk. An early End after a partial chunk is remembered. Empty gives empty.</p>
+
+<h4>Example</h4><pre><code class="language-santa">chunk(3,[])  // []
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let chunk = |Integer(n), xs| {
+  require(sequence?(xs), &#34;Type&#34;)
+  require(n &gt; 0, &#34;Domain&#34;)
+  if let Set(items) = xs { return chunk(n, list(items)) }
+  if !lazy?(xs) {
+    let length = size(xs)
+    let loop = |i, out| {
+      if i == length { return out }
+      if length - i &lt;= n { return out + [xs[i..]] }
+      loop(i + n, out + [xs[i..i + n]])
+    }
+    return loop(0, [])
+  }
+  let next = |[rest, Boolean(done)]| {
+    if done { return nil }
+    let fill = |left, remaining, out| {
+      if left == 0 { return [out, [remaining, false]] }
+      if let [x, tail] = uncons(remaining) { return fill(left - 1, tail, push(x, out)) }
+      if out { return [out, [[], true]] }
+      nil
+    }
+    fill(n, rest, [])
+  }
+  unfold([xs, false], next)
+}</code></pre>
+<p><a href="../specification/#fn-chunk">Read the specification →</a></p></div></details>
+
+<details id="fn-union" class="fn" data-kind="Santa">
+<summary><strong>union</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>union(x, ..more) → Value</code><p>With one argument require a List of input collections. Otherwise each argument is one collection. Process groups left to right. Each must be a Sequence. Check every group tag before pulling any group. The outer loop is a breakable fold. Insert all their items in order. Return a Set on normal exhaustion or the unmodified payload of a caught Break, of any tag. No input collections gives an empty Set via <code>union([])</code>.</p>
+
+<h4>Example</h4><pre><code class="language-santa">union([[1,2],2..4]) == #[1,2,3]  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let union = |x, ..more| {
+  let List(groups) = if more { [x, ..more] } else { x }
+  require(all?(sequence?, groups), &#34;Type&#34;)
+  fold(#[], into, groups)
+}</code></pre>
+<p><a href="../specification/#fn-union">Read the specification →</a></p></div></details>
+
+<details id="fn-intersection" class="fn" data-kind="Santa">
+<summary><strong>intersection</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>intersection(x, ..more) → Set</code><p>Use the union calling convention and validation order with Sequence inputs. Materialize groups in order without a Break handler before reducing. Convert each to Set, then keep members present in all, in the order of the first Set. Zero collections gives an empty Set.</p>
+
+<h4>Example</h4><pre><code class="language-santa">intersection([[1,2],2..4]) == #[2]  // true
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let intersection = |x, ..more| {
+  let List(groups) = if more { [x, ..more] } else { x }
+  require(all?(sequence?, groups), &#34;Type&#34;)
+  if !groups { return #[] }
+  reduce(|a, b| filter(|v| includes?(b, v), a), map(set, groups))
+}</code></pre>
+<p><a href="../specification/#fn-intersection">Read the specification →</a></p></div></details>
+</section>
+
+<section class="library"><h2 id="group-7">Generators</h2>
+
+<details id="fn-zip" class="fn" data-kind="Santa">
+<summary><strong>zip</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>zip(xs: Sequence, ..more) → List | Lazy</code><p>Require each argument to be a Sequence. Open independent cursors. If any input is Range or Lazy return a fresh LazySequence, otherwise return a List. For each requested row pull once from each source left to right. Stop immediately on the first End, discarding any partial row without probing later sources. Preserve effects and abrupt completions from earlier columns, even when a later column is empty. Emit each complete row as a List, including singleton rows for one input. A prefix consumer that has received its requested rows never starts the next row. For example <code>list(zip(map(|x| 1/0, 1..), []))</code> raises ZeroDivision. Reversing the columns yields <code>[]</code>.</p>
+
+<h4>Example</h4><pre><code class="language-santa">list(zip(&quot;ab&quot;,1.., [false]))  // [[&quot;a&quot;, 1, false]]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let zip = |xs, ..more| {
+  let sources = [xs, ..more]
+  require(all?(sequence?, sources), &#34;Type&#34;)
+  let next = |tails| {
+    let row = |columns, items, after| {
+      if let [column, rest] = uncons(columns) {
+        if let [x, tail] = uncons(column) {
+          return row(rest, push(x, items), push(tail, after))
+        }
+        return nil
+      }
+      [items, after]
+    }
+    row(tails, [], [])
+  }
+  let stream = unfold(sources, next)
+  if any?(lazy?, sources) { stream } else { list(stream) }
+}</code></pre>
+<p><a href="../specification/#fn-zip">Read the specification →</a></p></div></details>
+
+<details id="fn-repeat" class="fn" data-kind="Santa">
+<summary><strong>repeat</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>repeat(x) → Lazy</code><p>Emit x indefinitely, preserving identity.</p>
+
+<h4>Example</h4><pre><code class="language-santa">take(2,repeat(nil))  // [nil, nil]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let repeat = iterate(id)</code></pre>
+<p><a href="../specification/#fn-repeat">Read the specification →</a></p></div></details>
+
+<details id="fn-cycle" class="fn" data-kind="Santa">
+<summary><strong>cycle</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>cycle(xs: Sequence) → Lazy</code><p>Collect xs into a List once at construction. Repeatedly emit the same items in original order. Empty input yields an immediately exhausted sequence.</p>
+
+<h4>Example</h4><pre><code class="language-santa">list(cycle([]))  // []
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let cycle = |xs| {
+  require(sequence?(xs), &#34;Type&#34;)
+  let items = list(xs)
+  unfold(items, |rest| uncons(if rest { rest } else { items }))
+}</code></pre>
+<p><a href="../specification/#fn-cycle">Read the specification →</a></p></div></details>
+
+<details id="fn-iterate" class="fn" data-kind="Santa">
+<summary><strong>iterate</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>iterate(f, seed) → Lazy</code><p>Emit seed. Each subsequent pull computes and emits f(previous).</p>
+
+<h4>Example</h4><pre><code class="language-santa">take(4,iterate(_ + 2,1))  // [1, 3, 5, 7]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let iterate = |Function(f), seed| {
+  // Delay f until the consumer asks for the following item.
+  unfold(
+    || seed,
+    |next| {
+      let x = next()
+      return [x, || f(x)]
+    },
+  )
+}</code></pre>
+<p><a href="../specification/#fn-iterate">Read the specification →</a></p></div></details>
+
+<details id="fn-unfold" class="fn" data-kind="Service">
+<summary><strong>unfold</strong><small>Service</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>unfold(seed, f) → Lazy</code><p>Return a fresh LazySequence following §8. Each traversal starts with state equal to seed. On each pull call f once with the current state. A nil result ends the traversal permanently. Otherwise require a List of exactly two values (<code>Pattern</code> on failure), emit its first element and retain its second as the next state. Either element may be nil. The seed itself is never emitted automatically. Callback type is checked at saturation, result shape only on demand. For example <code>unfold([0,1], |[a,b]| [a,[b,a+b]]) |&gt; take(6)</code> yields <code>[0, 1, 1, 2, 3, 5]</code>.</p>
+
+<h4>Example</h4><pre><code class="language-santa">take(6,unfold([0,1], |[a,b]| [a,[b,a+b]]))  // [0, 1, 1, 2, 3, 5]
+</code></pre>
+
+
+<p><a href="../specification/#fn-unfold">Read the specification →</a></p></div></details>
+
+<details id="fn-combinations" class="fn" data-kind="Santa">
+<summary><strong>combinations</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>combinations(n, xs: Sequence) → Lazy</code><p>Require n ≥ 0 (<code>Domain</code> otherwise). Collect xs once at construction, even for n = 0. Enumerate strictly increasing n-tuples of indices in lexicographic order. Emit each selection as a List, even when values coincide. Stop when no next index tuple exists. If n exceeds length emit nothing. For n = 0 emit exactly one empty List.</p>
+
+<h4>Example</h4><pre><code class="language-santa">list(combinations(2,[1,1,1]))  // [[1, 1], [1, 1], [1, 1]]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let combinations = |Integer(n), xs| {
+  require(sequence?(xs), &#34;Type&#34;)
+  require(n &gt;= 0, &#34;Domain&#34;)
+  let items = list(xs)
+  let m = size(items)
+  // Increment the rightmost index with room, then reset its suffix.
+  let advance = |indices, j| {
+    if j &lt; 0 { return nil }
+    if indices[j] == m - n + j { return advance(indices, j - 1) }
+    let start = indices[j] + 1
+    indices[0..j] + list(start..start + (n - j))
+  }
+  unfold(
+    nil,
+    |previous| {
+      if n &gt; m { return nil }
+      let indices = if previous == nil { list(0..n) } else { advance(previous, n - 1) }
+      if indices == nil { return nil }
+      [map(|i| items[i], indices), indices]
+    },
+  )
+}</code></pre>
+<p><a href="../specification/#fn-combinations">Read the specification →</a></p></div></details>
+
+<details id="fn-range" class="fn" data-kind="Santa">
+<summary><strong>range</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>range(a: Integer, b: Integer, step: Integer) → Lazy</code><p>Reject zero step or (b − a) × step &lt; 0 with <code>Domain</code> at construction, using exact arithmetic. Emit a + i × step for i starting at zero through floor(|b − a| / |step|). Include reachable b. Equal endpoints give one item for any nonzero step. This is a finite LazySequence. Syntax ranges are described in §5.</p>
+
+<h4>Example</h4><pre><code class="language-santa">list(range(1,6,2))  // [1, 3, 5]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let range = |Integer(a), Integer(b), Integer(step)| {
+  require(step != 0 &amp;&amp; (b - a) * step &gt;= 0, &#34;Domain&#34;)
+  unfold(a, |x| { if (step &gt; 0 &amp;&amp; x &lt;= b) || (step &lt; 0 &amp;&amp; x &gt;= b) { [x, x + step] } })
+}</code></pre>
+<p><a href="../specification/#fn-range">Read the specification →</a></p></div></details>
+</section>
+
+<section class="library"><h2 id="group-8">Numbers and bits</h2>
+
+<details id="fn-abs" class="fn" data-kind="Santa">
+<summary><strong>abs</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>abs(x: Number) → Number</code><p>Return x if nonnegative, otherwise unary negation. Preserve the input type.</p>
+
+<h4>Example</h4><pre><code class="language-santa">abs(-1.5)  // 1.5
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let abs = |x| if x &lt; 0 { -x } else { x }</code></pre>
+<p><a href="../specification/#fn-abs">Read the specification →</a></p></div></details>
+
+<details id="fn-signum" class="fn" data-kind="Santa">
+<summary><strong>signum</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>signum(x: Number) → Integer</code><p>Return −1 for negative, 0 for zero and 1 for positive.</p>
+
+<h4>Example</h4><pre><code class="language-santa">signum(0.0)  // 0
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let signum = |x| {
+  if x &lt; 0 { return -1 }
+  if x &gt; 0 { 1 } else { 0 }
+}</code></pre>
+<p><a href="../specification/#fn-signum">Read the specification →</a></p></div></details>
+
+<details id="fn-vec_add" class="fn" data-kind="Santa">
+<summary><strong>vec_add</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>vec_add(a: List | Range | Lazy, b: List | Range | Lazy) → List</code><p>Collect a then b once each. Require equal lengths (<code>Domain</code> on mismatch before checking elements). Require numbers in each corresponding pair and append their numeric sum using §5. For deliberate truncation combine <code>zip</code> with <code>map</code>.</p>
+
+<h4>Example</h4><pre><code class="language-santa">vec_add([1.0,2],[3,4])  // [4.0, 6]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let vec_add = |a, b| {
+  require(positional?(a) &amp;&amp; positional?(b), &#34;Type&#34;)
+  let xs = if lazy?(a) { list(a) } else { a }
+  let ys = if lazy?(b) { list(b) } else { b }
+  require(size(xs) == size(ys), &#34;Domain&#34;)
+  zip(xs, ys)
+    |&gt; map |[x, y]| {
+      require(number?(x) &amp;&amp; number?(y), &#34;Type&#34;)
+      x + y
+    }
+}</code></pre>
+<p><a href="../specification/#fn-vec_add">Read the specification →</a></p></div></details>
+
+<details id="fn-bit_and" class="fn" data-kind="Santa">
+<summary><strong>bit_and</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>bit_and(a: Integer, b: Integer) → Integer</code><p>On the two infinite sign-extended representations set exactly the bits present in both and interpret as signed.</p>
+
+<h4>Example</h4><pre><code class="language-santa">bit_and(-1,5)  // 5
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let bit_and = |Integer(a), Integer(b)| {
+  let bits = |x, y, place, out| {
+    if x == 0 || y == 0 { return out }
+    if x == -1 { return out + y * place }
+    if y == -1 { return out + x * place }
+    let part = (x % 2) * (y % 2) * place
+    bits(x / 2, y / 2, place * 2, out + part)
+  }
+  bits(a, b, 1, 0)
+}</code></pre>
+<p><a href="../specification/#fn-bit_and">Read the specification →</a></p></div></details>
+
+<details id="fn-bit_or" class="fn" data-kind="Santa">
+<summary><strong>bit_or</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>bit_or(a: Integer, b: Integer) → Integer</code><p>Set bits present in either operand, using infinite sign extension.</p>
+
+<h4>Example</h4><pre><code class="language-santa">bit_or(1,4)  // 5
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let bit_or = |Integer(a), Integer(b)| bit_not(bit_and(bit_not(a), bit_not(b)))</code></pre>
+<p><a href="../specification/#fn-bit_or">Read the specification →</a></p></div></details>
+
+<details id="fn-bit_xor" class="fn" data-kind="Santa">
+<summary><strong>bit_xor</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>bit_xor(a: Integer, b: Integer) → Integer</code><p>Set bits present in exactly one operand, using infinite sign extension.</p>
+
+<h4>Example</h4><pre><code class="language-santa">bit_xor(5,5)  // 0
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let bit_xor = |Integer(a), Integer(b)| bit_and(bit_or(a, b), bit_not(bit_and(a, b)))</code></pre>
+<p><a href="../specification/#fn-bit_xor">Read the specification →</a></p></div></details>
+
+<details id="fn-bit_not" class="fn" data-kind="Santa">
+<summary><strong>bit_not</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>bit_not(a: Integer) → Integer</code><p>Complement every bit, giving −1 − a.</p>
+
+<h4>Example</h4><pre><code class="language-santa">bit_not(0)  // -1
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let bit_not = |Integer(a)| -1 - a</code></pre>
+<p><a href="../specification/#fn-bit_not">Read the specification →</a></p></div></details>
+
+<details id="fn-bit_shift_left" class="fn" data-kind="Santa">
+<summary><strong>bit_shift_left</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>bit_shift_left(a: Integer, n) → Integer</code><p>Require n ≥ 0 (<code>Domain</code> otherwise). Return a × 2^n exactly.</p>
+
+<h4>Example</h4><pre><code class="language-santa">bit_shift_left(1,63)  // 9223372036854775808
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let bit_shift_left = |Integer(a), Integer(n)| {
+  require(n &gt;= 0, &#34;Domain&#34;)
+  if a == 0 { return 0 }
+  let scale = |value, power, left| {
+    if left == 0 { return value }
+    let next = if left % 2 == 1 { value * power } else { value }
+    if left == 1 { return next }
+    scale(next, power * power, left / 2)
+  }
+  scale(a, 2, n)
+}</code></pre>
+<p><a href="../specification/#fn-bit_shift_left">Read the specification →</a></p></div></details>
+
+<details id="fn-bit_shift_right" class="fn" data-kind="Santa">
+<summary><strong>bit_shift_right</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>bit_shift_right(a: Integer, n) → Integer</code><p>Require n ≥ 0 (<code>Domain</code> otherwise). Arithmetic shift with sign extension, equivalent to floor(a / 2^n).</p>
+
+<h4>Example</h4><pre><code class="language-santa">bit_shift_right(-3,1)  // -2
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let bit_shift_right = |Integer(a), Integer(n)| {
+  require(n &gt;= 0, &#34;Domain&#34;)
+  let shift = |x, left| {
+    if left == 0 || x == 0 || x == -1 { return x }
+    shift(x / 2, left - 1)
+  }
+  shift(a, n)
+}</code></pre>
+<p><a href="../specification/#fn-bit_shift_right">Read the specification →</a></p></div></details>
+</section>
+
+<section class="library"><h2 id="group-9">Text</h2>
+
+<details id="fn-lines" class="fn" data-kind="Santa">
+<summary><strong>lines</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>lines(s: String) → List</code><p>Split on LF or CRLF as a single delimiter. Keep lone CR and interior empty fields. Remove exactly the final synthetic field if the last delimiter terminates the string. Empty input yields <code>[]</code>. A single LF yields <code>[&quot;&quot;]</code>.</p>
+
+<h4>Example</h4><pre><code class="language-santa">lines(&quot;\n\n&quot;)  // [&quot;&quot;, &quot;&quot;]
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let lines = |String(s)| {
+  let fields = split(&#34;\n&#34;, replace(&#34;\r\n&#34;, &#34;\n&#34;, s))
+  if fields[-1] == &#34;&#34; { fields[0..-1] } else { fields }
+}</code></pre>
+<p><a href="../specification/#fn-lines">Read the specification →</a></p></div></details>
+
+<details id="fn-split" class="fn" data-kind="Service">
+<summary><strong>split</strong><small>Service</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>split(sep: String, s: String) → List</code><p>For empty sep return the units of s. Otherwise split at all leftmost non-overlapping literal occurrences. Retain all fields, including leading, interior and trailing empties. An absent separator gives <code>[s]</code>.</p>
+
+<h4>Example</h4><pre><code class="language-santa">split(&quot;a&quot;,&quot;aa&quot;)  // [&quot;&quot;, &quot;&quot;, &quot;&quot;]
+</code></pre>
+
+
+<p><a href="../specification/#fn-split">Read the specification →</a></p></div></details>
+
+<details id="fn-replace" class="fn" data-kind="Santa">
+<summary><strong>replace</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>replace(old: String, new: String, s: String) → String</code><p>Replace every leftmost non-overlapping literal occurrence without rescanning replacements. For empty old insert new at each unit boundary, including both ends (once for empty s).</p>
+
+<h4>Example</h4><pre><code class="language-santa">replace(&quot;aa&quot;,&quot;b&quot;,&quot;aaa&quot;)  // &quot;ba&quot;
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let replace = |String(old), String(new), String(s)| {
+  let fields = split(old, s)
+  if old == &#34;&#34; { join(new, [&#34;&#34;, ..fields, &#34;&#34;]) } else { join(new, fields) }
+}</code></pre>
+<p><a href="../specification/#fn-replace">Read the specification →</a></p></div></details>
+
+<details id="fn-join" class="fn" data-kind="Santa">
+<summary><strong>join</strong><small>Santa</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>join(sep: String, xs: Sequence) → String</code><p>Consume xs in traversal order. Convert each item with Text and concatenate with sep between adjacent items only. A String supplies its extended grapheme clusters, so <code>join(&quot;-&quot;, &quot;abc&quot;)</code> yields <code>&quot;a-b-c&quot;</code>. Empty gives the empty String.</p>
+
+<h4>Example</h4><pre><code class="language-santa">join(&quot; &quot;,[&quot;a&quot;,nil,1])  // &quot;a nil 1&quot;
+</code></pre>
+
+<h4>Santa implementation</h4><pre><code class="language-santa" data-definition>let join = |String(sep), xs| {
+  require(sequence?(xs), &#34;Type&#34;)
+  let items = list(xs)
+  if !items { return &#34;&#34; }
+  fold(&#34;&#34; + items[0], |acc, x| acc + sep + x, rest(items))
+}</code></pre>
+<p><a href="../specification/#fn-join">Read the specification →</a></p></div></details>
+
+<details id="fn-upper" class="fn" data-kind="Service">
+<summary><strong>upper</strong><small>Service</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>upper(s: String) → String</code><p>Apply Unicode default full uppercase conversion, including expansions, without locale-specific tailoring.</p>
+
+<h4>Example</h4><pre><code class="language-santa">upper(&quot;straße&quot;)  // &quot;STRASSE&quot;
+</code></pre>
+
+
+<p><a href="../specification/#fn-upper">Read the specification →</a></p></div></details>
+
+<details id="fn-lower" class="fn" data-kind="Service">
+<summary><strong>lower</strong><small>Service</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>lower(s: String) → String</code><p>Apply Unicode default full lowercase conversion, including contextual rules, without locale-specific tailoring.</p>
+
+<h4>Example</h4><pre><code class="language-santa">lower(&quot;ΟΣ&quot;)  // &quot;ος&quot;
+</code></pre>
+
+
+<p><a href="../specification/#fn-lower">Read the specification →</a></p></div></details>
+
+<details id="fn-md5" class="fn" data-kind="Service">
+<summary><strong>md5</strong><small>Service</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>md5(s: String) → String</code><p>Return the RFC 1321 MD5 digest of the exact UTF-8 bytes of s as 32 lowercase hexadecimal characters in digest byte order. This compatibility function is for puzzle inputs.</p>
+
+<h4>Example</h4><pre><code class="language-santa">md5(&quot;&quot;)  // &quot;d41d8cd98f00b204e9800998ecf8427e&quot;
+</code></pre>
+
+
+<p><a href="../specification/#fn-md5">Read the specification →</a></p></div></details>
+
+<details id="fn-regex_match" class="fn" data-kind="Service">
+<summary><strong>regex_match</strong><small>Service</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>regex_match(pattern: String, s: String) → List</code><p>Search using §9.10. For the first match return only captured Strings in opening-parenthesis order, substituting nil for a group that did not participate. A participating empty capture gives <code>&quot;&quot;</code>. If the pattern has no captures return the whole match as the only element. Return <code>[]</code> exactly when nothing matches.</p>
+
+<h4>Example</h4><pre><code class="language-santa">regex_match(&quot;(a*)(b)&quot;,&quot;b&quot;)  // [&quot;&quot;, &quot;b&quot;]
+</code></pre>
+
+
+<p><a href="../specification/#fn-regex_match">Read the specification →</a></p></div></details>
+
+<details id="fn-regex_match_all" class="fn" data-kind="Service">
+<summary><strong>regex_match_all</strong><small>Service</small><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div><code>regex_match_all(pattern: String, s: String) → List</code><p>Return whole non-overlapping matches as Strings in search order, ignoring groups. Resume at the previous end. After an empty match advance by one scalar, terminating if already at the end.</p>
+
+<h4>Example</h4><pre><code class="language-santa">regex_match_all(&quot;(a+)&quot;, &quot;aa ba&quot;)  // [&quot;aa&quot;, &quot;a&quot;]
+</code></pre>
+
+
+<p><a href="../specification/#fn-regex_match_all">Read the specification →</a></p></div></details>
+</section>
+
+
+
+
+</article>
+<aside class="outline" aria-label="Page outline"><nav aria-label="Contents"><h3>On this page</h3><a href="#group-1">Conversion and inspection</a><a href="#group-2">Access and persistent modification</a><a href="#group-3">Transformation</a><a href="#group-4">Reductions and search</a><a href="#group-5">Aggregation</a><a href="#group-6">Sequence operations</a><a href="#group-7">Generators</a><a href="#group-8">Numbers and bits</a><a href="#group-9">Text</a></nav></aside>
+</div>
+</main>
+<footer><div class="wrap"><div>
+<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
+<nav aria-label="Footer">
+<a href="../start/">Get started</a><a href="../examples/">Examples</a><a href="../writing/">Writing Santa</a><a href="../tinsel/">Tinsel</a><a href="../implementations/">Engines</a><a href="../inside/interpreter/">Interpreting Santa</a><a href="../inside/compiler/">Compiling Santa</a><a href="../inside/lean/">Santa in Lean</a><a href="../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</nav></div></footer>
+<dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
+</body>
+</html>

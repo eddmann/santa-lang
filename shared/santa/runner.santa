@@ -1,0 +1,263 @@
+// Section registration and execution, following §10. All operations on
+// guest environments go through the same evaluator as the Core entry point.
+let display = |value| ("" + [value])[1..-1]
+
+let runner_json = |record| match record {
+  Dictionary(d) {
+    let field = |[name, value]| display(name) + ":" + runner_json(value)
+    "{" + join(",", map(field, list(d))) + "}"
+  }
+  List(xs) { "[" + join(",", map(runner_json, xs)) + "]" }
+  nil { "null" }
+  _ { display(record) }
+}
+
+let part_names = ["part_one", "part_two"]
+let present = |suites| filter(|name| suites[name] != nil, part_names)
+
+let validate_sections = |fail_at, tree| {
+  // Registration keeps going so that the error nearest the start of the
+  // file is the one reported, and there the first rule that is broken.
+  let mut errors = []
+  let section_error = |detail, point| {
+    errors = push([point, detail], errors)
+    nil
+  }
+  let earlier = |a, b| {
+    let [[[line, column]], [[other_line, other_column]]] = [a, b]
+    if other_line < line || (line == other_line && other_column < column) {
+      b
+    } else {
+      a
+    }
+  }
+  let marked = "Only `test` can be marked, and only as `@slow`."
+  let nested = |node| match node {
+    ["section", .._] { node }
+    List(children) { find_map(nested, children) }
+  }
+
+  let misplaced = |[_, name, _, _, point, _]| {
+    section_error("`" + name + "` cannot go here.", point)
+  }
+
+  let register = |items, fixture| {
+    let mut ordinary = []
+    let mut suites = #{}
+    let mut sites = #{}
+    let mut tests = []
+    each(
+      |item| {
+        match item {
+          ["section", "test", attribute, ["body", body], point, true] if !fixture {
+            if attribute != nil && attribute != "slow" { section_error(marked, point) }
+            let test = register(body, true)
+            if !present(test["suites"]) {
+              section_error("This test has nothing to check.", point)
+            }
+            tests = push([attribute == "slow", test], tests)
+          }
+          ["section", name, nil, suite, point, _] if
+            name == "input" || includes?(part_names, name) {
+            if suites[name] != nil {
+              section_error("`" + name + "` appears twice.", point)
+            }
+            if let inner = nested(suite) { misplaced(inner) }
+            sites = assoc(name, sites[name] ?? point, sites)
+            suites = assoc(name, suite, suites)
+          }
+          ["section", "test", attribute, _, point, _] if !fixture {
+            if attribute != nil && attribute != "slow" { section_error(marked, point) }
+            section_error("`test` needs a block in braces.", point)
+          }
+          ["section", name, attribute, _, point, _] if
+            attribute != nil && (name == "input" || includes?(part_names, name)) {
+            section_error(marked, point)
+          }
+          _ {
+            if let inner = nested(item) { misplaced(inner) }
+            ordinary = push(item, ordinary)
+          }
+        }
+      },
+      items,
+    )
+    #{ordinary, suites, tests, sites}
+  }
+
+  let result = register(tree[1], false)
+  let #{suites, tests} = result
+  each(
+    |[_, test]| {
+      each(
+        |[name, point]| {
+          if name != "input" && suites[name] == nil {
+            section_error("There is no `" + name + "` to test.", point)
+          }
+        },
+        list(test["sites"]),
+      )
+    },
+    tests,
+  )
+  if errors {
+    let [point, detail] = reduce(earlier, errors)
+    fail_at("Section", detail, ..point)
+  }
+  result
+}
+
+let run_sections = |api, program, testing, include_slow| {
+  let #{
+    link,
+    root,
+    library,
+    native,
+    run_body,
+    evaluate,
+    boundary,
+    isolated,
+    cell,
+    fail_at,
+  } = api
+  let [#{ordinary, suites, tests}, start] = link(
+    true,
+    program,
+    validate_sections(fail_at),
+  )
+
+  let mut console = []
+  let emit = |..args| {
+    if args {
+      let message = join(" ", args)
+      if let write = api["emit"] {
+        write(message)
+      } else {
+        console = push(#{"message": message, "timestamp_ms": 0}, console)
+      }
+    }
+    nil
+  }
+  // No filesystem or network access unless the embedding supplies a reader.
+  let reader = api["reader"] ?? (|String(_)| nil)
+  let services = #{"puts": native(0, nil, emit), "read": native(1, 1, reader)}
+
+  let fresh = || {
+    let base = start(if let build = api["bootstrap"] { build() } else { root(library) })
+    base["install"](map(cell(false), services))
+    base
+  }
+
+  let setup = |body, parent| {
+    let scope = parent["child"](#{})
+    let last_value = boundary(|| run_body(body, scope))
+    [scope, last_value]
+  }
+  let run_suite = |suite, env| evaluate(suite, env["child"](#{}))
+  let input_binding = |sections, env| {
+    if let suite = sections["input"] {
+      let value = boundary(|| run_suite(suite, env))
+      #{"input": cell(false, value)}
+    } else {
+      #{}
+    }
+  }
+
+  let run = || {
+    let [env, value] = setup(ordinary, fresh())
+    let parts = present(suites)
+    if parts {
+      let scope = env["child"](input_binding(suites, env))
+      let solve = |name| {
+        let result = isolated(|| run_suite(suites[name], scope))
+        [name, #{"status": "complete", "value": display(result), "duration_ms": 0}]
+      }
+      #{"type": "solution"} + dict(map(solve, parts))
+    } else {
+      #{"type": "script", "value": display(value), "duration_ms": 0}
+    }
+  }
+
+  let check = || {
+    let mut skipped = 0
+    let mut passed = 0
+    let check_fixture = |[i, [slow, test]]| {
+      let record = #{"index": i + 1, slow}
+      if slow && !include_slow {
+        skipped = skipped + 1
+        record + #{"status": "skipped"}
+      } else {
+        let [env] = setup(ordinary, fresh())
+        let [local] = setup(test["ordinary"], env)
+        let expectations = test["suites"]
+        let fixture_input = input_binding(expectations, local)
+        let fixture = local["child"](fixture_input)
+        let solution = env["child"](fixture_input)
+        let compare = |name| {
+          let expected = isolated(|| run_suite(expectations[name], fixture))
+          let actual = isolated(|| run_suite(suites[name], solution))
+          [
+            name,
+            #{
+              "expected": display(expected),
+              "actual": display(actual),
+              "passed": expected == actual,
+            },
+          ]
+        }
+        let results = dict(map(compare, present(expectations)))
+        if all?(get("passed"), results) { passed = passed + 1 }
+        record + #{"status": "complete"} + results
+      }
+    }
+    let records = zip(0.., tests) |> map(check_fixture) |> list
+    let total = size(records)
+    let failed = total - passed - skipped
+    #{
+      "type": "test",
+      "success": failed == 0,
+      "summary": #{total, passed, failed, skipped},
+      "tests": records,
+    }
+  }
+
+  let result = if testing { check() } else { run() }
+  result + #{"status": "complete", console}
+}
+
+// Text front end. The launcher uses the final Boolean as its exit status.
+let report_sections = |puts, record| {
+  each(|event| puts(event["message"]), record["console"])
+  let parts = |d| filter(|name| d[name] != nil, ["part_one", "part_two"])
+  match record["type"] {
+    "script" { puts(record["value"]) }
+    "solution" { each(|name| puts(name, record[name]["value"]), parts(record)) }
+    "test" {
+      each(
+        |test| {
+          let status = if test["status"] == "skipped" {
+            "skip"
+          } else if all?(|name| test[name]["passed"], parts(test)) {
+            "pass"
+          } else {
+            "fail"
+          }
+          puts("test", test["index"], status)
+          each(
+            |name| {
+              let #{expected, actual, passed} = test[name]
+              if !passed { puts(" ", name, "expected", expected + ", got", actual) }
+            },
+            parts(test),
+          )
+        },
+        record["tests"],
+      )
+      let #{total, passed, failed, skipped} = record["summary"]
+      puts(total, "total,", passed, "passed,", failed, "failed,", skipped, "skipped")
+    }
+  }
+  record["success"] ?? true
+}
+
+#{validate_sections, run_sections, runner_json, report_sections}

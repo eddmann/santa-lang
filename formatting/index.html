@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link rel="canonical" href="https://eddmann.com/santa-lang/formatting/">
+<meta property="og:url" content="https://eddmann.com/santa-lang/formatting/">
+<title>Formatting Santa · santa-lang</title>
+<meta name="description" content="See how Tinsel formats expressions, functions, collections, pipelines and puzzle files.">
+<meta property="og:title" content="Formatting Santa · santa-lang">
+<meta property="og:description" content="See how Tinsel formats expressions, functions, collections, pipelines and puzzle files.">
+<meta property="og:image" content="https://eddmann.com/santa-lang/social.png">
+<meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="../site.css">
+<script>try { if (localStorage.theme === 'dark') document.documentElement.dataset.theme='dark' } catch {}</script>
+<script src="../site.js" defer></script>
+
+
+</head>
+<body data-root="../" data-page="formatting">
+<a class="skip" href="#main">Skip to content</a>
+
+<header><div class="wrap top">
+
+<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+
+<nav id="nav" aria-label="Main">
+<a href="../learn/" aria-current="page">Learn</a><a href="../examples/" >Examples</a><a href="../library/" >Library</a><a href="../inside/" >Inside Santa</a><a href="../specification/" >Spec</a><a href="../playground/" >Playground</a>
+</nav>
+<div class="actions">
+<button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
+<button class="icon" id="theme" aria-label="Switch color theme"><svg aria-hidden="true" class="i-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/></svg><svg aria-hidden="true" class="i-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+<a class="icon github" href="https://github.com/eddmann/santa-lang" aria-label="GitHub repository"><svg aria-hidden="true" class="i-github" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.2.7-3.9-1.4-3.9-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a12 12 0 0 1 5.9 0C17.4 4.9 18.4 5.2 18.4 5.2c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg></a>
+<button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" class="i-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<main id="main" tabindex="-1">
+<div class="wrap docs">
+<aside aria-label="Site sections"><nav aria-label="Documentation">
+
+<h3>Learn</h3>
+
+<a href="../start/" >Getting started</a><a href="../learn/" >Learn Santa</a><a href="../learn/sleigh/" >Learn Sleigh</a><a href="../writing/" >Writing Santa</a><a href="../formatting/" aria-current="page">Formatting Santa</a><a href="../tinsel/" >Tinsel</a><a href="../philosophy/" >Philosophy</a>
+
+<h3>Examples</h3>
+
+<a href="../examples/" >Examples</a><a href="../advent-of-code/" >Advent of Code</a>
+
+<h3>Reference</h3>
+
+<a href="../library/" >Standard library</a><a href="../specification/" >Specification</a><a href="../playground/" >Playground</a>
+
+<h3>Inside Santa</h3>
+<a href="../inside/">Interactive guide</a>
+<a href="../implementations/" >Compare engines</a><a href="../benchmarks/" >Benchmarks</a><a href="../inside/interpreter/" >Interpreting Santa</a><a href="../inside/compiler/" >Compiling Santa</a><a href="../reference/interpreter/" >Interpreter guide</a><a href="../inside/santa-in-santa/" >Run the interpreter</a><a href="../inside/lean/" >Santa in Lean</a><a href="../inside/sleigh/" >Sleigh in Sleigh</a><a href="../implementations/dasher/" >Dasher</a><a href="../implementations/dancer/" >Dancer</a><a href="../implementations/prancer/" >Prancer</a><a href="../implementations/vixen/" >Vixen</a><a href="../implementations/comet/" >Comet</a><a href="../implementations/cupid/" >Cupid</a><a href="../implementations/donner/" >Donner</a><a href="../implementations/blitzen/" >Blitzen</a><a href="../implementations/rudolph/" >Rudolph</a>
+
+</nav></aside>
+<article>
+<div class="article-title">
+<div><div class="kicker">Learn</div>
+<h1>Formatting Santa</h1></div>
+</div>
+
+<details class="jump-menu"><summary>On this page <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<nav aria-label="Page sections"><a href="#contract">Contract</a><a href="#7-source-and-width">7. Source and width</a><a href="#8-token-spacing">8. Token spacing</a><a href="#9-blank-lines-and-grouping">9. Blank lines and grouping</a><a href="#10-collections">10. Collections</a><a href="#11-calls">11. Calls</a><a href="#12-lambdas">12. Lambdas</a><a href="#13-pipelines-and-composition">13. Pipelines and composition</a><a href="#14-conditionals">14. Conditionals</a><a href="#15-matches-and-patterns">15. Matches and patterns</a><a href="#16-ranges-and-indexing">16. Ranges and indexing</a><a href="#17-sections-and-tests">17. Sections and tests</a><a href="#18-comments-and-strings">18. Comments and strings</a><a href="#19-parentheses-separators-and-verification">19. Parentheses, separators and verification</a><a href="#20-tinsel">20. Tinsel</a><a href="#formatter-acceptance-cases">Formatter acceptance cases</a></nav></details>
+
+
+
+
+
+
+
+
+
+
+
+<p class="guide-links"><a href="../formatting.md" download>Download Markdown</a> · <a href="../tinsel/">Try Tinsel</a></p>
+
+
+
+
+
+
+<p><strong>santa-lang 2.0 · Canonical source layout and Tinsel command specification</strong></p>
+<p>This is the contract for a conforming Santa 2.0 formatter and the
+<code>tinsel</code> command. The Rust implementation lives in <code>tooling/tinsel/</code> in
+the monorepo.</p>
+<p><a href="../writing/">Writing Santa</a> explains the first six decisions for authors.
+This document specifies decisions 7–20. The <a href="../specification/">language specification</a>,
+especially §§2–3 and 7, determines which program the author wrote. Santa
+Core, Runner and CLI conformance impose no house style on input programs.</p>
+<p><a href="#7-source-and-width">Source</a> · <a href="#8-token-spacing">Spacing</a> ·
+<a href="#9-blank-lines-and-grouping">Grouping</a> · <a href="#10-collections">Collections</a> ·
+<a href="#11-calls">Calls</a> · <a href="#12-lambdas">Lambdas</a> ·
+<a href="#13-pipelines-and-composition">Chains</a> · <a href="#14-conditionals">Conditionals</a> ·
+<a href="#15-matches-and-patterns">Patterns</a> · <a href="#16-ranges-and-indexing">Ranges</a> ·
+<a href="#17-sections-and-tests">Puzzles</a> · <a href="#18-comments-and-strings">Comments</a> ·
+<a href="#19-parentheses-separators-and-verification">Safety</a> · <a href="#20-tinsel">CLI</a></p>
+<h2 id="contract">Contract</h2>
+<p>The words <strong>must</strong>, <strong>must not</strong> and <strong>may</strong> specify requirements and
+permissions. Layout rules below are requirements. Examples marked as input
+illustrate changes. Other Santa listings show the target layout.</p>
+<p>For accepted source <code>s</code>, let <code>F(s)</code> be the formatted file.</p>
+<ol>
+<li><strong>Preservation.</strong> Parsing <code>F(s)</code> must give the same program as parsing
+<code>s</code> under §19. Keep literal spellings, names, comments, explicit groups,
+statement boundaries, declaration order and callback syntax. Diagnostic
+locations in the resulting program refer to the new source positions.</li>
+<li><strong>Idempotence.</strong> <code>F(F(s))</code> must be byte-for-byte equal to <code>F(s)</code>.</li>
+<li><strong>Determinism.</strong> Given the same input bytes and formatter version, the
+output bytes are independent of host, locale, path, terminal and project
+or environment settings.</li>
+</ol>
+<p>Formatting never evaluates a program. Source with unbound names, runtime
+errors, open sequences or library definitions is eligible. Tinsel must
+never fetch puzzle input, run tests, sort keys, reorder declarations,
+introduce helpers, replace operators, turn calls into pipelines, rename
+variables or translate one spelling of a callback into another.</p>
+<p>Resolve competing rules in this order, highest priority first.</p>
+<ol>
+<li>Preserve the program, literal bytes and comment attachment. Reject
+unsafe output under §19.</li>
+<li>Honour mandatory breaks, explicit trailing commas and preserved groups.</li>
+<li>Apply specific construct rules before the general width and spacing
+rules. Choose the compact form wherever the rules allow it and it fits.</li>
+<li>Exceed the soft limit when there is no safe break.</li>
+</ol>
+<h2 id="7-source-and-width">7. Source and width</h2>
+<h3>Input and output</h3>
+<ul>
+<li>Parse the complete UTF-8 program using the <a href="../grammar.ebnf">grammar</a> and
+the lexical, newline, disambiguation and static syntax rules of §§2–3
+of the language specification. Recognise section syntax without requiring
+a Runner invocation. Host-specific section validation belongs to the host.</li>
+<li>Accept one initial BOM as the language does. Emit UTF-8 without that BOM.
+Preserve Unicode scalar sequences without normalisation.</li>
+<li>Use LF for layout and two ASCII spaces per level. Start at level zero.
+Use no tabs for layout. Strip trailing spaces and tabs outside protected
+string content. Blank lines contain no spaces.</li>
+<li>Remove leading and trailing blank lines. End every file with exactly one
+layout LF, including an empty or whitespace-only input. Preserve all
+whitespace inside strings under §18.</li>
+<li>Aim for <strong>88 columns</strong>. Count one column per Unicode scalar, including
+tabs in preserved text, matching Santa's source columns. An 88-scalar
+line fits. Count indentation and punctuation. A line ending adds no width.</li>
+</ul>
+<h3>Choosing a layout</h3>
+<p>A <em>flat</em> rendering keeps a construct on one line with canonical spaces.
+A <em>broken</em> rendering uses the breaks specified for that construct. Ignore
+original wrapping except for statement boundaries, comments, literals,
+intentional blank lines and trailing commas.</p>
+<ol>
+<li>Starting at the root, try the flat rendering of each construct including
+its children. A required break anywhere inside rules out that rendering.
+Measure from the current column, including fixed text that must follow
+on that line, such as a comma, closing delimiter or opening brace.
+Trailing comment text alone does not force a line to split.</li>
+<li>When the flat rendering is unavailable or exceeds 88, use the broken
+form. Choose the enclosing break first, then lay out each child afresh
+at its actual indentation. A long call can therefore contain several
+short calls. A child's forced breaks always survive.</li>
+<li>Attach opening delimiters to their introducers. Align a separate closing
+delimiter with the indentation of the owning line. Never pad to the
+column of the opening token. A continuation adds one level relative
+to the owning line unless a specific rule says otherwise.</li>
+<li>Keep a binding prefix such as <code>let mut n =</code> with the start of a call,
+collection, block, lambda, <code>match</code> or <code>if</code>. Break a chain as in §13.
+For another value that cannot fit after its prefix but fits alone,
+break just after <code>=</code> and indent once. Apply the same rule after
+assignment <code>=</code>, a dictionary field colon, <code>return</code> or <code>break</code>.
+Section labels have their own rule in §17.</li>
+<li>For a long ordinary binary expression, break first at the weakest
+precedence outside groups. Put each operator at that level at the end
+of the left operand's line and indent the next operand once relative to
+the first. Align subsequent peers. Recurse into operands as necessary.
+For <code>??</code> use leading operators with the same layout as <code>&gt;&gt;</code>.
+Keep unary operators with their operand. A named infix operator includes
+both grave accents.</li>
+<li>Break a long parenthesised group just inside both parentheses, indenting
+the content once. Never add a comma to a group. For a construct without
+a safe break leave the line long. Never split a token, change the
+interpretation of a newline or add parentheses to manufacture a break.</li>
+</ol>
+<p>A line ending with a complete expression can end a statement. In particular
+do not move an infix minus to the start of a new line in a Body. Use
+leading continuations only where the grammar allows them. If a discretionary break would
+change the parse, keep those tokens together and continue with the next
+available safe break.</p>
+<h2 id="8-token-spacing">8. Token spacing</h2>
+<p>Print <code>import</code> and its literal path on one line with one intervening space,
+as in <code>let #{double} = import &quot;./math.santa&quot;</code>. Preserve the spelling of
+the path. Formatting a file never resolves or executes its imports.</p>
+<p>Use one space between words and on either side of assignment, arithmetic,
+comparison, equality, logical, coalescing, pipe and composition operators.
+Space the outside of a named infix operator and keep its name tight between
+the grave accents. Operator values have no added padding of their own.</p>
+<pre><code class="language-santa">let plus = |a, b| a + b
+let twice = |n| n `plus` n
+let valid? = |n| n &gt;= 0 &amp;&amp; n &lt; 100
+let double = _ * 2
+let largest = sort(&gt;) &gt;&gt; get(0)
+
+[twice(3), valid?(4), double(5), largest([8, 1]) ?? 0]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Rule</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prefix</td>
+<td>Tight after the operator</td>
+<td><code>-n</code>, <code>!valid?(n)</code></td>
+</tr>
+<tr>
+<td>Comma</td>
+<td>Tight before, one space after on the same line</td>
+<td><code>[x, y]</code></td>
+</tr>
+<tr>
+<td>Colon</td>
+<td>Tight before, one space after on the same line</td>
+<td><code>part_one: 42</code>, <code>#{key: value}</code></td>
+</tr>
+<tr>
+<td>Call and index</td>
+<td>Tight to receiver and inside delimiters</td>
+<td><code>f(x)</code>, <code>grid[y][x]</code></td>
+</tr>
+<tr>
+<td>Group</td>
+<td>Tight inside</td>
+<td><code>(a + b) * c</code></td>
+</tr>
+<tr>
+<td>Range, rest and spread</td>
+<td>Tight to endpoints or following expression</td>
+<td><code>1..=n</code>, <code>[x, ..xs]</code></td>
+</tr>
+<tr>
+<td>Collection and pattern</td>
+<td>Tight inside, including empty forms</td>
+<td><code>[1]</code>, <code>#[x]</code>, <code>#{}</code></td>
+</tr>
+<tr>
+<td>Block</td>
+<td>One inner space on each side when nonempty and flat</td>
+<td><code>if ok { x } else { y }</code></td>
+</tr>
+<tr>
+<td>Keyword</td>
+<td>One space before operand, pattern or opening block</td>
+<td><code>let mut x = 0</code>, <code>return x</code></td>
+</tr>
+<tr>
+<td>Annotation</td>
+<td>Tight after the marker</td>
+<td><code>@slow</code></td>
+</tr>
+</tbody>
+</table>
+<p>If two tokens would merge or change role, insert the minimum separating
+space even where the usual spacing is tight. Check <code>x? ?? fallback</code>,
+adjacent lambda bars and unary minus versus a subtraction function.
+Never split a compound token such as <code>#{</code> or <code>..=</code>.</p>
+<h2 id="9-blank-lines-and-grouping">9. Blank lines and grouping</h2>
+<p>A blank line is an empty physical line between nonblank lines. An attached
+comment belongs to its declaration for grouping.</p>
+<ul>
+<li>Insert exactly one blank line between adjacent top-level items if either
+is a section or a multiline definition. Count rendered code lines,
+excluding attached comments. This includes multiline destructuring and
+multiline initialisers.</li>
+<li>Otherwise keep one intentional blank line between items if the source
+had one or more. Consecutive simple definitions can remain adjacent.
+Apply this preservation rule inside blocks too. Never infer grouping
+from names or dependencies.</li>
+<li>Remove leading and trailing blank lines inside delimiters. Collapse runs
+of blank lines to one. Retain intentional blank lines between entries,
+arms or stages by using a broken layout. Keep attached comments with the
+item they describe. See §18 for comment groups.</li>
+<li>An empty required block is <code>{}</code>. A block containing one short expression
+or transfer stays flat with inner spaces unless a specific rule forces
+expansion. A block with several items breaks after its opening brace
+and before its closing brace, with one item per line indented once.
+A required break inside a body expands the block. Keep the original
+braces even around a single expression.</li>
+</ul>
+<h2 id="10-collections">10. Collections</h2>
+<p>Lists, sets and dictionaries share one rule. Keep the empty forms <code>[]</code>,
+<code>#[]</code> and <code>#{}</code>. Otherwise use a compact comma-separated form if it fits,
+has no required break and has no trailing comma.</p>
+<p><strong>A trailing comma requests expansion.</strong> For example, the input
+<code>let xs = [1, 2, 3,]</code> becomes</p>
+<pre><code class="language-santa">let xs = [
+  1,
+  2,
+  3,
+]
+</code></pre>
+<p>In an expanded collection break after the opening delimiter, indent one
+level, put each element or entry on its own line and terminate <strong>every</strong>
+item with a comma. Put the closing delimiter on its own line. Any following
+outer punctuation belongs on that line. An expanded collection remains
+expanded after later edits until its trailing comma is removed and it fits.</p>
+<pre><code class="language-santa">let moves = #{
+  &quot;north&quot;: [0, -1],
+  &quot;south&quot;: [0, 1],
+  &quot;east&quot;: [1, 0],
+  &quot;west&quot;: [-1, 0],
+}
+
+let axes = #[&quot;x&quot;, &quot;y&quot;]
+</code></pre>
+<p>Each child chooses its own layout. Retain dictionary shorthand, spreads,
+duplicate entries and source order. An inner trailing comma directly
+controls only its own collection. Its forced newline can in turn force
+the enclosing collection to expand.</p>
+<h2 id="11-calls">11. Calls</h2>
+<p>A call attaches directly to its callee. Write <code>f()</code>, <code>get(0, xs)</code> and
+<code>fold(0, +, xs)</code>. Apply §10 to the argument list, including trailing
+commas and the one-argument-per-line rule. Any multiline argument expands
+the enclosing list. Never hang arguments under the opening parenthesis.</p>
+<pre><code class="language-santa">let double = _ * 2
+
+map(
+  double,
+  [
+    10,
+    20,
+    30,
+  ],
+)
+</code></pre>
+<p>A single argument is still an argument list. Preserve spreads, holes,
+nested applications and the boundary between a call and its trailing
+callback. That callback is outside the parenthesised list when measuring
+which arguments force it to expand.</p>
+<h2 id="12-lambdas">12. Lambdas</h2>
+<p>Use <code>||</code> for an empty parameter list and <code>|x, y|</code> for a nonempty one.
+The empty spelling <code>| |</code> may collapse to <code>||</code> only in operand position
+where it still opens a lambda. Preserve separate bars for a trailing
+zero-parameter callback to avoid forming disjunction.
+Keep the inner edges tight, put one space after the closing bar before a
+same-line body and one before a trailing lambda. Separate adjacent closing
+and opening bars where the tokens would otherwise merge. Preserve the
+parameter forms, including patterns, wildcards and <code>..rest</code>.</p>
+<p>Use the flat parameter list if it fits. If the parameters themselves
+overflow, have a forced break or have a trailing comma, break after the
+opening bar, indent one parameter per line with a final comma and align
+the closing bar with the owning line. Empty lists never acquire a comma.</p>
+<p>Keep a short expression after the parameter list. A block body keeps its
+opening brace on that line and follows §9. For a long unbraced body, keep
+a leading <code>if</code> or <code>match</code> with the parameters when its header fits. Otherwise
+start the expression one level deeper on the next line, subject to §19.
+Keep a trailing lambda on the same line as its callee or closing parenthesis
+where required by statement boundaries.</p>
+<pre><code class="language-santa">let boxes = [[2, 3, 4], [1, 1, 10]]
+
+boxes
+  |&gt; map |[l, w, h]| {
+    let sides = [l * w, w * h, h * l]
+    2 * sum(sides) + min(sides)
+  }
+  |&gt; sum
+</code></pre>
+<p>Prefer short parenthesised callbacks and multiline trailing callbacks when
+writing new code. <strong>Never convert between them automatically.</strong> Preserve
+expression versus block bodies too. An unbraced trailing lambda stops at
+an outer pipe. Composition can still belong to its body. A zero-argument
+lambda following an expression needs the author's existing disambiguation
+because <code>||</code> there is disjunction.</p>
+<h2 id="13-pipelines-and-composition">13. Pipelines and composition</h2>
+<p>A chain consists of consecutive operators of the same kind at one expression
+level. Do not count operators inside a group, a callback body or another
+stage's arguments as part of the enclosing chain. Follow the parsed tree.
+Composition binds more tightly than a pipe.</p>
+<ul>
+<li>Keep one or two pipes inline when the expression fits at its current
+column and has no required break. With <strong>two pipes</strong>, break if the input
+or either stage contains an explicit lambda, including a trailing callback.
+A placeholder such as <code>_ * 2</code> alone does not trigger this rule.
+<strong>Three or more pipes always break.</strong></li>
+<li>A composition stays inline if it fits, regardless of the number of
+<code>&gt;&gt;</code> operators. Break the whole chain when it does not fit.</li>
+<li>In a broken chain put the input or first function on its own line.
+Lead every continuation with <code>|&gt;</code> or <code>&gt;&gt;</code>, then one space. Indent the
+operators one level beyond the first expression. Align peer stages.</li>
+<li>After an assignment or section label, break after <code>=</code> or <code>:</code> and indent
+the entire broken chain once. Use the same rule after a lambda's
+parameter list, a dictionary value's colon or a transfer keyword.
+Inside a delimited item or block the normal item indent already provides
+the base. Do not add a second base indent there.</li>
+<li>Lay out a multiline callback relative to its stage. Return to the stage
+indentation after its closing brace. Do not join stages across comments.
+If only the composition within a stage breaks, keep its first function
+after the pipe and indent its continuations once beyond that stage.</li>
+</ul>
+<pre><code class="language-santa">let totals = [6000, 4000, 11000, 24000, 10000]
+let highest = totals |&gt; max
+
+let top_three =
+  totals
+    |&gt; sort(&gt;)
+    |&gt; take(3)
+    |&gt; sum
+
+[highest, top_three]
+</code></pre>
+<p>A composition that exceeds the width follows the same shape.</p>
+<pre><code class="language-santa">let three_largest_positive_numbers =
+  lines
+    &gt;&gt; filter_map(int)
+    &gt;&gt; filter(_ &gt; 0)
+    &gt;&gt; sort(&gt;)
+    &gt;&gt; take(3)
+
+three_largest_positive_numbers(&quot;2\n-1\n7\n4\n9&quot;)
+</code></pre>
+<h2 id="14-conditionals">14. Conditionals</h2>
+<p>Keep a single <code>if</code> or <code>if let</code> and its optional <code>else</code> on one line if the
+complete expression fits and every body can be flat. Keep braces on the
+line of their condition and put <code>else</code> immediately after the closing brace
+with one space on either side. Preserve explicit grouping.</p>
+<p>If any branch breaks, expand every branch. Always expand an <code>else if</code>
+chain, even when all bodies are short. Keep <code>} else if condition {</code> and
+<code>} else {</code> together unless a comment intervenes. For a long condition,
+break the condition according to its own expression rules. Keep the
+opening brace on the final condition line. The body is one level deeper
+than its branch header. Preserve the absence of an <code>else</code>.</p>
+<pre><code class="language-santa">let magnitude = |n| if n &lt; 0 { -n } else { n }
+
+let sign = |n| if n &lt; 0 {
+  -1
+} else if n == 0 {
+  0
+} else {
+  1
+}
+
+[magnitude(-3), sign(0)]
+</code></pre>
+<h2 id="15-matches-and-patterns">15. Matches and patterns</h2>
+<p>Keep <code>match</code>, the subject and the opening brace together when the subject
+fits. Otherwise treat the subject as a continued expression and keep the
+brace on its final line. An empty match is <code>match value {}</code>. For a nonempty
+match, begin each arm on a new line indented once. The closing brace
+aligns with the match's owning line. Print no commas between arms.
+An arm is delimited by its block, so §10's trailing comma rule does not
+apply to arm separators.</p>
+<p>Print a pattern, an optional <code>if</code> guard and its opening brace with single
+spaces. Apply §9 to each body independently. Keep a short arm compact.
+Expand a long body or a body with more than one item. If a guard wraps,
+keep <code>if</code> with the pattern and indent its continued condition once.
+Do not pad short patterns to line up braces.</p>
+<pre><code class="language-santa">let score = |value| match value {
+  Integer(n) if n &gt; 0 { n }
+  String(s) { int(s) ?? 0 }
+  List(items) {
+    let positive = filter(_ &gt; 0, items)
+    sum(positive)
+  }
+  _ { 0 }
+}
+
+score([-1, 40, 2])
+</code></pre>
+<p>Binding and matching patterns follow their corresponding collection layouts,
+including trailing commas and independent nested layout. Keep shorthand
+fields, explicit key spelling, tag names, negative signs, rest positions
+and wildcards. A tag contains one pattern. Do not add an argument comma
+to it. If necessary, break just inside the parentheses as for a group.</p>
+<pre><code class="language-santa">let person = #{&quot;name&quot;: &quot;Ada&quot;, &quot;address&quot;: #{&quot;city&quot;: &quot;York&quot;}, &quot;age&quot;: 9}
+
+let #{
+  name,
+  address: #{city},
+  ..rest,
+} = person
+
+[name, city, rest[&quot;age&quot;]]
+</code></pre>
+<h2 id="16-ranges-and-indexing">16. Ranges and indexing</h2>
+<p>Keep <code>..</code> and <code>..=</code> tight to their endpoints in expressions and patterns.
+Keep an open end open. Write <code>xs[0]</code>, <code>xs[1..]</code>, <code>xs[i + 1]</code> and
+<code>grid[y][x]</code>. Keep arithmetic spacing within a bound. Preserve any
+parentheses around a bound. Stepping uses an ordinary call to <code>by</code>.</p>
+<p>A range operator is never a discretionary line break. In particular,
+a line ending in <code>..</code> can finish a statement. For a long subscript break
+inside the brackets as for grouping and leave the opening bracket attached
+to its receiver. Never add a comma. For chained subscripts keep <code>][</code> tight.
+Use the same token for rest and spread only in their original parsed roles.</p>
+<pre><code class="language-santa">let xs = [10, 20, 30, 40]
+let start = 0
+let last = 3
+
+[xs[(start + 1)..last], xs[-1], take(3, 1..)]
+</code></pre>
+<h2 id="17-sections-and-tests">17. Sections and tests</h2>
+<p>Print a section name followed immediately by <code>:</code>. Apply these rules to
+top-level sections and nested test fields.</p>
+<ul>
+<li>A short expression follows one space after the colon. A multiline
+expression begins one level deeper on the next line. A pipeline follows
+§13 relative to that new base.</li>
+<li>For an existing block put <code>{</code> after one space on the label line. Use
+§9 for its contents. Never insert or remove the braces of a Suite.</li>
+<li>Always expand a nonempty <code>test</code> block. An empty one is <code>{}</code> (§9). Group
+simple fields on consecutive lines. Preserve one intentional internal
+blank line between groups, including test-local helpers. Keep the original
+field and section order.</li>
+<li>An attribute occupies its own line immediately above the section at the
+same indentation. Keep attached comments in source order. In the standard
+Runner, only <code>@slow</code> on <code>test</code> is valid.</li>
+<li>Separate top-level sections from their neighbours by exactly one blank
+line, placed before any attached comments or attribute.</li>
+</ul>
+<pre><code class="language-santa">input: [1, 2, 3]
+
+part_one: input |&gt; max
+
+part_two: input |&gt; map(_ * 2) |&gt; sum
+
+test: {
+  input: [2, 5]
+  part_one: 5
+  part_two: 14
+}
+
+@slow
+test: {
+  input: 1..=1000
+  part_two: 1001000
+}
+</code></pre>
+<h2 id="18-comments-and-strings">18. Comments and strings</h2>
+<h3>Comment attachment</h3>
+<p>Recognise <code>//</code> only outside a String. Preserve every comment, its order and
+its relationship to the surrounding code. Never wrap prose, reindent
+comment contents as code, convert an end-of-line comment to a standalone
+comment or interpret a formatter directive.</p>
+<ul>
+<li>A comment after code on the same physical line is trailing. Keep it on
+the line of the preceding token with two spaces before <code>//</code>. Place a
+required comma before a trailing comment on its item. Never put code after the comment on that line. When two
+comments claim one line, as on both sides of a comma, the second moves to
+its own line.</li>
+<li>A standalone comment belongs to the following item or continuation
+when there is no intervening blank line. Indent it like that item.
+A comment before a closing delimiter stays inside the delimiter, one
+level deeper than the opener. Keep a detached group between its original
+neighbours, with each separating run of blank lines reduced to one.
+Comments at EOF remain at EOF. A comment-only delimiter pair expands.</li>
+<li>For a nonempty comment without horizontal whitespace after <code>//</code>, insert
+one ASCII space. Leave a bare <code>//</code> bare. Preserve existing leading
+spaces beyond the first for indentation, diagrams and commented-out
+code. Replace a first tab after <code>//</code> with a space. Keep the remaining
+contents intact apart from trimming trailing spaces and tabs.</li>
+<li>A standalone comment between stages forces a broken chain. A comment
+between <code>}</code> and <code>else</code> takes priority over the same-line rule. A trailing
+comment on an argument before another argument forces the list to break.
+If punctuation and a comment originally occupy opposite sides of a
+newline, keep the comment attached to the same item.</li>
+</ul>
+<pre><code class="language-santa">let values = [
+  2,  // First reading
+  5,
+  9,
+]
+
+values
+  // Keep only the two largest readings
+  |&gt; sort(&gt;)
+  |&gt; take(2)
+  |&gt; sum
+</code></pre>
+<h3>Strings</h3>
+<p>Copy each quoted token byte for byte, including quotes, escapes, tabs,
+spaces at line ends, blank lines and the exact CR, LF or CRLF sequences.
+Do not convert between escapes and literal newlines. Only the first line
+receives layout indentation before its opening quote. Resume formatting
+immediately after the closing quote. Never insert indentation, even before
+a closing quote, while inside the token.</p>
+<p>A multiline string forces enclosing groups to break, with one exception
+for a directly introduced literal. Keep its opening quote beside a field
+or binding prefix when the prefix and first physical line fit. This preserves
+the familiar layout of puzzle diagrams. A single long unbreakable string
+or comment may exceed the width.</p>
+<pre><code class="language-santa">part_one: input |&gt; lines
+
+test: {
+  input: &quot;    [D]
+[N] [C]
+[Z] [M] [P]
+ 1   2   3&quot;
+  part_one: [&quot;    [D]&quot;, &quot;[N] [C]&quot;, &quot;[Z] [M] [P]&quot;, &quot; 1   2   3&quot;]
+}
+</code></pre>
+<h2 id="19-parentheses-separators-and-verification">19. Parentheses, separators and verification</h2>
+<h3>Preserve the parse</h3>
+<p>Keep every explicit pair of grouping parentheses, even a redundant pair.
+Grouping and calls remain distinct. Do not change a binding pattern to a
+match pattern, a block to an expression, a dictionary shorthand to a key
+pair, a placeholder to a lambda or a trailing callback to a parenthesised
+one. A compact expression such as <code>(true || false) &amp;&amp; false</code> would produce
+a different answer if its parentheses were removed.</p>
+<p>In a Body, separate consecutive items with a line break. Replace a separating semicolon with a
+newline and remove empty and trailing separators. Multiple separators never create additional items. Treat
+an attribute and its section as a single item.</p>
+<p>For example, input <code>let x = 10; let y = 20; (x + y);</code> becomes</p>
+<pre><code class="language-santa">let x = 10
+let y = 20
+(x + y)
+</code></pre>
+<p>A line break separates the items of a block but not those of a collection.
+These two initialisers must keep their distinct parses.</p>
+<pre><code class="language-santa">let difference = {
+  1
+  -2
+}
+
+let set_of_difference = #[1 - 2]
+
+[difference, set_of_difference]
+</code></pre>
+<p>The result is <code>[-2, #[-1]]</code>.</p>
+<h3>Acceptance procedure</h3>
+<ol>
+<li>Decode and parse the whole source without recovery. Retain tokens,
+all explicit delimiters, separators, original line breaks, literal
+spellings, comment attachment and the chosen grammar alternatives.
+Reject lexical, grammar and static syntax failures without edits.</li>
+<li>Render according to §§7–19. Resolve an ambiguous separator by testing
+the enclosing production in context. Choose the least punctuation
+allowed above that preserves the parse. Where more than one candidate is possible, try
+dropping separators from left to right, keeping each removal only if
+the enclosing parse survives. Do not infer safety from adjacent tokens
+alone.</li>
+<li><strong>Reparse the complete candidate</strong> before showing or writing it. Compare
+ordered syntax trees before optimisation or desugaring. Ignore locations,
+layout trivia, redundant separators, optional arm commas and list-ending
+commas only after confirming the same structure. Keep item boundaries,
+expression nesting, operator roles, ranges, patterns, argument grouping,
+holes, section suites, explicit parentheses and literal token bytes.
+Check comment order, attachment and permitted whitespace edits separately.</li>
+<li>Require the candidate to be a fixed point under the same layout rules.
+If a safe, stable candidate cannot be produced, report a formatting
+error with no replacement. No source evaluation or sampling of program
+results can substitute for the parse comparison.</li>
+</ol>
+<h2 id="20-tinsel">20. Tinsel</h2>
+<p>There is one style per formatter version. No configuration files, style
+flags, editor settings, environment overrides, ignore files or comment
+directives affect formatting. The command runs entirely offline. A 2.0
+implementation belongs in <code>tooling/tinsel/</code> with its own lossless parser,
+layout engine and formatter tests. It must be usable without installing a
+Santa runtime.</p>
+<h3>Invocation</h3>
+<pre><code class="language-text">tinsel fmt
+tinsel fmt [--] FILE
+tinsel fmt (--check | --diff | --write) [--] PATH
+tinsel fmt --help
+tinsel fmt --version
+</code></pre>
+<p><code>santa fmt</code> accepts the same arguments as <code>tinsel fmt</code>. For compatibility,
+standalone Tinsel also accepts formatter inputs with <code>fmt</code> omitted. An initial
+<code>check</code> selects static analysis. Use <code>tinsel fmt -- check</code> to format a file
+named check. Root <code>tinsel --help</code> lists both commands.</p>
+<p>Here parentheses and vertical bars describe alternatives. Select at most
+one mode. Without a mode, omit the path to use stdin or give a single
+regular file. The three explicit file modes accept one file or directory.
+Use <code>--</code> to end option parsing before a path beginning with a hyphen.
+An unknown flag, repeated or conflicting modes, extra arguments, missing
+required paths or a directory in print mode are usage errors.</p>
+<table>
+<thead>
+<tr>
+<th>Invocation</th>
+<th>Standard output</th>
+<th>Changes to source files</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tinsel fmt</code></td>
+<td>Formatted stdin</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>tinsel fmt solution.santa</code></td>
+<td>Formatted file</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>tinsel fmt --check .</code></td>
+<td>One path per file that would change</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>tinsel fmt --diff solution.santa</code></td>
+<td>Unified diff from original to formatted bytes</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>tinsel fmt --write .</code></td>
+<td>Empty</td>
+<td>Replace changed files only</td>
+</tr>
+<tr>
+<td><code>tinsel fmt --help</code></td>
+<td>Usage, modes, inputs and exit statuses</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>tinsel fmt --version</code></td>
+<td><code>tinsel VERSION</code> followed by LF</td>
+<td>None</td>
+</tr>
+</tbody>
+</table>
+<p>The version is the formatter's own version. Help and version work without
+reading source. Print mode returns only UTF-8 source, with no banners,
+colour or diagnostics. Check and diff print nothing for unchanged files.
+Diff uses <code>---</code> and <code>+++</code> file headers, three lines of context, no timestamps
+and a missing-final-newline marker when applicable. Check and diff both
+report differences with status 1.</p>
+<h3>Files and failures</h3>
+<ul>
+<li>For a directory, visit regular files whose names end in the exact suffix
+<code>.santa</code>, recursively. Include hidden paths. Do not follow symbolic links.
+A directly supplied path must itself be a regular file or directory.
+An explicit regular file need not have the extension. No matching files
+is a successful empty run.</li>
+<li>Visit files in ascending UTF-8 byte order of paths relative to the
+requested directory, using <code>/</code> as the path separator in reports. For a
+single file report the supplied path. Separate records with LF. Escape
+embedded backslashes, tabs, CR and LF in displayed names as <code>\\</code>, <code>\t</code>,
+<code>\r</code> and <code>\n</code>. Report a path that cannot be represented as UTF-8 as an error.</li>
+<li>Send diagnostics to stderr. Identify the file or <code>&lt;stdin&gt;</code>, the reason
+and, for source errors, the one-based line and column under language §2.
+Never emit a partial formatted program for a rejected input. Check valid
+files independently and report errors even if other files would change.</li>
+<li>In write mode, verify the entire candidate before replacing the original.
+Skip identical files. For a change, finish writing and closing a temporary
+file in the destination directory, preserve permission bits where
+supported and replace atomically. Fail safely if replacement cannot
+be guaranteed. Clean up temporary files on failure. Never truncate the
+original in place. Atomicity is per file. Earlier successful replacements
+remain valid if another file fails.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Exit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Successful print, write, help or version, or a clean check or diff</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>Check or diff found differences and there were no errors</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Usage, decoding, syntax, verification, filesystem or other formatting error</td>
+</tr>
+</tbody>
+</table>
+<p>Status 2 takes precedence over 1. A successful write returns 0 even when
+files changed. The check compares exact bytes, including final newline
+and line endings.</p>
+<h2 id="formatter-acceptance-cases">Formatter acceptance cases</h2>
+<p>A formatter suite should cover all grammar productions and the interactions
+above. These examples specify expected output independently of a reindeer.
+In this table, <code>⏎</code> represents one LF and <code>·</code> one space. Adjacent unmarked
+spaces are literal. All cells include the final LF where present.</p>
+<table>
+<thead>
+<tr>
+<th>Input</th>
+<th>Required output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Empty input</td>
+<td><code>⏎</code></td>
+</tr>
+<tr>
+<td><code>let n=1; n+2</code></td>
+<td><code>let n = 1⏎n + 2⏎</code></td>
+</tr>
+<tr>
+<td><code>let a={1;}</code></td>
+<td><code>let a = { 1 }⏎</code></td>
+</tr>
+<tr>
+<td><code>let a={1⏎-2}</code></td>
+<td><code>let a = {⏎··1⏎··-2⏎}⏎</code></td>
+</tr>
+<tr>
+<td><code>let xs=[1,2,]</code></td>
+<td><code>let xs = [⏎··1,⏎··2,⏎]⏎</code></td>
+</tr>
+<tr>
+<td><code>f(x,)</code></td>
+<td><code>f(⏎··x,⏎)⏎</code></td>
+</tr>
+<tr>
+<td><code>let v=(1+2)*3</code></td>
+<td><code>let v = (1 + 2) * 3⏎</code></td>
+</tr>
+<tr>
+<td><code>1//hello</code></td>
+<td><code>1··// hello⏎</code></td>
+</tr>
+<tr>
+<td><code>let x=1⏎⏎⏎let y=2</code></td>
+<td><code>let x = 1⏎⏎let y = 2⏎</code></td>
+</tr>
+</tbody>
+</table>
+<p>For every success check exact output, a second format pass, structural
+equivalence, comment order and literal bytes. Include groups at 87, 88
+and 89 columns, nested forced breaks, significant newlines after open
+ranges, both spellings of callbacks, comments between stages and CRLF
+inside strings. Exercise mixed invalid and valid directories, malformed
+UTF-8, unreadable files and failed writes. Test that no code executes
+even when the source contains <code>read</code>, <code>puts</code> or an unbounded traversal.</p>
+<p>Use valid programs from the shared library, conformance corpus and puzzle
+examples for broader coverage. Include the 159 Advent of Code
+solutions when available without distributing private inputs. Keep invalid
+syntax cases as rejection tests. Formatter results are independent of the
+Core, Runner and CLI conformance counts.</p>
+
+
+
+
+<a class="next" href="../tinsel/">Try Tinsel <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</article>
+<aside class="outline" aria-label="Page outline"><nav aria-label="Contents"><h3>On this page</h3><a href="#contract">Contract</a><a href="#7-source-and-width">7. Source and width</a><a href="#8-token-spacing">8. Token spacing</a><a href="#9-blank-lines-and-grouping">9. Blank lines and grouping</a><a href="#10-collections">10. Collections</a><a href="#11-calls">11. Calls</a><a href="#12-lambdas">12. Lambdas</a><a href="#13-pipelines-and-composition">13. Pipelines and composition</a><a href="#14-conditionals">14. Conditionals</a><a href="#15-matches-and-patterns">15. Matches and patterns</a><a href="#16-ranges-and-indexing">16. Ranges and indexing</a><a href="#17-sections-and-tests">17. Sections and tests</a><a href="#18-comments-and-strings">18. Comments and strings</a><a href="#19-parentheses-separators-and-verification">19. Parentheses, separators and verification</a><a href="#20-tinsel">20. Tinsel</a><a href="#formatter-acceptance-cases">Formatter acceptance cases</a></nav></aside>
+</div>
+</main>
+<footer><div class="wrap"><div>
+<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
+<nav aria-label="Footer">
+<a href="../start/">Get started</a><a href="../examples/">Examples</a><a href="../writing/">Writing Santa</a><a href="../tinsel/">Tinsel</a><a href="../implementations/">Engines</a><a href="../inside/interpreter/">Interpreting Santa</a><a href="../inside/compiler/">Compiling Santa</a><a href="../inside/lean/">Santa in Lean</a><a href="../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</nav></div></footer>
+<dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
+</body>
+</html>

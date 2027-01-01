@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link rel="canonical" href="https://eddmann.com/santa-lang/learn/sleigh/">
+<meta property="og:url" content="https://eddmann.com/santa-lang/learn/sleigh/">
+<title>Learn Sleigh · santa-lang</title>
+<meta name="description" content="Write Santa in Lisp syntax. Compare pipelines, patterns and lazy streams side by side, then solve an Advent of Code puzzle with Sleigh macros.">
+<meta property="og:title" content="Learn Sleigh · santa-lang">
+<meta property="og:description" content="Write Santa in Lisp syntax. Compare pipelines, patterns and lazy streams side by side, then solve an Advent of Code puzzle with Sleigh macros.">
+<meta property="og:image" content="https://eddmann.com/santa-lang/social.png">
+<meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../favicon.svg">
+<link rel="stylesheet" href="../../site.css">
+<script>try { if (localStorage.theme === 'dark') document.documentElement.dataset.theme='dark' } catch {}</script>
+<script src="../../site.js" defer></script>
+
+
+</head>
+<body data-root="../../" data-page="learn/sleigh">
+<a class="skip" href="#main">Skip to content</a>
+
+<header><div class="wrap top">
+
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+
+<nav id="nav" aria-label="Main">
+<a href="../../learn/" aria-current="page">Learn</a><a href="../../examples/" >Examples</a><a href="../../library/" >Library</a><a href="../../inside/" >Inside Santa</a><a href="../../specification/" >Spec</a><a href="../../playground/" >Playground</a>
+</nav>
+<div class="actions">
+<button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
+<button class="icon" id="theme" aria-label="Switch color theme"><svg aria-hidden="true" class="i-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/></svg><svg aria-hidden="true" class="i-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+<a class="icon github" href="https://github.com/eddmann/santa-lang" aria-label="GitHub repository"><svg aria-hidden="true" class="i-github" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.2.7-3.9-1.4-3.9-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a12 12 0 0 1 5.9 0C17.4 4.9 18.4 5.2 18.4 5.2c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg></a>
+<button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" class="i-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<main id="main" tabindex="-1">
+<div class="wrap docs">
+<aside aria-label="Site sections"><nav aria-label="Documentation">
+
+<h3>Learn</h3>
+
+<a href="../../start/" >Getting started</a><a href="../../learn/" >Learn Santa</a><a href="../../learn/sleigh/" aria-current="page">Learn Sleigh</a><a href="../../writing/" >Writing Santa</a><a href="../../formatting/" >Formatting Santa</a><a href="../../tinsel/" >Tinsel</a><a href="../../philosophy/" >Philosophy</a>
+
+<h3>Examples</h3>
+
+<a href="../../examples/" >Examples</a><a href="../../advent-of-code/" >Advent of Code</a>
+
+<h3>Reference</h3>
+
+<a href="../../library/" >Standard library</a><a href="../../specification/" >Specification</a><a href="../../playground/" >Playground</a>
+
+<h3>Inside Santa</h3>
+<a href="../../inside/">Interactive guide</a>
+<a href="../../implementations/" >Compare engines</a><a href="../../benchmarks/" >Benchmarks</a><a href="../../inside/interpreter/" >Interpreting Santa</a><a href="../../inside/compiler/" >Compiling Santa</a><a href="../../reference/interpreter/" >Interpreter guide</a><a href="../../inside/santa-in-santa/" >Run the interpreter</a><a href="../../inside/lean/" >Santa in Lean</a><a href="../../inside/sleigh/" >Sleigh in Sleigh</a><a href="../../implementations/dasher/" >Dasher</a><a href="../../implementations/dancer/" >Dancer</a><a href="../../implementations/prancer/" >Prancer</a><a href="../../implementations/vixen/" >Vixen</a><a href="../../implementations/comet/" >Comet</a><a href="../../implementations/cupid/" >Cupid</a><a href="../../implementations/donner/" >Donner</a><a href="../../implementations/blitzen/" >Blitzen</a><a href="../../implementations/rudolph/" >Rudolph</a>
+
+</nav></aside>
+<article class="wide">
+<div class="article-title">
+<div><div class="kicker">Learn</div>
+<h1>Learn Sleigh</h1></div>
+</div>
+
+
+
+<p>Sleigh is Santa with Lisp syntax and macros. Put the operation first and wrap the call in parentheses. The same <a href="../../library/">library</a> works in both dialects. Open either side in the playground to edit and run it.</p>
+
+
+<h2 id="double">Double six numbers</h2>
+
+<div class="pair sleigh-pair">
+
+
+<div><div class="pair-title">Santa<a href="../../playground/#example=double.santa&amp;dialect=santa" aria-label="Try double.santa in playground">Try <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
+<pre><code data-syntax="santa">let double = |x| x * 2
+1..=6 |&gt; map(double) |&gt; sum</code></pre></div>
+
+
+<div><div class="pair-title">Sleigh<a href="../../playground/#example=double.sleigh&amp;dialect=sleigh" aria-label="Try double.sleigh in playground">Try <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
+<pre><code data-syntax="sleigh">(let double (fn [x] (* x 2)))
+(|&gt; (..= 1 6) (map double) sum)</code></pre></div>
+
+</div>
+
+<p>Start at <code>|&gt;</code>. Its first argument is the inclusive range from 1 to 6. Each remaining argument receives the previous result. The function <code>(fn [x] (* x 2))</code> doubles one number. Adding all six doubles gives <strong>42</strong>. Change <code>sum</code> to <code>list</code> to see the intermediate values.</p>
+
+<h2 id="patterns">Take a list apart</h2>
+
+<div class="pair sleigh-pair">
+
+
+<div><div class="pair-title">Santa<a href="../../playground/#example=unpack.santa&amp;dialect=santa" aria-label="Try unpack.santa in playground">Try <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
+<pre><code data-syntax="santa">let [first, second, ..others] = [3, 5, 8, 13]
+[first + second, others]</code></pre></div>
+
+
+<div><div class="pair-title">Sleigh<a href="../../playground/#example=unpack.sleigh&amp;dialect=sleigh" aria-label="Try unpack.sleigh in playground">Try <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
+<pre><code data-syntax="sleigh">(let [first second ..others] [3 5 8 13])
+[(+ first second) others]</code></pre></div>
+
+</div>
+
+<p>Use brackets for a List or a pattern. Whitespace separates items. The two dots collect the tail, so both programs return <code>[8, [8, 13]]</code>. A semicolon starts a comment in Sleigh. Save commas for macro templates.</p>
+
+<h2 id="composition">Compose a parser</h2>
+
+<div class="pair sleigh-pair">
+
+
+<div><div class="pair-title">Santa<a href="../../playground/#example=pipeline.santa&amp;dialect=santa" aria-label="Try pipeline.santa in playground">Try <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
+<pre><code data-syntax="santa">// A function made from two smaller ones
+let parse = lines &gt;&gt; filter_map(int)
+let product = fold(1, *)
+
+&#34;2\n?\n3\n7&#34; |&gt; parse |&gt; product</code></pre></div>
+
+
+<div><div class="pair-title">Sleigh<a href="../../playground/#example=pipeline.sleigh&amp;dialect=sleigh" aria-label="Try pipeline.sleigh in playground">Try <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
+<pre><code data-syntax="sleigh">(let parse (&gt;&gt; lines (filter_map int)))
+(let product (fold 1 *))
+
+(|&gt; &#34;2\n?\n3\n7&#34; parse product)</code></pre></div>
+
+</div>
+
+<p><code>&gt;&gt;</code> builds a function. Read the lines, keep successful integer conversions and multiply the results. The question mark drops out and <code>2 × 3 × 7</code> gives <strong>42</strong>. Try replacing it with zero.</p>
+
+<h2 id="lazy">Stop an infinite stream</h2>
+
+<div class="pair sleigh-pair">
+
+
+<div><div class="pair-title">Santa<a href="../../playground/#example=squares.santa&amp;dialect=santa" aria-label="Try squares.santa in playground">Try <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
+<pre><code data-syntax="santa">// Sum the first five even squares
+let square = |n| n * n
+
+1..
+  |&gt; filter(|n| n % 2 == 0)
+  |&gt; map(square)
+  |&gt; take(5)
+  |&gt; sum</code></pre></div>
+
+
+<div><div class="pair-title">Sleigh<a href="../../playground/#example=squares.sleigh&amp;dialect=sleigh" aria-label="Try squares.sleigh in playground">Try <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
+<pre><code data-syntax="sleigh">(let square (fn [n] (* n n)))
+
+(|&gt; (.. 1)
+  (filter (fn [n] (== (% n 2) 0)))
+  (map square)
+  (take 5)
+  sum)</code></pre></div>
+
+</div>
+
+<p>The open range <code>(.. 1)</code> keeps counting. <code>(take 5)</code> asks for five even squares, giving a total of <strong>220</strong>. Try the shorter predicate <code>(== (% _ 2) 0)</code>. The hole stands for the number supplied by <code>filter</code>.</p>
+
+<h2 id="dive">Dive!</h2>
+<p>In <a href="https://adventofcode.com/2021/day/2">Advent of Code 2021, Day 2</a>, commands move a submarine. Part one tracks distance and depth. Part two adds an aim angle. One macro builds a function for each table of commands.</p>
+<pre><code data-syntax="sleigh">; Give each command table its own state shape and payload patterns.
+(macro transition [name state ..rules]
+  `(let ,name
+     (fn [,state command]
+       (match command ,@rules))))</code></pre>
+<p>The backtick starts a template. <code>,name</code> inserts a function name, <code>,state</code> supplies a pattern and <code>,@rules</code> inserts all the match arms. The ordinary <a href="../../library/#fn-fold">fold</a> function applies the resulting function to each command.</p>
+<p><a href="../../playground/#example=dive.sleigh&amp;dialect=sleigh">Run Dive! in the playground <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a> Choose <strong>Run tests</strong> to check 150 and 900. Select <strong>Expanded Sleigh</strong> and look for <code>dive</code> and <code>aim</code>. For a puzzle without macros, compare <a href="../../playground/#example=calories.sleigh&amp;dialect=sleigh">Calorie Counting in Sleigh</a> with <a href="../../advent-of-code/calories/">the Santa solution</a>.</p>
+
+<h2 id="local">Run a file locally</h2>
+<p>From a <a href="../../start/">checkout with Dancer built</a>, the repository launcher recognises the <code>.sleigh</code> extension. Use <code>-t</code> for the public sample. The playground also supplies that sample as the puzzle input.</p>
+<pre><code>./santa -t dialects/sleigh/examples/macros/aoc2021_day02.sleigh</code></pre>
+<div class="study-links">
+
+<a href="https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/dialects/sleigh/writing.md">Writing Sleigh <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+
+<a href="https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/dialects/sleigh/specification.md">Specification <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+
+<a href="https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/dialects/sleigh/grammar.ebnf">Grammar <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+
+<a href="https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/dialects/sleigh/stdlib/standard.sleigh">Library source <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<a class="next" href="../../inside/sleigh/">Follow the compiler through Sleigh <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</article>
+
+</div>
+</main>
+<footer><div class="wrap"><div>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
+<nav aria-label="Footer">
+<a href="../../start/">Get started</a><a href="../../examples/">Examples</a><a href="../../writing/">Writing Santa</a><a href="../../tinsel/">Tinsel</a><a href="../../implementations/">Engines</a><a href="../../inside/interpreter/">Interpreting Santa</a><a href="../../inside/compiler/">Compiling Santa</a><a href="../../inside/lean/">Santa in Lean</a><a href="../../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</nav></div></footer>
+<dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
+</body>
+</html>

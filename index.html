@@ -1,854 +1,194 @@
-
 <!doctype html>
-<html lang="en" class="no-js">
-  <head>
-    
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width,initial-scale=1">
-      
-        <meta name="description" content="An functional, C-like programming language for solving Advent of Code puzzles.">
-      
-      
-        <meta name="author" content="Edd Mann">
-      
-      
-      
-      
-        <link rel="next" href="language/">
-      
-      <link rel="icon" href="assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.4.3, mkdocs-material-9.1.14">
-    
-    
-      
-        <title>santa-lang</title>
-      
-    
-    
-      <link rel="stylesheet" href="assets/stylesheets/main.85bb2934.min.css">
-      
-      
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
-    
-    
-    
-      
-        
-        
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
-        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
-      
-    
-    
-    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
-    
-      
+<link rel="canonical" href="https://eddmann.com/santa-lang/">
+<meta property="og:url" content="https://eddmann.com/santa-lang/">
+<title>Santa 2.0 · santa-lang</title>
+<meta name="description" content="Santa is a functional programming language for solving Advent of Code puzzles.">
+<meta property="og:title" content="Santa 2.0 · santa-lang">
+<meta property="og:description" content="Santa is a functional programming language for solving Advent of Code puzzles.">
+<meta property="og:image" content="https://eddmann.com/santa-lang/social.png">
+<meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./favicon.svg">
+<link rel="stylesheet" href="./site.css">
+<script>try { if (localStorage.theme === 'dark') document.documentElement.dataset.theme='dark' } catch {}</script>
+<script src="./site.js" defer></script>
 
-    
-    
-    
-  </head>
-  
-  
-    <body dir="ltr">
-  
-    
-    
-      <script>var palette=__md_get("__palette");if(palette&&"object"==typeof palette.color)for(var key of Object.keys(palette.color))document.body.setAttribute("data-md-color-"+key,palette.color[key])</script>
-    
-    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
-    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
-    <label class="md-overlay" for="__drawer"></label>
-    <div data-md-component="skip">
-      
-        
-        <a href="#santa-lang" class="md-skip">
-          Skip to content
-        </a>
-      
-    </div>
-    <div data-md-component="announce">
-      
-    </div>
-    
-    
-      
 
-  
+</head>
+<body data-root="./" data-page="">
+<a class="skip" href="#main">Skip to content</a>
 
-<header class="md-header md-header--shadow" data-md-component="header">
-  <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="." title="santa-lang" class="md-header__button md-logo" aria-label="santa-lang" data-md-component="logo">
-      
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
+<header><div class="wrap top">
 
-    </a>
-    <label class="md-header__button md-icon" for="__drawer">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2Z"/></svg>
-    </label>
-    <div class="md-header__title" data-md-component="header-title">
-      <div class="md-header__ellipsis">
-        <div class="md-header__topic">
-          <span class="md-ellipsis">
-            santa-lang
-          </span>
-        </div>
-        <div class="md-header__topic" data-md-component="header-topic">
-          <span class="md-ellipsis">
-            
-              Home
-            
-          </span>
-        </div>
-      </div>
-    </div>
-    
-    
-    
-      <label class="md-header__button md-icon" for="__search">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5Z"/></svg>
-      </label>
-      <div class="md-search" data-md-component="search" role="dialog">
-  <label class="md-search__overlay" for="__search"></label>
-  <div class="md-search__inner" role="search">
-    <form class="md-search__form" name="search">
-      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
-      <label class="md-search__icon md-icon" for="__search">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5Z"/></svg>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11h12Z"/></svg>
-      </label>
-      <nav class="md-search__options" aria-label="Search">
-        
-        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"/></svg>
-        </button>
-      </nav>
-      
-    </form>
-    <div class="md-search__output">
-      <div class="md-search__scrollwrap" data-md-scrollfix>
-        <div class="md-search-result" data-md-component="search-result">
-          <div class="md-search-result__meta">
-            Initializing search
-          </div>
-          <ol class="md-search-result__list" role="presentation"></ol>
-        </div>
-      </div>
-    </div>
-  </div>
+<a class="brand" href="./"><img src="./hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+
+<nav id="nav" aria-label="Main">
+<a href="./learn/" >Learn</a><a href="./examples/" >Examples</a><a href="./library/" >Library</a><a href="./inside/" >Inside Santa</a><a href="./specification/" >Spec</a><a href="./playground/" >Playground</a>
+</nav>
+<div class="actions">
+<button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
+<button class="icon" id="theme" aria-label="Switch color theme"><svg aria-hidden="true" class="i-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/></svg><svg aria-hidden="true" class="i-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+<a class="icon github" href="https://github.com/eddmann/santa-lang" aria-label="GitHub repository"><svg aria-hidden="true" class="i-github" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.2.7-3.9-1.4-3.9-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a12 12 0 0 1 5.9 0C17.4 4.9 18.4 5.2 18.4 5.2c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg></a>
+<button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" class="i-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<main id="main" tabindex="-1">
+<section class="hero">
+<div class="flakes" aria-hidden="true"><i style="left:4%;top:18%">|&gt;</i><i style="left:7%;top:54%">*</i><i style="left:32%;top:10%">..=</i><i style="left:42%;top:33%">&gt;&gt;</i><i style="left:39%;top:57%">*</i><i style="left:49%;top:6%">|n|</i><i style="left:91%;top:10%">|&gt;</i><i style="left:96%;top:33%">*</i><i style="left:95%;top:54%">&gt;&gt;</i><i style="left:34%;top:68%">_</i><i style="left:20%;top:9%">*</i></div>
+<div class="wrap intro">
+<div class="pitch">
+<h1>Do a lot<br>with <em>a little.</em></h1>
+<p>A functional language for solving <a href="./advent-of-code/">Advent of Code</a> puzzles. <span id="invitation">Change the height and run the code to grow a tree.</span></p>
+<div class="buttons"><a href="./start/" class="button primary">Get started <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="./playground/#example=tree.santa" class="button" data-continue><svg aria-hidden="true" class="i-terminal" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Playground</a></div>
+<div class="hero-links"><a href="learn/#follow-a-pipeline">From six rows to 42</a> · <a href="examples/#art">Draw with Santa</a> · <a href="philosophy/">Our philosophy</a></div>
 </div>
-    
-    
-      <div class="md-header__source">
-        <a href="https://github.com/eddmann/santa-lang" title="Go to repository" class="md-source" data-md-component="source">
-  <div class="md-source__icon md-icon">
-    
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.4.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2023 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
-  </div>
-  <div class="md-source__repository">
-    GitHub
-  </div>
-</a>
-      </div>
-    
-  </nav>
-  
-</header>
-    
-    <div class="md-container" data-md-component="container">
-      
-      
-        
-          
-        
-      
-      <main class="md-main" data-md-component="main">
-        <div class="md-main__inner md-grid">
-          
-            
-              
-              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
-                <div class="md-sidebar__scrollwrap">
-                  <div class="md-sidebar__inner">
-                    
 
 
-<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
-  <label class="md-nav__title" for="__drawer">
-    <a href="." title="santa-lang" class="md-nav__button md-logo" aria-label="santa-lang" data-md-component="logo">
-      
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54Z"/></svg>
-
-    </a>
-    santa-lang
-  </label>
-  
-    <div class="md-nav__source">
-      <a href="https://github.com/eddmann/santa-lang" title="Go to repository" class="md-source" data-md-component="source">
-  <div class="md-source__icon md-icon">
-    
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.4.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2023 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
-  </div>
-  <div class="md-source__repository">
-    GitHub
-  </div>
-</a>
-    </div>
-  
-  <ul class="md-nav__list" data-md-scrollfix>
-    
-      
-      
-      
-
-  
-  
-    
-  
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          Home
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="." class="md-nav__link md-nav__link--active">
-        Home
-      </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#release" class="md-nav__link">
-    Release
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#why" class="md-nav__link">
-    Why?
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#reindeer" class="md-nav__link">
-    Reindeer
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tooling" class="md-nav__link">
-    Tooling
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
-    </li>
-  
-
-    
-      
-      
-      
-
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="language/" class="md-nav__link">
-        Language
-      </a>
-    </li>
-  
-
-    
-      
-      
-      
-
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="builtins/" class="md-nav__link">
-        Builtins
-      </a>
-    </li>
-  
-
-    
-      
-      
-      
-
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="runner/" class="md-nav__link">
-        Runner
-      </a>
-    </li>
-  
-
-    
-      
-      
-      
-
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="formatter/" class="md-nav__link">
-        Formatter
-      </a>
-    </li>
-  
-
-    
-      
-      
-      
-
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="workbench/" class="md-nav__link">
-        Workbench
-      </a>
-    </li>
-  
-
-    
-      
-      
-      
-
-  
-  
-  
-    
-      
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-      
-      
-      
-      <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
-      
-      
-      
-        <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
-          Reindeer
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-        <label class="md-nav__title" for="__nav_7">
-          <span class="md-nav__icon md-icon"></span>
-          Reindeer
-        </label>
-        <ul class="md-nav__list" data-md-scrollfix>
-          
-            
-              
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="reindeer/" class="md-nav__link">
-        Overview
-      </a>
-    </li>
-  
-
-            
-          
-            
-              
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="reindeer/comet/" class="md-nav__link">
-        Comet (Interpreter)
-      </a>
-    </li>
-  
-
-            
-          
-            
-              
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="reindeer/blitzen/" class="md-nav__link">
-        Blitzen (VM)
-      </a>
-    </li>
-  
-
-            
-          
-            
-              
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="reindeer/dasher/" class="md-nav__link">
-        Dasher (LLVM)
-      </a>
-    </li>
-  
-
-            
-          
-            
-              
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="reindeer/donner/" class="md-nav__link">
-        Donner (JVM)
-      </a>
-    </li>
-  
-
-            
-          
-            
-              
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="reindeer/prancer/" class="md-nav__link">
-        Prancer (Interpreter)
-      </a>
-    </li>
-  
-
-            
-          
-        </ul>
-      </nav>
-    </li>
-  
-
-    
-      
-      
-      
-
-  
-  
-  
-    
-      
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-      
-      
-      
-      <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
-      
-      
-      
-        <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
-          Runtimes
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-        <label class="md-nav__title" for="__nav_8">
-          <span class="md-nav__icon md-icon"></span>
-          Runtimes
-        </label>
-        <ul class="md-nav__list" data-md-scrollfix>
-          
-            
-              
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="cli/" class="md-nav__link">
-        CLI
-      </a>
-    </li>
-  
-
-            
-          
-            
-              
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="web/" class="md-nav__link">
-        Web
-      </a>
-    </li>
-  
-
-            
-          
-            
-              
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="lambda/" class="md-nav__link">
-        Lambda
-      </a>
-    </li>
-  
-
-            
-          
-            
-              
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="php-ext/" class="md-nav__link">
-        PHP Extension
-      </a>
-    </li>
-  
-
-            
-          
-            
-              
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="jupyter-kernel/" class="md-nav__link">
-        Jupyter Kernel
-      </a>
-    </li>
-  
-
-            
-          
-        </ul>
-      </nav>
-    </li>
-  
-
-    
-      
-      
-      
-
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="examples/" class="md-nav__link">
-        Examples
-      </a>
-    </li>
-  
-
-    
-  </ul>
-</nav>
-                  </div>
-                </div>
-              </div>
-            
-            
-              
-              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
-                <div class="md-sidebar__scrollwrap">
-                  <div class="md-sidebar__inner">
-                    
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#release" class="md-nav__link">
-    Release
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#why" class="md-nav__link">
-    Why?
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#reindeer" class="md-nav__link">
-    Reindeer
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tooling" class="md-nav__link">
-    Tooling
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-                  </div>
-                </div>
-              </div>
-            
-          
-          
-            <div class="md-content" data-md-component="content">
-              <article class="md-content__inner md-typeset">
-                
-                  
-
-  
-  
-
-
-<p align="center"><img src="assets/logo.png" alt="santa-lang" width="400px" /></p>
-<p align="center"><a href="cli/">CLI</a> - <a href="web/">Web</a> - <a href="lambda/">Lambda</a> - <a href="php-ext/">PHP Extension</a> - <a href="jupyter-kernel/">Jupyter</a></p>
-
-<h1 id="santa-lang">santa-lang</h1>
-<p>An functional, C-like programming language for solving Advent of Code puzzles.</p>
-<p><em>Influenced by:</em> Rust, Python, Clojure, F#, Scala</p>
-<h2 id="release">Release</h2>
-<p>The recommended implementation is <a href="reindeer/comet/">Comet</a> (Rust tree-walking interpreter).</p>
-<table>
-<thead>
-<tr>
-<th>Runtime</th>
-<th>Platform</th>
-<th>Release</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>CLI</td>
-<td>Linux (x64)</td>
-<td><a href="https://github.com/eddmann/santa-lang-comet/releases/download/1.0.1/santa-lang-comet-cli-1.0.1-linux-amd64"><code>santa-lang-comet-cli-1.0.1-linux-amd64</code></a></td>
-</tr>
-<tr>
-<td>CLI</td>
-<td>Linux (ARM)</td>
-<td><a href="https://github.com/eddmann/santa-lang-comet/releases/download/1.0.1/santa-lang-comet-cli-1.0.1-linux-arm64"><code>santa-lang-comet-cli-1.0.1-linux-arm64</code></a></td>
-</tr>
-<tr>
-<td>CLI</td>
-<td>macOS (Intel)</td>
-<td><a href="https://github.com/eddmann/santa-lang-comet/releases/download/1.0.1/santa-lang-comet-cli-1.0.1-macos-amd64"><code>santa-lang-comet-cli-1.0.1-macos-amd64</code></a></td>
-</tr>
-<tr>
-<td>CLI</td>
-<td>macOS (ARM)</td>
-<td><a href="https://github.com/eddmann/santa-lang-comet/releases/download/1.0.1/santa-lang-comet-cli-1.0.1-macos-arm64"><code>santa-lang-comet-cli-1.0.1-macos-arm64</code></a></td>
-</tr>
-<tr>
-<td>CLI</td>
-<td>Docker</td>
-<td><a href="https://github.com/eddmann/santa-lang-comet/pkgs/container/santa-lang-cli"><code>ghcr.io/eddmann/santa-lang-cli:latest</code></a></td>
-</tr>
-<tr>
-<td>Web</td>
-<td>WASM</td>
-<td><a href="https://github.com/eddmann/santa-lang-comet/pkgs/npm/santa-lang-wasm"><code>@eddmann/santa-lang-wasm</code></a></td>
-</tr>
-<tr>
-<td>Lambda</td>
-<td>provided.al2</td>
-<td><a href="https://github.com/eddmann/santa-lang-comet/releases/download/1.0.1/santa-lang-comet-lambda-1.0.1.zip"><code>santa-lang-comet-lambda-1.0.1.zip</code></a></td>
-</tr>
-<tr>
-<td>PHP</td>
-<td>Linux (x64)</td>
-<td><a href="https://github.com/eddmann/santa-lang-comet/releases/download/1.0.1/santa-lang-comet-php-1.0.1-linux-amd64.so"><code>santa-lang-comet-php-1.0.1-linux-amd64.so</code></a></td>
-</tr>
-<tr>
-<td>Jupyter</td>
-<td>Linux (x64)</td>
-<td><a href="https://github.com/eddmann/santa-lang-comet/releases/download/1.0.1/santa-lang-comet-jupyter-1.0.1-linux-amd64"><code>santa-lang-comet-jupyter-1.0.1-linux-amd64</code></a></td>
-</tr>
-<tr>
-<td>Jupyter</td>
-<td>macOS (Intel)</td>
-<td><a href="https://github.com/eddmann/santa-lang-comet/releases/download/1.0.1/santa-lang-comet-jupyter-1.0.1-macos-amd64"><code>santa-lang-comet-jupyter-1.0.1-macos-amd64</code></a></td>
-</tr>
-</tbody>
-</table>
-<p>See <a href="#reindeer">Reindeer</a> below for alternative implementations (Blitzen, Dasher, Donner, Prancer).</p>
-<h2 id="why">Why?</h2>
-<p>Over the past several years I have been slowly working through the previous Advent of Code calendars.
-For each calendar I opt to solve the puzzles in a new programming language, to familiarise myself with other ways of understanding and working.
-However, there comes a time in each calendar that I grow to dislike some aspect of the language.
-So I had an idea... why not give this whole programming language design a go.
-That way if I grow to dislike this language, I only have myself to blame!</p>
-<p>Welcome <strong>santa-lang</strong>, my programming language designed to help tackle Advent of Code puzzles.</p>
-<h2 id="reindeer">Reindeer</h2>
-<p>There are multiple implementations (affectionately called "reindeer") of the language, all of which follow the <a href="https://github.com/eddmann/santa-lang/blob/main/docs/lang.txt">language specification</a>. See the <a href="reindeer/">Reindeer</a> section for detailed comparisons, downloads, and architecture information.</p>
-<table>
-<thead>
-<tr>
-<th>Implementation</th>
-<th>Language</th>
-<th>Execution Model</th>
-<th>Runtimes</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="reindeer/comet/">Comet</a></td>
-<td>Rust</td>
-<td>Tree-walking interpreter</td>
-<td>CLI, Web (WASM), Lambda, PHP, Jupyter</td>
-</tr>
-<tr>
-<td><a href="reindeer/blitzen/">Blitzen</a></td>
-<td>Rust</td>
-<td>Bytecode VM</td>
-<td>CLI</td>
-</tr>
-<tr>
-<td><a href="reindeer/dasher/">Dasher</a></td>
-<td>Rust</td>
-<td>LLVM native compiler</td>
-<td>CLI</td>
-</tr>
-<tr>
-<td><a href="reindeer/donner/">Donner</a></td>
-<td>Kotlin</td>
-<td>JVM bytecode compiler</td>
-<td>CLI</td>
-</tr>
-<tr>
-<td><a href="reindeer/prancer/">Prancer</a></td>
-<td>TypeScript</td>
-<td>Tree-walking interpreter</td>
-<td>CLI, Web (JS), Lambda</td>
-</tr>
-</tbody>
-</table>
-<h2 id="tooling">Tooling</h2>
-<table>
-<thead>
-<tr>
-<th>Tool</th>
-<th>Language</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="formatter/">Formatter</a></td>
-<td>Zig</td>
-<td>Opinionated code formatter for santa-lang</td>
-</tr>
-</tbody>
-</table>
-
-
-
-
-
-                
-              </article>
-            </div>
-          
-          
-        </div>
-        
-      </main>
-      
-        <footer class="md-footer">
-  
-  <div class="md-footer-meta md-typeset">
-    <div class="md-footer-meta__inner md-grid">
-      <div class="md-copyright">
-  
-  
-    Made with
-    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
-      Material for MkDocs
-    </a>
-  
+<div class="editor artwork" data-editor>
+<div class="bar"><span class="lights"><i></i><i></i><i></i></span>
+<label class="choose"><select aria-label="Choose example">
+<optgroup label="Creative coding"><option value="0">tree.santa</option>
+<option value="1">snowflake.santa</option>
+<option value="2">gift.santa</option>
+<option value="3">peaks.santa</option>
+<option value="4">bauble.santa</option>
+<option value="5">hat.santa</option>
+<option value="6">santa.santa</option>
+<option value="7">knit.santa</option>
+</optgroup><optgroup label="Language patterns"><option value="8">double.santa</option>
+<option value="9">groups.santa</option>
+<option value="10">partial.santa</option>
+<option value="11">pipeline.santa</option>
+<option value="12">unpack.santa</option>
+<option value="13">patterns.santa</option>
+<option value="14">squares.santa</option>
+<option value="15">fibonacci.santa</option>
+<option value="16">recursion.santa</option>
+<option value="17">memo.santa</option>
+<option value="18">collections.santa</option>
+</optgroup><optgroup label="Advent of Code"><option value="19">floors.santa</option>
+<option value="20">wrapping.santa</option>
+<option value="21">sonar.santa</option>
+<option value="22">calories.santa</option>
+<option value="23">trees.santa</option>
+<option value="24">hill.santa</option>
+<option value="25">packets.santa</option>
+<option value="26">dish.santa</option></optgroup></select><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></label>
+<button data-copy class="icon" title="Copy code" aria-label="Copy code"><svg aria-hidden="true" class="i-copy" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M9 9h12v12H9z"/></svg></button>
 </div>
-      
-    </div>
-  </div>
-</footer>
-      
-    </div>
-    <div class="md-dialog" data-md-component="dialog">
-      <div class="md-dialog__inner md-typeset"></div>
-    </div>
-    
-    <script id="__config" type="application/json">{"base": ".", "features": ["navigation.sections", "content.code.copy", "content.code.annotate"], "search": "assets/javascripts/workers/search.208ed371.min.js", "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}}</script>
-    
-    
-      <script src="assets/javascripts/bundle.b4d07000.min.js"></script>
-      
-        <script src="assets/runner.js"></script>
-      
-    
-  </body>
+
+<div class="code">
+<div class="numbers" aria-hidden="true"></div>
+<div class="source"><pre aria-hidden="true"></pre><textarea aria-label="Santa source code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off">let height = 6
+let row = |n| &#34; &#34; * (height - n) + &#34;*&#34; * (2 * n - 1)
+
+1..=height |&gt; map(row) |&gt; join(&#34;\n&#34;)</textarea></div>
+</div>
+
+<div class="result">
+
+<div class="adjust" data-controls>
+<button data-less aria-label="Decrease drawing size">−</button>
+<span aria-live="polite">height 6</span>
+<button data-more aria-label="Increase drawing size">+</button>
+</div>
+
+<div class="readout"><span class="prompt" aria-hidden="true">// output</span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">     *
+    ***
+   *****
+  *******
+ *********
+***********</output></div>
+
+<button class="run" title="Run (Ctrl or Command + Enter)"><svg aria-hidden="true" class="i-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4 20 12 6 20Z"/></svg>Run</button></div>
+
+
+</div>
+<script type="application/json" id="samples">[{"art": "tree", "group": "Creative coding", "label": "Pine tree", "max": 9, "min": 3, "name": "tree.santa", "param": "height", "prompt": "Repeat spaces and stars to centre each row.", "size": 6, "source": "let height = 6\nlet row = |n| \" \" * (height - n) + \"*\" * (2 * n - 1)\n\n1..=height |\u003e map(row) |\u003e join(\"\\n\")", "value": "     *\n    ***\n   *****\n  *******\n *********\n***********"}, {"art": "snowflake", "group": "Creative coding", "label": "Snowflake", "max": 5, "min": 2, "name": "snowflake.santa", "param": "radius", "prompt": "Match coordinates along the axes and diagonals.", "size": 4, "source": "let radius = 4\nlet axis = -radius..=radius\n\nlet pixel = |x, y| match [x, y] {\n  [0, 0] { \"*\" }\n  [0, _] { \"|\" }\n  [_, 0] { \"-\" }\n  _ if abs(x) == abs(y) { \"+\" }\n  _ { \" \" }\n}\n\nlet row = |y|\n  axis\n    |\u003e map(|x| pixel(x, y))\n    |\u003e join(\" \")\n\naxis |\u003e map(row) |\u003e join(\"\\n\")", "value": "+       |       +\n  +     |     +  \n    +   |   +    \n      + | +      \n- - - - * - - - -\n      + | +      \n    +   |   +    \n  +     |     +  \n+       |       +"}, {"art": "gift", "group": "Creative coding", "label": "Gift box", "max": 8, "min": 2, "name": "gift.santa", "param": "width", "prompt": "Build a ribbon once and reuse it for every layer.", "size": 5, "source": "let width = 5\nlet ribbon = |c| \"|\" + c * width + \"||\" + c * width + \"|\"\nlet bow = \" \" * (width - 1) + \"()()\"\nlet edge = \"+\" + \"-\" * (width * 2 + 2) + \"+\"\n\n[bow, edge, ribbon(\" \"), ribbon(\"=\"), ribbon(\" \"), edge] |\u003e join(\"\\n\")", "value": "    ()()\n+------------+\n|     ||     |\n|=====||=====|\n|     ||     |\n+------------+"}, {"art": "peaks", "group": "Creative coding", "label": "Twin peaks", "max": 6, "min": 3, "name": "peaks.santa", "param": "height", "prompt": "Repeat a padded triangle to make a mountain range.", "size": 4, "source": "let height = 4\n\nlet peak = |n| {\n  let sky = \" \" * (height - n)\n  let snow = if n \u003c 3 { \"*\" } else { \" \" }\n  sky + \"/\" + snow * (2 * n - 2) + \"\\\\\" + sky\n}\n\n1..=height\n  |\u003e map(|n| peak(n) * 2)\n  |\u003e join(\"\\n\")", "value": "   /\\      /\\   \n  /**\\    /**\\  \n /    \\  /    \\ \n/      \\/      \\"}, {"art": "bauble", "group": "Creative coding", "label": "Bauble", "max": 5, "min": 2, "name": "bauble.santa", "param": "radius", "prompt": "Use distance from the centre to mirror the two halves.", "size": 3, "source": "let radius = 3\n\nlet row = |y| {\n  let r = radius - abs(y)\n  \" \" * abs(y) + \"\u003c\" + \"*\" * (2 * r + 1) + \"\u003e\"\n}\n\nlet hook = \" \" * (radius + 1) + \"o\"\n\nhook + \"\\n\" + (-radius..=radius |\u003e map(row) |\u003e join(\"\\n\"))", "value": "    o\n   \u003c*\u003e\n  \u003c***\u003e\n \u003c*****\u003e\n\u003c*******\u003e\n \u003c*****\u003e\n  \u003c***\u003e\n   \u003c*\u003e"}, {"art": "hat", "group": "Creative coding", "label": "Pipeline Hat", "max": 7, "min": 3, "name": "hat.santa", "param": "rows", "prompt": "Centre the pipe between two sloping sides.", "size": 5, "source": "let rows = 5\nlet tip = \" \" * (rows) + \"___\"\n\nlet row = |n| {\n  let margin = \" \" * (rows - n)\n  let pattern = if n == 2 { \" |\u003e \" } else { \" ** \" }\n  margin +\n    \"/\" +\n    \" \" * (n - 1) +\n    pattern +\n    \" \" * (n - 1) +\n    \"\\\\\" +\n    if n == 1 { \"o\" } else { \"\" }\n}\n\nlet brim = \"[\" + \"=\" * (rows * 2 + 2) + \"]\"\n\n[tip, ..(1..=(rows) |\u003e map(row) |\u003e list), brim] |\u003e join(\"\\n\")", "value": "     ___\n    / ** \\o\n   /  |\u003e  \\\n  /   **   \\\n /    **    \\\n/     **     \\\n[============]"}, {"art": "santa", "group": "Creative coding", "label": "Santa", "max": 6, "min": 3, "name": "santa.santa", "param": "length", "prompt": "Grow a beard with a shrinking row of stitches.", "size": 5, "source": "let length = 5\n\nlet hat = [\n  \"      _____\",\n  \"     / ..= \\\\\",\n  \"    /  |\u003e  \\\\*\",\n  \"   /_________\\\\\",\n  \"   |_________|\",\n]\n\nlet face = [\n  \"   |  o   o  |\",\n  \"   (    ^    )\",\n  \"   /  \u003e\u003e \u003c\u003c  \\\\\",\n]\n\nlet row = |n| {\n  let side = \"~\" * (length - n)\n  \" \" * (7 - length + n) + \"\\\\\" + side + \"_\" + side + \"/\"\n}\n\n[..hat, ..face, ..(1..=length |\u003e map(row) |\u003e list)] |\u003e join(\"\\n\")", "value": "      _____\n     / ..= \\\n    /  |\u003e  \\*\n   /_________\\\n   |_________|\n   |  o   o  |\n   (    ^    )\n   /  \u003e\u003e \u003c\u003c  \\\n   \\~~~~_~~~~/\n    \\~~~_~~~/\n     \\~~_~~/\n      \\~_~/\n       \\_/"}, {"art": "knit", "group": "Creative coding", "label": "Knitted scarf", "max": 9, "min": 3, "name": "knit.santa", "param": "rows", "prompt": "Alternate two stitches on odd and even rows.", "size": 6, "source": "let rows = 6\nlet stitch = |n| if n % 2 == 0 { \"\u003e\u003c\" } else { \"\u003c\u003e\" }\nlet stripe = |n| stitch(n) * 4 + \" * \" + stitch(n + 1) * 4\n\n1..=rows |\u003e map(stripe) |\u003e join(\"\\n\")", "value": "\u003c\u003e\u003c\u003e\u003c\u003e\u003c\u003e * \u003e\u003c\u003e\u003c\u003e\u003c\u003e\u003c\n\u003e\u003c\u003e\u003c\u003e\u003c\u003e\u003c * \u003c\u003e\u003c\u003e\u003c\u003e\u003c\u003e\n\u003c\u003e\u003c\u003e\u003c\u003e\u003c\u003e * \u003e\u003c\u003e\u003c\u003e\u003c\u003e\u003c\n\u003e\u003c\u003e\u003c\u003e\u003c\u003e\u003c * \u003c\u003e\u003c\u003e\u003c\u003e\u003c\u003e\n\u003c\u003e\u003c\u003e\u003c\u003e\u003c\u003e * \u003e\u003c\u003e\u003c\u003e\u003c\u003e\u003c\n\u003e\u003c\u003e\u003c\u003e\u003c\u003e\u003c * \u003c\u003e\u003c\u003e\u003c\u003e\u003c\u003e"}, {"group": "Language patterns", "name": "double.santa", "source": "let double = |x| x * 2\n1..=6 |\u003e map(double) |\u003e sum", "value": "42"}, {"group": "Language patterns", "name": "groups.santa", "source": "[\"e\u0301\ud83c\uddec\ud83c\udde7!\" |\u003e join(\"\u00b7\"), #[3, 1, 3, 2] |\u003e chunk(2)]", "value": "[\"e\u0301\u00b7\ud83c\uddec\ud83c\udde7\u00b7!\", [[3, 1], [2]]]"}, {"group": "Language patterns", "name": "partial.santa", "source": "let product = fold(1, *)\nproduct([2, 3, 7])", "value": "42"}, {"group": "Language patterns", "name": "pipeline.santa", "source": "// A function made from two smaller ones\nlet parse = lines \u003e\u003e filter_map(int)\nlet product = fold(1, *)\n\n\"2\\n?\\n3\\n7\" |\u003e parse |\u003e product", "value": "42"}, {"group": "Language patterns", "name": "unpack.santa", "source": "let [first, second, ..others] = [3, 5, 8, 13]\n[first + second, others]", "value": "[8, [8, 13]]"}, {"group": "Language patterns", "name": "patterns.santa", "source": "let score = |entry| match entry {\n  [name, n] if n \u003e 0 { [name, n * 2] }\n  _ { nil }\n}\n\n[[\"Ada\", 7], [\"Lin\", 0], [\"Jo\", 3]] |\u003e filter_map(score)", "value": "[[\"Ada\", 14], [\"Jo\", 6]]"}, {"group": "Language patterns", "name": "squares.santa", "source": "// Sum the first five even squares\nlet square = |n| n * n\n\n1..\n  |\u003e filter(|n| n % 2 == 0)\n  |\u003e map(square)\n  |\u003e take(5)\n  |\u003e sum", "value": "220"}, {"group": "Language patterns", "name": "fibonacci.santa", "source": "// Generate a pair at a time\nlet fib = unfold([0, 1], |[a, b]| { [a, [b, a + b]] })\n\nfib |\u003e take(8)", "value": "[0, 1, 1, 2, 3, 5, 8, 13]"}, {"group": "Language patterns", "name": "recursion.santa", "source": "let gcd = |a, b| match b {\n  0 { a }\n  _ { gcd(b, a % b) }\n}\n\ngcd(252, 105)", "value": "21"}, {"group": "Language patterns", "name": "memo.santa", "source": "let paths = memoize(|n| if n \u003c 2 { 1 } else { paths(n - 1) + paths(n - 2) })\npaths(8)", "value": "34"}, {"group": "Language patterns", "name": "collections.santa", "source": "let gifts = #{\"Ada\": 2, \"Lin\": 3}\nlet updated = assoc(\"Ada\", 5, gifts)\n[gifts[\"Ada\"], updated[\"Ada\"]]", "value": "[2, 5]"}, {"group": "Advent of Code", "name": "floors.santa", "source": "// Advent of Code 2015, Day 1\ninput: \"()())\"\n\nlet moves = |ch| match ch {\n  \"(\" { 1 }\n  \")\" { -1 }\n  _ { 0 }\n}\n\npart_one: input |\u003e map(moves) |\u003e sum\n\npart_two: {\n  zip(1.., input)\n    |\u003e fold(0) |floor, [i, ch]| {\n      let next = floor + moves(ch)\n      if next \u003c 0 { break i } else { next }\n    }\n}\n\ntest: {\n  input: \"()())\\n\"\n  part_one: -1\n  part_two: 5\n}", "value": "Part 1: -1\nPart 2: 5"}, {"group": "Advent of Code", "name": "wrapping.santa", "source": "// Advent of Code 2015, Day 2\ninput: \"2x3x4\"\n\nlet boxes = lines \u003e\u003e map(ints)\nlet volume = fold(1, *)\n\nlet paper = |[l, w, h]| {\n  let sides = [l * w, w * h, h * l]\n  2 * sum(sides) + min(sides)\n}\n\nlet ribbon = |dimensions| {\n  let [a, b] = dimensions |\u003e sort(\u003c) |\u003e take(2)\n  2 * (a + b) + volume(dimensions)\n}\n\npart_one: boxes(input) |\u003e map(paper) |\u003e sum\n\npart_two: boxes(input) |\u003e map(ribbon) |\u003e sum\n\ntest: {\n  input: \"2x3x4\"\n  part_one: 58\n  part_two: 34\n}\n\ntest: {\n  input: \"1x1x10\"\n  part_one: 43\n  part_two: 14\n}", "value": "Part 1: 58\nPart 2: 34"}, {"group": "Advent of Code", "name": "sonar.santa", "source": "// Advent of Code 2021, Day 1\nlet sample = \"199\n200\n208\n210\n200\n207\n240\n269\n260\n263\"\n\ninput: sample\n\n// Adjacent windows share every reading except the one leaving and the one entering.\nlet count_increases = |gap, depths| {\n  zip(depths, skip(gap, depths)) |\u003e count(|[before, after]| after \u003e before)\n}\n\npart_one: ints(input) |\u003e count_increases(1)\n\npart_two: ints(input) |\u003e count_increases(3)\n\ntest: {\n  input: sample\n  part_one: 7\n  part_two: 5\n}\n\ntest: {\n  input: \"1\\n2\\n3\\n1\"\n  part_one: 2\n  part_two: 0\n}", "value": "Part 1: 7\nPart 2: 5"}, {"group": "Advent of Code", "name": "calories.santa", "source": "// Advent of Code 2022, Day 1\nlet sample = \"1000\n2000\n3000\n\n4000\n\n5000\n6000\n\n7000\n8000\n9000\n\n10000\"\n\ninput: sample\n\nlet calories = split(\"\\n\\n\") \u003e\u003e map(ints \u003e\u003e sum)\n\npart_one: calories(input) |\u003e max\n\npart_two:\n  calories(input)\n    |\u003e sort(\u003e)\n    |\u003e take(3)\n    |\u003e sum\n\ntest: {\n  input: sample\n  part_one: 24000\n  part_two: 45000\n}\n\ntest: {\n  input: \"1\\n\\n4\\n\\n2\\n\\n3\"\n  part_one: 4\n  part_two: 9\n}", "value": "Part 1: 24000\nPart 2: 45000"}, {"group": "Advent of Code", "name": "trees.santa", "source": "// Advent of Code 2022, Day 8\nlet sample = \"30373\n25512\n65332\n33549\n35390\"\n\ninput: sample\n\nlet forest = lines \u003e\u003e map(map(int))\n\n// Look outwards from the tree. Each view starts at the nearest neighbour.\nlet views = |rows| {\n  let columns = zip(..rows)\n  let look = |[y, x]| {\n    let row = rows[y]\n    let column = columns[x]\n    [\n      reverse(row[0..x]),\n      row[x + 1..],\n      reverse(column[0..y]),\n      column[y + 1..],\n    ]\n  }\n\n  let positions = 0..size(rows) |\u003e flat_map |y| { 0..size(columns) |\u003e map(|x| [y, x]) }\n\n  positions |\u003e map(|[y, x]| [rows[y][x], look([y, x])])\n}\n\nlet visible? = |[height, directions]| {\n  let clear? = all?(_ \u003c height)\n  any?(clear?, directions)\n}\n\nlet distance = |height, trees| {\n  // The first tree to block the view still counts.\n  trees\n    |\u003e fold(0) |steps, tree| {\n      if tree \u003e= height { break steps + 1 }\n      steps + 1\n    }\n}\n\nlet scenic_score = |[height, directions]| {\n  directions |\u003e map(distance(height)) |\u003e reduce(*)\n}\n\npart_one: forest(input) |\u003e views |\u003e count(visible?)\n\npart_two:\n  forest(input)\n    |\u003e views\n    |\u003e map(scenic_score)\n    |\u003e max\n\ntest: {\n  input: sample\n  part_one: 21\n  part_two: 8\n}\n\ntest: {\n  input: \"222\\n222\\n222\"\n  part_one: 8\n  part_two: 1\n}", "value": "Part 1: 21\nPart 2: 8"}, {"group": "Advent of Code", "name": "hill.santa", "source": "// Advent of Code 2022, Day 12\nlet sample = \"Sabqponm\nabcryxxl\naccszExk\nacctuvwj\nabdefghi\"\n\ninput: sample\n\nlet elevation =\n  zip(\"abcdefghijklmnopqrstuvwxyz\", 0..)\n    |\u003e dict\n    |\u003e assoc(\"S\", 0)\n    |\u003e assoc(\"E\", 25)\n\nlet terrain = |input| {\n  zip(0.., lines(input))\n    |\u003e flat_map |[y, row]| { zip(0.., row) |\u003e map(|[x, cell]| [[y, x], cell]) }\n    |\u003e dict\n}\n\nlet offsets = [[-1, 0], [1, 0], [0, -1], [0, 1]]\n\n// Walk backwards from E. Each frontier contains points at the same distance.\nlet shortest = |goal?, grid| {\n  let start = keys(grid) |\u003e find(|point| grid[point] == \"E\")\n  let reached? = |point| goal?(grid[point])\n\n  let neighbours = |point| {\n    let lowest = elevation[grid[point]] - 1\n    offsets\n      |\u003e map(vec_add(point))\n      |\u003e filter |next| { if let cell = grid[next] { elevation[cell] \u003e= lowest } }\n  }\n\n  let search = |frontier, visited, steps| {\n    if !frontier { return nil }\n    if any?(reached?, frontier) { return steps }\n    let next =\n      frontier\n        |\u003e flat_map(neighbours)\n        |\u003e filter(excludes?(visited))\n        |\u003e set\n\n    search(next, into(visited, next), steps + 1)\n  }\n\n  search(#[start], #[start], 0)\n}\n\npart_one: terrain(input) |\u003e shortest(_ == \"S\")\n\npart_two: terrain(input) |\u003e shortest(|cell| elevation[cell] == 0)\n\ntest: {\n  input: sample\n  part_one: 31\n  part_two: 29\n}\n\ntest: {\n  input: \"SabcdefghijklmnopqrstuvwxyzE\"\n  part_one: 27\n  part_two: 26\n}", "value": "Part 1: 31\nPart 2: 29"}, {"group": "Advent of Code", "name": "packets.santa", "source": "// Advent of Code 2022, Day 13\nlet sample = \"[1,1,3,1,1]\n[1,1,5,1,1]\n\n[[1],[2,3,4]]\n[[1],4]\n\n[9]\n[[8,7,6]]\n\n[[4,4],4,4]\n[[4,4],4,4,4]\n\n[7,7,7,7]\n[7,7,7]\n\n[]\n[3]\n\n[[[]]]\n[[]]\n\n[1,[2,[3,[4,[5,6,7]]]],8,9]\n[1,[2,[3,[4,[5,6,0]]]],8,9]\"\n\ninput: sample\n\nlet packet = |line| {\n  let tokens = regex_match_all(\"\\\\[|\\\\]|\\\\d+\", line)\n\n  // Both parsers return a value and the index of the next unread token.\n  let parse = |i| match tokens[i] {\n    \"[\" { items(i + 1, []) }\n    number { [int(number), i + 1] }\n  }\n\n  let items = |i, values| {\n    if tokens[i] == \"]\" { return [values, i + 1] }\n    let [value, next] = parse(i)\n    items(next, push(value, values))\n  }\n\n  first(parse(0))\n}\n\nlet packets = lines \u003e\u003e filter(_ != \"\") \u003e\u003e map(packet)\n\nlet compare = |left, right| match [left, right] {\n  [Integer(a), Integer(b)] { a - b }\n  [Integer(a), _] { compare([a], right) }\n  [_, Integer(b)] { compare(left, [b]) }\n  [List(a), List(b)] {\n    let difference = |[x, y]| {\n      let order = compare(x, y)\n      if order != 0 { order }\n    }\n    find_map(difference, zip(a, b)) ?? (size(a) - size(b))\n  }\n}\n\npart_one: {\n  let pairs = packets(input) |\u003e chunk(2)\n  zip(1.., pairs)\n    |\u003e filter_map |[index, [left, right]]| if compare(left, right) \u003c 0 { index }\n    |\u003e sum\n}\n\npart_two: {\n  let entries = packets(input)\n  // A stable sort places each appended divider after all its equals.\n  let rank = |divider| count(|entry| compare(entry, divider) \u003c= 0, entries)\n  (rank([[2]]) + 1) * (rank([[6]]) + 2)\n}\n\ntest: {\n  input: sample\n\n  part_one: 13\n  part_two: 140\n}\n\ntest: {\n  input: \"[[2]]\\n[[6]]\"\n  part_one: 1\n  part_two: 8\n}", "value": "Part 1: 13\nPart 2: 140"}, {"group": "Advent of Code", "name": "dish.santa", "source": "// Advent of Code 2023, Day 14\nlet sample = \"O....#....\nO.OO#....#\n.....##...\nOO.#O....O\n.O.....O#.\nO.#..O.#.#\n..O..#O..O\n.......O..\n#....###..\n#OO..#....\"\n\ninput: sample\n\nlet transpose = |rows| zip(..rows) |\u003e map(join(\"\"))\n\nlet tilt = |toward_start| {\n  let pack = memoize |segment| {\n    let count_rocks = count(_ == \"O\", segment)\n    let rocks = \"O\" * count_rocks\n    let space = \".\" * (size(segment) - count_rocks)\n    if toward_start { rocks + space } else { space + rocks }\n  }\n\n  // The cubes stay fixed. Pack each gap independently.\n  let row = memoize(split(\"#\") \u003e\u003e map(pack) \u003e\u003e join(\"#\"))\n  map(row)\n}\n\nlet west = tilt(true)\nlet east = tilt(false)\nlet north = transpose \u003e\u003e west \u003e\u003e transpose\nlet south = transpose \u003e\u003e east \u003e\u003e transpose\nlet spin = north \u003e\u003e west \u003e\u003e south \u003e\u003e east\n\nlet load = |dish| {\n  zip(1.., reverse(dish))\n    |\u003e map(|[weight, row]| weight * count(_ == \"O\", row))\n    |\u003e sum\n}\n\n// A repeated dish fixes the whole future. Equal loads alone tell us less.\nlet load_after = |cycles, initial| {\n  let visit = |dish, turn, seen, history| {\n    if turn == cycles { return load(dish) }\n    if let start = seen[dish] {\n      let period = turn - start\n      return load(history[start + (cycles - start) % period])\n    }\n\n    visit(spin(dish), turn + 1, assoc(dish, turn, seen), push(dish, history))\n  }\n\n  visit(initial, 0, #{}, [])\n}\n\npart_one: lines(input) |\u003e north |\u003e load\n\npart_two: lines(input) |\u003e load_after(1_000_000_000)\n\ntest: {\n  input: sample\n  part_one: 136\n  part_two: 64\n}\n\ntest: {\n  input: \"O\"\n  part_one: 1\n  part_two: 1\n}", "value": "Part 1: 136\nPart 2: 64"}]</script>
+</div>
+<div class="winter" aria-hidden="true"><canvas id="pine" width="640" height="116"></canvas></div>
+</section>
+<div class="wrap">
+<section class="flow-demo">
+<div class="explain"><div class="kicker">Pipelines</div>
+<h2>Follow the data.</h2>
+<p>Five elves have counted their calories. How much are the top three carrying together?</p>
+<p>Edit the totals, then select a line to run the pipeline up to that point.</p>
+<a class="inside-link" href="advent-of-code/calories/">Where do the totals come from? <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+<div class="pipeline">
+<div class="stage-input"><label for="totals">// Calories per elf</label>
+<input id="totals" value="6000 4000 11000 24000 10000" autocomplete="off" spellcheck="false" maxlength="100"></div>
+<div class="stages" aria-label="Pipeline stages" role="group">
+
+<button data-stage="ints" aria-pressed="false"><code>|&gt; ints</code><span>Read the numbers</span></button>
+
+<button data-stage="sort(&gt;)" aria-pressed="false"><code>|&gt; sort(&gt;)</code><span>Largest first</span></button>
+
+<button data-stage="take(3)" aria-pressed="false"><code>|&gt; take(3)</code><span>Keep three</span></button>
+
+<button data-stage="sum" aria-pressed="true"><code>|&gt; sum</code><span>Add them up</span></button>
+
+</div>
+<div class="flow-result"><span aria-hidden="true"><svg aria-hidden="true" class="i-terminal" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h7"/></svg></span><samp aria-live="polite">Running…</samp><a href="playground/#example=calories.santa" data-open-stage>Playground <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
+</div>
+</section>
+<section class="flow-demo solve">
+<div class="explain"><div class="kicker">Advent of Code · 2015 / 01</div>
+<h2>Solve a puzzle.</h2>
+<p>Turn a string of parentheses into moves. Each <code>(</code> goes up one floor and each <code>)</code> goes down one.</p>
+<p>Santa ends on floor −1. Can you spot the move that first takes him below zero?</p>
+<div class="inside-links"><a href="advent-of-code/floors/">Walk through the solution <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="playground/#example=floors.santa">Try it <svg aria-hidden="true" class="i-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4 20 12 6 20Z"/></svg></a></div>
+</div>
+<pre data-solution><code class="language-santa">// Advent of Code 2015, Day 1
+input: &#34;()())&#34;
+
+let moves = |ch| match ch {
+  &#34;(&#34; { 1 }
+  &#34;)&#34; { -1 }
+  _ { 0 }
+}
+
+part_one: input |&gt; map(moves) |&gt; sum
+
+part_two: {
+  zip(1.., input)
+    |&gt; fold(0) |floor, [i, ch]| {
+      let next = floor + moves(ch)
+      if next &lt; 0 { break i } else { next }
+    }
+}
+
+test: {
+  input: &#34;()())\n&#34;
+  part_one: -1
+  part_two: 5
+}</code></pre>
+</section>
+<section class="inside-strip"><img class="desk" src="workbench.svg" alt="" width="288">
+<div class="kicker">Inside Santa</div>
+<h2>One pipeline, nine engines.</h2>
+<p>How does <code>1..=6 |> map(_ * 2) |> sum</code> become <strong>42</strong>? Step through it in <a href="inside/dancer/">Dancer’s bytecode</a>, <a href="inside/dasher/">Dasher’s WebAssembly</a> or <a href="inside/blitzen/">Blitzen’s Racket forms</a>. Then <a href="inside/interpreter/">build an interpreter</a> or <a href="inside/compiler/">compile to WebAssembly</a> using Santa itself.</p>
+<div class="inside-links">
+<a href="inside/#trace">Step through the code <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<a href="implementations/">Compare engines <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<a href="benchmarks/#puzzles">See puzzle results <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<a href="inside/interpreter/">Interpreting Santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<a href="inside/lean/">Explore the Lean proofs <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</section>
+</div>
+</main>
+<footer><div class="wrap"><div>
+<a class="brand" href="./"><img src="./hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
+<nav aria-label="Footer">
+<a href="./start/">Get started</a><a href="./examples/">Examples</a><a href="./writing/">Writing Santa</a><a href="./tinsel/">Tinsel</a><a href="./implementations/">Engines</a><a href="./inside/interpreter/">Interpreting Santa</a><a href="./inside/compiler/">Compiling Santa</a><a href="./inside/lean/">Santa in Lean</a><a href="./benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</nav></div></footer>
+<dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
+</body>
 </html>

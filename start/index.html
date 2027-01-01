@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link rel="canonical" href="https://eddmann.com/santa-lang/start/">
+<meta property="og:url" content="https://eddmann.com/santa-lang/start/">
+<title>Getting started · santa-lang</title>
+<meta name="description" content="Run your first Santa program in the browser, then build Dancer and test a puzzle locally.">
+<meta property="og:title" content="Getting started · santa-lang">
+<meta property="og:description" content="Run your first Santa program in the browser, then build Dancer and test a puzzle locally.">
+<meta property="og:image" content="https://eddmann.com/santa-lang/social.png">
+<meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="../site.css">
+<script>try { if (localStorage.theme === 'dark') document.documentElement.dataset.theme='dark' } catch {}</script>
+<script src="../site.js" defer></script>
+
+
+</head>
+<body data-root="../" data-page="start">
+<a class="skip" href="#main">Skip to content</a>
+
+<header><div class="wrap top">
+
+<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+
+<nav id="nav" aria-label="Main">
+<a href="../learn/" aria-current="page">Learn</a><a href="../examples/" >Examples</a><a href="../library/" >Library</a><a href="../inside/" >Inside Santa</a><a href="../specification/" >Spec</a><a href="../playground/" >Playground</a>
+</nav>
+<div class="actions">
+<button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
+<button class="icon" id="theme" aria-label="Switch color theme"><svg aria-hidden="true" class="i-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/></svg><svg aria-hidden="true" class="i-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+<a class="icon github" href="https://github.com/eddmann/santa-lang" aria-label="GitHub repository"><svg aria-hidden="true" class="i-github" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.2.7-3.9-1.4-3.9-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a12 12 0 0 1 5.9 0C17.4 4.9 18.4 5.2 18.4 5.2c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg></a>
+<button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" class="i-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<main id="main" tabindex="-1">
+<div class="wrap docs">
+<aside aria-label="Site sections"><nav aria-label="Documentation">
+
+<h3>Learn</h3>
+
+<a href="../start/" aria-current="page">Getting started</a><a href="../learn/" >Learn Santa</a><a href="../learn/sleigh/" >Learn Sleigh</a><a href="../writing/" >Writing Santa</a><a href="../formatting/" >Formatting Santa</a><a href="../tinsel/" >Tinsel</a><a href="../philosophy/" >Philosophy</a>
+
+<h3>Examples</h3>
+
+<a href="../examples/" >Examples</a><a href="../advent-of-code/" >Advent of Code</a>
+
+<h3>Reference</h3>
+
+<a href="../library/" >Standard library</a><a href="../specification/" >Specification</a><a href="../playground/" >Playground</a>
+
+<h3>Inside Santa</h3>
+<a href="../inside/">Interactive guide</a>
+<a href="../implementations/" >Compare engines</a><a href="../benchmarks/" >Benchmarks</a><a href="../inside/interpreter/" >Interpreting Santa</a><a href="../inside/compiler/" >Compiling Santa</a><a href="../reference/interpreter/" >Interpreter guide</a><a href="../inside/santa-in-santa/" >Run the interpreter</a><a href="../inside/lean/" >Santa in Lean</a><a href="../inside/sleigh/" >Sleigh in Sleigh</a><a href="../implementations/dasher/" >Dasher</a><a href="../implementations/dancer/" >Dancer</a><a href="../implementations/prancer/" >Prancer</a><a href="../implementations/vixen/" >Vixen</a><a href="../implementations/comet/" >Comet</a><a href="../implementations/cupid/" >Cupid</a><a href="../implementations/donner/" >Donner</a><a href="../implementations/blitzen/" >Blitzen</a><a href="../implementations/rudolph/" >Rudolph</a>
+
+</nav></aside>
+<article>
+<div class="article-title">
+<div><div class="kicker">Learn</div>
+<h1>Getting started</h1></div>
+</div>
+
+<details class="jump-menu"><summary>On this page <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<nav aria-label="Page sections"><a href="#run-locally">Run locally</a><a href="#run-a-file">Run a file</a><a href="#pick-an-engine">Pick an engine</a><a href="#looking-for-santa-1-x">Looking for Santa 1.x?</a></nav></details>
+
+
+
+
+
+
+
+
+<p>Press <strong>Run</strong> to double the numbers from 1 to 6 and add them up. You can edit the code here.</p>
+
+
+<div class="editor" data-editor>
+<div class="bar"><span class="lights"><i></i><i></i><i></i></span>
+<span class="choose">double.santa</span>
+
+<button data-copy class="icon" title="Copy code" aria-label="Copy code"><svg aria-hidden="true" class="i-copy" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M9 9h12v12H9z"/></svg></button>
+</div>
+
+<div class="code">
+<div class="numbers" aria-hidden="true"></div>
+<div class="source"><pre aria-hidden="true"></pre><textarea aria-label="Santa source code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off">let double = |x| x * 2
+1..=6 |&gt; map(double) |&gt; sum</textarea></div>
+</div>
+
+<div class="result">
+
+<div class="readout"><span class="prompt" aria-hidden="true"><svg aria-hidden="true" class="i-terminal" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h7"/></svg></span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">Ready to run</output></div>
+<button data-reset>Reset</button>
+<button class="run" title="Run (Ctrl or Command + Enter)"><svg aria-hidden="true" class="i-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4 20 12 6 20Z"/></svg>Run</button></div>
+
+
+</div>
+<script type="application/json" id="samples">[{"group": "Language patterns", "name": "double.santa", "source": "let double = |x| x * 2\n1..=6 |\u003e map(double) |\u003e sum", "value": "Ready to run"}]</script>
+
+
+
+
+
+<p>The numbers become 2, 4, 6, 8, 10 and 12. Their sum is <strong>42</strong>. Change the upper bound to 3 and try predicting the answer before running it again.</p>
+<p><a href="../learn/">Learn how pipes work</a> · <a href="../inside/#trace">Step through the calculation</a> · <a href="../playground/#example=double.santa">Open the original in the playground</a></p>
+<h2 id="run-locally">Run locally</h2>
+<p>Start with <a href="../implementations/dancer/">Dancer</a>, the Rust bytecode VM. On Linux, install Git, Make, Python 3.10+, Rust 1.85.1 or newer, Cargo, a C compiler, pkg-config and development packages for libcurl, OpenSSL and zlib.</p>
+<p>Get the <a href="https://github.com/eddmann/santa-lang/tree/674990a8d859cba85b762871d14047da0bb84b50">Santa 2.0 source</a>. If you already have that checkout, skip the first three commands.</p>
+<pre><code class="language-sh">git clone https://github.com/eddmann/santa-lang.git
+cd santa-lang
+git checkout 674990a8d859cba85b762871d14047da0bb84b50
+make build
+export PATH=&quot;$PWD:$PATH&quot;
+santa examples/fundamentals/double.santa
+</code></pre>
+<h2 id="run-a-file">Run a file</h2>
+<pre><code class="language-sh">santa examples/fundamentals/squares.santa
+santa -t examples/advent-of-code/floors.santa
+</code></pre>
+<p>The first command prints <code>220</code>. The second runs one test. The <a href="../specification/#s11">CLI specification</a> describes JSON output, standard input and exit codes.</p>
+<h2 id="pick-an-engine">Pick an engine</h2>
+<p>Choose from <a href="../implementations/">the desktop engines and a hosted interpreter</a>. To see how Santa works from the inside, <a href="../inside/interpreter/">build an interpreter in Santa</a>.</p>
+<h2 id="looking-for-santa-1-x">Looking for Santa 1.x?</h2>
+<p>This site covers Santa 2.0, a new edition of the language with new implementations. Comet, Donner, Prancer, Vixen and Tinsel are names that 1.x used for different programs. <a href="https://github.com/eddmann/santa-lang/tree/22bd6cb15a070706fd1796e8a79988674fb6df3e/docs">Read the Santa 1.x documentation</a>.</p>
+
+
+
+
+<a class="next" href="../learn/">Learn Santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</article>
+<aside class="outline" aria-label="Page outline"><nav aria-label="Contents"><h3>On this page</h3><a href="#run-locally">Run locally</a><a href="#run-a-file">Run a file</a><a href="#pick-an-engine">Pick an engine</a><a href="#looking-for-santa-1-x">Looking for Santa 1.x?</a></nav></aside>
+</div>
+</main>
+<footer><div class="wrap"><div>
+<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
+<nav aria-label="Footer">
+<a href="../start/">Get started</a><a href="../examples/">Examples</a><a href="../writing/">Writing Santa</a><a href="../tinsel/">Tinsel</a><a href="../implementations/">Engines</a><a href="../inside/interpreter/">Interpreting Santa</a><a href="../inside/compiler/">Compiling Santa</a><a href="../inside/lean/">Santa in Lean</a><a href="../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</nav></div></footer>
+<dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
+</body>
+</html>

@@ -1,0 +1,31 @@
+// Advent of Code 2015, Day 2
+input: "2x3x4"
+
+let boxes = lines >> map(ints)
+let volume = fold(1, *)
+
+let paper = |[l, w, h]| {
+  let sides = [l * w, w * h, h * l]
+  2 * sum(sides) + min(sides)
+}
+
+let ribbon = |dimensions| {
+  let [a, b] = dimensions |> sort(<) |> take(2)
+  2 * (a + b) + volume(dimensions)
+}
+
+part_one: boxes(input) |> map(paper) |> sum
+
+part_two: boxes(input) |> map(ribbon) |> sum
+
+test: {
+  input: "2x3x4"
+  part_one: 58
+  part_two: 34
+}
+
+test: {
+  input: "1x1x10"
+  part_one: 43
+  part_two: 14
+}

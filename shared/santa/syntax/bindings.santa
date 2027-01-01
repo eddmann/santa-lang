@@ -1,0 +1,142 @@
+let #{content, located} = import "../diagnostics.santa"
+let #{digit?, quoted?, identifier?, unquote} = import "./lexer.santa"
+let #{literal} = import "./literals.santa"
+
+// Each tag a pattern can name, with the test for its values.
+let tags = #{
+  "Nil": |x| x == nil,
+  "Boolean": |x| if let Boolean(_) = x { true },
+  "Integer": |x| if let Integer(_) = x { true },
+  "Decimal": |x| if let Decimal(_) = x { true },
+  "String": |x| if let String(_) = x { true },
+  "List": |x| if let List(_) = x { true },
+  "Set": |x| if let Set(_) = x { true },
+  "Dictionary": |x| if let Dictionary(_) = x { true },
+  "BoundedRange": |x| if let BoundedRange(_) = x { true },
+  "UnboundedRange": |x| if let UnboundedRange(_) = x { true },
+  "LazySequence": |x| if let LazySequence(_) = x { true },
+  "Function": |x| if let Function(_) = x { true },
+}
+
+// The names a pattern introduces, for scopes that are not running yet.
+let bound_names = |target| match content(target) {
+  ["name", name] { [name] }
+  ["rest", name] { [name] }
+  ["tag", _, inner] { bound_names(inner) }
+  ["field", _, inner] { bound_names(inner) }
+  ["list", items] { flat_map(bound_names, items) }
+  ["dictionary", items] { flat_map(bound_names, items) }
+  _ { [] }
+}
+
+let integer? = |x| match x {
+  Integer(_) { true }
+  _ { false }
+}
+
+// Read a pattern with the same cursor as the expression parser. Check each
+// token as it arrives, so an error points at the first one that breaks a rule.
+let pattern_reader = |cursor, numeric| {
+  let #{current, peek, pop, pop_name, reject, error, accept, expect, series} = cursor
+
+  // Start again for every binding, match arm and parameter list. Repeated
+  // wildcards bind nothing.
+  let mut names = #[]
+  let mut matching = false
+  let bind = |token, name| {
+    if includes?(names, name) { reject(token) }
+    names = push(name, names)
+    name
+  }
+
+  let signed = || {
+    let negative = accept("-")
+    if !digit?(peek()) { error() }
+    let n = numeric(pop())
+    if negative { -n } else { n }
+  }
+
+  // At most one rest per group. Only a List allows more items after it.
+  let group = |end, last_only, read| {
+    let mut seen = false
+    let read_item = || {
+      if seen && (last_only || peek() == "..") { error() }
+      if accept("..") {
+        seen = true
+        let token = current()
+        let name = if accept("_") { "_" } else { bind(token, pop_name()) }
+        ["rest", name]
+      } else {
+        read()
+      }
+    }
+    series(end, read_item)
+  }
+
+  let pattern = || {
+    let anchor = current()
+    let word = peek()
+    if word == "-" || digit?(word) {
+      if !matching { error() }
+      let start = signed()
+      if peek() == ".." || peek() == "..=" {
+        let inclusive = pop() == "..="
+        let end = if inclusive || peek() == "-" || digit?(peek()) { signed() }
+        if !integer?(start) || (end != nil && !integer?(end)) { error() }
+        ["interval", start, end, inclusive]
+      } else {
+        ["value", start]
+      }
+    } else {
+      pop()
+      match word {
+        "_" { ["wild"] }
+        "[" { located(["list", group("]", false, pattern)], anchor) }
+        "#{" { located(["dictionary", group("}", true, fields())], anchor) }
+        _ if identifier?(word) && peek() == "(" {
+          if excludes?(tags, word) { reject(anchor) }
+          expect("(")
+          let inner = pattern()
+          expect(")")
+          located(["tag", word, inner], anchor)
+        }
+        _ if identifier?(word) { ["name", bind(anchor, word)] }
+        _ {
+          let constant = literal(anchor, numeric) ?? reject(anchor)
+          if !matching { reject(anchor) }
+          constant
+        }
+      }
+    }
+  }
+
+  // Keys must differ within one dictionary. Nested patterns have their own.
+  let fields = || {
+    let mut keys = #[]
+    let field = || {
+      let anchor = current()
+      let word = pop()
+      let quoted = quoted?(word)
+      if !quoted && !identifier?(word) { reject(anchor) }
+      let key = if quoted { unquote(anchor) } else { word }
+      if includes?(keys, key) { reject(anchor) }
+      keys = push(key, keys)
+      if quoted && peek() != ":" { error() }
+      let target = if accept(":") { pattern() } else { ["name", bind(anchor, key)] }
+      ["field", key, target]
+    }
+    field
+  }
+
+  let read = |matches, reader| {
+    names = #[]
+    matching = matches
+    reader()
+  }
+  #{
+    "checked": |matches| read(matches, pattern),
+    "parameters": || read(false, || group("|", true, pattern)),
+  }
+}
+
+#{integer?, tags, pattern_reader, bound_names}

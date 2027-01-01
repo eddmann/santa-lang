@@ -1,0 +1,2151 @@
+let interpreter_diagnostics = {
+let mut diagnostics = |kind, detail, _, _| nil
+
+let fail_at = |kind, detail, line, column| {
+  diagnostics(kind, detail, line, column)
+  require(false, "Domain")
+}
+
+// Every Syntax error names the token it stopped at. An empty one is the end.
+let unexpected = |word, line, column| {
+  let [text] = regex_match("^[^\\r\\n]*", word)
+  let detail = if text {
+    "Did not expect `" + text + "` here."
+  } else {
+    "The program ends too early."
+  }
+  fail_at("Syntax", detail, line, column)
+}
+
+// A terminal host error cannot be caught here. Report each guest operation
+// before dispatch. Embeddings can request just positions or also call events.
+let mut trace_location = nil
+let mut trace_frames = nil
+let mut trace_files = nil
+let mut source = ""
+let mut current_site = [1, 1]
+
+let set_source = |file| {
+  source = file ?? ""
+  if trace_files != nil { trace_files(["file", source]) }
+}
+
+let failed_read = |file| {
+  if trace_files != nil { trace_files(["failed_read", file]) }
+}
+
+let mark = |site| {
+  if site {
+    let [line, column, file] = site
+    current_site = site
+    if trace_location != nil { trace_location(line, column) }
+    if trace_frames != nil { trace_frames(["site", line, column, file]) }
+  }
+}
+
+let located = |node, token| {
+  if trace_location == nil && trace_frames == nil {
+    node
+  } else {
+    let [_, line, _, column] = token
+    ["at", [line, column, source], node]
+  }
+}
+
+// A break can leave a function without returning a value. Balance the
+// trace on both paths, and let the original transfer continue unchanged.
+let completed = || nil
+
+let traced = |invoke, start, finish, escaped| {
+  if trace_frames == nil { return invoke }
+  |args| {
+    trace_frames(start)
+    let result = breakable(|| [completed, invoke(args)])
+    match result {
+      List([tag, value]) if tag == completed {
+        trace_frames(finish)
+        value
+      }
+      _ {
+        trace_frames(escaped)
+        break result
+      }
+    }
+  }
+}
+
+let trace_call = |name, invoke| traced(invoke, ["enter", name], ["leave"], ["break"])
+
+// Keep construction and demand separate. A library contract belongs to
+// the creator. A guest callback still receives its caller at the consumer.
+let trace_stream = |origin, value| {
+  if trace_frames == nil { return value }
+  match value {
+    LazySequence(xs) {
+      let step = traced(uncons, ["pull", origin], ["pulled"], ["pulled"])
+      unfold(xs, step)
+    }
+    _ { value }
+  }
+}
+
+let content = |node| if node[0] == "at" { node[2] } else { node }
+let site_of = |node| if node[0] == "at" { node[1] }
+let here = || current_site
+
+let fail = |kind, detail| {
+  let [line, column] = current_site
+  fail_at(kind, detail, line, column)
+}
+
+let set_diagnostics = |emit| { diagnostics = emit }
+let set_trace = |trace| { trace_location = trace }
+let set_files = |emit| { trace_files = emit }
+
+let set_frames = |emit| {
+  trace_frames = emit
+  set_files(emit)
+}
+
+let reset_site = || { current_site = [1, 1] }
+
+#{
+  mark,
+  fail,
+  fail_at,
+  unexpected,
+  content,
+  site_of,
+  here,
+  located,
+  set_diagnostics,
+  set_trace,
+  set_files,
+  set_frames,
+  reset_site,
+  set_source,
+  failed_read,
+  trace_call,
+  trace_stream,
+}
+}
+
+let interpreter_lexer = {
+let #{unexpected} = interpreter_diagnostics
+
+// 1. Scan without dropping unmatched characters. Keep the line on which
+// each token begins and ends so a newline in a string isn't a separator.
+let token_pattern =
+  [
+    "[ \\t]+|//[^\\r\\n]*|\\r\\n|\\r|\\n",
+    // Without a closing quote, take the rest of the input for one error.
+    "\"(?:[^\"\\\\]|\\\\(?:.|\\n))*(?:\"|\\\\)?",
+    "[A-Za-z][A-Za-z0-9_]*|[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?",
+    "\\.\\.=|\\.\\.|#[\\[{]|\\?\\?|\\|>|>>|\\|\\||&&|==|!=|<=|>=",
+    ".",
+  ]
+    |> join("|")
+
+let name? = |s| !!regex_match_all("^[A-Za-z]", s)
+let digit? = |s| !!regex_match_all("^[0-9]", s)
+
+let reserved = #[
+  "let",
+  "mut",
+  "import",
+  "if",
+  "else",
+  "match",
+  "return",
+  "break",
+  "true",
+  "false",
+  "nil",
+]
+
+let identifier? = |s| name?(s) && excludes?(reserved, s)
+
+let quoted? = |word| !!regex_match_all("^\"", word)
+let closed? = |word| !!regex_match_all("^\"(?:[^\"\\\\]|\\\\(?:.|\\n))*\"$", word)
+
+// Count Unicode scalars even though String indexing uses graphemes.
+let advance = |line, column, text| {
+  let breaks = size(regex_match_all("\\r\\n|\\r|\\n", text))
+  if breaks {
+    let last_line = regex_match("([^\\r\\n]*)$", text)[0]
+    [line + breaks, 1 + size(regex_match_all(".", last_line))]
+  } else {
+    [line, column + size(regex_match_all(".", text))]
+  }
+}
+
+let tokenize = |source| {
+  let mut line = 1
+  let mut column = 1
+  let mut tokens = []
+  let mut adjacent = false
+  let mut first_token = true
+  regex_match_all(token_pattern, source)
+    |> each |word| {
+      let start = line
+      let offset = column
+      let bom = first_token && word == "﻿"
+      first_token = false
+      if !bom {
+        let [next_line, next_column] = advance(line, column, word)
+        line = next_line
+        column = next_column
+      }
+      let previous = if adjacent { tokens[-1][0] } else { "" }
+      let trivia = bom || !!regex_match_all("^(?:[ \\t\\r\\n]|//)", word)
+      if !trivia {
+        let continued = name?(word) || digit?(word) || word == "_" || word == "?"
+        if quoted?(word) && !closed?(word) {
+          // An earlier invalid escape wins, then an escape cut off by the
+          // end of input. Otherwise the missing quote belongs at the end.
+          let whole = word + "\""
+          unquote([whole, start, line, offset])
+          if closed?(whole) { unexpected("", line, column) }
+          unexpected("\\", line, column - 1)
+        }
+        if continued && (digit?(previous) || previous == "_") {
+          if previous == "_" { unexpected("_", start, offset - 1) }
+          unexpected(word[0], start, offset)
+        }
+        if continued && name?(previous) {
+          if digit?(word) && includes?(word, ".") {
+            let [digits] = split(".", word)
+            unexpected(".", start, offset + size(digits))
+          }
+          tokens = assoc(-1, [previous + word, start, line, tokens[-1][3]], tokens)
+        } else {
+          tokens = push([word, start, line, offset], tokens)
+        }
+      }
+      adjacent = !trivia
+    }
+  push(["", line, line, column], tokens)
+}
+
+let unquote = |[word, start, _, offset]| {
+  let escapes = #{
+    "\"": "\"",
+    "\\": "\\",
+    "n": "\n",
+    "t": "\t",
+    "r": "\r",
+    "b": "\b",
+    "f": "\f",
+  }
+  let mut line = start
+  let mut column = offset + 1
+  let decode = |chunk| {
+    // The backslash and the next scalar can form one grapheme.
+    let text = match regex_match("^\\\\(.|\\n)", chunk) {
+      [key] { escapes[key] ?? unexpected("\\", line, column) }
+      _ { chunk }
+    }
+    let [next_line, next_column] = advance(line, column, chunk)
+    line = next_line
+    column = next_column
+    text
+  }
+  // Grapheme slicing can swallow a combining mark after the opening quote.
+  let text = regex_match("^\"((?:.|\\n)*)\"$", word)[0]
+  if !includes?(text, "\\") { return text }
+  text
+    |> regex_match_all("\\\\(?:.|\\n)|[^\\\\]+")
+    |> map(decode)
+    |> join("")
+}
+
+#{tokenize, identifier?, quoted?, digit?, unquote, advance, closed?}
+}
+
+let interpreter_literals = {
+let #{digit?, quoted?, unquote} = interpreter_lexer
+
+// Round the exact decimal fraction once. Subnormals share the smallest
+// normal exponent. The final powers of two are exact binary64 scale factors.
+let decimal = |n, d| {
+  let shift = bit_shift_left
+  let search = |lo, hi| {
+    let e = (lo + hi) / 2
+    if lo + 1 == hi {
+      lo
+    } else if shift(n, max(0, -e)) >= shift(d, max(0, e)) {
+      search(e, hi)
+    } else {
+      search(lo, e)
+    }
+  }
+  let exponent = search(-1022, 1024) - 52
+  let a = shift(n, max(0, -exponent))
+  let b = shift(d, max(0, exponent))
+  let q = a / b
+  let twice = 2 * (a % b)
+  let mantissa = if twice > b || (twice == b && q % 2 == 1) { q + 1 } else { q }
+  if exponent == 971 && mantissa >= shift(1, 53) {
+    nil
+  } else if exponent < -1022 {
+    mantissa * 1.0 / shift(1, 1022) / shift(1, -1022 - exponent)
+  } else if exponent < 0 {
+    mantissa * 1.0 / shift(1, -exponent)
+  } else {
+    mantissa * 1.0 * shift(1, exponent)
+  }
+}
+
+let number = |word| {
+  let [whole, fraction] = word |> replace("_", "") |> split(".")
+  if fraction {
+    let scale = fold(1, |n, _| n * 10, fraction)
+    decimal(int(whole + fraction), scale)
+  } else {
+    int(whole)
+  }
+}
+
+let literal = |token, numeric| match token[0] {
+  "nil" { ["value", nil] }
+  "true" { ["value", true] }
+  "false" { ["value", false] }
+  word if digit?(word) { ["value", numeric(word)] }
+  word if quoted?(word) { ["value", unquote(token)] }
+}
+
+#{number, literal}
+}
+
+let interpreter_operators = {
+let operators = #{
+  "+": +,
+  "-": -,
+  "*": *,
+  "/": /,
+  "%": %,
+  "<": <,
+  ">": >,
+  "<=": <=,
+  ">=": >=,
+  "==": ==,
+  "!=": !=,
+}
+
+// 2. Parse to tagged lists. A larger binding power consumes more tightly.
+let power = #{
+  "??": 1,
+  "||": 2,
+  "&&": 3,
+  "==": 4,
+  "!=": 4,
+  "<": 5,
+  "<=": 5,
+  ">": 5,
+  ">=": 5,
+  "|>": 6,
+  ">>": 7,
+  "..": 8,
+  "..=": 8,
+  "+": 9,
+  "-": 9,
+  "*": 10,
+  "/": 10,
+  "%": 10,
+  "`": 10,
+  "(": 12,
+  "[": 12,
+  "|": 12,
+}
+
+#{operators, power}
+}
+
+let interpreter_expand = {
+// A return belongs to the nearest lambda after placeholder expansion.
+// Skip complete nested lambdas and separately compiled module bodies.
+let returns? = |node| match node {
+  ["return", _] { true }
+  ["lambda", .._] { false }
+  ["import", .._] { false }
+  List(children) { any?(returns?, children) }
+  _ { false }
+}
+
+let function_node = |params, inner| {
+  let body = if returns?(inner) { ["returnable", inner] } else { inner }
+  ["lambda", params, body]
+}
+
+// Nested regions have already been lifted. Integers cannot collide with
+// source identifiers. A bare hole in a call is handled at application time.
+let lift = |tree| {
+  let mut params = []
+  let visit = |node| match node {
+    ["at", site, inner] { ["at", site, visit(inner)] }
+    ["hole"] {
+      let binding = ["name", size(params)]
+      params = push(binding, params)
+      binding
+    }
+    ["binary", op, left, right] { ["binary", op, visit(left), visit(right)] }
+    ["prefix", op, inner] { ["prefix", op, visit(inner)] }
+    ["call", f, args] { ["call", visit(f), args] }
+    ["index", xs, key] { ["index", visit(xs), key] }
+    _ { node }
+  }
+  let result = visit(tree)
+  if params { function_node(params, result) } else { result }
+}
+
+#{function_node, lift}
+}
+
+let interpreter_cursor = {
+let #{unexpected} = interpreter_diagnostics
+let #{identifier?} = interpreter_lexer
+
+// Token access and lookahead live here.
+let token_cursor = |tokens| {
+  let mut pos = 0
+  let current = || tokens[pos]
+  let previous = || tokens[pos - 1]
+  let ahead = || tokens[pos + 1][0]
+  let peek = || tokens[pos][0]
+  let broken? = |i| i > 0 && tokens[i - 1][2] != tokens[i][1]
+  let newline? = || broken?(pos)
+  // Outside delimiters a line break ends a lone name, so a following = or :
+  // must share its line.
+  let before? = |word, delimited| ahead() == word && (delimited || !broken?(pos + 1))
+  let reject = |[word, line, _, column]| unexpected(word, line, column)
+  let error = || reject(current())
+  let pop = || {
+    let word = peek()
+    if !word { error() }
+    pos = pos + 1
+    word
+  }
+  let pop_name = || {
+    if !identifier?(peek()) { error() }
+    pop()
+  }
+  let accept = |word| {
+    if peek() == word {
+      pop()
+      true
+    } else {
+      false
+    }
+  }
+  let expect = |word| { if !accept(word) { error() } }
+
+  let series = |end, item| {
+    let loop = |xs| {
+      if accept(end) {
+        xs
+      } else {
+        let more = push(item(), xs)
+        if accept(",") {
+          loop(more)
+        } else {
+          expect(end)
+          more
+        }
+      }
+    }
+    loop([])
+  }
+
+  // In -(x, y) the minus is a function. In -(x) it is a prefix.
+  // Commas between single bars separate lambda parameters.
+  let minus_call? = || {
+    let scan = |i, depth, params| {
+      let word = tokens[i][0]
+      if word == "" || (depth == 0 && word == ")") {
+        false
+      } else if depth == 0 && word == "|" {
+        scan(i + 1, depth, !params)
+      } else if depth == 0 && word == "," && !params {
+        true
+      } else if includes?(#["(", "[", "{", "#[", "#{"], word) {
+        scan(i + 1, depth + 1, params)
+      } else if includes?(#[")", "]", "}"], word) {
+        scan(i + 1, depth - 1, params)
+      } else {
+        scan(i + 1, depth, params)
+      }
+    }
+    peek() == "(" &&
+      (includes?(#[")", ".."], tokens[pos + 1][0]) || scan(pos + 1, 0, false))
+  }
+
+  #{
+    current,
+    previous,
+    ahead,
+    peek,
+    newline?,
+    before?,
+    pop,
+    pop_name,
+    reject,
+    error,
+    accept,
+    expect,
+    series,
+    minus_call?,
+  }
+}
+
+#{token_cursor}
+}
+
+let interpreter_bindings = {
+let #{content, located} = interpreter_diagnostics
+let #{digit?, quoted?, identifier?, unquote} = interpreter_lexer
+let #{literal} = interpreter_literals
+
+// Each tag a pattern can name, with the test for its values.
+let tags = #{
+  "Nil": |x| x == nil,
+  "Boolean": |x| if let Boolean(_) = x { true },
+  "Integer": |x| if let Integer(_) = x { true },
+  "Decimal": |x| if let Decimal(_) = x { true },
+  "String": |x| if let String(_) = x { true },
+  "List": |x| if let List(_) = x { true },
+  "Set": |x| if let Set(_) = x { true },
+  "Dictionary": |x| if let Dictionary(_) = x { true },
+  "BoundedRange": |x| if let BoundedRange(_) = x { true },
+  "UnboundedRange": |x| if let UnboundedRange(_) = x { true },
+  "LazySequence": |x| if let LazySequence(_) = x { true },
+  "Function": |x| if let Function(_) = x { true },
+}
+
+// The names a pattern introduces, for scopes that are not running yet.
+let bound_names = |target| match content(target) {
+  ["name", name] { [name] }
+  ["rest", name] { [name] }
+  ["tag", _, inner] { bound_names(inner) }
+  ["field", _, inner] { bound_names(inner) }
+  ["list", items] { flat_map(bound_names, items) }
+  ["dictionary", items] { flat_map(bound_names, items) }
+  _ { [] }
+}
+
+let integer? = |x| match x {
+  Integer(_) { true }
+  _ { false }
+}
+
+// Read a pattern with the same cursor as the expression parser. Check each
+// token as it arrives, so an error points at the first one that breaks a rule.
+let pattern_reader = |cursor, numeric| {
+  let #{current, peek, pop, pop_name, reject, error, accept, expect, series} = cursor
+
+  // Start again for every binding, match arm and parameter list. Repeated
+  // wildcards bind nothing.
+  let mut names = #[]
+  let mut matching = false
+  let bind = |token, name| {
+    if includes?(names, name) { reject(token) }
+    names = push(name, names)
+    name
+  }
+
+  let signed = || {
+    let negative = accept("-")
+    if !digit?(peek()) { error() }
+    let n = numeric(pop())
+    if negative { -n } else { n }
+  }
+
+  // At most one rest per group. Only a List allows more items after it.
+  let group = |end, last_only, read| {
+    let mut seen = false
+    let read_item = || {
+      if seen && (last_only || peek() == "..") { error() }
+      if accept("..") {
+        seen = true
+        let token = current()
+        let name = if accept("_") { "_" } else { bind(token, pop_name()) }
+        ["rest", name]
+      } else {
+        read()
+      }
+    }
+    series(end, read_item)
+  }
+
+  let pattern = || {
+    let anchor = current()
+    let word = peek()
+    if word == "-" || digit?(word) {
+      if !matching { error() }
+      let start = signed()
+      if peek() == ".." || peek() == "..=" {
+        let inclusive = pop() == "..="
+        let end = if inclusive || peek() == "-" || digit?(peek()) { signed() }
+        if !integer?(start) || (end != nil && !integer?(end)) { error() }
+        ["interval", start, end, inclusive]
+      } else {
+        ["value", start]
+      }
+    } else {
+      pop()
+      match word {
+        "_" { ["wild"] }
+        "[" { located(["list", group("]", false, pattern)], anchor) }
+        "#{" { located(["dictionary", group("}", true, fields())], anchor) }
+        _ if identifier?(word) && peek() == "(" {
+          if excludes?(tags, word) { reject(anchor) }
+          expect("(")
+          let inner = pattern()
+          expect(")")
+          located(["tag", word, inner], anchor)
+        }
+        _ if identifier?(word) { ["name", bind(anchor, word)] }
+        _ {
+          let constant = literal(anchor, numeric) ?? reject(anchor)
+          if !matching { reject(anchor) }
+          constant
+        }
+      }
+    }
+  }
+
+  // Keys must differ within one dictionary. Nested patterns have their own.
+  let fields = || {
+    let mut keys = #[]
+    let field = || {
+      let anchor = current()
+      let word = pop()
+      let quoted = quoted?(word)
+      if !quoted && !identifier?(word) { reject(anchor) }
+      let key = if quoted { unquote(anchor) } else { word }
+      if includes?(keys, key) { reject(anchor) }
+      keys = push(key, keys)
+      if quoted && peek() != ":" { error() }
+      let target = if accept(":") { pattern() } else { ["name", bind(anchor, key)] }
+      ["field", key, target]
+    }
+    field
+  }
+
+  let read = |matches, reader| {
+    names = #[]
+    matching = matches
+    reader()
+  }
+  #{
+    "checked": |matches| read(matches, pattern),
+    "parameters": || read(false, || group("|", true, pattern)),
+  }
+}
+
+#{integer?, tags, pattern_reader, bound_names}
+}
+
+let interpreter_parser = {
+let #{fail_at, located, content, reset_site} = interpreter_diagnostics
+let #{tokenize, identifier?, quoted?, unquote} = interpreter_lexer
+let #{literal, number} = interpreter_literals
+let #{operators, power} = interpreter_operators
+let #{function_node, lift} = interpreter_expand
+let #{token_cursor} = interpreter_cursor
+let #{pattern_reader} = interpreter_bindings
+
+let parse_with = |lift, sections, resolve, source| {
+  reset_site()
+  let mut numeric_location = nil
+  let mut section_location = nil
+  let cursor = token_cursor(tokenize(source))
+  let #{
+    current,
+    previous,
+    ahead,
+    peek,
+    newline?,
+    before?,
+    pop,
+    pop_name,
+    reject,
+    error,
+    accept,
+    expect,
+    series,
+    minus_call?,
+  } = cursor
+
+  let numeric = |word| {
+    let n = number(word)
+    if n == nil {
+      numeric_location = numeric_location ?? previous()
+      0.0
+    } else {
+      n
+    }
+  }
+
+  let #{checked, parameters} = pattern_reader(cursor, numeric)
+
+  // A region owns its placeholders. Parentheses can group an expression
+  // without introducing a new region.
+  let region = |delimited| lift(expr(0, delimited, false, false))
+  let before_block = |delimited, trailing| lift(expr(0, delimited, trailing, true))
+  let block = || {
+    expect("{")
+    body("}")
+  }
+
+  let conditional = |delimited, trailing| {
+    let target = if accept("let") {
+      let binding = checked(false)
+      expect("=")
+      binding
+    }
+    let condition = before_block(delimited, trailing)
+    let yes = block()
+    let no = if accept("else") {
+      if accept("if") { conditional(delimited, trailing) } else { block() }
+    } else {
+      ["value", nil]
+    }
+    ["if", target, condition, yes, no]
+  }
+
+  let cases = |delimited, trailing| {
+    let subject = before_block(delimited, trailing)
+    expect("{")
+    let arms = |out| {
+      if accept("}") {
+        out
+      } else {
+        let target = checked(true)
+        let guard = if accept("if") {
+          before_block(true, false)
+        } else {
+          ["value", true]
+        }
+        let branch = block()
+        accept(",")
+        arms(push([target, guard, branch], out))
+      }
+    }
+    ["match", subject, arms([])]
+  }
+
+  let lambda = |opening, delimited, trailing, required| {
+    let params = if opening == "||" { [] } else { parameters() }
+    let inner = if peek() == "{" {
+      block()
+    } else {
+      lift(expr(0, delimited, trailing, required))
+    }
+    function_node(params, inner)
+  }
+
+  let entry = || {
+    let anchor = current()
+    if identifier?(peek()) && includes?(#[",", "}"], ahead()) {
+      let name = pop()
+      [["value", name], located(["name", name], anchor)]
+    } else {
+      let key = located(region(true), anchor)
+      expect(":")
+      [key, region(true)]
+    }
+  }
+
+  // Remember the last hole for a spread that contains nothing else.
+  let mut placeholder = nil
+
+  let item = |argument| {
+    let anchor = current()
+    let spread = accept("..")
+    let node = expr(0, true, false, false)
+    if spread {
+      if node == ["hole"] { reject(placeholder) }
+      located(["spread", lift(node)], anchor)
+    } else if argument && node == ["hole"] {
+      node
+    } else {
+      lift(node)
+    }
+  }
+
+  // A Set reports an unhashable member at its first token. A spread already
+  // has the position that requests its items.
+  let member = || {
+    let anchor = current()
+    let node = item(false)
+    if content(node)[0] == "spread" { node } else { located(node, anchor) }
+  }
+
+  // None of these tokens can begin an operand. After one, a minus is the
+  // operator itself and a range stays open.
+  let ends = #[
+    "",
+    ")",
+    "]",
+    "}",
+    ";",
+    ",",
+    ":",
+    "|>",
+    ">>",
+    "??",
+    "&&",
+    "`",
+    "..",
+    "..=",
+  ]
+
+  // A primary starts an expression. The loop in expr extends it.
+  let primary = |delimited, trailing, required| {
+    let anchor = current()
+    let word = pop()
+    match word {
+      "_" {
+        placeholder = anchor
+        ["hole"]
+      }
+      "import" {
+        if !quoted?(peek()) { error() }
+        let token = current()
+        pop()
+        resolve(unquote(token), token[0], anchor)
+      }
+      "(" {
+        let inner = expr(0, true, false, false)
+        expect(")")
+        inner
+      }
+      "[" { ["list", series("]", || item(false))] }
+      "#[" { ["set", series("]", member)] }
+      "{" { body("}") }
+      "#{" { ["dictionary", series("}", entry)] }
+      "if" { conditional(delimited, trailing) }
+      "match" { cases(delimited, trailing) }
+      _ if word == "|" || word == "||" { lambda(word, delimited, trailing, required) }
+      "!" { ["prefix", "!", expr(11, delimited, trailing, required)] }
+      "-" if
+        excludes?(ends, peek()) &&
+          (delimited || !newline?()) &&
+          !(required && peek() == "{") &&
+          !minus_call?() { located(["prefix", "-", expr(11, delimited, trailing, required)], anchor) }
+      _ if operators[word] != nil { located(["operator", word], anchor) }
+      _ if identifier?(word) { located(["name", word], anchor) }
+      _ { literal(anchor, numeric) ?? reject(anchor) }
+    }
+  }
+
+  // Stop when the next operator belongs to our caller. For a left-
+  // associative operator, the right operand needs strictly higher power.
+  // Minimum 0 also admits let and assignment, which ?? cannot take.
+  let expr = |minimum, delimited, trailing, required| {
+    let start = current()
+    let loop = |left, append| {
+      let op = peek()
+      let precedence = power[op] ?? -1
+      let stop = !delimited && newline?() && excludes?(#["|>", ">>", "??"], op)
+      if stop || precedence < minimum || (trailing && op == "|>") {
+        left
+      } else {
+        let anchor = if op == "(" || op == "|" { start } else { current() }
+        pop()
+        let node = match op {
+          "(" { ["call", left, series(")", || item(true))] }
+          "[" {
+            let key = region(true)
+            expect("]")
+            ["index", left, key]
+          }
+          "|" {
+            let f = lambda("|", delimited, true, required)
+            if append {
+              let [_, callee, args] = content(left)
+              ["call", callee, push(f, args)]
+            } else {
+              ["call", left, [f]]
+            }
+          }
+          "`" {
+            let token = current()
+            let name = located(pop_name(), token)
+            expect("`")
+            ["binary", ["infix", name], left, expr(11, delimited, trailing, required)]
+          }
+          ".." if
+            includes?(ends, peek()) ||
+              (!delimited && newline?()) ||
+              (required && peek() == "{") ||
+              includes?(#[2, 3, 4, 5], power[peek()]) { ["prefix", "..", left] }
+          _ {
+            let next = if op == "??" { precedence } else { precedence + 1 }
+            let right = expr(next, delimited, trailing, required)
+            match op {
+              "|>" { ["binary", op, left, lift(right)] }
+              ">>" { ["binary", op, lift(left), lift(right)] }
+              _ { ["binary", op, left, right] }
+            }
+          }
+        }
+        loop(located(node, anchor), op == "(")
+      }
+    }
+    if minimum == 0 && accept("let") {
+      let writable = accept("mut")
+      let target = checked(false)
+      expect("=")
+      ["let", target, writable, lift(expr(0, delimited, trailing, required))]
+    } else if minimum == 0 && identifier?(peek()) && before?("=", delimited) {
+      let name = pop()
+      expect("=")
+      located(["assign", name, lift(expr(0, delimited, trailing, required))], start)
+    } else {
+      loop(primary(delimited, trailing, required), false)
+    }
+  }
+
+  // Statements add control flow and puzzle sections to expression syntax.
+  let separators = || { if accept(";") { separators() } }
+  let statement = || {
+    let start = current()
+    if accept("return") {
+      located(["return", region(false)], start)
+    } else if accept("break") {
+      located(["break", region(false)], start)
+    } else if peek() == "@" || (identifier?(peek()) && before?(":", false)) {
+      let attribute = if accept("@") {
+        let attr = pop_name()
+        separators()
+        attr
+      }
+      let name = pop_name()
+      section_location = section_location ?? [name, start[1], start[3]]
+      expect(":")
+      // Grouping is erased inside expressions. Only an actual braced
+      // suite can declare the contents of a test.
+      let braced = peek() == "{"
+      let suite = if braced { block() } else { region(false) }
+      ["section", name, attribute, suite, [start[1], start[3]], braced]
+    } else {
+      region(false)
+    }
+  }
+
+  let body = |end| {
+    let loop = |out| {
+      separators()
+      if peek() == end {
+        if end != "" { pop() }
+        ["body", out]
+      } else {
+        let tree = statement()
+        if peek() != end && peek() != ";" && !newline?() { error() }
+        loop(push(tree, out))
+      }
+    }
+    loop([])
+  }
+
+  let program = body("")
+  if numeric_location {
+    fail_at(
+      "Numeric",
+      "This number is out of range.",
+      numeric_location[1],
+      numeric_location[3],
+    )
+  }
+  if section_location && !sections {
+    let [name, line, column] = section_location
+    fail_at("Section", "`" + name + "` cannot go here.", line, column)
+  }
+  program
+}
+
+let parse_unit = parse_with(lift)
+
+let parse_as = |sections, source|
+  parse_unit(sections, |path, _, _| ["import", path], source)
+
+let parse = parse_as(false)
+
+#{parse_unit, parse_as, parse, parse_with}
+}
+
+let interpreter_linker = {
+let #{fail_at, set_source, failed_read} = interpreter_diagnostics
+
+// A host supplies only the entry identity and a source reader. Guest code
+// never receives that reader. The linker visits even unreachable imports.
+let mut origin = nil
+let mut read_module = nil
+
+let use_files = |entry, fetch| {
+  origin = entry
+  read_module = fetch
+}
+
+// Santa has no NUL escape. U+0001 is the first scalar after NUL.
+let first_non_nul = ""
+
+let files = || [origin, read_module]
+
+let relative = |parent, path, suffix| {
+  if parent == nil ||
+    !regex_match_all("^\\.\\.?/", path) ||
+    path[(-size(suffix))..] != suffix ||
+    includes?(path, "\\") ||
+    any?(_ < first_non_nul, path) {
+    return nil
+  }
+  let parts = split("/", parent)
+  let step = |stack, item| match item {
+    "" { stack }
+    "." { stack }
+    ".." {
+      if stack {
+        stack[0..-1]
+      } else if parent[0] == "/" {
+        []
+      } else {
+        break nil
+      }
+    }
+    _ { push(item, stack) }
+  }
+  let prefix = if parent[0] == "/" { "/" } else { "" }
+  let result = fold([], step, parts[0..-1] + split("/", path))
+  if result != nil { prefix + join("/", result) }
+}
+
+// Compile dependencies once in postorder, keeping their Bodies as data.
+// Every fresh program or test gets new cells for the resulting values.
+// The selected reader owns syntax and allowed extensions. Compilation
+// and instantiation are separate so a dialect can also emit this graph.
+let graph = |entry, fetch, select_reader, sections, program, checks| {
+  let mut loaded = #{}
+  let mut order = []
+  let compile = |parent, allow_sections, source| {
+    // Allocate the key during parsing, but finish checking this file
+    // before attempting any read, path rejection or cycle check.
+    let [reader, resolve_path] = select_reader(parent)
+    let mut edges = []
+    let record = |path, spelling, token| {
+      let file = resolve_path(parent, path)
+      edges = push([spelling, token, file], edges)
+      ["import", "$" + file]
+    }
+    set_source(parent)
+    let tree = reader(allow_sections, record, source)
+    let checked = if allow_sections && checks { checks[0](tree) } else { tree }
+    let resolve = |[spelling, token, file]| {
+      let reject = |before, after| {
+        let [text] = regex_match("^[^\\r\\n]*", spelling)
+        fail_at("Import", before + " " + text + after, token[1], token[3])
+      }
+      if file == nil { reject("Cannot import", ".") }
+      if file == entry || loaded[file] == false {
+        reject("Importing", " leads back to itself.")
+      }
+      if loaded[file] == nil {
+        let text = fetch(file)
+        if text == nil {
+          failed_read(file)
+          reject("Cannot import", ".")
+        }
+        loaded = assoc(file, false, loaded)
+        let body = compile(file, false, text)
+        set_source(parent)
+        loaded = assoc(file, true, loaded)
+        order = push(["$" + file, body], order)
+      }
+    }
+    each(resolve, edges)
+    checked
+  }
+  [compile(entry, sections, program), order]
+}
+
+let santa_path = relative(_, _, ".santa")
+
+#{use_files, files, graph, relative, santa_path}
+}
+
+let interpreter_control = {
+let #{fail} = interpreter_diagnostics
+
+// Santa breakable supplies the dynamic delimiter. Tag normal completions
+// and returns privately, rethrowing a guest break across ordinary calls.
+let normal = || nil
+let returning = || nil
+let tail_call = || nil
+
+// A tail call inside a return handler must leave the handler before
+// invoking its target. Arguments have already been evaluated in order.
+let dispatch = |tail, f, args| {
+  if tail { break [tail_call, f, args] }
+  f(..args)
+}
+
+let boundary = |run| {
+  match breakable(|| [normal, run()]) {
+    List([key, result]) if key == normal { result }
+    List([key, .._]) if key == returning || key == tail_call {
+      fail("Control", "`return` has no function to leave.")
+    }
+    _ { fail("Control", "`break` has nothing to stop.") }
+  }
+}
+
+let returning_body = |run| {
+  match breakable(|| [normal, run()]) {
+    List([key, result]) if key == normal { result }
+    List([key, result]) if key == returning { result }
+    List([key, f, args]) if key == tail_call { f(..args) }
+    x { break x }
+  }
+}
+
+#{returning, dispatch, boundary, returning_body}
+}
+
+let interpreter_calls = {
+let #{operators} = interpreter_operators
+let #{boundary} = interpreter_control
+let #{fail} = interpreter_diagnostics
+
+// 4. A guest Function is a Santa closure accepting any number of values.
+// Private function identities distinguish an argument hole, an arity query,
+// and a reserved location from every value a guest can supply.
+let hole = || nil
+let shape_key = || nil
+let uninitialized = || nil
+
+// Fill old holes from left to right. An explicit nil is an argument.
+// Asking a closure for its shape leaves its stored arguments untouched.
+let callable = |minimum, maximum, invoke| {
+  let supply = |stored, input| {
+    let fill = |i, j, out| {
+      if i == size(stored) || j == size(input) {
+        out + stored[i..] + input[j..]
+      } else if stored[i] == hole {
+        fill(i + 1, j + 1, push(input[j], out))
+      } else {
+        fill(i + 1, j, push(stored[i], out))
+      }
+    }
+    let merged = if stored { fill(0, 0, []) } else { input }
+    if maximum != nil && size(merged) > maximum {
+      fail("Arity", "This function got too many arguments.")
+    }
+    if size(merged) >= minimum && !includes?(merged, hole) {
+      invoke(merged)
+    } else {
+      let slots = merged + [hole] * max(0, minimum - size(merged))
+      let open = count(|value| value == hole, slots)
+      let capacity = if maximum != nil { open + maximum - size(slots) }
+      |..more| {
+        if more[0] == shape_key { [open, capacity] } else { supply(slots, more) }
+      }
+    }
+  }
+  |..args| {
+    if args[0] == shape_key {
+      [minimum, maximum]
+    } else if size(args) == minimum && !includes?(args, hole) {
+      invoke(args)
+    } else {
+      supply([], args)
+    }
+  }
+}
+
+let adapt = |params, invoke| {
+  let n = size(params)
+  if params && params[-1][0] == "rest" {
+    callable(n - 1, nil, invoke)
+  } else {
+    callable(n, n, invoke)
+  }
+}
+
+let native = |low, high, f| callable(low, high, |args| f(..args))
+let operator_values = map(native(2, 2), operators)
+
+let compose = |Function(f), Function(g)| {
+  let [low, high] = f(shape_key)
+  callable(low, high, |args| g(f(..args)))
+}
+
+// Mutable cells and memo tables record their previous contents while a
+// Runner branch is active. A snapshot preserves identities and aliases.
+let mut journal = nil
+
+let changeable = |initial| {
+  let mut value = initial
+  let write = |x| {
+    if journal != nil {
+      let previous = value
+      journal = push(|| { value = previous }, journal)
+    }
+    value = x
+  }
+  [|| value, write]
+}
+
+let memoized = |Function(f)| {
+  let [low, high] = f(shape_key)
+  let [read_cache, save_cache] = changeable(#{})
+  callable(
+    low,
+    high,
+    |args| {
+      let cache = read_cache()
+      if includes?(cache, args) {
+        cache[args]
+      } else {
+        let x = f(..args)
+        save_cache(assoc(args, x, read_cache()))
+        x
+      }
+    },
+  )
+}
+
+let memo_service = native(1, 1, memoized)
+
+// Runner executes one branch at a time. Reverting a write restores the
+// previous captured cell (including cached guest results), keeping object
+// identities intact across expectation and solution branches.
+let isolated = |thunk| {
+  journal = []
+  let result = boundary(thunk)
+  let changes = journal
+  journal = nil
+  changes
+    |> reverse
+    |> each(|undo| undo())
+  result
+}
+
+#{
+  hole,
+  shape_key,
+  uninitialized,
+  callable,
+  native,
+  adapt,
+  compose,
+  operator_values,
+  memo_service,
+  changeable,
+  isolated,
+}
+}
+
+let interpreter_patterns = {
+let #{mark, fail} = interpreter_diagnostics
+let #{integer?, tags} = interpreter_bindings
+
+// 3. Pattern matching. nil means failure, #{} means success with no names.
+// Binding mode accepts missing positions. Matching mode requires presence.
+// A cursor is private to one structural path in one match. Probes advance
+// left to right, retaining every observation including End. A captured
+// tail uses an immutable snapshot, never this mutable cursor itself.
+let lazy_cursor = |stream| {
+  let mut observed = []
+  let mut remaining = stream
+  let mut done = false
+  let read_at = |i| {
+    if i < size(observed) {
+      [observed[i]]
+    } else if !done {
+      if let [x, tail] = uncons(remaining) {
+        observed = push(x, observed)
+        remaining = tail
+        [x]
+      } else {
+        done = true
+        nil
+      }
+    }
+  }
+  let suffix = |i| {
+    let prefix = observed
+    let next = |[offset, rest]| {
+      if offset < size(prefix) {
+        [prefix[offset], [offset + 1, rest]]
+      } else if let [x, tail] = uncons(rest) {
+        [x, [offset, tail]]
+      }
+    }
+    unfold([i, if done { [] } else { remaining }], next)
+  }
+  [read_at, suffix]
+}
+
+let matcher = |mode| {
+  let strict = mode == "match"
+  let mut observations = #{}
+  let cursor = |xs, path| match xs {
+    List(items) { [|i| if i < size(items) { [items[i]] }, |i| items[i..]] }
+    LazySequence(stream) {
+      if observations[path] == nil {
+        observations = assoc(path, lazy_cursor(stream), observations)
+      }
+      observations[path]
+    }
+    UnboundedRange(r) { [|i| [r[i]], |i| r[i]..] }
+    BoundedRange(r) { [|i| if let x = r[i] { [x] }, |i| skip(i, r)] }
+  }
+  let mismatch = |code| {
+    if mode == "required" { fail(code, "This value does not fit the pattern.") }
+    nil
+  }
+  let capture = |name, x| if name == "_" { #{} } else { #{name: x} }
+  let positions = |patterns, xs, path| {
+    let [at, suffix] = cursor(xs, path)
+    let walk = |ps, i, found| match ps {
+      [] { if strict && at(i) != nil { nil } else { found } }
+      [["rest", "_"]] { found }
+      [["rest", name]] { found + capture(name, suffix(i)) }
+      [["rest", name], ..end] {
+        let drain = |j, items| {
+          if let [x] = at(j) { drain(j + 1, push(x, items)) } else { items }
+        }
+        let items = drain(i, [])
+        let gap = size(items) - size(end)
+        let finish = |k, bindings| {
+          if k == size(end) {
+            bindings
+          } else {
+            let offset = gap + k
+            let x = if offset >= 0 { items[offset] }
+            if let names = probe(end[k], x, push(i + offset, path)) {
+              finish(k + 1, bindings + names)
+            }
+          }
+        }
+        if !strict || gap >= 0 {
+          finish(0, found + capture(name, take(max(0, gap), items)))
+        }
+      }
+      [first_pattern, ..more] {
+        let next = at(i)
+        if !strict || next != nil {
+          let x = if next != nil { next[0] }
+          if let names = probe(first_pattern, x, push(i, path)) {
+            walk(more, i + 1, found + names)
+          }
+        }
+      }
+    }
+    // Only a concrete List can reject a length mismatch without a pull.
+    let fits = || match xs {
+      List(items) {
+        let diff = size(items) - size(patterns)
+        if any?(|p| p[0] == "rest", patterns) { diff >= -1 } else { diff == 0 }
+      }
+      _ { true }
+    }
+    if !strict || fits() { walk(patterns, 0, #{}) }
+  }
+  let fields = |patterns, d, found, path| match patterns {
+    [] { found }
+    [["rest", name]] { found + capture(name, d) }
+    [["field", key, inner], ..more] {
+      if !strict || includes?(d, key) {
+        if let names = probe(inner, d[key], push(key, path)) {
+          let remaining =
+            d
+              |> seq
+              |> filter(|[k, _]| k != key)
+              |> dict
+          fields(more, remaining, found + names, path)
+        }
+      }
+    }
+  }
+
+  let probe = |target, value, path| match target {
+    ["at", site, inner] {
+      mark(site)
+      probe(inner, value, path)
+    }
+    ["name", name] { capture(name, value) }
+    ["wild"] { #{} }
+    ["value", expected] { if expected == value { #{} } }
+    ["interval", a, b, inclusive] if integer?(value) {
+      let r = if b == nil {
+        a..
+      } else if inclusive {
+        a..=b
+      } else {
+        a..b
+      }
+      if includes?(r, value) { #{} }
+    }
+    ["tag", tag, inner] {
+      // The tag here is a name supplied by the guest at runtime.
+      if tags[tag](value) { probe(inner, value, path) } else { mismatch("Type") }
+    }
+    ["list", patterns] if positional?(value) { positions(patterns, value, path) }
+    ["dictionary", patterns] {
+      match value {
+        Dictionary(entries) { fields(patterns, entries, #{}, path) }
+        _ { mismatch("Pattern") }
+      }
+    }
+    _ { mismatch("Pattern") }
+  }
+  |target, value| probe(target, value, [])
+}
+
+let decompose = |target, x, mode| matcher(mode)(target, x)
+
+#{matcher, decompose}
+}
+
+let interpreter_environment = {
+let #{changeable, uninitialized} = interpreter_calls
+let #{content, fail} = interpreter_diagnostics
+let #{bound_names} = interpreter_bindings
+let #{decompose} = interpreter_patterns
+
+// 5. Persistent environments map names to shared cells. Extending the map
+// shadows a name. Writing a cell is visible to every closure that holds it.
+let cell = |writable, initial| {
+  if writable {
+    [..changeable(initial), true]
+  } else {
+    let mut value = initial
+    [|| value, |x| { value = x }, false]
+  }
+}
+
+let bindings = |target, x, writable| {
+  decompose(target, x, "required") |> map(cell(writable))
+}
+
+// A frame grows along the executed path, including let-expressions.
+// Capturing a lambda freezes the visible mapping. Fallback reservations
+// remain separate so an inner lambda can find a nearer forward declaration.
+let frame = |initial, inherited, in_library| {
+  let mut visible = initial
+  let mut future = #{}
+  let install = |additions| { visible = visible + additions }
+  let advance = |later| { future = later }
+  let capture = || [visible, inherited + future, in_library]
+  let resolve = |name| visible[name] ?? inherited[name]
+  // A guard is still inside the enclosing Body, so its lambdas keep that
+  // Body's later functions. A nested Body replaces them before each item.
+  let child = |additions| {
+    let inner = frame(visible + additions, inherited, in_library)
+    inner["advance"](future)
+    inner
+  }
+  #{install, advance, capture, resolve, child}
+}
+
+let lookup = |env, name| {
+  let location = env["resolve"](name) ?? fail("Name", "Unknown name `" + name + "`.")
+  let [read_value, .._] = location
+  if read_value() == uninitialized { fail("Name", "`" + name + "` has no value yet.") }
+  location
+}
+
+let read_name = |env, name| {
+  let [read_value, .._] = lookup(env, name)
+  read_value()
+}
+
+let candidate = |init| match content(init) {
+  ["lambda", .._] { "lambda" }
+  ["call", target, [["lambda", .._]]] if content(target) == ["name", "memoize"] {
+    "memo"
+  }
+}
+
+// Reverse traversal gives every closure the first declaration to its
+// right. An ordinary declaration masks a more distant reservation.
+let reserve = |items| {
+  let step = |[later, out], node| match node {
+    ["let", ["name", name], writable, init] {
+      let slot = if candidate(init) { cell(writable, uninitialized) }
+      [assoc(name, slot, later), push([node, later, slot], out)]
+    }
+    ["let", target, .._] {
+      let blocked = fold(later, |d, name| assoc(name, nil, d), bound_names(target))
+      [blocked, push([node, later, nil], out)]
+    }
+    _ { [later, push([node, later, nil], out)] }
+  }
+  items
+    |> reverse
+    |> fold([#{}, []], step)
+    |> last
+    |> reverse
+}
+
+let root = |initial, ..library| {
+  frame(map(|x| [..cell(false, x), true], initial), #{}, library[0] ?? false)
+}
+
+#{frame, root, cell, bindings, lookup, read_name, candidate, reserve}
+}
+
+let interpreter_optimise = {
+let #{callable, operator_values, compose, uninitialized} = interpreter_calls
+let #{operators} = interpreter_operators
+let #{fail} = interpreter_diagnostics
+let #{tags, bound_names} = interpreter_bindings
+let #{matcher, decompose} = interpreter_patterns
+
+// Optional optimisation. Skip to the library on a first reading.
+// Prepare simple expression bodies once at lambda creation. Every prepared
+// node is a Santa function of the argument vector. A pattern adds the values
+// it binds to the end of that vector, and names lists what each place holds.
+// Reads still consult the captured cell on each access. Unsupported trees
+// fall back as a whole, preserving scope extension, transfer boundaries and
+// evaluation order.
+let prepare = |params, body, visible, inherited| {
+  let getter = |name, names| {
+    if let i = dict(zip(names, 0..))[name] {
+      |args| args[i]
+    } else {
+      let slot = visible[name] ?? inherited[name]
+      if slot == nil { break nil }
+      let [read_cell, .._] = slot
+      |_| {
+        let x = read_cell()
+        if x == uninitialized { fail("Name", "`" + name + "` has no value yet.") }
+        x
+      }
+    }
+  }
+
+  let lower = |node, names| {
+    let visit = |inner| lower(inner, names)
+    match node {
+      ["name", name] { getter(name, names) }
+      ["value", x] { |_| x }
+      ["operator", op] { |_| operator_values[op] }
+      ["body", []] { |_| nil }
+      ["body", [only]] { visit(only) }
+      ["list", []] { |_| [] }
+      ["list", [["spread", xs]]] {
+        let a = visit(xs)
+        |args| [..a(args)]
+      }
+      ["list", [x]] {
+        let a = visit(x)
+        |args| [a(args)]
+      }
+      ["list", [x, y]] {
+        let a = visit(x)
+        let b = visit(y)
+        |args| [a(args), b(args)]
+      }
+      ["dictionary", []] { |_| #{} }
+      ["set", [x]] {
+        let a = visit(x)
+        |args| #[a(args)]
+      }
+      ["index", xs, key] {
+        let a = visit(xs)
+        let b = visit(key)
+        |args| a(args)[b(args)]
+      }
+      ["prefix", "..", x] {
+        let a = visit(x)
+        |args| a(args)..
+      }
+      ["if", nil, test, yes, no] {
+        let condition = visit(test)
+        let a = visit(yes)
+        let b = visit(no)
+        |args| if condition(args) { a(args) } else { b(args) }
+      }
+      ["if", target, value, yes, no] {
+        let subject = visit(value)
+        let a = bound(target, yes, names)
+        let b = visit(no)
+        |args| {
+          let x = subject(args)
+          let found = if x != nil { decompose(target, x, "optional") }
+          if found != nil { a(args, found) } else { b(args) }
+        }
+      }
+      ["match", value, arms] {
+        let subject = visit(value)
+        let choose = select(arms, names)
+        |args| choose(args, subject(args), matcher("match"))
+      }
+      ["lambda", [], inner] {
+        let outer = visit(inner)
+        |args| callable(0, 0, |_| outer(args))
+      }
+      ["call", target, items] {
+        let f = visit(target)
+        match items {
+          [] { |args| f(args)() }
+          [x] {
+            let a = visit(x)
+            |args| f(args)(a(args))
+          }
+          [x, y] {
+            let a = visit(x)
+            let b = visit(y)
+            |args| f(args)(a(args), b(args))
+          }
+          _ { break nil }
+        }
+      }
+      ["binary", op, x, y] {
+        let a = visit(x)
+        let b = visit(y)
+        match op {
+          "??" { |args| a(args) ?? b(args) }
+          "&&" { |args| a(args) && b(args) }
+          "||" { |args| a(args) || b(args) }
+          "|>" { |args| a(args) |> b(args) }
+          ">>" { |args| compose(a(args), b(args)) }
+          ["infix", name] {
+            let f = getter(name, names)
+            |args| {
+              let left = a(args)
+              f(args)(left, b(args))
+            }
+          }
+          _ if operators[op] != nil {
+            let f = operators[op]
+            |args| f(a(args), b(args))
+          }
+          _ { break nil }
+        }
+      }
+      _ { break nil }
+    }
+  }
+
+  // A branch that runs with the names of a successful match.
+  let bound = |target, node, names| {
+    let fresh = bound_names(target)
+    let run = lower(node, names + fresh)
+    if !fresh { return |args, _| run(args) }
+    |args, found| run(args + map(|name| found[name], fresh))
+  }
+
+  // Patterns that bind no names and never pull an item need no matcher.
+  let test = |target| match target {
+    ["wild"] { |_| #{} }
+    ["value", expected] { |x| if x == expected { #{} } }
+    ["tag", tag, ["wild"]] {
+      let holds? = tags[tag]
+      |x| if holds?(x) { #{} }
+    }
+    _ { nil }
+  }
+
+  let select = |arms, names| match arms {
+    [] { |_, _, _| nil }
+    [[target, guard, yes], ..more] {
+      let simple = test(target)
+      let condition = bound(target, guard, names)
+      let a = bound(target, yes, names)
+      let b = select(more, names)
+      |args, x, probe| {
+        let found = if simple { simple(x) } else { probe(target, x) }
+        if found != nil && condition(args, found) {
+          a(args, found)
+        } else {
+          b(args, x, probe)
+        }
+      }
+    }
+  }
+
+  breakable(|| lower(body, map(|p| p[1], params)))
+}
+
+#{prepare}
+}
+
+let interpreter_evaluator = {
+let #{mark, content, site_of, fail, trace_call} =
+  interpreter_diagnostics
+
+let #{operators} = interpreter_operators
+
+let #{uninitialized, memo_service, hole, adapt, compose, operator_values} =
+  interpreter_calls
+
+let #{matcher, decompose} = interpreter_patterns
+
+let #{frame, cell, bindings, lookup, read_name, candidate, reserve} =
+  interpreter_environment
+
+let #{dispatch, returning, returning_body} = interpreter_control
+let #{prepare} = interpreter_optimise
+
+// Set this to false to follow every guest expression through evaluate.
+let mut prepare_calls = true
+
+// Bind the guest name at definition time, including directly memoized lambdas.
+let closure = |name, node, env| {
+  let [_, params, body] = content(node)
+  let [visible, inherited, in_library] = env["capture"]()
+  let invoke = |args| {
+    let locals = bindings(["list", params], args, false)
+    evaluate(body, frame(visible + locals, inherited, in_library))
+  }
+  let simple = if prepare_calls && all?(|p| p[0] == "name", params) {
+    prepare(params, body, visible, inherited)
+  }
+  // A delayed standard-library closure can run long after bootstrap. Keep
+  // its lexical origin so only user callbacks add guest stack frames.
+  let call = simple ?? invoke
+  adapt(params, if in_library { call } else { trace_call(name, call) })
+}
+
+let declare = |node, env, reserved_slot| {
+  let [_, target, writable, init] = node
+  let kind = if target[0] == "name" { candidate(init) }
+  let standard = if kind == "memo" { env["resolve"]("memoize") }
+  let builtin_memo = if standard {
+    let [_, _, _, builtin] = standard
+    builtin
+  }
+  if kind == "lambda" || builtin_memo {
+    let slot = reserved_slot ?? cell(writable, uninitialized)
+    let [_, name] = target
+    env["install"](#{name: slot})
+    let value = if kind == "memo" {
+      let [_, _, [argument]] = content(init)
+      memo_service(closure(name, argument, env))
+    } else {
+      closure(name, init, env)
+    }
+    let [_, initialise, .._] = slot
+    initialise(value)
+  } else {
+    let value = evaluate(init, env)
+    env["install"](bindings(target, value, writable))
+    value
+  }
+}
+
+// 6. Tree walker. Keep the final expression in tail position.
+let run_body = |items, env| walk_body(items, env, false)
+
+let walk_body = |items, env, tail| {
+  let entries = reserve(items)
+  let loop = |i| {
+    let [node, later, slot] = entries[i]
+    env["advance"](later)
+    let last? = i == size(entries) - 1
+    let execute = || {
+      if node[0] == "let" {
+        declare(node, env, slot)
+      } else {
+        walk(node, env, tail && last?)
+      }
+    }
+    if last? {
+      execute()
+    } else {
+      execute()
+      loop(i + 1)
+    }
+  }
+  if entries { loop(0) }
+}
+
+let choose = |x, arms, env, probe, tail| {
+  if let [arm, remaining] = uncons(arms) {
+    let [target, guard, body] = arm
+    let names = probe(target, x)
+    let scope = if names != nil { env["child"](map(cell(false), names)) }
+    if scope != nil && evaluate(guard, scope) {
+      walk(body, scope, tail)
+    } else {
+      choose(x, remaining, env, probe, tail)
+    }
+  }
+}
+
+let evaluate = |tree, env| walk(tree, env, false)
+
+let walk = |tree, env, tail| {
+  let site = site_of(tree)
+  let node = content(tree)
+  let anchor = |x| {
+    mark(site)
+    x
+  }
+  let visit = |inner| evaluate(inner, env)
+  let collect = |seed, items| {
+    let add = |xs, item| match content(item) {
+      ["spread", inner] {
+        let values = visit(inner)
+        mark(site_of(item))
+        into(xs, values)
+      }
+      ["hole"] { push(hole, xs) }
+      _ {
+        let value = visit(item)
+        mark(site_of(item))
+        push(value, xs)
+      }
+    }
+    let loop = |i, xs| {
+      if i == size(items) { xs } else { loop(i + 1, add(xs, items[i])) }
+    }
+    loop(0, seed)
+  }
+
+  match node {
+    // The outer position belongs to a collection, the inner one to its item.
+    ["at", .._] { walk(node, env, tail) }
+    ["value", x] { x }
+    ["operator", op] { operator_values[op] }
+    ["import", key] { read_name(env, key)() }
+    ["name", name] { read_name(env, anchor(name)) }
+    ["body", items] { walk_body(items, env["child"](#{}), tail) }
+    ["let", .._] { declare(node, env, nil) }
+    // Only a function containing an explicit return needs a delimiter.
+    ["returnable", inner] { returning_body(|| walk(inner, env, true)) }
+    ["return", inner] { break [returning, anchor(walk(inner, env, true))] }
+    ["break", inner] { break anchor(visit(inner)) }
+    ["assign", name, rhs] {
+      let [_, write, writable, .._] = lookup(env, anchor(name))
+      if !writable {
+        fail(
+          "Immutable",
+          "Cannot change `" + name + "`. Declare it with `let mut` to allow that.",
+        )
+      }
+      write(visit(rhs))
+    }
+    ["lambda", .._] { closure("<lambda>", node, env) }
+    ["call", callee, args] {
+      let f = visit(callee)
+      let actual = anchor(collect([], args))
+      if content(callee)[0] == "operator" { mark(site_of(callee)) }
+      dispatch(tail, f, actual)
+    }
+    ["index", xs, key] { visit(xs)[anchor(visit(key))] }
+    ["list", items] { collect([], items) }
+    ["set", items] { collect(#[], items) }
+    ["dictionary", entries] {
+      let loop = |i, d| {
+        if i == size(entries) {
+          d
+        } else {
+          let [key, value] = entries[i]
+          let k = visit(key)
+          mark(site_of(key))
+          includes?(d, k)
+          loop(i + 1, assoc(k, visit(value), d))
+        }
+      }
+      loop(0, #{})
+    }
+    ["if", target, condition, yes, no] {
+      let x = visit(condition)
+      let names = if target {
+        if x != nil { decompose(target, x, "optional") }
+      } else if x {
+        #{}
+      }
+      if names != nil {
+        walk(yes, env["child"](map(cell(false), names)), tail)
+      } else {
+        walk(no, env, tail)
+      }
+    }
+    ["match", subject, arms] {
+      choose(visit(subject), arms, env, matcher("match"), tail)
+    }
+    ["prefix", "!", inner] { !visit(inner) }
+    ["prefix", "-", inner] { -anchor(visit(inner)) }
+    ["prefix", "..", inner] { anchor(visit(inner)).. }
+    ["binary", op, left, right] {
+      let a = visit(left)
+      match op {
+        "&&" { a && visit(right) }
+        "||" { a || visit(right) }
+        "??" { a ?? walk(right, env, tail) }
+        "|>" { dispatch(tail, anchor(visit(right)), [a]) }
+        ">>" { compose(a, anchor(visit(right))) }
+        ".." { a..anchor(visit(right)) }
+        "..=" { a..=anchor(visit(right)) }
+        ["infix", name] {
+          mark(site_of(name))
+          let f = read_name(env, content(name))
+          dispatch(tail, f, [a, anchor(visit(right))])
+        }
+        _ { operators[op](a, anchor(visit(right))) }
+      }
+    }
+    _ { fail("Internal", "unexpected tree " + node) }
+  }
+}
+
+let use_preparation = |enabled| { prepare_calls = enabled }
+
+#{run_body, evaluate, use_preparation}
+}
+
+let interpreter_modules = {
+let #{use_files, files, graph, relative, santa_path} =
+  interpreter_linker
+
+let #{parse_unit} = interpreter_parser
+let #{changeable} = interpreter_calls
+let #{cell} = interpreter_environment
+let #{boundary} = interpreter_control
+let #{evaluate} = interpreter_evaluator
+
+let instantiate = |[tree, order]| {
+  let start = |base| {
+    let install = |[key, body]| {
+      let scope = base["child"](#{})
+      let [cached, save] = changeable(nil)
+      let force = || {
+        if let [value] = cached() { return value }
+        let result = boundary(|| evaluate(body, scope))
+        save([result])
+        result
+      }
+      base["install"](#{key: cell(false, force)})
+    }
+    each(install, order)
+    base
+  }
+  [tree, start]
+}
+
+let link_with = |entry_parser, sections, program, ..checks| {
+  let [origin, read_module] = files()
+  let select_reader = |file|
+    [if file == origin { entry_parser } else { parse_unit }, santa_path]
+  instantiate(graph(origin, read_module, select_reader, sections, program, checks))
+}
+
+let link = link_with(parse_unit)
+
+#{link, link_with, use_files, files, graph, instantiate, relative, santa_path}
+}
+
+let interpreter_library = {
+let #{native, shape_key, memo_service} = interpreter_calls
+let #{mark, here, trace_stream} = interpreter_diagnostics
+
+// Only these functions are reachable from a guest program. In particular,
+// the command-line driver's file reader is outside this environment.
+
+// Whichever consumer asks for an item, a malformed step is the fault of the
+// call that supplied it. Return to that position before the host objects.
+let blame_unfold = |seed, Function(step)| {
+  let origin = here()
+  let [_, limit] = step(shape_key)
+  unfold(seed) |state| {
+    if limit == 0 { mark(origin) }
+    let pair = step(state)
+    match pair {
+      nil { nil }
+      List([_, _]) { nil }
+      _ { mark(origin) }
+    }
+    pair
+  }
+}
+
+// Only constructors return fresh streams. Never wrap data retrieved by
+// id, first, a user callback or another operation that preserves identity.
+let producer = |low, high, f|
+  native(low, high, |..args| trace_stream(here(), f(..args)))
+
+let library = #{"memoize": memo_service, "unfold": producer(2, 2, blame_unfold)} +
+  map(producer(1, 1), #{seq, rest, repeat, cycle}) +
+  map(
+    producer(2, 2),
+    #{
+      transform,
+      map,
+      filter,
+      filter_map,
+      flat_map,
+      skip,
+      limit,
+      by,
+      chunk,
+      iterate,
+      combinations,
+    },
+  ) +
+  map(producer(3, 3), #{scan, range}) +
+  map(producer(1, nil), #{zip}) +
+  map(
+    native(1, 1),
+    #{
+      int,
+      ints,
+      list,
+      set,
+      dict,
+      number?,
+      id,
+      collection?,
+      positional?,
+      sequence?,
+      iterable?,
+      lazy?,
+      uncons,
+      size,
+      first,
+      second,
+      last,
+      keys,
+      values,
+      breakable,
+      sum,
+      reverse,
+      abs,
+      signum,
+      bit_not,
+      lines,
+      upper,
+      lower,
+      md5,
+    },
+  ) +
+  map(
+    native(2, 2),
+    #{
+      into,
+      get,
+      push,
+      each,
+      require,
+      reduce,
+      find,
+      find_map,
+      count,
+      any?,
+      all?,
+      includes?,
+      excludes?,
+      take,
+      sort,
+      rotate,
+      vec_add,
+      bit_and,
+      bit_or,
+      bit_xor,
+      bit_shift_left,
+      bit_shift_right,
+      split,
+      join,
+      regex_match,
+      regex_match_all,
+    },
+  ) +
+  map(native(3, 3), #{assoc, update, fold, replace}) +
+  map(native(1, nil), #{max, min, union, intersection})
+
+// In bootstrap mode all 72 source definitions come from standard.santa.
+let primitives = #{
+  "int": library["int"],
+  "memoize": library["memoize"],
+  "breakable": library["breakable"],
+  "require": library["require"],
+  "unfold": library["unfold"],
+  "split": library["split"],
+  "upper": library["upper"],
+  "lower": library["lower"],
+  "md5": library["md5"],
+  "regex_match": library["regex_match"],
+  "regex_match_all": library["regex_match_all"],
+}
+
+#{library, primitives}
+}
+
+let interpreter_interpreter = {
+let #{fail_at, set_diagnostics, set_trace} =
+  interpreter_diagnostics
+
+let #{tokenize} = interpreter_lexer
+let #{parse, parse_as} = interpreter_parser
+let #{link, use_files} = interpreter_modules
+let #{native, isolated} = interpreter_calls
+let #{boundary} = interpreter_control
+let #{frame, root, cell} = interpreter_environment
+let #{run_body, evaluate, use_preparation} = interpreter_evaluator
+let #{library, primitives} = interpreter_library
+
+// Interpreting Santa · public entry points. Every call creates a fresh guest store.
+let interpret_with = |initial, program| {
+  let [tree, start] = link(false, program)
+  let base = start(root(library))
+  base["install"](map(cell(false), initial))
+  boundary(|| evaluate(tree, base))
+}
+
+let library_frame = |definitions| {
+  let base = root(primitives, true)
+  let [_, items] = definitions
+  boundary(|| run_body(items, base))
+  let [definitions] = base["capture"]()
+  frame(definitions, #{}, false)
+}
+
+let bootstrap = |definitions, program| {
+  let [tree, start] = link(false, program)
+  boundary(|| evaluate(tree, start(library_frame(definitions))))
+}
+
+let interpret_source = |standard, program| bootstrap(parse(standard), program)
+let interpret_core = interpret_with(#{})
+
+let runner_api = #{
+  link,
+  root,
+  library,
+  native,
+  run_body,
+  evaluate,
+  boundary,
+  isolated,
+  cell,
+  fail_at,
+}
+
+#{
+  interpret_core,
+  interpret_with,
+  interpret_source,
+  bootstrap,
+  library_frame,
+  runner_api,
+  parse,
+  parse_as,
+  tokenize,
+  use_files,
+  use_preparation,
+  set_diagnostics,
+  set_trace,
+  native,
+}
+}
+
+let #{
+  interpret_core, interpret_with, interpret_source, bootstrap, runner_api,
+  parse, parse_as, tokenize, use_files, use_preparation, set_diagnostics, set_trace, native,
+} = interpreter_interpreter
+let interpret = interpret_core

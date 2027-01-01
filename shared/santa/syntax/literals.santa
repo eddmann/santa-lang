@@ -1,0 +1,52 @@
+let #{digit?, quoted?, unquote} = import "./lexer.santa"
+
+// Round the exact decimal fraction once. Subnormals share the smallest
+// normal exponent. The final powers of two are exact binary64 scale factors.
+let decimal = |n, d| {
+  let shift = bit_shift_left
+  let search = |lo, hi| {
+    let e = (lo + hi) / 2
+    if lo + 1 == hi {
+      lo
+    } else if shift(n, max(0, -e)) >= shift(d, max(0, e)) {
+      search(e, hi)
+    } else {
+      search(lo, e)
+    }
+  }
+  let exponent = search(-1022, 1024) - 52
+  let a = shift(n, max(0, -exponent))
+  let b = shift(d, max(0, exponent))
+  let q = a / b
+  let twice = 2 * (a % b)
+  let mantissa = if twice > b || (twice == b && q % 2 == 1) { q + 1 } else { q }
+  if exponent == 971 && mantissa >= shift(1, 53) {
+    nil
+  } else if exponent < -1022 {
+    mantissa * 1.0 / shift(1, 1022) / shift(1, -1022 - exponent)
+  } else if exponent < 0 {
+    mantissa * 1.0 / shift(1, -exponent)
+  } else {
+    mantissa * 1.0 * shift(1, exponent)
+  }
+}
+
+let number = |word| {
+  let [whole, fraction] = word |> replace("_", "") |> split(".")
+  if fraction {
+    let scale = fold(1, |n, _| n * 10, fraction)
+    decimal(int(whole + fraction), scale)
+  } else {
+    int(whole)
+  }
+}
+
+let literal = |token, numeric| match token[0] {
+  "nil" { ["value", nil] }
+  "true" { ["value", true] }
+  "false" { ["value", false] }
+  word if digit?(word) { ["value", numeric(word)] }
+  word if quoted?(word) { ["value", unquote(token)] }
+}
+
+#{number, literal}

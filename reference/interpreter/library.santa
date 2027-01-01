@@ -1,0 +1,132 @@
+let #{native, shape_key, memo_service} = import "./calls.santa"
+let #{mark, here, trace_stream} = import "../../shared/santa/diagnostics.santa"
+
+// Only these functions are reachable from a guest program. In particular,
+// the command-line driver's file reader is outside this environment.
+
+// Whichever consumer asks for an item, a malformed step is the fault of the
+// call that supplied it. Return to that position before the host objects.
+let blame_unfold = |seed, Function(step)| {
+  let origin = here()
+  let [_, limit] = step(shape_key)
+  unfold(seed) |state| {
+    if limit == 0 { mark(origin) }
+    let pair = step(state)
+    match pair {
+      nil { nil }
+      List([_, _]) { nil }
+      _ { mark(origin) }
+    }
+    pair
+  }
+}
+
+// Only constructors return fresh streams. Never wrap data retrieved by
+// id, first, a user callback or another operation that preserves identity.
+let producer = |low, high, f|
+  native(low, high, |..args| trace_stream(here(), f(..args)))
+
+let library = #{"memoize": memo_service, "unfold": producer(2, 2, blame_unfold)} +
+  map(producer(1, 1), #{seq, rest, repeat, cycle}) +
+  map(
+    producer(2, 2),
+    #{
+      transform,
+      map,
+      filter,
+      filter_map,
+      flat_map,
+      skip,
+      limit,
+      by,
+      chunk,
+      iterate,
+      combinations,
+    },
+  ) +
+  map(producer(3, 3), #{scan, range}) +
+  map(producer(1, nil), #{zip}) +
+  map(
+    native(1, 1),
+    #{
+      int,
+      ints,
+      list,
+      set,
+      dict,
+      number?,
+      id,
+      collection?,
+      positional?,
+      sequence?,
+      iterable?,
+      lazy?,
+      uncons,
+      size,
+      first,
+      second,
+      last,
+      keys,
+      values,
+      breakable,
+      sum,
+      reverse,
+      abs,
+      signum,
+      bit_not,
+      lines,
+      upper,
+      lower,
+      md5,
+    },
+  ) +
+  map(
+    native(2, 2),
+    #{
+      into,
+      get,
+      push,
+      each,
+      require,
+      reduce,
+      find,
+      find_map,
+      count,
+      any?,
+      all?,
+      includes?,
+      excludes?,
+      take,
+      sort,
+      rotate,
+      vec_add,
+      bit_and,
+      bit_or,
+      bit_xor,
+      bit_shift_left,
+      bit_shift_right,
+      split,
+      join,
+      regex_match,
+      regex_match_all,
+    },
+  ) +
+  map(native(3, 3), #{assoc, update, fold, replace}) +
+  map(native(1, nil), #{max, min, union, intersection})
+
+// In bootstrap mode all 72 source definitions come from standard.santa.
+let primitives = #{
+  "int": library["int"],
+  "memoize": library["memoize"],
+  "breakable": library["breakable"],
+  "require": library["require"],
+  "unfold": library["unfold"],
+  "split": library["split"],
+  "upper": library["upper"],
+  "lower": library["lower"],
+  "md5": library["md5"],
+  "regex_match": library["regex_match"],
+  "regex_match_all": library["regex_match_all"],
+}
+
+#{library, primitives}

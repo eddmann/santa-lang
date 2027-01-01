@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link rel="canonical" href="https://eddmann.com/santa-lang/inside/blitzen/library/">
+<meta property="og:url" content="https://eddmann.com/santa-lang/inside/blitzen/library/">
+<title>Blitzen · Standard library · santa-lang</title>
+<meta name="description" content="Load the Santa definitions · Blitzen · Standard library">
+<meta property="og:title" content="Blitzen · Standard library · santa-lang">
+<meta property="og:description" content="Load the Santa definitions · Blitzen · Standard library">
+<meta property="og:image" content="https://eddmann.com/santa-lang/social.png">
+<meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../favicon.svg">
+<link rel="stylesheet" href="../../../site.css">
+<script>try { if (localStorage.theme === 'dark') document.documentElement.dataset.theme='dark' } catch {}</script>
+<script src="../../../site.js" defer></script>
+
+
+<link rel="stylesheet" href="../../../inside.css">
+<script src="../../../inside.js" defer></script>
+
+</head>
+<body data-root="../../../" data-page="inside/blitzen/library">
+<a class="skip" href="#main">Skip to content</a>
+
+<header><div class="wrap top">
+
+<a class="brand" href="../../../"><img src="../../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+
+<nav id="nav" aria-label="Main">
+<a href="../../../learn/" >Learn</a><a href="../../../examples/" >Examples</a><a href="../../../library/" >Library</a><a href="../../../inside/" aria-current="page">Inside Santa</a><a href="../../../specification/" >Spec</a><a href="../../../playground/" >Playground</a>
+</nav>
+<div class="actions">
+<button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
+<button class="icon" id="theme" aria-label="Switch color theme"><svg aria-hidden="true" class="i-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/></svg><svg aria-hidden="true" class="i-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+<a class="icon github" href="https://github.com/eddmann/santa-lang" aria-label="GitHub repository"><svg aria-hidden="true" class="i-github" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.2.7-3.9-1.4-3.9-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a12 12 0 0 1 5.9 0C17.4 4.9 18.4 5.2 18.4 5.2c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg></a>
+<button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" class="i-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<main id="main" tabindex="-1">
+<div class="wrap reader">
+<div class="rail">
+<a class="back-home" href="../../../inside/"><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg> Inside Santa</a>
+<details open><summary>
+<svg aria-hidden="true" class="badge blitzen" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path fill-rule="evenodd" d="M3 0h4v2H5v2H3v8h2v2h2v2H3v-2H1V2h2zm6 0h4v2h2v12h-2v2H9v-2h2v-2h2V4h-2V2H9zM6 6h4v4H6z"/>
+</svg>
+ Blitzen<svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<nav aria-label="Chapters">
+
+<a href="../../../inside/blitzen/" ><span>01</span>Architecture</a>
+
+<a href="../../../inside/blitzen/parsing/" ><span>02</span>Lexing and parsing</a>
+
+<a href="../../../inside/blitzen/values/" ><span>03</span>Representing values</a>
+
+<a href="../../../inside/blitzen/execution/" ><span>04</span>Executing expressions</a>
+
+<a href="../../../inside/blitzen/functions/" ><span>05</span>Closures and partials</a>
+
+<a href="../../../inside/blitzen/patterns/" ><span>06</span>Pattern matching</a>
+
+<a href="../../../inside/blitzen/collections/" ><span>07</span>Immutable collections</a>
+
+<a href="../../../inside/blitzen/sequences/" ><span>08</span>Lazy sequences</a>
+
+<a href="../../../inside/blitzen/memory/" ><span>09</span>Memory management</a>
+
+<a href="../../../inside/blitzen/library/" aria-current="page"><span>10</span>Standard library</a>
+
+<a href="../../../inside/blitzen/optimisation/" ><span>11</span>Optimisation</a>
+
+<a href="../../../inside/blitzen/performance/" ><span>12</span>Performance and limits</a>
+</nav></details>
+</div>
+<div class="lesson">
+<nav class="switch" aria-label="Compare this chapter">
+<a href="../../../inside/dasher/library/" >
+<svg aria-hidden="true" class="badge dasher" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path d="M0 2h3v8h2V6h2v4h2V2h3v12H8v-2H5v2H0zM13 2h3v3h-3zm0 5h3v7h-3z"/>
+</svg>
+Dasher</a><a href="../../../inside/dancer/library/" >
+<svg aria-hidden="true" class="badge dancer" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path fill-rule="evenodd" d="M3 0h2v2h2V0h2v2h2V0h2v2h1v1h2v2h-2v2h2v2h-2v2h2v2h-2v1h-1v2h-2v-2H9v2H7v-2H5v2H3v-2H2v-1H0v-2h2V9H0V7h2V5H0V3h2V2h1zM4 4v8h8V4zm2 2h4v4H6z"/>
+</svg>
+Dancer</a><a href="../../../inside/prancer/library/" >
+<svg aria-hidden="true" class="badge prancer" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path d="M0 2h7v5H0zm9 0h7v5H9zM0 9h7v5H0zm9 0h7v5H9z"/>
+</svg>
+Prancer</a><a href="../../../inside/vixen/library/" >
+<svg aria-hidden="true" class="badge vixen" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path fill-rule="evenodd" d="M0 1h2v2h2v2h8V3h2V1h2v9h-2v2h-3v2H9v2H7v-2H5v-2H2v-2H0zm3 6v2h3V7zm7 0v2h3V7zm-3 4v2h2v-2z"/>
+</svg>
+Vixen</a><a href="../../../inside/comet/library/" >
+<svg aria-hidden="true" class="badge comet" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path d="M14 0h2v2h-2v2h-2v2h-2V4h2V2h2zM8 0h2v2H8v2H6V2h2zm6 6h2v2h-2v2h-2V8h2z"/><path fill-rule="evenodd" d="M3 6h5v2h2v5H8v2H3v-2H1V8h2zm1 2v1H3v2h2V9h2V8z"/>
+</svg>
+Comet</a><a href="../../../inside/cupid/library/" >
+<svg aria-hidden="true" class="badge cupid" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path d="M6 0h4v4H9v2h5v4h2v5h-5v-5h1V8H4v2h1v5H0v-5h2V6h5V4H6z"/>
+</svg>
+Cupid</a><a href="../../../inside/donner/library/" >
+<svg aria-hidden="true" class="badge donner" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path fill-rule="evenodd" d="M3 0h2v2H4v2H2V2h1zm5 0h2v2H9v2H7V2h1zM1 5h14v6h-4v2H3v-2H1zm10 2v2h2V7zM0 14h14v2H0z"/>
+</svg>
+Donner</a><a href="../../../inside/blitzen/library/" aria-current="page">
+<svg aria-hidden="true" class="badge blitzen" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path fill-rule="evenodd" d="M3 0h4v2H5v2H3v8h2v2h2v2H3v-2H1V2h2zm6 0h4v2h2v12h-2v2H9v-2h2v-2h2V4h-2V2H9zM6 6h4v4H6z"/>
+</svg>
+Blitzen</a><a href="../../../inside/rudolph/library/" >
+<svg aria-hidden="true" class="badge rudolph" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
+<path d="M8 0h6v2h-2v2h-2v2h4v2h-2v2h-2v2H8v2H6v2H4v-4h1V9H1V7h2V5h2V3h2V1h1z"/>
+</svg>
+Rudolph</a>
+</nav>
+<div class="kicker">Blitzen &nbsp; / &nbsp; 10 &nbsp; Standard library</div>
+<h1>Load the Santa definitions</h1>
+
+<div class="lesson-jumps"><a href="#source">Blitzen source</a> · <a href="#exercise">Try this example</a></div>
+<div class="prose"><p>The bootstrap first installs operators and services. It then runs the compiled Santa library in the same environment. This gives a library function access to earlier declarations just as in a user program.</p>
+<p>In an optimised build, Blitzen can substitute a Racket procedure when the corresponding library name is declared. Conformance also runs with an empty substitution table. Try tracing how the environment reaches the call to <code>library</code> in each mode.</p>
+</div>
+
+
+
+<section class="source-view" id="source">
+<div class="filename"><b>collects/santa/private/services.rkt</b><span>Lines 147–158</span></div>
+<pre tabindex="0" aria-label="Blitzen source"><span aria-hidden="true">147</span>(define (bootstrap library optimize?)
+<span aria-hidden="true">148</span>  (define env (new-scope))
+<span aria-hidden="true">149</span>  (for ([op (in-list operators)])
+<span aria-hidden="true">150</span>    (define (dispatch args p tail?)
+<span aria-hidden="true">151</span>      (with-continuation-mark blame-key #f (binary-op op (car args) (cadr args) (caller p))))
+<span aria-hidden="true">152</span>    (define-value! env op (callable 2 2 op &#39;operator dispatch #f)))
+<span aria-hidden="true">153</span>  (for ([f (in-list (services))]) (define-value! env (callable-public f) f))
+<span aria-hidden="true">154</span>  (parameterize ([standard env] [native-libraries (if optimize? (optimized) (hash))])
+<span aria-hidden="true">155</span>    (library env))
+<span aria-hidden="true">156</span>  (for ([(k cell) (in-hash (scope-visible env))])
+<span aria-hidden="true">157</span>    (define v (unbox (slot-value cell)))
+<span aria-hidden="true">158</span>    (when (and (callable? v) (not (member (symbol-&gt;string k) operators)))</pre>
+</section>
+<section class="exercise" id="exercise">
+<h2>Try it yourself</h2>
+
+<p>Follow the Santa definitions of <a href="../../../library/#fn-map">map</a>, <a href="../../../library/#fn-transform">transform</a> and <a href="../../../library/#fn-sum">sum</a>.</p>
+
+<p>Rebuild seq with the same two public operations the library uses. Try a string instead of the list.</p>
+<p class="hint">Edit the code or choose the second example. The browser runs Dancer. The source excerpt above comes from Blitzen.</p>
+<div style="--rows:3">
+
+<div class="editor" data-editor>
+<div class="bar"><span class="lights"><i></i><i></i><i></i></span>
+<label class="choose"><select aria-label="Choose example">
+<option value="0">from-parts.santa</option>
+<option value="1">library.santa</option></select><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></label>
+<button data-copy class="icon" title="Copy code" aria-label="Copy code"><svg aria-hidden="true" class="i-copy" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M9 9h12v12H9z"/></svg></button>
+</div>
+
+<div class="code">
+<div class="numbers" aria-hidden="true"></div>
+<div class="source"><pre aria-hidden="true"></pre><textarea aria-label="Santa source code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off">let view = |xs| unfold(xs, uncons)
+[2, 4, 6] |&gt; view |&gt; take(2)</textarea></div>
+</div>
+
+<div class="result">
+
+<div class="readout"><span class="prompt" aria-hidden="true"><svg aria-hidden="true" class="i-terminal" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h7"/></svg></span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">[2, 4]</output></div>
+
+<button class="run" title="Run (Ctrl or Command + Enter)"><svg aria-hidden="true" class="i-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4 20 12 6 20Z"/></svg>Run</button></div>
+
+
+<div class="extras"><span>Dancer · WebAssembly</span><button data-bytecode>Bytecode</button><button data-reset>Reset</button></div>
+
+</div>
+<script type="application/json" id="samples">[{"name": "from-parts.santa", "source": "let view = |xs| unfold(xs, uncons)\n[2, 4, 6] |\u003e view |\u003e take(2)", "value": "[2, 4]"}, {"name": "library.santa", "source": "[2, 4, 6] |\u003e seq |\u003e take(2)", "value": "[2, 4]"}]</script></div>
+<details><summary>Why this result? <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary><p>unfold carries state between steps. uncons uses a collection as state and returns its first item and the remaining collection, or nil at the end. The library also checks the input type.</p></details>
+</section>
+<nav class="pager" aria-label="Continue reading">
+<a href="../../../inside/blitzen/memory/"><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg> Memory management</a>
+<a href="../../../inside/blitzen/optimisation/">Optimisation <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</nav>
+</div></div>
+</main>
+<footer><div class="wrap"><div>
+<a class="brand" href="../../../"><img src="../../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
+<nav aria-label="Footer">
+<a href="../../../start/">Get started</a><a href="../../../examples/">Examples</a><a href="../../../writing/">Writing Santa</a><a href="../../../tinsel/">Tinsel</a><a href="../../../implementations/">Engines</a><a href="../../../inside/interpreter/">Interpreting Santa</a><a href="../../../inside/compiler/">Compiling Santa</a><a href="../../../inside/lean/">Santa in Lean</a><a href="../../../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</nav></div></footer>
+<dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
+</body>
+</html>

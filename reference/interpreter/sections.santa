@@ -1,0 +1,28 @@
+// Inputs, solutions and assertions share identities, but each branch gets
+// independent counter and memo state.
+let mut calls = 0
+
+let count_once = memoize(
+  |n| {
+    calls = calls + 1
+    n * 2
+  },
+)
+
+input: count_once(4)
+
+part_one: [input, count_once(4), count_once(6), calls]
+
+part_two: [calls, count_once(6), calls]
+
+test: {
+  input: count_once(4)
+  part_one: [8, count_once(4), count_once(6), 2]
+  part_two: [1, 12, 2]
+}
+
+@slow
+test: {
+  input: count_once(5)
+  part_one: [10, 8, 12, 3]
+}

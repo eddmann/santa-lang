@@ -1,0 +1,129 @@
+let mut diagnostics = |kind, detail, _, _| nil
+
+let fail_at = |kind, detail, line, column| {
+  diagnostics(kind, detail, line, column)
+  require(false, "Domain")
+}
+
+// Every Syntax error names the token it stopped at. An empty one is the end.
+let unexpected = |word, line, column| {
+  let [text] = regex_match("^[^\\r\\n]*", word)
+  let detail = if text {
+    "Did not expect `" + text + "` here."
+  } else {
+    "The program ends too early."
+  }
+  fail_at("Syntax", detail, line, column)
+}
+
+// A terminal host error cannot be caught here. Report each guest operation
+// before dispatch. Embeddings can request just positions or also call events.
+let mut trace_location = nil
+let mut trace_frames = nil
+let mut trace_files = nil
+let mut source = ""
+let mut current_site = [1, 1]
+
+let set_source = |file| {
+  source = file ?? ""
+  if trace_files != nil { trace_files(["file", source]) }
+}
+
+let failed_read = |file| {
+  if trace_files != nil { trace_files(["failed_read", file]) }
+}
+
+let mark = |site| {
+  if site {
+    let [line, column, file] = site
+    current_site = site
+    if trace_location != nil { trace_location(line, column) }
+    if trace_frames != nil { trace_frames(["site", line, column, file]) }
+  }
+}
+
+let located = |node, token| {
+  if trace_location == nil && trace_frames == nil {
+    node
+  } else {
+    let [_, line, _, column] = token
+    ["at", [line, column, source], node]
+  }
+}
+
+// A break can leave a function without returning a value. Balance the
+// trace on both paths, and let the original transfer continue unchanged.
+let completed = || nil
+
+let traced = |invoke, start, finish, escaped| {
+  if trace_frames == nil { return invoke }
+  |args| {
+    trace_frames(start)
+    let result = breakable(|| [completed, invoke(args)])
+    match result {
+      List([tag, value]) if tag == completed {
+        trace_frames(finish)
+        value
+      }
+      _ {
+        trace_frames(escaped)
+        break result
+      }
+    }
+  }
+}
+
+let trace_call = |name, invoke| traced(invoke, ["enter", name], ["leave"], ["break"])
+
+// Keep construction and demand separate. A library contract belongs to
+// the creator. A guest callback still receives its caller at the consumer.
+let trace_stream = |origin, value| {
+  if trace_frames == nil { return value }
+  match value {
+    LazySequence(xs) {
+      let step = traced(uncons, ["pull", origin], ["pulled"], ["pulled"])
+      unfold(xs, step)
+    }
+    _ { value }
+  }
+}
+
+let content = |node| if node[0] == "at" { node[2] } else { node }
+let site_of = |node| if node[0] == "at" { node[1] }
+let here = || current_site
+
+let fail = |kind, detail| {
+  let [line, column] = current_site
+  fail_at(kind, detail, line, column)
+}
+
+let set_diagnostics = |emit| { diagnostics = emit }
+let set_trace = |trace| { trace_location = trace }
+let set_files = |emit| { trace_files = emit }
+
+let set_frames = |emit| {
+  trace_frames = emit
+  set_files(emit)
+}
+
+let reset_site = || { current_site = [1, 1] }
+
+#{
+  mark,
+  fail,
+  fail_at,
+  unexpected,
+  content,
+  site_of,
+  here,
+  located,
+  set_diagnostics,
+  set_trace,
+  set_files,
+  set_frames,
+  reset_site,
+  set_source,
+  failed_read,
+  trace_call,
+  trace_stream,
+}

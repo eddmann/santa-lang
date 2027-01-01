@@ -1,0 +1,20 @@
+// A parcel is a single weight, a box of parcels, or a repeated item.
+let weight = |parcel| match parcel {
+  Integer(grams) { grams }
+  List(items) { items |> map(weight) |> sum }
+  #{quantity, item} { quantity * weight(item) }
+}
+
+let make_labeler = |prefix| {
+  let mut serial = 0
+  |grams| {
+    serial = serial + 1
+    prefix + serial + " / " + grams + "g"
+  }
+}
+
+let orders = [[10, 14], nil, #{"quantity": 3, "item": [6, 8]}, 7]
+orders
+  |> filter_map(weight)
+  |> filter(_ >= 20)
+  |> map(make_labeler("BOX-"))

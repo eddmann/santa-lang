@@ -1,0 +1,96 @@
+let #{fail_at, set_source, failed_read} = import "../diagnostics.santa"
+
+// A host supplies only the entry identity and a source reader. Guest code
+// never receives that reader. The linker visits even unreachable imports.
+let mut origin = nil
+let mut read_module = nil
+
+let use_files = |entry, fetch| {
+  origin = entry
+  read_module = fetch
+}
+
+// Santa has no NUL escape. U+0001 is the first scalar after NUL.
+let first_non_nul = ""
+
+let files = || [origin, read_module]
+
+let relative = |parent, path, suffix| {
+  if parent == nil ||
+    !regex_match_all("^\\.\\.?/", path) ||
+    path[(-size(suffix))..] != suffix ||
+    includes?(path, "\\") ||
+    any?(_ < first_non_nul, path) {
+    return nil
+  }
+  let parts = split("/", parent)
+  let step = |stack, item| match item {
+    "" { stack }
+    "." { stack }
+    ".." {
+      if stack {
+        stack[0..-1]
+      } else if parent[0] == "/" {
+        []
+      } else {
+        break nil
+      }
+    }
+    _ { push(item, stack) }
+  }
+  let prefix = if parent[0] == "/" { "/" } else { "" }
+  let result = fold([], step, parts[0..-1] + split("/", path))
+  if result != nil { prefix + join("/", result) }
+}
+
+// Compile dependencies once in postorder, keeping their Bodies as data.
+// Every fresh program or test gets new cells for the resulting values.
+// The selected reader owns syntax and allowed extensions. Compilation
+// and instantiation are separate so a dialect can also emit this graph.
+let graph = |entry, fetch, select_reader, sections, program, checks| {
+  let mut loaded = #{}
+  let mut order = []
+  let compile = |parent, allow_sections, source| {
+    // Allocate the key during parsing, but finish checking this file
+    // before attempting any read, path rejection or cycle check.
+    let [reader, resolve_path] = select_reader(parent)
+    let mut edges = []
+    let record = |path, spelling, token| {
+      let file = resolve_path(parent, path)
+      edges = push([spelling, token, file], edges)
+      ["import", "$" + file]
+    }
+    set_source(parent)
+    let tree = reader(allow_sections, record, source)
+    let checked = if allow_sections && checks { checks[0](tree) } else { tree }
+    let resolve = |[spelling, token, file]| {
+      let reject = |before, after| {
+        let [text] = regex_match("^[^\\r\\n]*", spelling)
+        fail_at("Import", before + " " + text + after, token[1], token[3])
+      }
+      if file == nil { reject("Cannot import", ".") }
+      if file == entry || loaded[file] == false {
+        reject("Importing", " leads back to itself.")
+      }
+      if loaded[file] == nil {
+        let text = fetch(file)
+        if text == nil {
+          failed_read(file)
+          reject("Cannot import", ".")
+        }
+        loaded = assoc(file, false, loaded)
+        let body = compile(file, false, text)
+        set_source(parent)
+        loaded = assoc(file, true, loaded)
+        order = push(["$" + file, body], order)
+      }
+    }
+    each(resolve, edges)
+    checked
+  }
+  [compile(entry, sections, program), order]
+}
+
+let santa_path = relative(_, _, ".santa")
+
+#{use_files, files, graph, relative, santa_path}
