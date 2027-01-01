@@ -1,0 +1,3 @@
+let multiplier = |x| |y| x * y
+let double = multiplier(2)
+[1, 2, 3] |> map(double) |> sum

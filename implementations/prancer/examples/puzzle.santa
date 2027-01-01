@@ -1,0 +1,13 @@
+let totals = lines >> map(int)
+input: "3\n7\n1"
+part_one: sum(totals(input))
+part_two: max(totals(input))
+test: {
+  input: "2\n4"
+  part_one: 6
+  part_two: 4
+}
+@slow test: {
+  input: "1\n10"
+  part_one: 11
+}

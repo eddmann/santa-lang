@@ -1,0 +1,5 @@
+/ebin/
+/_build/
+/erl_crash.dump
+*.beam
+/tinsel
