@@ -1,0 +1,76 @@
+(* Sleigh for Santa 2.0. Terminals in double quotes. Braces mean repetition.
+   The reader rules and static restrictions in specification.md are normative. *)
+(* Before expansion, read balanced forms. Atom excludes whitespace,
+   delimiters, string delimiters, comments and quotation prefixes.
+   Spread has lexical priority only when adjacent to its operand. *)
+Source    = { MacroUse } { Definition | Raw } .
+MacroFile = { MacroUse } { Definition } .
+MacroUse  = "(" "import_macros" String ")" .
+(* The two declaration heads are reserved in raw top-level head position.
+   A Raw cannot stand in for a declaration to evade ordering restrictions.
+   String in MacroUse must resolve to a .sleigh file. *)
+Definition= "(" "macro" Name Params Raw { Raw } ")" .
+Params    = "[" { Name | "_" | Params } [ Rest ] "]" .
+Raw       = Atom | String | "(" { Raw } ")" | "[" { Raw } "]"
+          | "#[" { Raw } "]" | "#{" { Raw } "}" | ".." Raw | Prefix Raw .
+Prefix    = "'" | "`" | "," | ",@" .
+(* Transformer bodies use Item with this additional Expr alternative.
+   Unquote operands are transformer expressions when active. *)
+Quotation = Prefix Raw | "(" QuoteHead Raw ")" .
+QuoteHead = "quote" | "quasiquote" | "unquote" | "unquote_splicing" .
+
+(* After expansion, validate the entire result as a Program. *)
+Program   = { Item } .
+Item      = Section | Transfer | Expr .
+Transfer  = "(" ( "return" | "break" ) Expr ")" .
+Section   = "(" [ Attribute ] Label { Item } ")" .
+Attribute = "@" Name .
+Label     = Name ":" .
+(* Attribute and Label are each a single token. A test: label takes a block of items.
+   All other labels take exactly one Expr, including a possible do block.
+   Unknown labels and placement are checked by the section validator. *)
+
+Expr      = Literal | Name | "_" | Operator | Collection | Form .
+Collection= "[" { Element } "]" | "#[" { Element } "]" | "#{" { Entry } "}" .
+Element   = Expr | Spread .
+Spread    = ".." Expr .
+Entry     = Name | "[" Expr Expr "]" .
+Form      = "(" ( Special | Operation | Invocation ) ")" .
+Special   = "let" [ "mut" ] Bind Expr | "set!" Name Expr
+          | "do" { Item } | "fn" "[" { Bind } [ Rest ] "]" { Item }
+          | "if" Expr Branch [ Branch ]
+          | "if-let" "[" Bind Expr "]" Branch [ Branch ]
+          | "match" Expr { Arm }
+          | "import" String | "@" Expr Expr | "infix" Expr Name Expr .
+Branch    = Expr | Transfer .
+Arm       = "(" Pattern [ ":when" Expr ] { Item } ")" .
+Operation = ( "+" | "*" | "&&" | "||" | "|>" | ">>" ) Expr Expr { Expr }
+          | ( "/" | "%" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "??" | "..=" ) Expr Expr
+          | ( "-" | ".." ) Expr [ Expr ] | "!" Expr .
+Operator  = "+" | "-" | "*" | "/" | "%" | "==" | "!=" | "<" | "<=" | ">" | ">=" .
+Invocation= "call" Expr { Element } | Callee { Element } .
+Callee    = Expr .
+(* Head dispatch is deterministic. A section, transfer, special form, operation
+   or explicit call takes priority over the general Callee. Bad special-form
+   arity is Syntax. Use call to force an ordinary application of an operator
+   or a name with a contextual meaning. No fallback after failed dispatch. *)
+
+Bind      = Name | "_" | "(" Tag Bind ")" | "[" { Bind | Rest } "]"
+          | "#{" { Name | "[" Key Bind "]" } [ Rest ] "}" .
+Pattern   = Name | "_" | "(" Tag Pattern ")" | "[" { Pattern | Rest } "]"
+          | "#{" { Name | "[" Key Pattern "]" } [ Rest ] "}"
+          | Literal | "(" ".." Signed [ Signed ] ")" | "(" "..=" Signed Signed ")" .
+Key       = Name | String .
+Rest      = ".." ( Name | "_" ) .
+Tag       = "Nil" | "Boolean" | "Integer" | "Decimal" | "String" | "List"
+          | "Set" | "Dictionary" | "BoundedRange" | "UnboundedRange"
+          | "LazySequence" | "Function" .
+Literal   = Signed | [ "-" ] Decimal | String | "true" | "false" | "nil" .
+Signed    = [ "-" ] Integer .
+(* Lexical Name, Integer, Decimal and String follow Santa 2.0 section 2.
+   Signs, spread/rest prefixes, attributes and labels require adjacency.
+   Minus before a number in expressions abbreviates unary minus.
+   Lists take at most one Rest. Spread of a bare hole is invalid.
+   Duplicate bindings and duplicate decoded field keys are static errors.
+   Spreads are admitted in ordinary arguments, Lists and Sets only.
+   A tag head is recognized only in a pattern. *)

@@ -1,0 +1,44 @@
+; The portable adapter supplies a private directory name. Only numbered
+; Santa files are emitted there. The executable entry stays beside its input.
+
+(let #{project dialect?} (import "./sleighgraph.sleigh"))
+(let #{render} (import "./sleighback.sleigh"))
+(let #{files} (import "../../../shared/santa/modules/linker.santa"))
+(let #{validate_sections}
+  (import "../../../shared/santa/runner.santa"))
+(let #{fail_at}
+  (import "../../../shared/santa/diagnostics.santa"))
+
+(let relative_path
+  (fn [entry target]
+    (let a (@ (split "/" entry) (.. 0 -1)))
+    (let b (split "/" target))
+    (let loop
+      (fn [i]
+        (if (&& (< i (size a)) (== (@ a i) (@ b i))) (return (loop (+ i 1))))
+        (+ "./" (* "../" (- (size a) i)) (join "/" (@ b (.. i))))))
+    (loop 0)))
+
+(let export_project
+  (fn [program dir]
+    (let [entry] (files))
+    (let check
+      (fn [tree]
+        (validate_sections fail_at tree)
+        tree))
+    (let [tree order] (project id true program [check]))
+    (let modules (filter (fn [[key _]] (dialect? key)) order))
+    (let names
+      (fold
+        #{}
+        (fn [d [key _]] (assoc key (+ "" (size d) ".santa") d))
+        modules))
+    (let path
+      (fn [root key]
+        (if (@ names key)
+          (return (+ (if root (+ "./" dir "/") "./") (@ names key))))
+        (+ (if root "" "../") (relative_path entry (@ key (.. 1))))))
+    [(render (path true) tree)
+     ..(map (fn [[_ module]] (render (path false) module)) modules)]))
+
+#{export_project}

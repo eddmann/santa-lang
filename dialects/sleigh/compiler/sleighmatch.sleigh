@@ -1,0 +1,148 @@
+; A successful probe returns a Dictionary, even if it binds no names.
+; nil means the next arm can try. Only required bindings raise errors.
+(let #{mark fail} (import "../../../shared/santa/diagnostics.santa"))
+(let #{integer? tags} (import "../../../shared/santa/syntax/bindings.santa"))
+
+; A cursor belongs to one structural path for the duration of a match.
+; Save both yielded nil ([nil]) and exhaustion (nil). A captured suffix
+; must keep its own snapshot even when a later arm advances the cursor.
+(let lazy_cursor
+  (fn [stream]
+    (let mut observed [])
+    (let mut remaining stream)
+    (let mut done false)
+    (let read_at
+      (fn [i]
+        (if (< i (size observed)) (return [(@ observed i)]))
+        (if done (return nil))
+        (if-let [[x tail] (uncons remaining)]
+          (do
+            (set! observed (push x observed))
+            (set! remaining tail)
+            [x])
+          (do
+            (set! done true)
+            nil))))
+    (let suffix
+      (fn [i]
+        (let prefix observed)
+        (let next
+          (fn [[offset rest]]
+            (if (< offset (size prefix))
+              [(@ prefix offset) [(+ offset 1) rest]]
+              (if-let [[x tail] (uncons rest)] [x [offset tail]]))))
+        (unfold [i (if done [] remaining)] next)))
+    [read_at suffix]))
+
+; Only a concrete List may reject a length mismatch before probing items.
+(let fits?
+  (fn [patterns xs]
+    (match xs
+      ((List items)
+        (let diff (- (size items) (size patterns)))
+        (if (any? (fn [p] (== (@ p 0) "rest")) patterns)
+          (>= diff -1)
+          (== diff 0)))
+      (_ true))))
+
+(let capture (fn [name x] (if (== name "_") #{} #{[name x]})))
+
+; A rest followed by more patterns needs the end of the input. Align
+; those patterns to the right and pad missing positions only in bindings.
+(let middle
+  (fn [probe strict path at i found name end]
+    (let drain
+      (fn [j items]
+        (if-let [[x] (at j)] (drain (+ j 1) (push x items)) items)))
+    (let items (drain i []))
+    (let gap (- (size items) (size end)))
+    (let finish
+      (fn [k bindings]
+        (if (== k (size end)) (return bindings))
+        (let offset (+ gap k))
+        (let x (if (>= offset 0) (@ items offset)))
+        (if-let [names (probe (@ end k) x (push (+ i offset) path))]
+          (finish (+ k 1) (+ bindings names)))))
+    (if (|| (! strict) (>= gap 0))
+      (finish 0 (+ found (capture name (take (max 0 gap) items)))))))
+
+(let matcher
+  (fn [mode]
+    (let strict (== mode "match"))
+    (let mut observations #{})
+    (let cursor
+      (fn [xs path]
+        (match xs
+          ((List items)
+            [(fn [i] (if (< i (size items)) [(@ items i)])) (fn [i] (@ items (.. i)))])
+          ((LazySequence stream)
+            (if (== (@ observations path) nil)
+              (set! observations (assoc path (lazy_cursor stream) observations)))
+            (@ observations path))
+          ((UnboundedRange r) [(fn [i] [(@ r i)]) (fn [i] (.. (@ r i)))])
+          ((BoundedRange r)
+            [(fn [i] (if-let [x (@ r i)] [x])) (fn [i] (skip i r))]))))
+    (let mismatch
+      (fn [code]
+        (if (== mode "required")
+          (fail code "This value does not fit the pattern."))
+        nil))
+    (let positions
+      (fn [patterns xs path]
+        (let [at suffix] (cursor xs path))
+        (let walk
+          (fn [ps i found]
+            (match ps
+              ([] (if (&& strict (!= (at i) nil)) nil found))
+              ([["rest" "_"]] found)
+              ([["rest" name]] (+ found (capture name (suffix i))))
+              ([["rest" name] ..end] (middle probe strict path at i found name end))
+              ([first_pattern ..more]
+                (let next (at i))
+                (if (|| (! strict) (!= next nil))
+                  (do
+                    (let x (if (!= next nil) (@ next 0)))
+                    (if-let [names (probe first_pattern x (push i path))]
+                      (walk more (+ i 1) (+ found names)))))))))
+        (if (|| (! strict) (fits? patterns xs)) (walk patterns 0 #{}))))
+    (let fields
+      (fn [patterns d found path]
+        (match patterns
+          ([] found)
+          ([["rest" name]] (+ found (capture name d)))
+          ([["field" key inner] ..more]
+            (if (|| (! strict) (includes? d key))
+              (if-let [names (probe inner (@ d key) (push key path))]
+                (do
+                  (let remaining
+                    (|> d
+                      seq
+                      (filter (fn [[k _]] (!= k key)))
+                      dict))
+                  (fields more remaining (+ found names) path))))))))
+    (let probe
+      (fn [target value path]
+        (match target
+          (["at" site inner]
+            (mark site)
+            (probe inner value path))
+          (["name" name] (capture name value))
+          (["wild"] #{})
+          (["value" expected] (if (== expected value) #{}))
+          (["interval" a b inclusive] :when (integer? value)
+            (let r (if (== b nil) (.. a) (if inclusive (..= a b) (.. a b))))
+            (if (includes? r value) #{}))
+          (["tag" tag inner]
+            (if ((@ tags tag) value) (probe inner value path) (mismatch "Type")))
+          (["list" patterns] :when (positional? value)
+            (positions patterns value path))
+          (["dictionary" patterns]
+            (match value
+              ((Dictionary entries) (fields patterns entries #{} path))
+              (_ (mismatch "Pattern"))))
+          (_ (mismatch "Pattern")))))
+    (fn [target value] (probe target value []))))
+
+(let decompose (fn [target x mode] ((matcher mode) target x)))
+
+#{matcher decompose}

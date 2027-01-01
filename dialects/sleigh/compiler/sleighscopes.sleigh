@@ -1,0 +1,168 @@
+; Each identifier has a source spelling, a mark and (after resolution) a
+; printable name. Never change the spelling used for dictionary shorthand.
+
+(let #{name? reject} (import "./sleighforms.sleigh"))
+(let #{library}
+  (import "./sleighlibrary.sleigh"))
+
+(let resolver
+  (fn [forms]
+
+    ; Reserve every spelling from the input before generating a fresh one.
+    (let mut taken #[])
+    (let collect
+      (fn [t]
+        (set! taken (push (@ t 0) taken))
+        (if (!= (@ t 4) nil) (each collect (@ t 4)))))
+    (each collect forms)
+    (let mut serial 0)
+    (let fresh
+      (fn [word]
+        (set! serial (+ serial 1))
+        (let candidate (+ "sleighG" serial "_" word))
+        (if (includes? taken candidate) (return (fresh word)))
+        candidate))
+    (let ambient
+      (fn [word]
+        (|| (!= (@ library word) nil) (includes? #["read" "puts" "input"] word))))
+
+    ; An otherwise free template name must not resolve to a later caller
+    ; binding. Keep the same spelling for forward references within a mark.
+    (let mut private_names #{})
+    (let private_name
+      (fn [key]
+        (if (== (@ private_names key) nil)
+          (set! private_names (assoc key (fresh (@ key 0)) private_names)))
+        (@ private_names key)))
+
+    ; Caller shadowing is dynamic. A let in a skipped operand never ran.
+    ; Compare binding identities, but leave ordinary names intact. Where
+    ; a caller could shadow a definition, capture its *cell* with an accessor
+    ; at the declaration. Only emit accessors that expanded code really uses.
+    (let mut definitions #{})
+    (let remember
+      (fn [mark snapshot]
+        (do (set! definitions (assoc mark snapshot definitions)))))
+    (let mut version 0)
+    (let mut protected #[])
+    (let scope
+      (fn [initial]
+        (let mut visible initial)
+        (let lookup
+          (fn [bindings word]
+            (?? (@ bindings [word 0]) (if (ambient word) [word 0]))))
+        (let capture
+          (fn [body]
+
+            ; Recursive reservation recognises the literal standard memoize.
+            (let uses_memo
+              (fn [t]
+                (||
+                  (== (@ t 0) "memoize")
+                  (&& (!= (@ t 4) nil) (any? uses_memo (@ t 4))))))
+            (if (&& (any? uses_memo body) (== (@ visible ["memoize" 0]) nil))
+              (set! protected (push "memoize" protected)))
+            (let mut accessors #{})
+            (let mut declarations [])
+            (let accessor
+              (fn [t word role]
+                (let key [word role])
+                (if (!= (@ accessors key) nil) (return (@ accessors key)))
+                (let token (fn [s] [s ..(@ t (.. 1 4))]))
+                (let group (fn [op items] (push items (token op))))
+                (let form (group "("))
+                (let vector (group "["))
+                (let lambda
+                  (fn [params ..body] (form [(token "fn") (vector params) ..body])))
+                (let declare
+                  (fn [value]
+                    (let id (fresh word))
+                    (set! declarations
+                      (push (form [(token "let") (token id) value]) declarations))
+                    id))
+                (let source (token word))
+                (let slot (token (fresh "argument")))
+                (let ids
+                  (match role
+                    ("set!"
+
+                      ; Check writability before evaluating the caller's RHS. The
+                      ; identity write has no observable effect on a Santa cell.
+                      (let assign (fn [rhs] (form [(token "set!") source rhs])))
+                      [(declare
+                         (lambda [] (assign source) (lambda [slot] (assign slot))))])
+                    ("infix"
+
+                      ; Capture the operator between the two operands.
+                      ; Both generated operators still participate in hole lifting.
+                      (let op (token (fresh "operator")))
+                      (let rhs (token (fresh "right")))
+                      (let prepare (lambda [slot] (vector [slot source])))
+                      (let apply
+                        (lambda [(vector [slot op]) rhs] (form [op slot rhs])))
+                      [(declare prepare) (declare apply)])
+                    (_ [(declare (lambda [] source))])))
+                (set! accessors (assoc key ids accessors))
+                ids))
+            [visible accessor (fn [] declarations)]))
+        (let reference
+          (fn [t role]
+            (let word (@ t 0))
+            (if (! (name? word)) (return t))
+            (let mark (?? (@ t 5) 0))
+            (let key [word mark])
+            (let current (if mark (@ visible key) (lookup visible word)))
+            (let mut indirect nil)
+            (let alias
+              (if (== role "bind")
+                (do
+                  (let previous (if current (@ current 0) word))
+                  (let target
+                    (if mark
+                      (private_name key)
+                      (if (includes? protected previous) (fresh word) previous)))
+                  (set! version (+ version 1))
+                  (set! visible (assoc key [target version] visible))
+                  target)
+                (if current
+                  (@ current 0)
+                  (if mark
+                    (do
+                      (let [bindings accessor] (@ definitions mark))
+                      (let origin (lookup bindings word))
+                      (let caller (lookup visible word))
+                      (if (! origin)
+                        (private_name key)
+                        (if (&&
+                          (!= caller origin)
+                          (!= caller nil)
+                          (== (@ caller 0) (@ origin 0)))
+                          (do
+                            (set! indirect (accessor t (@ origin 0) role))
+                            (@ indirect 0))
+                          (@ origin 0))))
+                    word))))
+            [..(@ t (.. 0 4)) (@ t 4) mark alias indirect (@ t 8)]))
+        (let pattern
+          (fn [t]
+            (if (== (@ t 4) nil) (return (reference t "bind")))
+            (let children
+              (match (@ t 0)
+                ("("
+                  (if (! (@ t 4)) (reject t))
+                  [(@ (@ t 4) 0) ..(map pattern (@ (@ t 4) (.. 1)))])
+                ("#{"
+                  (map
+                    (fn [field]
+                      (if (!= (@ field 0) "[") (return (pattern field)))
+                      (if (!= (size (@ field 4)) 2) (reject field))
+                      (assoc 4
+                        [(@ (@ field 4) 0) (pattern (@ (@ field 4) 1))]
+                        field))
+                    (@ t 4)))
+                (_ (map pattern (@ t 4)))))
+            (assoc 4 children t)))
+        #{reference pattern capture ["child" (fn [] (scope visible))]}))
+    #{remember ["root" (scope #{})]}))
+
+#{resolver}

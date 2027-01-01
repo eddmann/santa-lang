@@ -1,0 +1,72 @@
+; Portable export for running a Sleigh program on existing Santa engines.
+; Fully group operations so that Santa's precedence cannot change the tree.
+
+(let #{read_sleigh} (import "./sleighprint.sleigh"))
+
+(let quoted (fn [x] (@ (+ "" [x]) (.. 1 -1))))
+
+(let render
+  (fn [resolve tree]
+    (let args (fn [items] (join ", " (map write items))))
+    (let pair
+      (fn [entry]
+        (match entry
+          (["rest" _] (write entry))
+          (["field" key target] (+ (quoted key) ": " (write target)))
+          ([k v] (+ (write k) ": " (write v))))))
+    (let clause
+      (fn [[p guard body]]
+        (let test (if (== guard ["value" true]) "" (+ " if " (write guard))))
+        (+ (write p) test " " (write body))))
+    (let write
+      (fn [node]
+        (match node
+          (["name" key] key)
+          (["operator" op] (+ "(" op ")"))
+          (["value" v] (quoted v))
+          (["hole"] "_")
+          (["wild"] "_")
+          (["rest" key] (+ ".." key))
+          (["spread" x] (+ "..(" (write x) ")"))
+          (["tag" key p] (+ key "(" (write p) ")"))
+          (["interval" a b inclusive]
+            (+ (quoted a) (if inclusive "..=" "..") (if (== b nil) "" (quoted b))))
+          (["list" items] (+ "[" (args items) "]"))
+          (["set" items] (+ "#[" (args items) "]"))
+          (["dictionary" pairs] (+ "#{" (join ", " (map pair pairs)) "}"))
+          (["let" p writable x]
+            (+ "let " (if writable "mut " "") (write p) " = (" (write x) ")"))
+          (["assign" key x] (+ key " = (" (write x) ")"))
+          (["import" path] (+ "import " (quoted (resolve path))))
+          (["body" items] (+ "{ " (join "; " (map write items)) " }"))
+          (["returnable" x] (write x))
+          (["lambda" params inner]
+            (let x (if (== (@ inner 0) "returnable") (@ inner 1) inner))
+            (let suite (if (== (@ x 0) "body") (write x) (+ "(" (write x) ")")))
+            (+ "(|" (args params) "| " suite ")"))
+          (["call" f items] (+ "(" (write f) ")(" (args items) ")"))
+          (["index" x k] (+ "(" (write x) ")[" (write k) "]"))
+          (["prefix" ".." x] (+ "((" (write x) ")..)"))
+          (["prefix" op x] (+ "(" op "(" (write x) "))"))
+          (["binary" op a b]
+            (let sign (if-let [(List [_ key]) op] (+ "`" key "`") op))
+            (+ "((" (write a) ") " sign " (" (write b) "))"))
+          (["if" target test yes no]
+            (let prefix (if target (+ "let " (write target) " = ") ""))
+            (let other (if (== no ["value" nil]) "" (+ " else " (write no))))
+            (+ "if " prefix "(" (write test) ") " (write yes) other))
+          (["match" x arms]
+            (+ "match (" (write x) ") { " (join ", " (map clause arms)) " }"))
+          (["section" key attr suite _ braced]
+            (let prefix (if attr (+ "@" attr " ") ""))
+            (+ prefix key ": " (write suite)))
+          ([key x] :when (|| (== key "return") (== key "break"))
+            (+ key " " (write x)))
+          (_ (require false "Domain")))))
+    (join "\n" (map write (@ tree 1)))))
+
+(let santa_source (render id))
+
+(let export_santa (>> read_sleigh santa_source))
+
+#{export_santa santa_source render}

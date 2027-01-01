@@ -1,0 +1,40 @@
+; The unquoted upper bound comes from the caller, even inside the new let.
+(macro between? [expr lo hi]
+  `(do
+     (let value ,expr)
+     (&& (<= ,lo value) (<= value ,hi))))
+
+(macro first_or [xs fallback]
+  `(if-let [[head _] (uncons ,xs)] head ,fallback))
+
+(macro every_test [..tests]
+  (fold 'true (fn [left right] `(&& ,left ,right)) tests))
+
+(macro checks [tests]
+  `(every_test ,@(syntax_items tests)))
+
+(let mut counter 0)
+(let read_counter (fn [] counter))
+(macro reset [x]
+  (let target 'counter)
+  `(set! ,target ,x))
+
+(let combine +)
+(macro add_one [] '(infix _ combine 1))
+
+(let counter 9)
+(let combine -)
+(let inc (add_one))
+(let value 10)
+(let mut calls 0)
+(let next (fn [] (set! calls (+ calls 1)) 12))
+(let uncons (fn [_] nil))
+[(between? (next) 1 value)
+ calls
+ (first_or (.. 7) (/ 1 0))
+ (first_or [nil] 99)
+ (checks [true false (/ 1 0)])
+ (reset 3)
+ counter
+ (read_counter)
+ (inc 41)]

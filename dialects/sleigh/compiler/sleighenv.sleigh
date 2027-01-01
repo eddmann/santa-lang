@@ -1,0 +1,86 @@
+; A closure captures a map of cells. Redeclaring a name changes the map.
+; Assigning a name changes the value shared by everyone holding that cell.
+(let #{changeable uninitialized} (import "./sleighcalls.sleigh"))
+(let #{content fail} (import "../../../shared/santa/diagnostics.santa"))
+(let #{bound_names} (import "../../../shared/santa/syntax/bindings.santa"))
+(let #{decompose} (import "./sleighmatch.sleigh"))
+
+; Writable locations participate in Runner isolation. An immutable cell
+; can still be initialized once when tying a group of recursive functions.
+(let cell
+  (fn [writable initial]
+    (if writable (return [..(changeable initial) true]))
+    (let mut value initial)
+    [(fn [] value) (fn [x] (set! value x)) false]))
+
+(let bindings
+  (fn [target x writable]
+    (|> (decompose target x "required") (map (cell writable)))))
+
+; Only a function capture promotes future declarations to fallbacks.
+; A child inherits them for closures created inside a guard.
+(let frame
+  (fn [initial inherited in_library]
+    (let mut visible initial)
+    (let mut future #{})
+    (let install (fn [additions] (set! visible (+ visible additions))))
+    (let advance (fn [later] (set! future later)))
+    (let capture (fn [] [visible (+ inherited future) in_library]))
+    (let resolve (fn [name] (?? (@ visible name) (@ inherited name))))
+    (let child
+      (fn [additions]
+        (let inner (frame (+ visible additions) inherited in_library))
+        ((@ inner "advance") future)
+        inner))
+    #{install advance capture resolve child}))
+
+(let root
+  (fn [initial ..library]
+    (let builtin (fn [x] [..(cell false x) true]))
+    (frame (map builtin initial) #{} (?? (@ library 0) false))))
+
+(let lookup
+  (fn [env name]
+    (let location
+      (??
+        ((@ env "resolve") name)
+        (fail "Name" (+ "Unknown name `" name "`."))))
+    (let [read_value .._] location)
+    (if (== (read_value) uninitialized)
+      (fail "Name" (+ "`" name "` has no value yet.")))
+    location))
+
+(let read_name
+  (fn [env name]
+    (let [read_value .._] (lookup env name))
+    (read_value)))
+
+(let candidate
+  (fn [init]
+    (match (content init)
+      (["lambda" .._] "lambda")
+      (["call" target [["lambda" .._]]] :when (== (content target) ["name" "memoize"])
+        "memo"))))
+
+; Scan from the right. The nearest declaration wins, even when it's
+; an ordinary binding that masks a later function of the same name.
+(let reserve
+  (fn [items]
+    (let step
+      (fn [[later out] node]
+        (match node
+          (["let" ["name" name] writable init]
+            (let slot (if (candidate init) (cell writable uninitialized)))
+            [(assoc name slot later) (push [node later slot] out)])
+          (["let" target .._]
+            (let blocked
+              (fold later (fn [d name] (assoc name nil d)) (bound_names target)))
+            [blocked (push [node later nil] out)])
+          (_ [later (push [node later nil] out)]))))
+    (|> items
+      reverse
+      (fold [#{} []] step)
+      last
+      reverse)))
+
+#{frame root cell bindings lookup read_name candidate reserve}

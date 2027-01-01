@@ -1,0 +1,50 @@
+(input: (read "aoc2023_day01.input"))
+
+(let words ["one" "two" "three" "four" "five" "six" "seven" "eight" "nine"])
+
+(let digits (|> (zip words (.. 1)) dict))
+
+(let value
+  (fn [token] (?? (@ digits token) (int token))))
+
+(let pattern
+  (fn [names] (+ "([0-9]|" (join "|" names) ")")))
+
+; Scan from opposite ends so two names can share a letter.
+(let first_token (>> (regex_match (pattern words)) first))
+
+(let last_token
+  (>> reverse
+    (regex_match (pattern (map reverse words)))
+    first
+    reverse))
+
+(let numeric
+  (fn [line]
+    (let numbers (regex_match_all "[0-9]" line))
+    (int (+ (first numbers) (last numbers)))))
+
+(let spelled
+  (fn [line]
+    (+ (* 10 (value (first_token line))) (value (last_token line)))))
+
+(part_one: (|> (lines input) (map numeric) sum))
+
+(part_two: (|> (lines input) (map spelled) sum))
+
+(test:
+  (input: "twone")
+  (part_two: 21))
+
+(test:
+  (input: "oneight\ntwone")
+  (part_two: 39))
+
+(test:
+  (input: "1abc2\npqr3stu8vwx\na1b2c3d4e5f\ntreb7uchet")
+  (part_one: 142))
+
+(test:
+  (input:
+    "two1nine\neightwothree\nabcone2threexyz\nxtwone3four\n4nineeightseven2\nzoneight234\n7pqrstsixteen")
+  (part_two: 281))

@@ -1,0 +1,37 @@
+; A rest parameter does not close the old holes. Explicit nil does.
+(let collect (fn [x y ..more] [x y more]))
+(let pending (collect _ nil _))
+(let finish (pending 42 _))
+(let args (finish 7 9))
+
+; Neither wrapping a partial nor inspecting it may invoke the guest.
+; Cache nil as a value, not as a signal to compute the result again.
+(let mut calls 0)
+(let result (fn [x y] (set! calls (+ calls 1)) y))
+(let cached (memoize (>> (result 1 _) id)))
+(let before calls)
+(let cached_values [(cached nil) (cached nil) (cached 7) (cached 7)])
+
+; A failed guard must not repeat observed effects. The last arm sees
+; the same nil, second item and exhaustion as the earlier arms.
+(let mut pulls 0)
+(let items
+  (unfold 0
+    (fn [i]
+      (set! pulls (+ pulls 1))
+      (if (< i 2) [(if (== i 1) 42) (+ i 1)]))))
+(let found
+  (match [items]
+    ([[nil x]] :when false 0)
+    ([[nil x y]] 1)
+    ([[nil x]] x)))
+
+; Required bindings pad a short suffix. A strict match rejects it.
+(let [..xs first last] [7])
+(let exact (match [7] ([.._ x y] true) (_ false)))
+
+; A return handler must forward a break untouched, even when the value
+; looks like an internal control record.
+(let stop (fn [x] (if x (break [x nil])) (return 0)))
+(let escaped (breakable (fn [] [(stop 1) (/ 1 0)])))
+[args before cached_values calls found pulls [xs first last] exact escaped]

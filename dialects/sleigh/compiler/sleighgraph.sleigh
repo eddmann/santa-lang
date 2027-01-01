@@ -1,0 +1,74 @@
+; Both direct evaluation and portable export use the same normalized
+; identities. A Santa dependency never acquires Sleigh syntax or imports.
+
+(let #{graph files relative santa_path}
+  (import "../../../shared/santa/modules/linker.santa"))
+(let #{changeable} (import "./sleighcalls.sleigh"))
+(let #{boundary} (import "./sleighcontrol.sleigh"))
+(let #{cell} (import "./sleighenv.sleigh"))
+(let #{evaluate} (import "./sleigheval.sleigh"))
+(let #{parse_unit}
+  (import "../../../shared/santa/frontend/parser.santa"))
+(let #{lift} (import "../../../shared/santa/syntax/expand.santa"))
+(let #{parse_sleigh_in} (import "./sleigh.sleigh"))
+
+(let dialect?
+  (fn [path] (&& (!= path nil) (== (@ path (.. -7)) ".sleigh"))))
+
+(let resolve
+  (fn [file path]
+    (if (dialect? path)
+      (relative file path ".sleigh")
+      (santa_path file path))))
+
+(let project
+  (fn [expand sections program checks]
+    (let [entry fetch] (files))
+    (let mut sources #{})
+    (let source
+      (fn [file]
+        (if (== (@ sources file) nil)
+          (set! sources (assoc file (fetch file) sources)))
+        (@ sources file)))
+    (let select_reader
+      (fn [file]
+        (do
+          (if (|| (== file entry) (dialect? file))
+            [(parse_sleigh_in file source expand) resolve]
+            [parse_unit santa_path]))))
+    (graph entry source select_reader sections program checks)))
+
+; Discovery has already checked every edge. Execution is lazy. Wrapping
+; results in a List distinguishes an evaluated nil from a cold module.
+(let instantiate
+  (fn [[tree order]]
+    (let start
+      (fn [base]
+        (let install
+          (fn [[key body]]
+            (let scope ((@ base "child") #{}))
+            (let [cached save] (changeable nil))
+            (let force
+              (fn []
+                (if-let [[value] (cached)] (return value))
+                (let result (boundary (fn [] (evaluate body scope))))
+                (save [result])
+                result))
+            ((@ base "install") #{[key (cell false force)]})))
+        (each install order)
+        base))
+    [tree start]))
+
+(let link
+  (fn [sections program ..checks]
+    (instantiate (project lift sections program checks))))
+
+; For source-library conformance, preserve Santa fixture coordinates and
+; its import rules while running the same evaluator on the resulting tree.
+(let link_santa
+  (fn [sections program ..checks]
+    (let [entry fetch] (files))
+    (let reader (fn [_] [parse_unit santa_path]))
+    (instantiate (graph entry fetch reader sections program checks))))
+
+#{project link link_santa dialect?}

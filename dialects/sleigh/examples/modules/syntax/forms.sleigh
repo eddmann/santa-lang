@@ -1,0 +1,8 @@
+; Reverse the forms before evaluating them, preserving their lexical scopes.
+(macro backwards [xs]
+  (if (!= (syntax_word xs) "[")
+    (syntax_error xs "Expected a bracketed list."))
+  (syntax_form xs (reverse (syntax_items xs))))
+
+(macro argument_count [..args]
+  (syntax_literal (size args)))

@@ -1,0 +1,41 @@
+; Name the accumulator and the item. The fold still owns break.
+(macro folding [[acc seed] [item xs] ..body]
+  `(fold ,seed (fn [,acc ,item] ,@body) ,xs))
+
+(input: (read "aoc2018_day01.input"))
+
+(part_one: (|> (ints input) sum))
+
+(part_two:
+  (do
+    (let mut seen #[0])
+    ; Repeat the changes until a frequency occurs twice.
+    (folding [frequency 0] [change (cycle (ints input))]
+      (let next (+ frequency change))
+      (if (infix seen includes? next) (break next))
+      (set! seen (+ seen #[next]))
+      next)))
+
+(test:
+  (input: "+1\n+1\n+1")
+  (part_one: 3))
+
+(test:
+  (input: "+1\n+1\n-2")
+  (part_one: 0))
+
+(test:
+  (input: "-1\n-2\n-3")
+  (part_one: -6))
+
+(test:
+  (input: "+3\n+3\n+4\n-2\n-4")
+  (part_two: 10))
+
+(test:
+  (input: "-6\n+3\n+8\n+5\n-6")
+  (part_two: 5))
+
+(test:
+  (input: "+7\n+7\n-2\n-7\n-4")
+  (part_two: 14))

@@ -1,0 +1,6 @@
+// Read source as data. Exporting must never evaluate the guest program.
+let #{export_santa} = import "./sleighback.santa"
+let #{set_diagnostics} = import "../../../shared/santa/diagnostics.santa"
+
+set_diagnostics(|kind, detail, line, col| puts([kind, detail, line, col]))
+puts(["guest", export_santa(read("/dev/stdin"))])

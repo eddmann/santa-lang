@@ -1,0 +1,119 @@
+; Keep the same four position fields as the Santa lexer. A fifth field
+; holds children for groups and prefixes. The expander may append a mark,
+; a printable name and optional accessors for captured locations.
+; Field nine records a form’s file, independent of its invocation site.
+
+(let #{advance unquote closed? quoted? identifier?}
+  (import "../../../shared/santa/syntax/lexer.santa"))
+(let #{unexpected set_source fail_at}
+  (import "../../../shared/santa/diagnostics.santa"))
+
+; An expanded form may originate in a macro file, or in a caller's
+; substitution. Only switch the diagnostic file on the failing path.
+(let report
+  (fn [t code message]
+    (if (!= (@ t 8) nil) (set_source (@ t 8)))
+    (fail_at code message (@ t 1) (@ t 3))))
+
+(let reject
+  (fn [t]
+    (if (!= (@ t 8) nil) (set_source (@ t 8)))
+    (unexpected (@ t 0) (@ t 1) (@ t 3))))
+
+(let name?
+  (fn [word]
+    (&&
+      (! (! (regex_match_all "^[A-Za-z][A-Za-z0-9_?]*$" word)))
+      (! (includes? word "??"))
+      (identifier? word))))
+
+(let name
+  (fn [token]
+    (let [word _ _ _ _ _ alias] token)
+    (if (name? word) (?? alias word) (reject token))))
+
+(let numeric?
+  (fn [word]
+    (!
+      (! (regex_match_all "^-?[0-9](_?[0-9])*(\\.[0-9](_?[0-9])*)?$" word)))))
+
+(let scan
+  (|> [
+      "[ \\t]+|;[^\\r\\n]*|\\r\\n|\\r|\\n"
+      "\"(?:[^\"\\\\]|\\\\(?:.|\\n))*(?:\"|\\\\)?"
+      "#\\[|#\\{|\\.\\.=|\\.\\.|,@|['`,]|[^()'`,\\[\\]{};\" \\t\\r\\n]+|."]
+    (join "|")))
+
+(let closes #{["(" ")"] ["[" "]"] ["#[" "]"] ["#{" "}"]})
+
+(let tokenize
+  (fn [source]
+    (let mut line 1)
+    (let mut column 1)
+    (let mut tokens [])
+    (let text (if (== (@ source 0) "﻿") (@ source (.. 1)) source))
+    (each
+      (fn [word]
+        (let [end next] (advance line column word))
+        (let token [word line end column])
+        (if (quoted? word)
+          (do
+            (if (! (closed? word))
+              (do
+                (let whole (+ word "\""))
+                (unquote [whole line end column])
+                (if (closed? whole) (unexpected "" end next))
+                (unexpected "\\" end (- next 1))))
+            (unquote token)))
+        (if (! (regex_match_all "^[; \\t\\r\\n]" word))
+          (set! tokens (push token tokens)))
+        (set! line end)
+        (set! column next))
+      (regex_match_all scan text))
+    (push ["" line line column] tokens)))
+
+(let read_at
+  (fn [file source]
+    (let tokens (tokenize source))
+    (let mut pos 0)
+    (let read_one
+      (fn []
+        (let t (raw))
+        (if (== file nil) t [..(@ t (.. 0 4)) (@ t 4) nil nil nil file])))
+
+    ; Delimiters consume a group. Prefixes consume exactly one form.
+    (let raw
+      (fn []
+        (let token (@ tokens pos))
+        (let [word row _ column] token)
+        (set! pos (+ pos 1))
+        (if-let [close (@ closes word)] (return (push (group close) token)))
+        (if (includes? #[")" "]" "}" "{" ""] word) (reject token))
+        (if (includes? #["'" "`" "," ",@"] word)
+          (return (push [(read_one)] token)))
+        (if (== word "..")
+          (do
+            (let [next line _ col] (@ tokens pos))
+            (if (&&
+              (== line row)
+              (== col (+ column 2))
+              (excludes? #[")" "]" "}" ""] next))
+              (return [".." line line column [(read_one)]]))))
+        token))
+
+    ; The empty terminator belongs only to the outermost group.
+    (let group
+      (fn [close]
+        (let loop
+          (fn [out]
+            (if (== (@ (@ tokens pos) 0) close)
+              (do
+                (set! pos (+ pos 1))
+                (return out)))
+            (loop (push (read_one) out))))
+        (loop [])))
+    (group "")))
+
+(let read_forms (read_at nil))
+
+#{read_forms read_at name? name reject report numeric?}

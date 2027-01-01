@@ -1,0 +1,15 @@
+// A regular stdin file contains the directory basename, a quoted entry
+// path and the original UTF-8 program. No source is evaluated by this driver.
+let #{export_project} = import "./sleighproject.santa"
+let #{unquote} = import "../../../shared/santa/syntax/lexer.santa"
+let #{use_files} = import "../../../shared/santa/modules/linker.santa"
+
+let #{set_diagnostics, set_files} = import "../../../shared/santa/diagnostics.santa"
+
+let data = read("/dev/stdin")
+let [dir, path] = regex_match("^([^\n]+)\n([^\n]+)\n", data)
+let source = data[(size(dir) + size(path) + 2)..]
+use_files(unquote([path, 1, 1, 1]), read)
+set_files(puts)
+set_diagnostics(|kind, detail, line, col| puts([kind, detail, line, col]))
+each(|code| puts(["guest", code]), export_project(source, dir))

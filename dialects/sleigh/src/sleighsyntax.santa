@@ -1,0 +1,332 @@
+// Generated from ../compiler/sleighsyntax.sleigh by make bootstrap-sleigh.
+let #{"native": native, "shape_key": shape_key} = (import "./sleighcalls.santa")
+
+let #{
+  "name": name,
+  "name?": name?,
+  "numeric?": numeric?,
+  "report": report,
+  "reject": reject,
+} = (import "./sleighforms.santa")
+
+let problem = ((|site, message| ((report)(site, "Syntax", message))))
+
+let syntax = (
+  (
+    |site, mark| {
+      let key = ((|| (nil)))
+      let invalid = ((native)(0, 0, (|| ((problem)(site, "Syntax cannot be called.")))))
+      let seal = (
+        (
+          |token|
+            (
+              (
+                |..args| {
+                  if ((((((args)[0]) == (shape_key))) && ((((args)[1]) == (key))))) {
+                    [key, token]
+                  } else {
+                    (invalid)(..(args))
+                  }
+                }
+              )
+            )
+        )
+      )
+      let open = (
+        (
+          |value| {
+            if let Function(f) = (value) {
+              let [tag, token] = ((f)(shape_key, key))
+              if (((tag) == (key))) { return token }
+            }
+            (problem)(site, "Expected a syntax object.")
+          }
+        )
+      )
+      let children = (
+        (
+          |handle| {
+            let t = ((open)(handle))
+            if ((((t)[4]) == (nil))) { (problem)(site, "Expected a compound form.") }
+            (map)(seal, (t)[4])
+          }
+        )
+      )
+      let rebuild = (
+        (
+          |shape, items| {
+            let t = ((open)(shape))
+            if ((!((includes?)(#["(", "[", "#[", "#{"], (t)[0])))) {
+              (problem)(t, "Expected a delimited form.")
+            }
+            if let List(xs) = (items) { return (seal)((assoc)(4, (map)(open, xs), t)) }
+            (problem)(t, "Expected a List of syntax objects.")
+          }
+        )
+      )
+      let atom = (
+        (
+          |word|
+            ((seal)([word, ..((site)[((1)..(4))]), nil, mark, nil, nil, (site)[8]]))
+        )
+      )
+      let literal = (
+        (
+          |x|
+            (
+              match (x) {
+                nil { (atom)("nil") }
+                Boolean(b) { (atom)(if (b) { "true" } else { "false" }) }
+                String(s) { (atom)(((("") + ([s])))[((1)..((-(1))))]) }
+                _ if (number?)(x) {
+                  let word = ((("") + (x)))
+                  if ((!((numeric?)(word)))) {
+                    (problem)(site, "Number has no literal spelling.")
+                  }
+                  (atom)(word)
+                }
+                _ { (problem)(site, "Expected a scalar literal.") }
+              }
+            )
+        )
+      )
+      let identifier = (
+        (
+          |x| {
+            if let String(word) = (x) { if ((name?)(word)) { return (atom)(word) } }
+            (problem)(site, "Expected a valid identifier.")
+          }
+        )
+      )
+      let location = (
+        (
+          |handle| {
+            let t = ((open)(handle))
+            [(t)[8], (t)[1], (t)[3]]
+          }
+        )
+      )
+      let error = (
+        (
+          |handle, message| {
+            let t = ((open)(handle))
+            if let String(s) = (message) { (problem)(t, s) }
+            (problem)(t, "Expected a diagnostic string.")
+          }
+        )
+      )
+      let tools = (
+        #{
+          "syntax_form": (native)(2, 2, rebuild),
+          "syntax_literal": (native)(1, 1, literal),
+          "syntax_identifier": (native)(1, 1, identifier),
+          "syntax_location": (native)(1, 1, location),
+          "syntax_site": (native)(0, 0, (|| ((seal)(site)))),
+          "syntax_error": (native)(2, 2, error),
+          "syntax_items": (native)(1, 1, children),
+          "syntax_word": (native)(1, 1, (|handle| (((open)(handle))[0]))),
+        }
+      )
+      #{"seal": seal, "open": open, "mark": mark, "site": site, "tools": tools}
+    }
+  )
+)
+
+let parameters = (
+  (
+    |vector| {
+      let mut bound = (#[])
+      let binding = (
+        (
+          |token| {
+            if ((((token)[0]) == ("_"))) { return nil }
+            let key = ((name)(token))
+            if ((includes?)(bound, key)) { (reject)(token) }
+            bound = ((push)(key, bound))
+            key
+          }
+        )
+      )
+      let pattern = (
+        (
+          |t| {
+            if ((((t)[0]) != ("["))) { (reject)(t) }
+            let items = ((t)[4])
+            let rest = (((items) && (((((items)[(-(1))])[0]) == ("..")))))
+            let fixed = (if (rest) { (items)[((0)..((-(1))))] } else { items })
+            let fields = (
+              (map)(
+                (|x| (if ((((x)[0]) == ("["))) { (pattern)(x) } else { (binding)(x) })),
+                fixed,
+              )
+            )
+            let tail = (
+              if (rest) {
+                if (((((items)[(-(1))])[4]) == (nil))) { (reject)((items)[(-(1))]) }
+                (binding)((((items)[(-(1))])[4])[0])
+              }
+            )
+            [fields, rest, tail]
+          }
+        )
+      )
+      let shape = ((pattern)(vector))
+      (
+        |args, ctx| {
+          let mut values = (#{})
+          let mismatch = (
+            (
+              ||
+                (
+                  (problem)(
+                    (ctx)["site"],
+                    "Arguments do not match the macro parameters.",
+                  )
+                )
+            )
+          )
+          let bind = (
+            (
+              |[fields, rest, tail], xs| {
+                let n = ((size)(fields))
+                if (
+                  (((((size)(xs)) < (n))) || ((((!(rest))) && ((((size)(xs)) != (n))))))
+                ) {
+                  (mismatch)()
+                }
+                (each)(
+                  (
+                    |i| {
+                      let field = ((fields)[i])
+                      if let List(sub) = (field) {
+                        if (((((xs)[i])[0]) != ("["))) { (mismatch)() }
+                        (bind)(sub, ((xs)[i])[4])
+                      } else if (field) {
+                        values = ((assoc)(field, ((ctx)["seal"])((xs)[i]), values))
+                      }
+                    }
+                  ),
+                  ((0)..(n)),
+                )
+                if (tail) {
+                  values = ((assoc)(tail, (map)((ctx)["seal"], (xs)[((n)..)]), values))
+                }
+              }
+            )
+          )
+          (bind)(shape, args)
+          values
+        }
+      )
+    }
+  )
+)
+
+let prefixes =
+  (#{"'": "quote", "`": "quasiquote", ",": "unquote", ",@": "unquote_splicing"})
+
+let special = (
+  (
+    |t| {
+      if ((prefixes)[(t)[0]]) { return (prefixes)[(t)[0]] }
+      if (
+        (
+          ((((((t)[0]) == ("("))) && ((t)[4]))) &&
+            ((includes?)((values)(prefixes), (((t)[4])[0])[0]))
+        )
+      ) {
+        return (((t)[4])[0])[0]
+      }
+    }
+  )
+)
+
+let operand = (
+  (
+    |t| {
+      let xs = (if ((((t)[0]) == ("("))) { ((t)[4])[((1)..)] } else { (t)[4] })
+      if ((((size)(xs)) != (1))) { (reject)(t) }
+      (xs)[0]
+    }
+  )
+)
+
+let compile_quotes = (
+  (
+    |ctx, t| {
+      let op = ((special)(t))
+      if (((op) == (nil))) {
+        if ((((t)[4]) == (nil))) { return t }
+        return (assoc)(4, (map)((compile_quotes)(ctx), (t)[4]), t)
+      }
+      if (((((op) != ("quote"))) && (((op) != ("quasiquote"))))) { (reject)(t) }
+      let mut holes = ([])
+      let plan = (
+        (
+          |part, depth, many| {
+            let kind = (if (((depth) > (0))) { (special)(part) })
+            if (
+              (
+                (((depth) == (1))) &&
+                  (((((kind) == ("unquote"))) || (((kind) == ("unquote_splicing")))))
+              )
+            ) {
+              let splice = (((kind) == ("unquote_splicing")))
+              if (((splice) && ((!(many))))) { (reject)(part) }
+              let index = ((size)(holes))
+              holes = ((push)((compile_quotes)(ctx, (operand)(part)), holes))
+              return (
+                |xs| {
+                  let x = ((xs)[index])
+                  if ((!(splice))) { return [((ctx)["open"])(x)] }
+                  if let List(items) = (x) { return (map)((ctx)["open"], items) }
+                  (problem)(part, "Splicing requires a List of syntax objects.")
+                }
+              )
+            }
+            let next = (
+              match (kind) {
+                "quasiquote" { ((depth) + (1)) }
+                "unquote" { ((depth) - (1)) }
+                "unquote_splicing" { ((depth) - (1)) }
+                "quote" { 0 }
+                _ { depth }
+              }
+            )
+            let grouped = ((includes?)(#["(", "[", "#[", "#{"], (part)[0]))
+            let parts = (
+              if ((((part)[4]) != (nil))) {
+                (map)((|child| ((plan)(child, next, grouped))), (part)[4])
+              }
+            )
+            (
+              |xs| {
+                let kids = (
+                  if (((parts) != (nil))) { (flat_map)((|piece| ((piece)(xs))), parts) }
+                )
+                [[..((part)[((0)..(4))]), kids, (ctx)["mark"], nil, nil, (part)[8]]]
+              }
+            )
+          }
+        )
+      )
+      let render =
+        ((plan)((operand)(t), if (((op) == ("quote"))) { 0 } else { 1 }, false))
+      let build = (
+        (native)(
+          (size)(holes),
+          (size)(holes),
+          (|..xs| (((ctx)["seal"])(((render)(xs))[0]))),
+        )
+      )
+      ["$template", (t)[1], (t)[2], (t)[3], [build, holes]]
+    }
+  )
+)
+
+#{
+  "syntax": syntax,
+  "parameters": parameters,
+  "compile_quotes": compile_quotes,
+  "problem": problem,
+}

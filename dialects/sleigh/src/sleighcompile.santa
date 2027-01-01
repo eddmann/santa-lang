@@ -1,0 +1,41 @@
+// Generated from ../compiler/sleighcompile.sleigh by make bootstrap-sleigh.
+let #{"parse_sleigh_in": parse_sleigh_in} = (import "./sleigh.santa")
+let #{"render": render} = (import "./sleighback.santa")
+
+let compile_module = (
+  (
+    |names, fetch, name| {
+      let target = (
+        (
+          |path| {
+            if (((path) == ("../src/sleighprelude.santa"))) {
+              return "./sleighprelude.santa"
+            }
+            if (
+              (regex_match_all)(
+                "^\\.\\./\\.\\./\\.\\./shared/santa/([a-z]+/)?[a-z]+\\.santa$",
+                path,
+              )
+            ) {
+              return path
+            }
+            (require)(
+              (
+                ((((path)[((0)..(2))]) == ("./"))) &&
+                  ((includes?)(names, (path)[((2)..)]))
+              ),
+              "Domain",
+            )
+            (((path)[((0)..((-(7))))]) + (".santa"))
+          }
+        )
+      )
+      let file = ((("compiler/") + (name)))
+      let edge = ((|path, _, _| (["import", path])))
+      let tree = ((parse_sleigh_in)(file, fetch, id, false, edge, (fetch)(file)))
+      (render)(target, tree)
+    }
+  )
+)
+
+#{"compile_module": compile_module}

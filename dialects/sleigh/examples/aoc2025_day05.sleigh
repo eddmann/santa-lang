@@ -1,0 +1,53 @@
+(input: (read "aoc2025_day05.input"))
+
+(let parse_range (>> (split "-") (map int)))
+
+(let parse_input
+  (fn [input]
+    (let [ranges_section ids_section] (split "\n\n" input))
+    (let ranges (|> ranges_section lines (map parse_range)))
+    (let ids (|> ids_section lines (map int)))
+    [ranges ids]))
+
+(let is_fresh?
+  (fn [ranges id]
+    (|> ranges (any? (fn [[lo hi]] (&& (<= lo id) (<= id hi)))))))
+
+; After sorting, only the last interval can still grow.
+(let merge_ranges
+  (fn [ranges]
+    (|> ranges
+      (sort (fn [[a _] [b _]] (< a b)))
+      (fold []
+        (fn [merged [lo hi]]
+          (match (@ merged -1)
+            ([start end] :when (<= lo (+ end 1))
+              (assoc -1 [start (max end hi)] merged))
+            (_ (push [lo hi] merged))))))))
+
+(let count_fresh_ids
+  (fn [ranges]
+    (|> ranges
+      merge_ranges
+      (map (fn [[lo hi]] (+ (- hi lo) 1)))
+      sum)))
+
+(part_one:
+  (do
+    (let [ranges ids] (parse_input input))
+    (|> ids (count (is_fresh? (merge_ranges ranges))))))
+
+(part_two:
+  (do
+    (let [ranges] (parse_input input))
+    (|> ranges count_fresh_ids)))
+
+(test:
+  (input: "1-3\n2-2\n4-6\n\n1\n6\n7")
+  (part_one: 2)
+  (part_two: 6))
+
+(test:
+  (input: "3-5\n10-14\n16-20\n12-18\n\n1\n5\n8\n11\n17\n32")
+  (part_one: 3)
+  (part_two: 14))

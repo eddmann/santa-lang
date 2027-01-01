@@ -1,0 +1,50 @@
+; Build the source-library environment first. A bootstrapped program can
+; reach only these eleven services before standard.sleigh defines the rest.
+(let #{native shape_key memo_service} (import "./sleighcalls.sleigh"))
+(let #{mark here trace_stream} (import "../../../shared/santa/diagnostics.santa"))
+
+; Keep the creator's location when a malformed step is discovered later.
+(let checked_unfold
+  (fn [seed (Function step)]
+    (let origin (here))
+    (let [_ limit] (step shape_key))
+    (unfold seed
+      (fn [state]
+        (if (== limit 0) (mark origin))
+        (let pair (step state))
+        (match pair
+          (nil nil)
+          ((List [_ _]) nil)
+          (_ (mark origin)))
+        pair))))
+
+; Trace only fresh streams. A function returning its argument must preserve
+; that value's identity, even if the argument is itself a lazy sequence.
+(let producer
+  (fn [low high f]
+    (native low high (fn [..args] (trace_stream (here) (f ..args))))))
+
+(let primitives
+  (+ #{["memoize" memo_service] ["unfold" (producer 2 2 checked_unfold)]}
+     (map (native 1 1) #{int breakable upper lower md5})
+     (map (native 2 2) #{require split regex_match regex_match_all})))
+
+; The fast path and macro environment use host functions with the same
+; arities, guest partial application and error reporting as source mode.
+(let library
+  (+ primitives
+     (map (producer 1 1) #{seq rest repeat cycle})
+     (map (producer 2 2)
+       #{transform map filter filter_map flat_map skip limit by chunk iterate combinations})
+     (map (producer 3 3) #{scan range})
+     (map (producer 1 nil) #{zip})
+     (map (native 1 1)
+       #{ints list set dict number? id collection? positional? sequence? iterable? lazy?
+         uncons size first second last keys values sum reverse abs signum bit_not lines})
+     (map (native 2 2)
+       #{into get push each reduce find find_map count any? all? includes? excludes?
+         take sort rotate vec_add bit_and bit_or bit_xor bit_shift_left bit_shift_right join})
+     (map (native 3 3) #{assoc update fold replace})
+     (map (native 1 nil) #{max min union intersection})))
+
+#{library primitives}

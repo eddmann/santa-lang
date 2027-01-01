@@ -1,0 +1,208 @@
+; The expansion store seals reader forms behind distinct guest function identities.
+; No user List or String can masquerade as a token, source position or scope.
+
+(let #{native shape_key}
+  (import "./sleighcalls.sleigh"))
+(let #{name name? numeric? report reject}
+  (import "./sleighforms.sleigh"))
+
+(let problem (fn [site message] (report site "Syntax" message)))
+
+(let syntax
+  (fn [site mark]
+
+    ; All guest callables answer shape queries without running guest code.
+    ; Only this invocation's handles also recognize the second identity.
+    ; This keeps opening a syntax object constant time even in a long fold.
+    (let key (fn [] nil))
+    (let invalid
+      (native 0 0 (fn [] (problem site "Syntax cannot be called."))))
+    (let seal
+      (fn [token]
+        (fn [..args]
+          (do
+            (if (&& (== (@ args 0) shape_key) (== (@ args 1) key))
+              [key token]
+              (invalid ..args))))))
+    (let open
+      (fn [value]
+        (if-let [(Function f) value]
+          (do
+            (let [tag token] (f shape_key key))
+            (if (== tag key) (return token))))
+        (problem site "Expected a syntax object.")))
+    (let children
+      (fn [handle]
+        (let t (open handle))
+        (if (== (@ t 4) nil) (problem site "Expected a compound form."))
+        (map seal (@ t 4))))
+
+    ; Rebuild a delimiter without stripping the lexical identities of its
+    ; children. New atoms can only be literals or freshly marked names.
+    (let rebuild
+      (fn [shape items]
+        (let t (open shape))
+        (if (! (includes? #["(" "[" "#[" "#{"] (@ t 0)))
+          (problem t "Expected a delimited form."))
+        (if-let [(List xs) items] (return (seal (assoc 4 (map open xs) t))))
+        (problem t "Expected a List of syntax objects.")))
+    (let atom
+      (fn [word]
+        (seal [word ..(@ site (.. 1 4)) nil mark nil nil (@ site 8)])))
+    (let literal
+      (fn [x]
+        (match x
+          (nil (atom "nil"))
+          ((Boolean b) (atom (if b "true" "false")))
+          ((String s) (atom (@ (+ "" [s]) (.. 1 -1))))
+          (_ :when (number? x)
+            (let word (+ "" x))
+            (if (! (numeric? word))
+              (problem site "Number has no literal spelling."))
+            (atom word))
+          (_ (problem site "Expected a scalar literal.")))))
+    (let identifier
+      (fn [x]
+        (if-let [(String word) x] (if (name? word) (return (atom word))))
+        (problem site "Expected a valid identifier.")))
+    (let location
+      (fn [handle]
+        (let t (open handle))
+        [(@ t 8) (@ t 1) (@ t 3)]))
+    (let error
+      (fn [handle message]
+        (let t (open handle))
+        (if-let [(String s) message] (problem t s))
+        (problem t "Expected a diagnostic string.")))
+    (let tools
+      #{
+        ["syntax_form" (native 2 2 rebuild)]
+        ["syntax_literal" (native 1 1 literal)]
+        ["syntax_identifier" (native 1 1 identifier)]
+        ["syntax_location" (native 1 1 location)]
+        ["syntax_site" (native 0 0 (fn [] (seal site)))]
+        ["syntax_error" (native 2 2 error)]
+        ["syntax_items" (native 1 1 children)]
+        ["syntax_word" (native 1 1 (fn [handle] (@ (open handle) 0)))]
+      })
+    #{seal open mark site tools}))
+
+; Match the parameter vector against syntax, never against evaluated values.
+; Nested vectors demand bracketed syntax. A rest binds a List of syntax.
+(let parameters
+  (fn [vector]
+    (let mut bound #[])
+    (let binding
+      (fn [token]
+        (if (== (@ token 0) "_") (return nil))
+        (let key (name token))
+        (if (includes? bound key) (reject token))
+        (set! bound (push key bound))
+        key))
+    (let pattern
+      (fn [t]
+        (if (!= (@ t 0) "[") (reject t))
+        (let items (@ t 4))
+        (let rest (&& items (== (@ (@ items -1) 0) "..")))
+        (let fixed (if rest (@ items (.. 0 -1)) items))
+        (let fields
+          (map (fn [x] (if (== (@ x 0) "[") (pattern x) (binding x))) fixed))
+        (let tail
+          (if rest
+            (do
+              (if (== (@ (@ items -1) 4) nil) (reject (@ items -1)))
+              (binding (@ (@ (@ items -1) 4) 0)))))
+        [fields rest tail]))
+    (let shape (pattern vector))
+    (fn [args ctx]
+      (let mut values #{})
+      (let mismatch
+        (fn []
+          (problem (@ ctx "site") "Arguments do not match the macro parameters.")))
+      (let bind
+        (fn [[fields rest tail] xs]
+          (let n (size fields))
+          (if (|| (< (size xs) n) (&& (! rest) (!= (size xs) n))) (mismatch))
+          (each
+            (fn [i]
+              (let field (@ fields i))
+              (if-let [(List sub) field]
+                (do
+                  (if (!= (@ (@ xs i) 0) "[") (mismatch))
+                  (bind sub (@ (@ xs i) 4)))
+                (if field
+                  (set! values (assoc field ((@ ctx "seal") (@ xs i)) values)))))
+            (.. 0 n))
+          (if tail
+            (set! values (assoc tail (map (@ ctx "seal") (@ xs (.. n))) values)))))
+      (bind shape args)
+      values)))
+
+; Compile each quote to one guest call. Its arguments evaluate the active
+; unquotes from left to right. Literal pieces acquire the invocation mark.
+; The form itself stays outside the guest evaluator, even for nested quotes.
+(let prefixes
+  #{["'" "quote"] ["`" "quasiquote"] ["," "unquote"] [",@" "unquote_splicing"]})
+
+(let special
+  (fn [t]
+    (if (@ prefixes (@ t 0)) (return (@ prefixes (@ t 0))))
+    (if (&&
+      (== (@ t 0) "(")
+      (@ t 4)
+      (includes? (values prefixes) (@ (@ (@ t 4) 0) 0)))
+      (return (@ (@ (@ t 4) 0) 0)))))
+
+(let operand
+  (fn [t]
+    (let xs (if (== (@ t 0) "(") (@ (@ t 4) (.. 1)) (@ t 4)))
+    (if (!= (size xs) 1) (reject t))
+    (@ xs 0)))
+
+(let compile_quotes
+  (fn [ctx t]
+    (let op (special t))
+    (if (== op nil)
+      (do
+        (if (== (@ t 4) nil) (return t))
+        (return (assoc 4 (map (compile_quotes ctx) (@ t 4)) t))))
+    (if (&& (!= op "quote") (!= op "quasiquote")) (reject t))
+    (let mut holes [])
+    (let plan
+      (fn [part depth many]
+        (let kind (if (> depth 0) (special part)))
+        (if (&& (== depth 1) (|| (== kind "unquote") (== kind "unquote_splicing")))
+          (do
+            (let splice (== kind "unquote_splicing"))
+            (if (&& splice (! many)) (reject part))
+            (let index (size holes))
+            (set! holes (push (compile_quotes ctx (operand part)) holes))
+            (return
+              (fn [xs]
+                (let x (@ xs index))
+                (if (! splice) (return [((@ ctx "open") x)]))
+                (if-let [(List items) x] (return (map (@ ctx "open") items)))
+                (problem part "Splicing requires a List of syntax objects.")))))
+        (let next
+          (match kind
+            ("quasiquote" (+ depth 1))
+            ("unquote" (- depth 1))
+            ("unquote_splicing" (- depth 1))
+            ("quote" 0)
+            (_ depth)))
+        (let grouped (includes? #["(" "[" "#[" "#{"] (@ part 0)))
+        (let parts
+          (if (!= (@ part 4) nil)
+            (map (fn [child] (plan child next grouped)) (@ part 4))))
+        (fn [xs]
+          (let kids (if (!= parts nil) (flat_map (fn [piece] (piece xs)) parts)))
+          [[..(@ part (.. 0 4)) kids (@ ctx "mark") nil nil (@ part 8)]])))
+    (let render (plan (operand t) (if (== op "quote") 0 1) false))
+    (let build
+      (native
+        (size holes)
+        (size holes)
+        (fn [..xs] ((@ ctx "seal") (@ (render xs) 0)))))
+    ["$template" (@ t 1) (@ t 2) (@ t 3) [build holes]]))
+
+#{syntax parameters compile_quotes problem}

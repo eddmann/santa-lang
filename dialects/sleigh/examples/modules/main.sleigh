@@ -1,0 +1,7 @@
+(import_macros "./syntax/flow.sleigh")
+(import_macros "./syntax/forms.sleigh")
+
+(let a (import "./lib/count.sleigh"))
+(let b (import "./lib/../lib/count.sleigh"))
+(let value 21)
+[(a) (b) (twice value) (backwards [1 2 3]) (argument_count value (/ 1 0))]

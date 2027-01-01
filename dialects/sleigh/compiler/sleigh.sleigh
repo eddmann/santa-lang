@@ -1,0 +1,273 @@
+; Sleigh lowers forms directly to Santa syntax trees. Keep a bare argument hole
+; until saturation, but lift each complete expression in its own region.
+
+(import_macros "../stdlib/syntax.sleigh")
+
+(let #{read_at name? name reject report numeric?}
+  (import "./sleighforms.sleigh"))
+(let #{patterns} (import "./sleighpatterns.sleigh"))
+(let #{number}
+  (import "../../../shared/santa/syntax/literals.santa"))
+(let #{quoted? unquote}
+  (import "../../../shared/santa/syntax/lexer.santa"))
+(let #{located reset_site}
+  (import "../../../shared/santa/diagnostics.santa"))
+(let #{lift function_node}
+  (import "../../../shared/santa/syntax/expand.santa"))
+(let #{operators}
+  (import "../../../shared/santa/syntax/operators.santa"))
+(let #{expand_macros reducers} (import "./sleighmacros.sleigh"))
+
+(let prelude (import "../src/sleighprelude.santa"))
+
+(let special #["!" ".." "..=" "??" "&&" "||" "|>" ">>"])
+
+(let lower
+  (fn [rules expand sections resolve forms]
+    (reset_site)
+    (let mut overflow nil)
+    (let mut first_section nil)
+    (let numeric
+      (fn [t]
+        (let word (@ t 0))
+        (let negative (== (@ word 0) "-"))
+        (let value (number (if negative (@ word (.. 1)) word)))
+        (if (== value nil)
+          (do
+            (set! overflow (?? overflow t))
+            (return 0.0)))
+        (if negative (- value) value)))
+    (let normalize_field
+      (fn [t]
+        (if (== (@ t 0) "[") (return t))
+        (name t)
+        (if (== rules nil) (reject t))
+        ((rules "field") t [t])))
+    (let bind
+      (fn [t] ((@ (patterns false numeric normalize_field) "pattern") t)))
+
+    ; A region owns its holes. Bare argument holes stay open until saturation.
+    (let region (fn [t] (expand (expr t))))
+    (let body (fn [forms] ["body" (map statement forms)]))
+    (let element
+      (fn [argument t]
+        (if (== (@ t 0) "..")
+          (do
+            (if (|| (== (@ t 4) nil) (== (at t 4 0 0) "_")) (reject t))
+            (return (located ["spread" (region (at t 4 0))] t))))
+        (if (&& argument (== (@ t 0) "_")) (return ["hole"]))
+        (region t)))
+    (let member
+      (fn [t]
+        (let node (element false t))
+        (if (== (@ t 0) "..") node (located node t))))
+    (let reference
+      (fn [t]
+        (let id (located ["name" (name t)] t))
+        (if (@ t 7) (located ["call" id []] t) id)))
+    (let entry
+      (fn [t]
+        (let pair (normalize_field t))
+        (let [_ _ _ _ items] pair)
+        (if (!= (size items) 2) (reject pair))
+        (let [k v] items)
+        [(located (region k) k) (region v)]))
+    (let branch
+      (fn [t]
+        (let node (statement t))
+        (if (== (@ node 0) "body") node ["body" [node]])))
+    (let alternative
+      (fn [t]
+        (if (== t nil) (return ["value" nil]))
+        (if (&&
+          (== (@ t 0) "(")
+          (@ t 4)
+          (includes? #["if" "if-let"] (at t 4 0 0)))
+          (return (region t)))
+        (branch t)))
+    (let arm
+      (fn [t]
+        (if (|| (!= (@ t 0) "(") (! (@ t 4))) (reject t))
+        (let [p ..items] (@ t 4))
+        (let target ((@ (patterns true numeric normalize_field) "pattern") p))
+        (if (&& items (== (at items 0 0) ":when"))
+          (do
+            (if (! (@ items 1)) (reject (@ items 0)))
+            (return [target (region (@ items 1)) (body (@ items (.. 2)))])))
+        [target ["value" true] (body items)]))
+
+    ; Reduce chains before lifting. Pipeline stages lift independently.
+    (let operation
+      (fn [head args]
+        (let op (@ head 0))
+        (if (&& (== (size args) 1) (includes? #["!" "-" ".."] op))
+          (do
+            (let node ["prefix" op (expr (@ args 0))])
+            (return (if (== op "!") node (located node head)))))
+        (if (&& (> (size args) 2) (!= rules nil))
+          (return (expr ((rules "chain") head [head ..args]))))
+        (if (|| (== op "!") (!= (size args) 2)) (reject head))
+        (let left (expr (@ args 0)))
+        (let right (expr (@ args 1)))
+        (let node
+          (match op
+            ("|>" ["binary" op left (expand right)])
+            (">>" ["binary" op (expand left) (expand right)])
+            (_ ["binary" op left right])))
+        (located node head)))
+    (let invoke
+      (fn [callee args]
+        (located ["call" (expr callee) (map (element true) args)] callee)))
+
+    ; Head position decides between special forms and ordinary calls.
+    (let form
+      (fn [t]
+        (if (! (@ t 4)) (reject t))
+        (let [head ..args] (@ t 4))
+        (let op (@ head 0))
+        (let n (size args))
+        (let [a b c] args)
+        (let check (fn [ok] (do (if (! ok) (reject head)))))
+        (if (!= (@ head 4) nil) (return (invoke head args)))
+        (match op
+          ("macro" (reject head))
+          ("import_macros" (reject head))
+          ("fn"
+            (check (>= n 1))
+            (let params ((@ (patterns false numeric normalize_field) "params") a))
+            (let items (map statement (@ args (.. 1))))
+            (let inner
+              (if (&&
+                (== (size items) 1)
+                (excludes? #["return" "break" "section"] (at items 0 0)))
+                (@ items 0)
+                ["body" items]))
+            (function_node params inner))
+          ("let"
+            (check (>= n 2))
+            (let writable (== (@ a 0) "mut"))
+            (check (== n (if writable 3 2)))
+            ["let" (bind (@ args -2)) writable (region (@ args -1))])
+          ("set!"
+            (check (== n 2))
+            (if (@ a 7) (return (located ["call" (reference a) [(region b)]] head)))
+            (located ["assign" (name a) (region b)] head))
+          ("do" (body args))
+          ("if-let"
+            (check
+              (&& (|| (== n 2) (== n 3)) (== (@ a 0) "[") (== (size (@ a 4)) 2)))
+            (let [p test] (@ a 4))
+            ["if" (bind p) (region test) (branch b) (alternative c)])
+          ("if"
+            (check (|| (== n 2) (== n 3)))
+            ["if" nil (region a) (branch b) (alternative c)])
+          ("match"
+            (check (>= n 1))
+            ["match" (region a) (map arm (@ args (.. 1)))])
+          ("import"
+            (check (&& (== n 1) (quoted? (@ a 0))))
+            (resolve (unquote a) (@ a 0) head))
+          ("@"
+            (check (== n 2))
+            (located ["index" (expr a) (region b)] head))
+          ("infix"
+            (check (== n 3))
+            (let left (expr a))
+            (if-let [[prepare apply] (@ b 7)]
+              (do
+                (let pair ["binary" "|>" left (located ["name" prepare] b)])
+                (return
+                  (located
+                    ["binary" ["infix" (located apply b)] pair (expr c)]
+                    head))))
+            (let key (located (name b) b))
+            (located ["binary" ["infix" key] left (expr c)] head))
+          ("call"
+            (check (>= n 1))
+            (invoke a (@ args (.. 1))))
+          (_ :when (|| (includes? special op) (!= (@ operators op) nil))
+            (operation head args))
+          (_ (invoke head args)))))
+    (let expr
+      (fn [t]
+        (let [word _ _ _ children] t)
+        (match word
+          ("$template" :when (!= children nil)
+            (let [build holes] children)
+            ["call" ["value" build] (map region holes)])
+          ("(" (form t))
+          ("[" ["list" (map (element false) children)])
+          ("#[" ["set" (map member children)])
+          ("#{" ["dictionary" (map entry children)])
+          ("_" ["hole"])
+          ("true" ["value" true])
+          ("false" ["value" false])
+          ("nil" ["value" nil])
+          (_ :when (!= (@ operators word) nil) (located ["operator" word] t))
+          (_ :when (quoted? word) ["value" (unquote t)])
+          (_ :when (numeric? word)
+            (let v (numeric t))
+            (if (== (@ word 0) "-")
+              (located ["prefix" "-" ["value" (- v)]] t)
+              ["value" v]))
+          (_ (reference t)))))
+
+    ; Only item positions admit transfers and Runner sections.
+    (let statement
+      (fn [t]
+        (if (|| (!= (@ t 0) "(") (! (@ t 4))) (return (region t)))
+        (let [head ..args] (@ t 4))
+        (let op (@ head 0))
+        (if (|| (== op "return") (== op "break"))
+          (do
+            (if (!= (size args) 1) (reject head))
+            (return (located [op (region (@ args 0))] head))))
+        (let attr (if (&& (== (@ op 0) "@") (> (size op) 1)) (@ op (.. 1))))
+        (let label (if attr (@ args 0) head))
+        (if (&&
+          attr
+          (|| (! (name? attr)) (== label nil) (!= (at label 0 -1) ":")))
+          (reject head))
+        (if (!= (at label 0 -1) ":") (return (region t)))
+        (let key (@ (@ label 0) (.. 0 -1)))
+        (if (! (name? key)) (reject label))
+        (let items (if attr (@ args (.. 1)) args))
+        (let point [(@ head 1) (@ head 3)])
+        (set! first_section (?? first_section [key head]))
+        (if (&& (!= key "test") (!= (size items) 1)) (reject label))
+        (let suite (if (== key "test") (body items) (region (@ items 0))))
+        ["section" key attr suite point (== (@ suite 0) "body")]))
+    (let program (body forms))
+    (if overflow (report overflow "Numeric" "This number is out of range."))
+    (if (&& first_section (! sections))
+      (do
+        (let [key token] first_section)
+        (report token "Section" (+ "`" key "` cannot go here."))))
+    program))
+
+(let deny_import (fn [_ _ site] (reject site)))
+
+; The two grammar macros compile with reductions disabled.
+(let kernel (lower nil lift false deny_import))
+
+(let surface (lower (reducers prelude kernel)))
+
+(let parse_sleigh_in
+  (fn [file fetch expand sections resolve source]
+    (let forms
+      (expand_macros
+        (read_at file source)
+        (surface lift false deny_import)
+        file
+        fetch))
+    (surface expand sections resolve forms)))
+
+(let parse_sleigh_with (parse_sleigh_in nil nil))
+
+(let sleigh_unit (parse_sleigh_with lift))
+
+(let sleigh_tree
+  (fn [sections text]
+    (sleigh_unit sections (fn [path _ _] ["import" path]) text)))
+
+#{sleigh_unit sleigh_tree parse_sleigh_with parse_sleigh_in}

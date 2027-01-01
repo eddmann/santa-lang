@@ -1,0 +1,7 @@
+(import_macros "./forms.sleigh")
+
+(macro twice [expr]
+  (let temp (syntax_identifier "value"))
+  `(do
+     (let ,temp ,expr)
+     (+ ,temp ,temp)))

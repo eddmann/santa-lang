@@ -1,0 +1,108 @@
+; All guest functions speak one protocol, including operators, primitives
+; and macro helpers. These identities stay outside the guest environment.
+(let #{operators} (import "../../../shared/santa/syntax/operators.santa"))
+(let #{fail} (import "../../../shared/santa/diagnostics.santa"))
+(let #{boundary} (import "./sleighcontrol.sleigh"))
+(let hole (fn [] nil))
+(let shape_key (fn [] nil))
+(let uninitialized (fn [] nil))
+
+; Fill earlier holes left to right. A new hole still occupies a slot.
+; Unused arguments follow the old slots, including any rest arguments.
+(let fill
+  (fn [slots input]
+    (let loop
+      (fn [i j out]
+        (if (|| (== i (size slots)) (== j (size input)))
+          (+ out (@ slots (.. i)) (@ input (.. j)))
+          (if (== (@ slots i) hole)
+            (loop (+ i 1) (+ j 1) (push (@ input j) out))
+            (loop (+ i 1) j (push (@ slots i) out))))))
+    (loop 0 0 [])))
+
+; Asking for a shape must never invoke a function or consume its arguments.
+; nil in the maximum position means unbounded capacity.
+(let callable
+  (fn [minimum maximum invoke]
+    (let supply
+      (fn [args]
+        (let n (size args))
+        (if (&& (!= maximum nil) (> n maximum))
+          (fail "Arity" "This function got too many arguments."))
+        (if (&& (>= n minimum) (excludes? args hole))
+          (invoke args)
+          (do
+            (let slots (+ args (* [hole] (max 0 (- minimum n)))))
+            (let open (count (== _ hole) slots))
+            (let capacity (if (!= maximum nil) (- (+ open maximum) (size slots))))
+            (fn [..more]
+              (if (== (@ more 0) shape_key)
+                [open capacity]
+                (supply (fill slots more))))))))
+    (fn [..args]
+      (if (== (@ args 0) shape_key)
+        [minimum maximum]
+        (supply args)))))
+
+(let adapt
+  (fn [params invoke]
+    (let n (size params))
+    (if (&& params (== (@ (@ params -1) 0) "rest"))
+      (callable (- n 1) nil invoke)
+      (callable n n invoke))))
+
+(let native (fn [low high f] (callable low high (fn [args] (f ..args)))))
+(let operator_values (map (native 2 2) operators))
+
+(let compose
+  (fn [(Function f) (Function g)]
+    (let [low high] (f shape_key))
+    (callable low high (fn [args] (g (f ..args))))))
+
+; Mutable bindings, memo tables and module caches all use the same cells.
+; Save writes only during a Runner branch. Replaying them backwards
+; restores the value behind every alias, including captured locations.
+(let mut journal nil)
+
+(let changeable
+  (fn [initial]
+    (let mut value initial)
+    (let write
+      (fn [x]
+        (if (!= journal nil)
+          (do
+            (let previous value)
+            (set! journal (push (fn [] (set! value previous)) journal))))
+        (set! value x)))
+    [(fn [] value) write]))
+
+(let isolated
+  (fn [thunk]
+    (let outer journal)
+    (set! journal [])
+    (let result (boundary thunk))
+    (let changes journal)
+    (set! journal outer)
+    (|> changes reverse (each (fn [undo] (undo))))
+    result))
+
+(let memoized
+  (fn [(Function f)]
+    (let [low high] (f shape_key))
+    (let [read_cache save_cache] (changeable #{}))
+    (let lookup
+      (fn [args]
+        (let cache (read_cache))
+        (if (includes? cache args)
+          (@ cache args)
+          (do
+            (let x (f ..args))
+            ; Recursive calls may have added entries while computing x.
+            (save_cache (assoc args x (read_cache)))
+            x))))
+    (callable low high lookup)))
+
+(let memo_service (native 1 1 memoized))
+
+#{hole shape_key uninitialized callable native adapt compose operator_values
+  memo_service changeable isolated}

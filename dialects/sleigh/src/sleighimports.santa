@@ -1,0 +1,106 @@
+// Generated from ../compiler/sleighimports.sleigh by make bootstrap-sleigh.
+let #{"read_at": read_at, "report": report, "reject": reject, "name": name} =
+  (import "./sleighforms.santa")
+
+let #{"quoted?": quoted?, "unquote": unquote} =
+  (import "../../../shared/santa/syntax/lexer.santa")
+
+let #{"relative": relative} = (import "../../../shared/santa/modules/linker.santa")
+
+let #{"set_source": set_source, "failed_read": failed_read} =
+  (import "../../../shared/santa/diagnostics.santa")
+
+let head = ((|t| (if ((((((t)[0]) == ("("))) && ((t)[4]))) { (((t)[4])[0])[0] })))
+
+let declarations = (
+  (
+    |file, forms, fetch| {
+      if ((!((any?)((|t| ((((head)(t)) == ("import_macros")))), forms)))) {
+        return [forms, #{}]
+      }
+      let mut loaded = (#{})
+      let mut declarations = ([])
+      let mut visibility = (#{})
+      let load = (
+        (
+          |parent, items, library| {
+            let mut names = (#[])
+            let mut started = (false)
+            let visit = (
+              (
+                |t| {
+                  if ((((head)(t)) == ("import_macros"))) {
+                    if (
+                      (
+                        (((started) || ((((size)((t)[4])) != (2))))) ||
+                          ((!((quoted?)((((t)[4])[1])[0]))))
+                      )
+                    ) {
+                      (reject)(t)
+                    }
+                    let path = ((unquote)(((t)[4])[1]))
+                    let key = ((relative)(parent, path, ".sleigh"))
+                    let missing = (
+                      (
+                        ||
+                          (
+                            (report)(
+                              t,
+                              "Import",
+                              (((("Cannot import macros from ") + (path))) + (".")),
+                            )
+                          )
+                      )
+                    )
+                    if (((((key) == (nil))) || (((fetch) == (nil))))) { (missing)() }
+                    if (((((key) == (file))) || ((((loaded)[key]) == (false))))) {
+                      (report)(
+                        t,
+                        "Import",
+                        (((("Cyclic macro import of ") + (path))) + (".")),
+                      )
+                    }
+                    if ((((loaded)[key]) == (nil))) {
+                      let text = ((fetch)(key))
+                      if (((text) == (nil))) {
+                        (failed_read)(key)
+                        (missing)()
+                      }
+                      loaded = ((assoc)(key, false, loaded))
+                      (set_source)(key)
+                      let exported = ((load)(key, (read_at)(key, text), true))
+                      (set_source)(parent)
+                      loaded = ((assoc)(key, exported, loaded))
+                    }
+                    names = (((names) + ((loaded)[key])))
+                    return nil
+                  }
+                  started = (true)
+                  if (library) {
+                    if ((((((head)(t)) != ("macro"))) || ((((size)((t)[4])) < (4))))) {
+                      (report)(
+                        t,
+                        "Syntax",
+                        "Macro libraries may contain only macro declarations and imports.",
+                      )
+                    }
+                    let key = ((name)(((t)[4])[1]))
+                    names = ((push)(key, names))
+                    visibility = ((assoc)([parent, (t)[1], (t)[3]], names, visibility))
+                  }
+                  declarations = ((push)(t, declarations))
+                }
+              )
+            )
+            (each)(visit, items)
+            names
+          }
+        )
+      )
+      (load)(file, forms, false)
+      [declarations, visibility]
+    }
+  )
+)
+
+#{"declarations": declarations, "head": head}

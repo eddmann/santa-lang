@@ -1,0 +1,189 @@
+// Generated from ../compiler/sleighforms.sleigh by make bootstrap-sleigh.
+let #{
+  "advance": advance,
+  "unquote": unquote,
+  "closed?": closed?,
+  "quoted?": quoted?,
+  "identifier?": identifier?,
+} = (import "../../../shared/santa/syntax/lexer.santa")
+
+let #{"unexpected": unexpected, "set_source": set_source, "fail_at": fail_at} =
+  (import "../../../shared/santa/diagnostics.santa")
+
+let report = (
+  (
+    |t, code, message| {
+      if ((((t)[8]) != (nil))) { (set_source)((t)[8]) }
+      (fail_at)(code, message, (t)[1], (t)[3])
+    }
+  )
+)
+
+let reject = (
+  (
+    |t| {
+      if ((((t)[8]) != (nil))) { (set_source)((t)[8]) }
+      (unexpected)((t)[0], (t)[1], (t)[3])
+    }
+  )
+)
+
+let name? = (
+  (
+    |word|
+      (
+        (
+          (
+            (
+              ((!((!((regex_match_all)("^[A-Za-z][A-Za-z0-9_?]*$", word)))))) &&
+                ((!((includes?)(word, "??"))))
+            )
+          ) &&
+            ((identifier?)(word))
+        )
+      )
+  )
+)
+
+let name = (
+  (
+    |token| {
+      let [word, _, _, _, _, _, alias] = (token)
+      if ((name?)(word)) { ((alias) ?? (word)) } else { (reject)(token) }
+    }
+  )
+)
+
+let numeric? = (
+  (
+    |word|
+      ((!((!((regex_match_all)("^-?[0-9](_?[0-9])*(\\.[0-9](_?[0-9])*)?$", word))))))
+  )
+)
+
+let scan = (
+  (
+    (
+      [
+        "[ \\t]+|;[^\\r\\n]*|\\r\\n|\\r|\\n",
+        "\"(?:[^\"\\\\]|\\\\(?:.|\\n))*(?:\"|\\\\)?",
+        "#\\[|#\\{|\\.\\.=|\\.\\.|,@|['`,]|[^()'`,\\[\\]{};\" \\t\\r\\n]+|.",
+      ]
+    )
+      |> ((join)("|"))
+  )
+)
+
+let closes = (#{"(": ")", "[": "]", "#[": "]", "#{": "}"})
+
+let tokenize = (
+  (
+    |source| {
+      let mut line = (1)
+      let mut column = (1)
+      let mut tokens = ([])
+      let text = (if ((((source)[0]) == ("﻿"))) { (source)[((1)..)] } else { source })
+      (each)(
+        (
+          |word| {
+            let [end, next] = ((advance)(line, column, word))
+            let token = ([word, line, end, column])
+            if ((quoted?)(word)) {
+              if ((!((closed?)(word)))) {
+                let whole = (((word) + ("\"")))
+                (unquote)([whole, line, end, column])
+                if ((closed?)(whole)) { (unexpected)("", end, next) }
+                (unexpected)("\\", end, ((next) - (1)))
+              }
+              (unquote)(token)
+            }
+            if ((!((regex_match_all)("^[; \\t\\r\\n]", word)))) {
+              tokens = ((push)(token, tokens))
+            }
+            line = (end)
+            column = (next)
+          }
+        ),
+        (regex_match_all)(scan, text),
+      )
+      (push)(["", line, line, column], tokens)
+    }
+  )
+)
+
+let read_at = (
+  (
+    |file, source| {
+      let tokens = ((tokenize)(source))
+      let mut pos = (0)
+      let read_one = (
+        (
+          || {
+            let t = ((raw)())
+            if (((file) == (nil))) {
+              t
+            } else {
+              [..((t)[((0)..(4))]), (t)[4], nil, nil, nil, file]
+            }
+          }
+        )
+      )
+      let raw = (
+        (
+          || {
+            let token = ((tokens)[pos])
+            let [word, row, _, column] = (token)
+            pos = (((pos) + (1)))
+            if let close = ((closes)[word]) { return (push)((group)(close), token) }
+            if ((includes?)(#[")", "]", "}", "{", ""], word)) { (reject)(token) }
+            if ((includes?)(#["'", "`", ",", ",@"], word)) {
+              return (push)([(read_one)()], token)
+            }
+            if (((word) == (".."))) {
+              let [next, line, _, col] = ((tokens)[pos])
+              if (
+                (
+                  (((((line) == (row))) && (((col) == (((column) + (2))))))) &&
+                    ((excludes?)(#[")", "]", "}", ""], next))
+                )
+              ) {
+                return ["..", line, line, column, [(read_one)()]]
+              }
+            }
+            token
+          }
+        )
+      )
+      let group = (
+        (
+          |close| {
+            let loop = (
+              (
+                |out| {
+                  if (((((tokens)[pos])[0]) == (close))) {
+                    pos = (((pos) + (1)))
+                    return out
+                  }
+                  (loop)((push)((read_one)(), out))
+                }
+              )
+            )
+            (loop)([])
+          }
+        )
+      )
+      (group)("")
+    }
+  )
+)
+
+let read_forms = ((read_at)(nil))
+#{
+  "read_forms": read_forms,
+  "read_at": read_at,
+  "name?": name?,
+  "name": name,
+  "reject": reject,
+  "report": report,
+  "numeric?": numeric?,
+}

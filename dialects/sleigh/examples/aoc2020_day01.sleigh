@@ -1,0 +1,29 @@
+(input: (read "aoc2020_day01.input"))
+
+(let pair_product
+  (fn [target entries]
+    ; Only earlier entries can be partners. Two equal values need two positions.
+    (let mut seen #[])
+    (|> entries
+      (find_map
+        (fn [n]
+          (let other (- target n))
+          (if (infix seen includes? other) (return (* n other)))
+          (set! seen (push n seen))
+          nil)))))
+
+(part_one: (pair_product 2020 (ints input)))
+
+(part_two:
+  (do
+    (let entries (ints input))
+    (|> (zip (.. 0) entries)
+      (find_map
+        (fn [[i n]]
+          (if-let [pair (pair_product (- 2020 n) (@ entries (.. (+ i 1))))]
+            (* n pair)))))))
+
+(test:
+  (input: "1721\n979\n366\n299\n675\n1456")
+  (part_one: 514579)
+  (part_two: 241861950))
