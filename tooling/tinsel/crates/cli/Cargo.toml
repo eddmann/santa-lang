@@ -1,0 +1,12 @@
+[package]
+name = "tinsel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+tinsel-fmt.workspace = true
+tinsel-check.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

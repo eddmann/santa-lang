@@ -1,0 +1,13 @@
+[package]
+name = "tinsel-wasm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tinsel-fmt.workspace = true
+tinsel-check.workspace = true
