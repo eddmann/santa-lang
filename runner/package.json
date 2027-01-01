@@ -1,8 +1,0 @@
-{
-  "dependencies": {
-    "@eddmann/santa-lang-wasm": "1.0.1"
-  },
-  "scripts": {
-    "build": "bun build ./runner.js --outdir ../docs/assets --minify"
-  }
-}

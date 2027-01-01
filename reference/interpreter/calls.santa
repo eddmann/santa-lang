@@ -1,0 +1,131 @@
+let #{operators} = import "../../shared/santa/syntax/operators.santa"
+let #{boundary} = import "./control.santa"
+let #{fail} = import "../../shared/santa/diagnostics.santa"
+
+// 4. A guest Function is a Santa closure accepting any number of values.
+// Private function identities distinguish an argument hole, an arity query,
+// and a reserved location from every value a guest can supply.
+let hole = || nil
+let shape_key = || nil
+let uninitialized = || nil
+
+// Fill old holes from left to right. An explicit nil is an argument.
+// Asking a closure for its shape leaves its stored arguments untouched.
+let callable = |minimum, maximum, invoke| {
+  let supply = |stored, input| {
+    let fill = |i, j, out| {
+      if i == size(stored) || j == size(input) {
+        out + stored[i..] + input[j..]
+      } else if stored[i] == hole {
+        fill(i + 1, j + 1, push(input[j], out))
+      } else {
+        fill(i + 1, j, push(stored[i], out))
+      }
+    }
+    let merged = if stored { fill(0, 0, []) } else { input }
+    if maximum != nil && size(merged) > maximum {
+      fail("Arity", "This function got too many arguments.")
+    }
+    if size(merged) >= minimum && !includes?(merged, hole) {
+      invoke(merged)
+    } else {
+      let slots = merged + [hole] * max(0, minimum - size(merged))
+      let open = count(|value| value == hole, slots)
+      let capacity = if maximum != nil { open + maximum - size(slots) }
+      |..more| {
+        if more[0] == shape_key { [open, capacity] } else { supply(slots, more) }
+      }
+    }
+  }
+  |..args| {
+    if args[0] == shape_key {
+      [minimum, maximum]
+    } else if size(args) == minimum && !includes?(args, hole) {
+      invoke(args)
+    } else {
+      supply([], args)
+    }
+  }
+}
+
+let adapt = |params, invoke| {
+  let n = size(params)
+  if params && params[-1][0] == "rest" {
+    callable(n - 1, nil, invoke)
+  } else {
+    callable(n, n, invoke)
+  }
+}
+
+let native = |low, high, f| callable(low, high, |args| f(..args))
+let operator_values = map(native(2, 2), operators)
+
+let compose = |Function(f), Function(g)| {
+  let [low, high] = f(shape_key)
+  callable(low, high, |args| g(f(..args)))
+}
+
+// Mutable cells and memo tables record their previous contents while a
+// Runner branch is active. A snapshot preserves identities and aliases.
+let mut journal = nil
+
+let changeable = |initial| {
+  let mut value = initial
+  let write = |x| {
+    if journal != nil {
+      let previous = value
+      journal = push(|| { value = previous }, journal)
+    }
+    value = x
+  }
+  [|| value, write]
+}
+
+let memoized = |Function(f)| {
+  let [low, high] = f(shape_key)
+  let [read_cache, save_cache] = changeable(#{})
+  callable(
+    low,
+    high,
+    |args| {
+      let cache = read_cache()
+      if includes?(cache, args) {
+        cache[args]
+      } else {
+        let x = f(..args)
+        save_cache(assoc(args, x, read_cache()))
+        x
+      }
+    },
+  )
+}
+
+let memo_service = native(1, 1, memoized)
+
+// Runner executes one branch at a time. Reverting a write restores the
+// previous captured cell (including cached guest results), keeping object
+// identities intact across expectation and solution branches.
+let isolated = |thunk| {
+  journal = []
+  let result = boundary(thunk)
+  let changes = journal
+  journal = nil
+  changes
+    |> reverse
+    |> each(|undo| undo())
+  result
+}
+
+#{
+  hole,
+  shape_key,
+  uninitialized,
+  callable,
+  native,
+  adapt,
+  compose,
+  operator_values,
+  memo_service,
+  changeable,
+  isolated,
+}

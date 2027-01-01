@@ -1,0 +1,5 @@
+let cost = memoize |[room, position]| room[position]
+let empty = [nil] * 12
+0..n
+  |> map(|i| cost([assoc(i % 12, i % 256, empty), i % 12]))
+  |> sum

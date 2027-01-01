@@ -1,0 +1,261 @@
+// Generated from ../compiler/sleighmacros.sleigh by make bootstrap-sleigh.
+let #{"read_forms": read_forms, "name": name, "reject": reject} =
+  (import "./sleighforms.santa")
+
+let #{
+  "syntax": syntax,
+  "parameters": parameters,
+  "compile_quotes": compile_quotes,
+  "problem": problem,
+} = (import "./sleighsyntax.santa")
+
+let #{"resolver": resolver} = (import "./sleighscopes.santa")
+let #{"library": library} = (import "./sleighlibrary.santa")
+let #{"root": root, "cell": cell} = (import "./sleighenv.santa")
+let #{"evaluate": evaluate} = (import "./sleigheval.santa")
+let #{"boundary": boundary} = (import "./sleighcontrol.santa")
+let #{"declarations": declarations, "head": head} = (import "./sleighimports.santa")
+
+let transformer = (
+  (
+    |params, body, lower| {
+      let bind = ((parameters)(params))
+      let prepare = ((|ctx| ((lower)((map)((compile_quotes)(ctx), body)))))
+      (prepare)((syntax)(params, 0))
+      (
+        |call, mark| {
+          let ctx = ((syntax)(call, mark))
+          let [_, ..arguments] = ((call)[4])
+          let values = ((bind)(arguments, ctx))
+          let env = ((root)(library))
+          ((env)["install"])((map)((cell)(false), (((ctx)["tools"]) + (values))))
+          let tree = ((prepare)(ctx))
+          ((ctx)["open"])((boundary)((|| ((evaluate)(tree, env)))))
+        }
+      )
+    }
+  )
+)
+
+let expand_macros = (
+  (
+    |raw, lower, file, fetch| {
+      let [forms, imported] = ((declarations)(file, raw, fetch))
+      if ((!((any?)((|t| ((((head)(t)) == ("macro")))), forms)))) { return forms }
+      let #{"remember": remember, "root": top} = ((resolver)(forms))
+      let mut macros = (#{})
+      let mut visibility = (#{})
+      let mut serial = (0)
+      let mut remaining = (100000)
+      let walk = (
+        (
+          |env, depth, t| {
+            remaining = (((remaining) - (1)))
+            if (((remaining) < (0))) {
+              (problem)(t, "Macro expansion produced too many forms.")
+            }
+            if ((((t)[4]) == (nil))) { return ((env)["reference"])(t, "read") }
+            let visit = ((walk)(env, depth))
+            let child = ((env)["child"])
+            let inside = ((|part| ((walk)((child)(), depth, part))))
+            let xs = ((t)[4])
+            if ((!((((t)[0]) == ("("))))) { return (assoc)(4, (map)(visit, xs), t) }
+            if ((!(xs))) { (reject)(t) }
+            let [h, ..args] = (xs)
+            let op = ((h)[0])
+            let mark = ((((h)[5]) ?? (0)))
+            let active = (
+              if ((((!(mark))) || ((includes?)((visibility)[mark], op)))) {
+                (macros)[op]
+              }
+            )
+            if let [expand, origin, allowed] = (active) {
+              serial = (((serial) + (1)))
+              if (((((depth) >= (64))) || (((serial) > (1024))))) {
+                (problem)(t, "Macro expansion limit exceeded.")
+              }
+              (remember)(serial, origin)
+              visibility = ((assoc)(serial, allowed, visibility))
+              return (walk)(env, ((depth) + (1)), (expand)(t, serial))
+            }
+            let [a, b, c] = (args)
+            let check = ((|ok| { if ((!(ok))) { (reject)(h) } }))
+            let branch = ((|scope, parts| ((map)((walk)(scope, depth), parts))))
+            let arm = (
+              (
+                |part| {
+                  if ((((((part)[0]) != ("("))) || ((!((part)[4]))))) { (reject)(part) }
+                  let local = ((child)())
+                  let [pattern, ..body] = ((part)[4])
+                  let target = (((local)["pattern"])(pattern))
+                  (assoc)(4, [target, ..((branch)(local, body))], part)
+                }
+              )
+            )
+            let next = (
+              match (op) {
+                "macro" { (reject)(h) }
+                "import_macros" { (reject)(h) }
+                "fn" {
+                  (check)(((((a) != (nil))) && ((((a)[0]) == ("[")))))
+                  let local = ((child)())
+                  let params = (((local)["pattern"])(a))
+                  [h, params, ..((branch)(local, (args)[((1)..)]))]
+                }
+                "do" { [h, ..((branch)((child)(), args))] }
+                "let" {
+                  (check)(((a) != (nil)))
+                  let mutability = ((((a)[0]) == ("mut")))
+                  (check)((((size)(args)) == (if (mutability) { 3 } else { 2 })))
+                  let rhs = ((args)[(-(1))])
+                  let prefix = (if (mutability) { [h, a] } else { [h] })
+                  let recursive = (
+                    (
+                      ((((head)(rhs)) == ("fn"))) ||
+                        (
+                          (
+                            (
+                              (
+                                ((((head)(rhs)) == ("memoize"))) &&
+                                  ((((size)((rhs)[4])) == (2)))
+                              )
+                            ) &&
+                              ((((head)(((rhs)[4])[1])) == ("fn")))
+                          )
+                        )
+                    )
+                  )
+                  let value = (if ((!(recursive))) { (visit)(rhs) })
+                  let binding = (((env)["pattern"])((args)[(-(2))]))
+                  [..(prefix), binding, ((value) ?? ((visit)(rhs)))]
+                }
+                "if" {
+                  (check)((((size)(args)) >= (2)))
+                  [h, (visit)(a), ..((map)(inside, (args)[((1)..)]))]
+                }
+                "if-let" {
+                  (check)(
+                    (
+                      ((((((size)(args)) >= (2))) && ((((a)[0]) == ("["))))) &&
+                        ((((size)((a)[4])) == (2)))
+                    ),
+                  )
+                  let [pattern, subject] = ((a)[4])
+                  let condition = ((visit)(subject))
+                  let local = ((child)())
+                  let target = (((local)["pattern"])(pattern))
+                  [
+                    h,
+                    (assoc)(4, [target, condition], a),
+                    (walk)(local, depth, b),
+                    ..((map)(inside, (args)[((2)..)])),
+                  ]
+                }
+                "match" {
+                  (check)(((a) != (nil)))
+                  [h, (visit)(a), ..((map)(arm, (args)[((1)..)]))]
+                }
+                "call" { [h, ..((map)(visit, args))] }
+                "set!" {
+                  (check)((((size)(args)) == (2)))
+                  [h, ((env)["reference"])(a, op), (visit)(b)]
+                }
+                "infix" {
+                  (check)((((size)(args)) == (3)))
+                  [h, (visit)(a), ((env)["reference"])(b, op), (visit)(c)]
+                }
+                _ if
+                  (
+                    ((((op)[(-(1))]) == (":"))) ||
+                      ((((((op)[0]) == ("@"))) && ((((size)(op)) > (1)))))
+                  ) { [h, ..((branch)((child)(), args))] }
+                _ { (map)(visit, xs) }
+              }
+            )
+            (assoc)(4, next, t)
+          }
+        )
+      )
+      let item = (
+        (
+          |t| {
+            if ((((head)(t)) != ("macro"))) {
+              let expanded = ((walk)(top, 0, t))
+              return (|| ([expanded]))
+            }
+            let [_, id, params, ..body] = ((t)[4])
+            if (((((((id) == (nil))) || (((params) == (nil))))) || ((!(body))))) {
+              (reject)(t)
+            }
+            let key = ((name)(id))
+            if (
+              (
+                ((((macros)[key]) != (nil))) ||
+                  (
+                    (includes?)(
+                      #["fn", "do", "macro", "import_macros", "infix", "call"],
+                      key,
+                    )
+                  )
+              )
+            ) {
+              (reject)(id)
+            }
+            let allowed = (
+              (
+                ((imported)[[(t)[8], (t)[1], (t)[3]]])
+                  ?? ((push)(key, (set)((keys)(macros))))
+              )
+            )
+            let snapshot = (((top)["capture"])(body))
+            macros = (
+              (assoc)(
+                key,
+                [(transformer)(params, body, lower), snapshot, allowed],
+                macros,
+              )
+            )
+            (snapshot)[2]
+          }
+        )
+      )
+      let items = ((map)(item, forms))
+      (flat_map)((|emit| ((emit)())), items)
+    }
+  )
+)
+
+let reducers = (
+  (
+    |source, kernel| {
+      let definitions = ((memoize)((|| ((read_forms)(source)))))
+      (memoize)(
+        (
+          |key| {
+            let [_, id, params, ..body] =
+              (((find)((|t| ((((((t)[4])[1])[0]) == (key)))), (definitions)()))[4])
+            let apply = ((transformer)(params, body, kernel))
+            (
+              |site, items| {
+                let call = (
+                  [
+                    "(",
+                    ..((site)[((1)..(4))]),
+                    [id, ..(items)],
+                    nil,
+                    nil,
+                    nil,
+                    (site)[8],
+                  ]
+                )
+                (apply)(call, 0)
+              }
+            )
+          }
+        ),
+      )
+    }
+  )
+)
+
+#{"expand_macros": expand_macros, "reducers": reducers}

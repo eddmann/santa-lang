@@ -1,0 +1,30 @@
+; Give each command table its own state shape and payload patterns.
+(macro transition [name state ..rules]
+  `(let ,name
+     (fn [,state command]
+       (match command ,@rules))))
+
+(input: (read "aoc2021_day02.input"))
+
+(let course (>> lines (map (>> (split " ") (fn [[move n]] [move (int n)])))))
+
+(transition dive [x depth]
+  (["forward" n] [(+ x n) depth])
+  (["up" n] [x (- depth n)])
+  (["down" n] [x (+ depth n)]))
+
+(transition aim [x depth angle]
+  (["forward" n] [(+ x n) (+ depth (* angle n)) angle])
+  (["up" n] [x depth (- angle n)])
+  (["down" n] [x depth (+ angle n)]))
+
+(let position (fn [[x depth]] (* x depth)))
+
+(part_one: (|> (course input) (fold [0 0] dive) position))
+
+(part_two: (|> (course input) (fold [0 0 0] aim) position))
+
+(test:
+  (input: "forward 5\ndown 5\nforward 8\nup 3\ndown 8\nforward 2")
+  (part_one: 150)
+  (part_two: 900))

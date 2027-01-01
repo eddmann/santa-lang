@@ -1,0 +1,21 @@
+// Ask for each function's shape through the actual calling convention.
+// Keep this outside the guest environment so programs cannot ask for keys.
+let #{boot, connect} = import "../src/sleighapi.santa"
+let #{shape_key} = import "../src/sleighcalls.santa"
+let #{primitives} = import "../src/sleighlibrary.santa"
+
+let shapes = |config| {
+  let base = config["runner"]["bootstrap"]()
+  let [visible] = base["capture"]()
+  let shape = |[name, [get_value, .._]]| {
+    let [low, high] = get_value()(shape_key)
+    [name, low, high ?? -1]
+  }
+  map(shape, list(visible))
+}
+
+[
+  keys(primitives),
+  shapes(connect(nil)),
+  shapes(boot(read("../stdlib/standard.sleigh"))),
+]

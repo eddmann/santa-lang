@@ -1,0 +1,17 @@
+(input: (read "aoc2022_day01.input"))
+
+(let calories (>> (split "\n\n") (map (>> ints sum))))
+
+(part_one: (|> (calories input) max))
+
+(part_two: (|> (calories input) (sort >) (take 3) sum))
+
+(test:
+  (input: "1000\n2000\n3000\n\n4000\n\n5000\n6000\n\n7000\n8000\n9000\n\n10000")
+  (part_one: 24000)
+  (part_two: 45000))
+
+(test:
+  (input: "1\n\n4\n\n2\n\n3")
+  (part_one: 4)
+  (part_two: 9))

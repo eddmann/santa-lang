@@ -1,0 +1,304 @@
+// Generated from ../compiler/sleigheval.sleigh by make bootstrap-sleigh.
+let #{
+  "mark": mark,
+  "content": content,
+  "site_of": site_of,
+  "fail": fail,
+  "trace_call": trace_call,
+} = (import "../../../shared/santa/diagnostics.santa")
+
+let #{"operators": operators} = (import "../../../shared/santa/syntax/operators.santa")
+
+let #{
+  "uninitialized": uninitialized,
+  "memo_service": memo_service,
+  "hole": hole,
+  "adapt": adapt,
+  "compose": compose,
+  "operator_values": operator_values,
+} = (import "./sleighcalls.santa")
+
+let #{"matcher": matcher, "decompose": decompose} = (import "./sleighmatch.santa")
+
+let #{"dispatch": dispatch, "returning": returning, "returning_body": returning_body} =
+  (import "./sleighcontrol.santa")
+
+let #{
+  "frame": frame,
+  "cell": cell,
+  "bindings": bindings,
+  "lookup": lookup,
+  "read_name": read_name,
+  "candidate": candidate,
+  "reserve": reserve,
+} = (import "./sleighenv.santa")
+
+let #{"prepare": prepare} = (import "./sleighprepare.santa")
+
+let closure = (
+  (
+    |name, node, env| {
+      let [_, params, body] = ((content)(node))
+      let [visible, inherited, in_library] = (((env)["capture"])())
+      let invoke = (
+        (
+          |args| {
+            let locals = ((bindings)(["list", params], args, false))
+            (evaluate)(body, (frame)(((visible) + (locals)), inherited, in_library))
+          }
+        )
+      )
+      let simple = (
+        if ((all?)((|p| ((((p)[0]) == ("name")))), params)) {
+          (prepare)(params, body, visible, inherited)
+        }
+      )
+      let call = (((simple) ?? (invoke)))
+      (adapt)(params, if (in_library) { call } else { (trace_call)(name, call) })
+    }
+  )
+)
+
+let declare = (
+  (
+    |[_, target, writable, init], env, reserved_slot| {
+      let kind = (if ((((target)[0]) == ("name"))) { (candidate)(init) })
+      let builtin_memo = (
+        if (((kind) == ("memo"))) {
+          if let [_, _, _, builtin] = (((env)["resolve"])("memoize")) { builtin }
+        }
+      )
+      if (((((kind) == ("lambda"))) || (builtin_memo))) {
+        let slot = (((reserved_slot) ?? ((cell)(writable, uninitialized))))
+        let [_, name] = (target)
+        ((env)["install"])(#{name: slot})
+        let [_, initialise, .._] = (slot)
+        if (builtin_memo) {
+          let [_, _, [argument]] = ((content)(init))
+          (initialise)((memo_service)((closure)(name, argument, env)))
+        } else {
+          (initialise)((closure)(name, init, env))
+        }
+      } else {
+        let value = ((evaluate)(init, env))
+        ((env)["install"])((bindings)(target, value, writable))
+        value
+      }
+    }
+  )
+)
+
+let walk_body = (
+  (
+    |items, env, tail| {
+      let entries = ((reserve)(items))
+      let execute = (
+        (
+          |[node, later, slot], final| {
+            ((env)["advance"])(later)
+            if ((((node)[0]) == ("let"))) {
+              (declare)(node, env, slot)
+            } else {
+              (walk)(node, env, ((tail) && (final)))
+            }
+          }
+        )
+      )
+      let loop = (
+        (
+          |i|
+            (
+              if (((i) == ((((size)(entries)) - (1))))) {
+                (execute)((entries)[i], true)
+              } else {
+                (execute)((entries)[i], false)
+                (loop)(((i) + (1)))
+              }
+            )
+        )
+      )
+      if (entries) { (loop)(0) }
+    }
+  )
+)
+
+let choose = (
+  (
+    |x, arms, env, probe, tail|
+      (
+        if let [[target, guard, body], remaining] = ((uncons)(arms)) {
+          let names = ((probe)(target, x))
+          let scope =
+            (if (((names) != (nil))) { ((env)["child"])((map)((cell)(false), names)) })
+          if (((((scope) != (nil))) && ((evaluate)(guard, scope)))) {
+            (walk)(body, scope, tail)
+          } else {
+            (choose)(x, remaining, env, probe, tail)
+          }
+        }
+      )
+  )
+)
+
+let collect = (
+  (
+    |visit, seed, items| {
+      let add = (
+        (
+          |xs, item|
+            (
+              match ((content)(item)) {
+                ["spread", inner] {
+                  let values = ((visit)(inner))
+                  (mark)((site_of)(item))
+                  (into)(xs, values)
+                }
+                ["hole"] { (push)(hole, xs) }
+                _ {
+                  let value = ((visit)(item))
+                  (mark)((site_of)(item))
+                  (push)(value, xs)
+                }
+              }
+            )
+        )
+      )
+      let loop = (
+        (
+          |i, xs|
+            (
+              if (((i) == ((size)(items)))) {
+                xs
+              } else {
+                (loop)(((i) + (1)), (add)(xs, (items)[i]))
+              }
+            )
+        )
+      )
+      (loop)(0, seed)
+    }
+  )
+)
+
+let dictionary = (
+  (
+    |visit, entries| {
+      let loop = (
+        (
+          |i, d|
+            (
+              if (((i) == ((size)(entries)))) {
+                d
+              } else {
+                let [key, value] = ((entries)[i])
+                let k = ((visit)(key))
+                (mark)((site_of)(key))
+                (includes?)(d, k)
+                (loop)(((i) + (1)), (assoc)(k, (visit)(value), d))
+              }
+            )
+        )
+      )
+      (loop)(0, #{})
+    }
+  )
+)
+
+let run_body = ((|items, env| ((walk_body)(items, env, false))))
+let evaluate = ((|tree, env| ((walk)(tree, env, false))))
+
+let walk = (
+  (
+    |tree, env, tail| {
+      let site = ((site_of)(tree))
+      let node = ((content)(tree))
+      let anchor = (
+        (
+          |x| {
+            (mark)(site)
+            x
+          }
+        )
+      )
+      let visit = ((|inner| ((evaluate)(inner, env))))
+      match (node) {
+        ["at", .._] { (walk)(node, env, tail) }
+        ["value", x] { x }
+        ["operator", op] { (operator_values)[op] }
+        ["import", key] { ((read_name)(env, key))() }
+        ["name", name] { (read_name)(env, (anchor)(name)) }
+        ["body", items] { (walk_body)(items, ((env)["child"])(#{}), tail) }
+        ["let", .._] { (declare)(node, env, nil) }
+        ["returnable", inner] { (returning_body)((|| ((walk)(inner, env, true)))) }
+        ["return", inner] { break [returning, (anchor)((walk)(inner, env, true))] }
+        ["break", inner] { break (anchor)((visit)(inner)) }
+        ["assign", name, rhs] {
+          let [_, write, writable, .._] = ((lookup)(env, (anchor)(name)))
+          if ((!(writable))) {
+            (fail)(
+              "Immutable",
+              (
+                ((("Cannot change `") + (name))) +
+                  ("`. Declare it with `let mut` to allow that.")
+              ),
+            )
+          }
+          (write)((visit)(rhs))
+        }
+        ["lambda", .._] { (closure)("<lambda>", node, env) }
+        ["call", callee, args] {
+          let f = ((visit)(callee))
+          let actual = ((anchor)((collect)(visit, [], args)))
+          if (((((content)(callee))[0]) == ("operator"))) { (mark)((site_of)(callee)) }
+          (dispatch)(tail, f, actual)
+        }
+        ["index", xs, key] { ((visit)(xs))[(anchor)((visit)(key))] }
+        ["list", items] { (collect)(visit, [], items) }
+        ["set", items] { (collect)(visit, #[], items) }
+        ["dictionary", entries] { (dictionary)(visit, entries) }
+        ["if", target, condition, yes, no] {
+          let x = ((visit)(condition))
+          let names = (
+            if (target) {
+              if (((x) != (nil))) { (decompose)(target, x, "optional") }
+            } else if (x) {
+              #{}
+            }
+          )
+          if (((names) != (nil))) {
+            (walk)(yes, ((env)["child"])((map)((cell)(false), names)), tail)
+          } else {
+            (walk)(no, env, tail)
+          }
+        }
+        ["match", subject, arms] {
+          (choose)((visit)(subject), arms, env, (matcher)("match"), tail)
+        }
+        ["prefix", "!", inner] { (!((visit)(inner))) }
+        ["prefix", "-", inner] { (-((anchor)((visit)(inner)))) }
+        ["prefix", "..", inner] { (((anchor)((visit)(inner)))..) }
+        ["binary", op, left, right] {
+          let a = ((visit)(left))
+          match (op) {
+            "&&" { ((a) && ((visit)(right))) }
+            "||" { ((a) || ((visit)(right))) }
+            "??" { ((a) ?? ((walk)(right, env, tail))) }
+            "|>" { (dispatch)(tail, (anchor)((visit)(right)), [a]) }
+            ">>" { (compose)(a, (anchor)((visit)(right))) }
+            ".." { ((a)..((anchor)((visit)(right)))) }
+            "..=" { ((a)..=((anchor)((visit)(right)))) }
+            ["infix", name] {
+              (mark)((site_of)(name))
+              let f = ((read_name)(env, (content)(name)))
+              (dispatch)(tail, f, [a, (anchor)((visit)(right))])
+            }
+            _ { ((operators)[op])(a, (anchor)((visit)(right))) }
+          }
+        }
+        _ { (fail)("Internal", (("unexpected tree ") + (node))) }
+      }
+    }
+  )
+)
+
+#{"run_body": run_body, "evaluate": evaluate}

@@ -1,0 +1,2 @@
+let d = 0..n |> map(|i| [i, i + 1]) |> dict
+seq(d) |> fold(0, |a, pair| a + pair[1])

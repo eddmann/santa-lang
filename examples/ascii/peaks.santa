@@ -1,0 +1,11 @@
+let height = 4
+
+let peak = |n| {
+  let sky = " " * (height - n)
+  let snow = if n < 3 { "*" } else { " " }
+  sky + "/" + snow * (2 * n - 2) + "\\" + sky
+}
+
+1..=height
+  |> map(|n| peak(n) * 2)
+  |> join("\n")

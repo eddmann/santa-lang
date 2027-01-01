@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dasher · Santa WebAssembly runner</title>
+<style>
+  :root { color-scheme: dark; font: 17px/1.5 system-ui,sans-serif; background:#101c24; color:#f4f2e9 }
+  main { max-width:44rem; margin:10vh auto; padding:0 1.3rem }
+  h1 { font-size:clamp(2rem,7vw,4rem); line-height:1; margin:.4em 0 0; letter-spacing:-.06em }
+  h2 { font:600 .8rem/1.2 system-ui; letter-spacing:.12em; text-transform:uppercase; color:#9ed8c9 }
+  p { color:#b7c7cc }
+  code,pre { font: .95rem/1.65 ui-monospace,monospace }
+  input { max-width:100% }
+  button,input::file-selector-button { font:inherit; border:none; border-radius:.35rem; padding:.45rem .9rem; cursor:pointer; color:#101c24; background:#9ed8c9; font-weight:600; margin:.4rem .45rem .4rem 0 }
+  button:disabled { opacity:.4; cursor:default }
+  pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#0a141b; color:#ffe9c4; padding:1.3rem; border-left:.25rem solid #db6954; min-height:6em }
+  hr { border:none; border-bottom:1px solid #37505b; margin:1.6rem 0 }
+</style>
+<main>
+  <h2>Santa 2.0 / WebAssembly</h2>
+  <h1>Dasher</h1>
+  <p>Choose a trusted <code>.wasm</code> file compiled with <code>santa --emit-wasm</code>. It runs on this device. File and network reads return nil.</p>
+  <input aria-label="Compiled Santa module" type="file" accept=".wasm" id="module-file">
+  <hr>
+  <button disabled id="run">Run</button>
+  <button disabled id="test">Run tests</button>
+  <label><input type="checkbox" id="slow"> Include slow tests</label>
+  <pre aria-live="polite" id="output">Waiting for a module.</pre>
+</main>
+<script src="bridge.js"></script>
+<script>
+  const file=document.querySelector('#module-file'),output=document.querySelector('#output');
+  const run=document.querySelector('#run'),test=document.querySelector('#test');
+  const print=s=>output.textContent+=s+'\n';
+  const parts=s=>['part_one','part_two'].filter(p=>p in s);
+  let artifact;
+  file.onchange=async()=>{
+    test.disabled=run.disabled=true;
+    if(!file.files.length)return;
+    try {
+      artifact=await WebAssembly.compile(await file.files[0].arrayBuffer());
+      const names=WebAssembly.Module.exports(artifact).map(f=>f.name);
+      if(!['start','setup','entry','check','part'].every(n=>names.includes(n)))throw Error('Expected a Dasher module.');
+      output.textContent=file.files[0].name+'\n'+names.length+' WebAssembly exports';
+      test.disabled=run.disabled=false;
+    } catch(e) { output.textContent=e.message }
+  };
+  function execute(tests){
+    output.textContent='';
+    try {
+      const runner=Dasher(artifact,{puts:print}).start();
+      if(!tests){
+        const setup=runner.setup();
+        if(!parts(runner.entry).length) print(runner.display(setup.result));
+        for(const p of parts(runner.entry)) print(p+'   '+runner.display(setup.part(p)));
+      }else{
+        const fixtures=runner.entry.tests;
+        if(!fixtures.length)print('No tests declared.');
+        fixtures.forEach((t,i)=>{
+          if(t.slow&&!document.querySelector('#slow').checked)return print('Test '+(i+1)+' skipped');
+          const env=runner.setup(t);
+          for(const p of parts(t)){
+            const a=env.assert(p);
+            print('Test '+(i+1)+'   '+p+'   '+(a.passed?'pass':'fail   expected '+a.expected+', got '+a.actual));
+          }
+        });
+      }
+    }catch(e){print(e.type==='error'?JSON.stringify(e,null,2):e.message)}
+  }
+  run.onclick=()=>execute(false);
+  test.onclick=()=>execute(true);
+</script>
+</html>

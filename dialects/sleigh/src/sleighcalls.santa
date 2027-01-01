@@ -1,0 +1,175 @@
+// Generated from ../compiler/sleighcalls.sleigh by make bootstrap-sleigh.
+let #{"operators": operators} = (import "../../../shared/santa/syntax/operators.santa")
+let #{"fail": fail} = (import "../../../shared/santa/diagnostics.santa")
+let #{"boundary": boundary} = (import "./sleighcontrol.santa")
+let hole = ((|| (nil)))
+let shape_key = ((|| (nil)))
+let uninitialized = ((|| (nil)))
+
+let fill = (
+  (
+    |slots, input| {
+      let loop = (
+        (
+          |i, j, out|
+            (
+              if (((((i) == ((size)(slots)))) || (((j) == ((size)(input)))))) {
+                ((((out) + ((slots)[((i)..)]))) + ((input)[((j)..)]))
+              } else if ((((slots)[i]) == (hole))) {
+                (loop)(((i) + (1)), ((j) + (1)), (push)((input)[j], out))
+              } else {
+                (loop)(((i) + (1)), j, (push)((slots)[i], out))
+              }
+            )
+        )
+      )
+      (loop)(0, 0, [])
+    }
+  )
+)
+
+let callable = (
+  (
+    |minimum, maximum, invoke| {
+      let supply = (
+        (
+          |args| {
+            let n = ((size)(args))
+            if (((((maximum) != (nil))) && (((n) > (maximum))))) {
+              (fail)("Arity", "This function got too many arguments.")
+            }
+            if (((((n) >= (minimum))) && ((excludes?)(args, hole)))) {
+              (invoke)(args)
+            } else {
+              let slots = (((args) + ((([hole]) * ((max)(0, ((minimum) - (n))))))))
+              let open = ((count)(((_) == (hole)), slots))
+              let capacity = (
+                if (((maximum) != (nil))) { ((((open) + (maximum))) - ((size)(slots))) }
+              )
+              (
+                |..more|
+                  (
+                    if ((((more)[0]) == (shape_key))) {
+                      [open, capacity]
+                    } else {
+                      (supply)((fill)(slots, more))
+                    }
+                  )
+              )
+            }
+          }
+        )
+      )
+      (
+        |..args|
+          (
+            if ((((args)[0]) == (shape_key))) {
+              [minimum, maximum]
+            } else {
+              (supply)(args)
+            }
+          )
+      )
+    }
+  )
+)
+
+let adapt = (
+  (
+    |params, invoke| {
+      let n = ((size)(params))
+      if (((params) && (((((params)[(-(1))])[0]) == ("rest"))))) {
+        (callable)(((n) - (1)), nil, invoke)
+      } else {
+        (callable)(n, n, invoke)
+      }
+    }
+  )
+)
+
+let native = ((|low, high, f| ((callable)(low, high, (|args| ((f)(..(args))))))))
+let operator_values = ((map)((native)(2, 2), operators))
+
+let compose = (
+  (
+    |Function(f), Function(g)| {
+      let [low, high] = ((f)(shape_key))
+      (callable)(low, high, (|args| ((g)((f)(..(args))))))
+    }
+  )
+)
+
+let mut journal = (nil)
+
+let changeable = (
+  (
+    |initial| {
+      let mut value = (initial)
+      let write = (
+        (
+          |x| {
+            if (((journal) != (nil))) {
+              let previous = (value)
+              journal = ((push)((|| (value = (previous))), journal))
+            }
+            value = (x)
+          }
+        )
+      )
+      [(|| (value)), write]
+    }
+  )
+)
+
+let isolated = (
+  (
+    |thunk| {
+      let outer = (journal)
+      journal = ([])
+      let result = ((boundary)(thunk))
+      let changes = (journal)
+      journal = (outer)
+      ((((changes) |> (reverse))) |> ((each)((|undo| ((undo)())))))
+      result
+    }
+  )
+)
+
+let memoized = (
+  (
+    |Function(f)| {
+      let [low, high] = ((f)(shape_key))
+      let [read_cache, save_cache] = ((changeable)(#{}))
+      let lookup = (
+        (
+          |args| {
+            let cache = ((read_cache)())
+            if ((includes?)(cache, args)) {
+              (cache)[args]
+            } else {
+              let x = ((f)(..(args)))
+              (save_cache)((assoc)(args, x, (read_cache)()))
+              x
+            }
+          }
+        )
+      )
+      (callable)(low, high, lookup)
+    }
+  )
+)
+
+let memo_service = ((native)(1, 1, memoized))
+#{
+  "hole": hole,
+  "shape_key": shape_key,
+  "uninitialized": uninitialized,
+  "callable": callable,
+  "native": native,
+  "adapt": adapt,
+  "compose": compose,
+  "operator_values": operator_values,
+  "memo_service": memo_service,
+  "changeable": changeable,
+  "isolated": isolated,
+}

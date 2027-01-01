@@ -1,0 +1,209 @@
+// Generated from ../compiler/sleighlibrary.sleigh by make bootstrap-sleigh.
+let #{"native": native, "shape_key": shape_key, "memo_service": memo_service} =
+  (import "./sleighcalls.santa")
+
+let #{"mark": mark, "here": here, "trace_stream": trace_stream} =
+  (import "../../../shared/santa/diagnostics.santa")
+
+let checked_unfold = (
+  (
+    |seed, Function(step)| {
+      let origin = ((here)())
+      let [_, limit] = ((step)(shape_key))
+      (unfold)(
+        seed,
+        (
+          |state| {
+            if (((limit) == (0))) { (mark)(origin) }
+            let pair = ((step)(state))
+            match (pair) {
+              nil { nil }
+              List([_, _]) { nil }
+              _ { (mark)(origin) }
+            }
+            pair
+          }
+        ),
+      )
+    }
+  )
+)
+
+let producer = (
+  (
+    |low, high, f|
+      ((native)(low, high, (|..args| ((trace_stream)((here)(), (f)(..(args)))))))
+  )
+)
+
+let primitives = (
+  (
+    (
+      (
+        (#{"memoize": memo_service, "unfold": (producer)(2, 2, checked_unfold)}) +
+          (
+            (map)(
+              (native)(1, 1),
+              #{
+                "int": int,
+                "breakable": breakable,
+                "upper": upper,
+                "lower": lower,
+                "md5": md5,
+              },
+            )
+          )
+      )
+    ) +
+      (
+        (map)(
+          (native)(2, 2),
+          #{
+            "require": require,
+            "split": split,
+            "regex_match": regex_match,
+            "regex_match_all": regex_match_all,
+          },
+        )
+      )
+  )
+)
+
+let library = (
+  (
+    (
+      (
+        (
+          (
+            (
+              (
+                (
+                  (
+                    (
+                      (
+                        (
+                          (
+                            (
+                              (
+                                (primitives) +
+                                  (
+                                    (map)(
+                                      (producer)(1, 1),
+                                      #{
+                                        "seq": seq,
+                                        "rest": rest,
+                                        "repeat": repeat,
+                                        "cycle": cycle,
+                                      },
+                                    )
+                                  )
+                              )
+                            ) +
+                              (
+                                (map)(
+                                  (producer)(2, 2),
+                                  #{
+                                    "transform": transform,
+                                    "map": map,
+                                    "filter": filter,
+                                    "filter_map": filter_map,
+                                    "flat_map": flat_map,
+                                    "skip": skip,
+                                    "limit": limit,
+                                    "by": by,
+                                    "chunk": chunk,
+                                    "iterate": iterate,
+                                    "combinations": combinations,
+                                  },
+                                )
+                              )
+                          )
+                        ) +
+                          ((map)((producer)(3, 3), #{"scan": scan, "range": range}))
+                      )
+                    ) +
+                      ((map)((producer)(1, nil), #{"zip": zip}))
+                  )
+                ) +
+                  (
+                    (map)(
+                      (native)(1, 1),
+                      #{
+                        "ints": ints,
+                        "list": list,
+                        "set": set,
+                        "dict": dict,
+                        "number?": number?,
+                        "id": id,
+                        "collection?": collection?,
+                        "positional?": positional?,
+                        "sequence?": sequence?,
+                        "iterable?": iterable?,
+                        "lazy?": lazy?,
+                        "uncons": uncons,
+                        "size": size,
+                        "first": first,
+                        "second": second,
+                        "last": last,
+                        "keys": keys,
+                        "values": values,
+                        "sum": sum,
+                        "reverse": reverse,
+                        "abs": abs,
+                        "signum": signum,
+                        "bit_not": bit_not,
+                        "lines": lines,
+                      },
+                    )
+                  )
+              )
+            ) +
+              (
+                (map)(
+                  (native)(2, 2),
+                  #{
+                    "into": into,
+                    "get": get,
+                    "push": push,
+                    "each": each,
+                    "reduce": reduce,
+                    "find": find,
+                    "find_map": find_map,
+                    "count": count,
+                    "any?": any?,
+                    "all?": all?,
+                    "includes?": includes?,
+                    "excludes?": excludes?,
+                    "take": take,
+                    "sort": sort,
+                    "rotate": rotate,
+                    "vec_add": vec_add,
+                    "bit_and": bit_and,
+                    "bit_or": bit_or,
+                    "bit_xor": bit_xor,
+                    "bit_shift_left": bit_shift_left,
+                    "bit_shift_right": bit_shift_right,
+                    "join": join,
+                  },
+                )
+              )
+          )
+        ) +
+          (
+            (map)(
+              (native)(3, 3),
+              #{"assoc": assoc, "update": update, "fold": fold, "replace": replace},
+            )
+          )
+      )
+    ) +
+      (
+        (map)(
+          (native)(1, nil),
+          #{"max": max, "min": min, "union": union, "intersection": intersection},
+        )
+      )
+  )
+)
+
+#{"library": library, "primitives": primitives}

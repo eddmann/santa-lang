@@ -1,0 +1,265 @@
+// Generated from ../compiler/sleighmatch.sleigh by make bootstrap-sleigh.
+let #{"mark": mark, "fail": fail} = (import "../../../shared/santa/diagnostics.santa")
+
+let #{"integer?": integer?, "tags": tags} =
+  (import "../../../shared/santa/syntax/bindings.santa")
+
+let lazy_cursor = (
+  (
+    |stream| {
+      let mut observed = ([])
+      let mut remaining = (stream)
+      let mut done = (false)
+      let read_at = (
+        (
+          |i| {
+            if (((i) < ((size)(observed)))) { return [(observed)[i]] }
+            if (done) { return nil }
+            if let [x, tail] = ((uncons)(remaining)) {
+              observed = ((push)(x, observed))
+              remaining = (tail)
+              [x]
+            } else {
+              done = (true)
+              nil
+            }
+          }
+        )
+      )
+      let suffix = (
+        (
+          |i| {
+            let prefix = (observed)
+            let next = (
+              (
+                |[offset, rest]|
+                  (
+                    if (((offset) < ((size)(prefix)))) {
+                      [(prefix)[offset], [((offset) + (1)), rest]]
+                    } else if let [x, tail] = ((uncons)(rest)) {
+                      [x, [offset, tail]]
+                    }
+                  )
+              )
+            )
+            (unfold)([i, if (done) { [] } else { remaining }], next)
+          }
+        )
+      )
+      [read_at, suffix]
+    }
+  )
+)
+
+let fits? = (
+  (
+    |patterns, xs|
+      (
+        match (xs) {
+          List(items) {
+            let diff = ((((size)(items)) - ((size)(patterns))))
+            if ((any?)((|p| ((((p)[0]) == ("rest")))), patterns)) {
+              ((diff) >= ((-(1))))
+            } else {
+              ((diff) == (0))
+            }
+          }
+          _ { true }
+        }
+      )
+  )
+)
+
+let capture = ((|name, x| (if (((name) == ("_"))) { #{} } else { #{name: x} })))
+
+let middle = (
+  (
+    |probe, strict, path, at, i, found, name, end| {
+      let drain = (
+        (
+          |j, items|
+            (
+              if let [x] = ((at)(j)) {
+                (drain)(((j) + (1)), (push)(x, items))
+              } else {
+                items
+              }
+            )
+        )
+      )
+      let items = ((drain)(i, []))
+      let gap = ((((size)(items)) - ((size)(end))))
+      let finish = (
+        (
+          |k, bindings| {
+            if (((k) == ((size)(end)))) { return bindings }
+            let offset = (((gap) + (k)))
+            let x = (if (((offset) >= (0))) { (items)[offset] })
+            if let names = ((probe)((end)[k], x, (push)(((i) + (offset)), path))) {
+              (finish)(((k) + (1)), ((bindings) + (names)))
+            }
+          }
+        )
+      )
+      if ((((!(strict))) || (((gap) >= (0))))) {
+        (finish)(0, ((found) + ((capture)(name, (take)((max)(0, gap), items)))))
+      }
+    }
+  )
+)
+
+let matcher = (
+  (
+    |mode| {
+      let strict = (((mode) == ("match")))
+      let mut observations = (#{})
+      let cursor = (
+        (
+          |xs, path|
+            (
+              match (xs) {
+                List(items) {
+                  [
+                    (|i| (if (((i) < ((size)(items)))) { [(items)[i]] })),
+                    (|i| ((items)[((i)..)])),
+                  ]
+                }
+                LazySequence(stream) {
+                  if ((((observations)[path]) == (nil))) {
+                    observations = ((assoc)(path, (lazy_cursor)(stream), observations))
+                  }
+                  (observations)[path]
+                }
+                UnboundedRange(r) { [(|i| ([(r)[i]])), (|i| ((((r)[i])..)))] }
+                BoundedRange(r) {
+                  [(|i| (if let x = ((r)[i]) { [x] })), (|i| ((skip)(i, r)))]
+                }
+              }
+            )
+        )
+      )
+      let mismatch = (
+        (
+          |code| {
+            if (((mode) == ("required"))) {
+              (fail)(code, "This value does not fit the pattern.")
+            }
+            nil
+          }
+        )
+      )
+      let positions = (
+        (
+          |patterns, xs, path| {
+            let [at, suffix] = ((cursor)(xs, path))
+            let walk = (
+              (
+                |ps, i, found|
+                  (
+                    match (ps) {
+                      [] {
+                        if (((strict) && ((((at)(i)) != (nil))))) { nil } else { found }
+                      }
+                      [["rest", "_"]] { found }
+                      [["rest", name]] { ((found) + ((capture)(name, (suffix)(i)))) }
+                      [["rest", name], ..end] {
+                        (middle)(probe, strict, path, at, i, found, name, end)
+                      }
+                      [first_pattern, ..more] {
+                        let next = ((at)(i))
+                        if ((((!(strict))) || (((next) != (nil))))) {
+                          let x = (if (((next) != (nil))) { (next)[0] })
+                          if let names = ((probe)(first_pattern, x, (push)(i, path))) {
+                            (walk)(more, ((i) + (1)), ((found) + (names)))
+                          }
+                        }
+                      }
+                    }
+                  )
+              )
+            )
+            if ((((!(strict))) || ((fits?)(patterns, xs)))) { (walk)(patterns, 0, #{}) }
+          }
+        )
+      )
+      let fields = (
+        (
+          |patterns, d, found, path|
+            (
+              match (patterns) {
+                [] { found }
+                [["rest", name]] { ((found) + ((capture)(name, d))) }
+                [["field", key, inner], ..more] {
+                  if ((((!(strict))) || ((includes?)(d, key)))) {
+                    if let names = ((probe)(inner, (d)[key], (push)(key, path))) {
+                      let remaining = (
+                        (
+                          (
+                            (
+                              (((d) |> (seq)))
+                                |> ((filter)((|[k, _]| (((k) != (key))))))
+                            )
+                          )
+                            |> (dict)
+                        )
+                      )
+                      (fields)(more, remaining, ((found) + (names)), path)
+                    }
+                  }
+                }
+              }
+            )
+        )
+      )
+      let probe = (
+        (
+          |target, value, path|
+            (
+              match (target) {
+                ["at", site, inner] {
+                  (mark)(site)
+                  (probe)(inner, value, path)
+                }
+                ["name", name] { (capture)(name, value) }
+                ["wild"] { #{} }
+                ["value", expected] { if (((expected) == (value))) { #{} } }
+                ["interval", a, b, inclusive] if (integer?)(value) {
+                  let r = (
+                    if (((b) == (nil))) {
+                      ((a)..)
+                    } else if (inclusive) {
+                      ((a)..=(b))
+                    } else {
+                      ((a)..(b))
+                    }
+                  )
+                  if ((includes?)(r, value)) { #{} }
+                }
+                ["tag", tag, inner] {
+                  if (((tags)[tag])(value)) {
+                    (probe)(inner, value, path)
+                  } else {
+                    (mismatch)("Type")
+                  }
+                }
+                ["list", patterns] if (positional?)(value) {
+                  (positions)(patterns, value, path)
+                }
+                ["dictionary", patterns] {
+                  match (value) {
+                    Dictionary(entries) { (fields)(patterns, entries, #{}, path) }
+                    _ { (mismatch)("Pattern") }
+                  }
+                }
+                _ { (mismatch)("Pattern") }
+              }
+            )
+        )
+      )
+      (|target, value| ((probe)(target, value, [])))
+    }
+  )
+)
+
+let decompose = ((|target, x, mode| (((matcher)(mode))(target, x))))
+#{"matcher": matcher, "decompose": decompose}

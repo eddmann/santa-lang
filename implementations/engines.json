@@ -1,0 +1,102 @@
+{
+  "dasher": {
+    "name": "Dasher",
+    "binary": "build/santa",
+    "host": "WAT + Node.js",
+    "model": "WasmGC evaluator over linked IR",
+    "targets": [
+      "desktop",
+      "wasm"
+    ],
+    "growth": "advisory",
+    "preview": true,
+    "artifact": "build/dasher.wasm"
+  },
+  "dancer": {
+    "name": "Dancer",
+    "binary": "target/release/santa",
+    "host": "Rust",
+    "model": "Register bytecode VM",
+    "targets": [
+      "desktop",
+      "wasm"
+    ],
+    "growth": "required"
+  },
+  "prancer": {
+    "name": "Prancer",
+    "binary": "santa",
+    "host": "Erlang / OTP",
+    "model": "BEAM compiler",
+    "targets": [
+      "desktop"
+    ],
+    "growth": "required",
+    "artifact": "ebin/santa_standard.beam"
+  },
+  "vixen": {
+    "name": "Vixen",
+    "binary": "build/santa",
+    "host": "C++20",
+    "model": "Portable VM",
+    "targets": [
+      "desktop",
+      "esp32s3"
+    ],
+    "growth": "advisory"
+  },
+  "comet": {
+    "name": "Comet",
+    "binary": "santa",
+    "host": "SBCL",
+    "model": "Common Lisp compiler",
+    "targets": [
+      "desktop"
+    ],
+    "growth": "advisory",
+    "artifact": "build/comet"
+  },
+  "cupid": {
+    "name": "Cupid",
+    "binary": "santa",
+    "host": "OCaml",
+    "model": "Tree-walking interpreter",
+    "targets": [
+      "desktop"
+    ],
+    "growth": "required"
+  },
+  "donner": {
+    "name": "Donner",
+    "binary": "santa",
+    "host": "Java 25",
+    "model": "JVM compiler",
+    "targets": [
+      "desktop"
+    ],
+    "growth": "required",
+    "artifact": "build/donner.jar"
+  },
+  "blitzen": {
+    "name": "Blitzen",
+    "binary": "santa",
+    "host": "Racket",
+    "model": "Racket language compiler",
+    "targets": [
+      "desktop"
+    ],
+    "growth": "advisory",
+    "preview": true,
+    "artifact": "compiled/main_rkt.zo"
+  },
+  "rudolph": {
+    "name": "Rudolph",
+    "binary": "target/release/santa",
+    "host": "Rust + LLVM",
+    "model": "Native compiler",
+    "targets": [
+      "desktop"
+    ],
+    "growth": "required"
+  }
+}

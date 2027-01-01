@@ -1,0 +1,10 @@
+let mut seen = [nil] * n
+seen = assoc(0, 1, seen)
+seen = assoc(3, 2, seen)
+let mut spoken = 6
+3..n |> each |turn| {
+  let prev = seen[spoken]
+  seen = assoc(spoken, turn, seen)
+  spoken = turn - (prev ?? turn)
+}
+spoken

@@ -1,0 +1,26 @@
+// Structural check only. No guest code runs, and imports remain unresolved.
+// Expanded placeholders, scopes, transfer targets and section shapes matter.
+// Only the source coordinates of section declarations can differ.
+let #{parse_as} = import "../../../shared/santa/frontend/parser.santa"
+let #{sleigh_tree} = import "../src/sleigh.santa"
+let #{translate} = import "../src/sleighprint.santa"
+let #{export_santa} = import "../src/sleighback.santa"
+
+let structure = |node| match node {
+  ["section", key, attr, suite, _, braced] {
+    ["section", key, attr, structure(suite), braced]
+  }
+  List(children) { map(structure, children) }
+  _ { node }
+}
+
+let compare = |source| {
+  let expected = structure(parse_as(true, source))
+  let sleigh = translate(source)
+  let back = export_santa(sleigh)
+  require(structure(sleigh_tree(true, sleigh)) == expected, "Domain")
+  require(structure(parse_as(true, back)) == expected, "Domain")
+  true
+}
+
+#{compare}

@@ -1,0 +1,17 @@
+// Execute the rebuilt interpreter with only the shared Santa modules.
+// Reuse a connection to catch module cells leaking across invocations.
+let #{boot, connect, use_files} = import "../src/sleighapi.santa"
+let entry = "modules/main.sleigh"
+let fetch = |file| read("../examples/" + file)
+use_files(entry, fetch)
+let program = fetch(entry)
+let expected = [2, 4, 42, [3, 2, 1], 2]
+
+let check = |#{interpret}| {
+  require(interpret(#{}, program) == expected, "Domain")
+  require(interpret(#{}, program) == expected, "Domain")
+}
+
+check(connect(nil))
+check(boot(read("../stdlib/standard.sleigh")))
+true

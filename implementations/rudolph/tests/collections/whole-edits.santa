@@ -1,0 +1,8 @@
+let mut next = list(1..65537)
+let mut position = 0
+0..1000000 |> each |i| {
+  let step = next[position]
+  next = assoc(position, i, next)
+  position = (step + 1) % 65536
+}
+sum(next)

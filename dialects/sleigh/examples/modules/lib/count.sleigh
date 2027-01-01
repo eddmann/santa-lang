@@ -1,0 +1,7 @@
+(import_macros "../syntax/flow.sleigh")
+
+(let increment (import "./increment.santa"))
+(let mut n 0)
+(fn []
+  (set! n (increment n))
+  (twice n))

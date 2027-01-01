@@ -1,0 +1,644 @@
+;; 01  Storage and construction
+
+(let id (fn [x] x))
+
+; @ is the subscript operation. Calling get here would recurse.
+(let get (fn [k xs] (@ xs k)))
+
+(let number?
+  (fn [x]
+    (match x
+      ((Integer _) true)
+      ((Decimal _) true)
+      (_ false))))
+
+(let collection?
+  (fn [xs]
+    (match xs
+      ((List _) true)
+      ((String _) true)
+      ((Set _) true)
+      ((Dictionary _) true)
+      (_ false))))
+
+(let lazy?
+  (fn [xs]
+    (match xs
+      ((BoundedRange _) true)
+      ((UnboundedRange _) true)
+      ((LazySequence _) true)
+      (_ false))))
+
+(let iterable?
+  (fn [xs] (|| (collection? xs) (lazy? xs))))
+
+(let positional?
+  (fn [xs]
+    (match xs
+      ((List _) true)
+      (_ (lazy? xs)))))
+
+(let sequence?
+  (fn [xs]
+    (match xs
+      ((Dictionary _) false)
+      (_ (iterable? xs)))))
+
+; nil means end. [nil tail] yields a real nil.
+(let uncons
+  (fn [xs]
+    (match xs
+      ([x ..tail] [x tail])
+      ((String text) (if text [(@ text 0) (@ text (.. 1))]))
+      ((Set items)
+        (match [..items]
+          ([x .._] [x (- items #[x])])))
+      ((Dictionary d)
+        (match [..d]
+          ([entry ..others] [entry (into #{} others)])))
+      (_ (require (positional? xs) "Type")))))
+
+(let seq
+  (fn [xs]
+    (require (iterable? xs) "Type")
+    (unfold xs uncons)))
+
+(let push
+  (fn [x xs]
+    (match [xs x]
+      ([(List items) v] (+ items [v]))
+      ([(Set items) v] (+ items #[v]))
+      ([(String text) v] (+ text v))
+      ([(Dictionary d) (List [k v])] (+ d #{[k v]}))
+      ([(Dictionary _) _] (require false "Pattern"))
+      (_ (require false "Type")))))
+
+(let into
+  (fn [target xs]
+    (require (collection? target) "Type")
+    (let loop
+      (fn [out rest]
+        (if-let [[x tail] (uncons rest)] (loop (push x out) tail) out)))
+    (loop target xs)))
+
+(let list (into []))
+
+(let set (into #[]))
+
+(let dict (into #{}))
+
+(let assoc
+  (fn [k x xs]
+    (match [xs k]
+      ([(Dictionary d) key] (+ d #{[key x]}))
+      ([(List items) (Integer index)]
+        (let n (size items))
+        (let i (if (< index 0) (+ n index) index))
+        (require (>= i 0) "Domain")
+        (if (>= i n)
+          (+ items (* [nil] (- i n)) [x])
+          (+ (@ items (.. 0 i)) [x] (@ items (.. (+ i 1))))))
+      (_ (require false "Type")))))
+
+(let update
+  (fn [k (Function f) xs]
+    (match [xs k]
+      ([(Dictionary d) key] (assoc key (f (@ d key)) d))
+      ([(List items) (Integer i)]
+        (require (>= i (- (size items))) "Domain")
+        (assoc i (f (@ items i)) items))
+      (_ (require false "Type")))))
+
+;; 02  Shape-preserving transformations
+
+; nil skips. [nil] keeps a nil. Only dictionaries carry keys through.
+(let transform
+  (fn [(Function f) xs]
+    (let [keyed? collect]
+      (match xs
+        ((Dictionary _) [true dict])
+        ((Set _) [false set])
+        (_ :when (lazy? xs) [false id])
+        (_ [false list])))
+    (let next
+      (fn [rest]
+        (if-let [[item tail] (uncons rest)]
+          (do
+            (let x (if keyed? (@ item 1) item))
+            (match (f x)
+              (nil (return (next tail)))
+              ((List [value])
+                (let output (if keyed? [(@ item 0) value] value))
+                (return [output tail]))
+              (_ (require false "Pattern")))))
+        nil))
+    (collect (unfold xs next))))
+
+(let map
+  (fn [(Function f) xs]
+    (transform (fn [x] [(f x)]) xs)))
+
+(let filter
+  (fn [(Function f) xs]
+    (transform (fn [x] (if (f x) [x])) xs)))
+
+(let filter_map
+  (fn [(Function f) xs]
+    (transform (fn [x] (if-let [y (f x)] [y])) xs)))
+
+(let keys
+  (fn [(Dictionary d)]
+    (map (fn [[key _]] key) (list d))))
+
+(let values
+  (fn [xs]
+    (match xs
+      ((Dictionary entries) (map (fn [[_ value]] value) (list entries)))
+      (_ :when (sequence? xs) xs)
+      (_ (require false "Type")))))
+
+; Drain the current inner sequence before asking for another group.
+(let flat_map
+  (fn [(Function f) xs]
+    (let next
+      (fn [[outer inner]]
+        (if-let [[x tail] (uncons inner)] (return [x [outer tail]]))
+        (if-let [[v rest] (uncons outer)]
+          (do
+            (let group (f v))
+            (require (positional? group) "Type")
+            (return (next [rest group]))))
+        nil))
+    (let stream (unfold [(values xs) []] next))
+    (if (lazy? xs) stream (list stream))))
+
+;; 03  Reductions and search
+
+; The handler surrounds pulls as well as callbacks.
+(let fold
+  (fn [seed (Function f) xs]
+    (let loop
+      (fn [acc rest]
+        (if-let [[x tail] (uncons rest)] (loop (f acc x) tail) acc)))
+    (breakable (fn [] (loop seed (values xs))))))
+
+(let each
+  (fn [(Function f) xs]
+    (let visit (fn [_ x] (f x) nil))
+    (fold nil visit xs)
+    nil))
+
+(let reduce
+  (fn [(Function f) xs]
+    (breakable
+      (fn []
+        (if-let [[seed tail] (uncons (values xs))]
+          (fold seed f tail)
+          (require false "Empty"))))))
+
+(let scan
+  (fn [seed (Function f) xs]
+    (if (! (lazy? xs))
+      (return
+        (fold [seed] (fn [history x] (push (f (@ history -1) x) history)) xs)))
+    (let next
+      (fn [[(Boolean start) acc rest]]
+        (if start (return [acc [false acc rest]]))
+        (if-let [[x tail] (uncons rest)]
+          (do
+            (let y (f acc x))
+            (return [y [false y tail]])))
+        nil))
+    (unfold [true seed xs] next)))
+
+(let find_map
+  (fn [(Function f) xs]
+    (let loop
+      (fn [rest]
+        (if-let [[x tail] (uncons rest)]
+          (do
+            (let y (f x))
+            (if (!= y nil) (return y))
+            (return (loop tail))))
+        nil))
+    (loop (values xs))))
+
+(let find
+  (fn [(Function f) xs]
+    (if-let [[hit] (find_map (fn [x] (if (f x) [x])) xs)] hit)))
+
+(let any?
+  (fn [(Function f) xs]
+    (!= (find_map (fn [x] (if (f x) true)) xs) nil)))
+
+(let all?
+  (fn [(Function f) xs]
+    (! (any? (fn [x] (! (f x))) xs))))
+
+(let count
+  (fn [(Function f) xs]
+    (let loop
+      (fn [n rest]
+        (if-let [[x tail] (uncons rest)]
+          (do
+            (let add (if (f x) 1 0))
+            (return (loop (+ n add) tail))))
+        n))
+    (loop 0 (values xs))))
+
+(let size
+  (fn [xs]
+    (match xs
+      ((BoundedRange r) (if (== (@ r 0) nil) 0 (+ (abs (- (@ r -1) (@ r 0))) 1)))
+      (_
+        (let loop
+          (fn [n rest]
+            (if-let [[_ tail] (uncons rest)] (return (loop (+ n 1) tail)))
+            n))
+        (loop 0 xs)))))
+
+(let includes?
+  (fn [xs x]
+    (match [xs x]
+      ([(Dictionary d) k] (== (+ d #{[k (@ d k)]}) d))
+      ([(Set s) v] (== (+ s #[v]) s))
+      ([(String s) t] (|| (== t "") (> (size (split t s)) 1)))
+      ([(UnboundedRange r) (Integer i)] (>= i (@ r 0)))
+      ([(UnboundedRange _) _] false)
+      ([(BoundedRange r) (Integer i)] :when (!= (@ r 0) nil)
+        (let a (@ r 0))
+        (let b (@ r -1))
+        (if (<= a b) (&& (<= a i) (<= i b)) (&& (<= b i) (<= i a))))
+      ([(BoundedRange _) _] false)
+      (_ (any? (fn [v] (== v x)) xs)))))
+
+(let excludes?
+  (fn [xs x] (! (includes? xs x))))
+
+;; 04  Numeric reductions
+
+; Check each item on arrival. Any Decimal changes the initial zero.
+(let sum
+  (fn [xs]
+    (if-let [(String _) xs] (require false "Type"))
+    (let mut decimal false)
+    (let check
+      (fn [x]
+        (match x
+          ((Decimal v)
+            (set! decimal true)
+            v)
+          ((Integer v) v)
+          (_ (require false "Type")))))
+    (let items (|> (values xs) (map check) list))
+    (let zero (if decimal 0.0 0))
+    (fold zero + items)))
+
+; Compare before the next pull. No break handler here or in max.
+(let min
+  (fn [x ..more]
+    (let xs (if more [x ..more] x))
+    (let value
+      (match xs
+        ((Dictionary _) (get 1))
+        ((String _) (require false "Type"))
+        (_ id)))
+    (let loop
+      (fn [best remaining]
+        (if-let [[item tail] (uncons remaining)]
+          (do
+            (let v (value item))
+            (if (< v best) (return (loop v tail)))
+            (return (loop best tail))))
+        best))
+    (if-let [[item tail] (uncons xs)] (loop (value item) tail))))
+
+(let max
+  (fn [x ..more]
+    (let xs (if more [x ..more] x))
+    (let value
+      (match xs
+        ((Dictionary _) (get 1))
+        ((String _) (require false "Type"))
+        (_ id)))
+    (let loop
+      (fn [best remaining]
+        (if-let [[item tail] (uncons remaining)]
+          (do
+            (let v (value item))
+            (if (> v best) (return (loop v tail)))
+            (return (loop best tail))))
+        best))
+    (if-let [[item tail] (uncons xs)] (loop (value item) tail))))
+
+;; 05  Prefixes, slices and steps
+
+; A zero budget never probes the input.
+(let limit
+  (fn [(Integer n) xs]
+    (require (iterable? xs) "Type")
+    (require (>= n 0) "Domain")
+    (unfold
+      [n xs]
+      (fn [[(Integer left) rest]]
+        (if (== left 0) (return nil))
+        (if-let [[x tail] (uncons rest)] [x [(- left 1) tail]])))))
+
+(let take
+  (fn [(Integer n) xs]
+    (require (sequence? xs) "Type")
+    (if-let [(String text) xs]
+      (do
+        (require (>= n 0) "Domain")
+        (return (@ text (.. 0 n)))))
+    (list (limit n xs))))
+
+(let skip
+  (fn [(Integer n) xs]
+    (require (sequence? xs) "Type")
+    (require (>= n 0) "Domain")
+    (match xs
+      ((String s) (return (@ s (.. n))))
+      ((List items) (return (@ items (.. n)))))
+    (let drop
+      (fn [left rest]
+        (if (== left 0) (return rest))
+        (if-let [[_ tail] (uncons rest)] (return (drop (- left 1) tail)))
+        rest))
+    (match xs
+      ((Set items) (return (drop n items)))
+      ((BoundedRange r) (return (drop n r))))
+    (let next
+      (fn [[(Integer left) rest]]
+        (if-let [[x tail] (uncons rest)]
+          (do
+            (if (> left 0) (return (next [(- left 1) tail])))
+            (return [x [0 tail]])))))
+    (unfold [n xs] next)))
+
+(let first (>> (take 1) (get 0)))
+
+(let second (>> (take 2) (get 1)))
+
+(let last
+  (fn [xs]
+    (require (sequence? xs) "Type")
+    (if-let [(Set items) xs] (@ (list items) -1) (@ xs -1))))
+
+(let rest (skip 1))
+
+(let join
+  (fn [(String sep) xs]
+    (require (sequence? xs) "Type")
+    (let items (list xs))
+    (if (! items) (return ""))
+    (fold (+ "" (@ items 0)) (fn [acc x] (+ acc sep x)) (rest items))))
+
+(let by
+  (fn [(Integer n) xs]
+    (require (sequence? xs) "Type")
+    (require (> n 0) "Domain")
+    (let next
+      (fn [[(Integer gap) remaining]]
+        (if-let [[x tail] (uncons remaining)]
+          (do
+            (if (> gap 0) (return (next [(- gap 1) tail])))
+            (return [x [(- n 1) tail]])))))
+    (let stream (unfold [0 xs] next))
+    (if (lazy? xs) (return stream))
+    (if-let [(String _) xs] (return (into "" stream)))
+    (list stream)))
+
+;; 06  Ordering, grouping and sets
+
+(let chunk
+  (fn [(Integer n) xs]
+    (require (sequence? xs) "Type")
+    (require (> n 0) "Domain")
+    (if-let [(Set items) xs] (return (chunk n (list items))))
+    (if (! (lazy? xs))
+      (do
+        (let length (size xs))
+        (let loop
+          (fn [i out]
+            (if (== i length) (return out))
+            (if (<= (- length i) n) (return (+ out [(@ xs (.. i))])))
+            (loop (+ i n) (+ out [(@ xs (.. i (+ i n)))]))))
+        (return (loop 0 []))))
+    (let next
+      (fn [[rest (Boolean done)]]
+        (if done (return nil))
+        (let fill
+          (fn [left remaining out]
+            (if (== left 0) (return [out [remaining false]]))
+            (if-let [[x tail] (uncons remaining)]
+              (return (fill (- left 1) tail (push x out))))
+            (if out (return [out [[] true]]))
+            nil))
+        (fill n rest [])))
+    (unfold [xs false] next)))
+
+; Compare right against left. On a tie the left run wins.
+(let sort
+  (fn [(Function f) xs]
+    (require (sequence? xs) "Type")
+    (let merge_runs
+      (fn [a b]
+        (let na (size a))
+        (let nb (size b))
+        (let step
+          (fn [i j out]
+            (if (== i na) (return (+ out (@ b (.. j)))))
+            (if (== j nb) (return (+ out (@ a (.. i)))))
+            (let right_first?
+              (match (f (@ b j) (@ a i))
+                ((Boolean v) v)
+                ((Integer n) (< n 0))
+                (_ (require false "Type"))))
+            (if right_first? (return (step i (+ j 1) (+ out [(@ b j)]))))
+            (step (+ i 1) j (+ out [(@ a i)]))))
+        (step 0 0 [])))
+    (let pass
+      (fn [runs]
+        (if (! runs) (return []))
+        (if (== (size runs) 1) (return (@ runs 0)))
+        (let combine
+          (fn [[(List left) right]]
+            (if-let [(List items) right] (merge_runs left items) left)))
+        (let merged (|> runs (chunk 2) (map combine)))
+        (pass merged)))
+    (pass (map (fn [x] [x]) (list xs)))))
+
+(let reverse
+  (fn [xs]
+    (require (sequence? xs) "Type")
+    (let items (list xs))
+    (let result
+      (|> (.. 0 (size items))
+        (map (fn [i] (@ items (- -1 i))))
+        list))
+    (if-let [(String _) xs] (join "" result) result)))
+
+(let rotate
+  (fn [(Integer n) xs]
+    (require (sequence? xs) "Type")
+    (let items (list xs))
+    (let length (size items))
+    (if (== length 0) (return []))
+    (let i (- length (% n length)))
+    (+ (@ items (.. i)) (@ items (.. 0 i)))))
+
+(let union
+  (fn [x ..more]
+    (let (List groups) (if more [x ..more] x))
+    (require (all? sequence? groups) "Type")
+    (fold #[] into groups)))
+
+(let intersection
+  (fn [x ..more]
+    (let (List groups) (if more [x ..more] x))
+    (require (all? sequence? groups) "Type")
+    (if (! groups) (return #[]))
+    (reduce (fn [a b] (filter (fn [v] (includes? b v)) a)) (map set groups))))
+
+;; 07  Generators
+
+; Stop on the first exhausted column, reading left to right.
+(let zip
+  (fn [xs ..more]
+    (let sources [xs ..more])
+    (require (all? sequence? sources) "Type")
+    (let next
+      (fn [tails]
+        (let row
+          (fn [columns items after]
+            (if-let [[column rest] (uncons columns)]
+              (do
+                (if-let [[x tail] (uncons column)]
+                  (return (row rest (push x items) (push tail after))))
+                (return nil)))
+            [items after]))
+        (row tails [] [])))
+    (let stream (unfold sources next))
+    (if (any? lazy? sources) stream (list stream))))
+
+; Each continuation delays f until the following pull.
+(let iterate
+  (fn [(Function f) seed]
+    (unfold
+      (fn [] seed)
+      (fn [next]
+        (let x (next))
+        (return [x (fn [] (f x))])))))
+
+(let repeat (iterate id))
+
+(let cycle
+  (fn [xs]
+    (require (sequence? xs) "Type")
+    (let items (list xs))
+    (unfold items (fn [rest] (uncons (if rest rest items))))))
+
+(let combinations
+  (fn [(Integer n) xs]
+    (require (sequence? xs) "Type")
+    (require (>= n 0) "Domain")
+    (let items (list xs))
+    (let m (size items))
+    (let advance
+      (fn [indices j]
+        (if (< j 0) (return nil))
+        (if (== (@ indices j) (+ (- m n) j)) (return (advance indices (- j 1))))
+        (let start (+ (@ indices j) 1))
+        (+ (@ indices (.. 0 j)) (list (.. start (+ start (- n j)))))))
+    (unfold
+      nil
+      (fn [previous]
+        (if (> n m) (return nil))
+        (let indices
+          (if (== previous nil) (list (.. 0 n)) (advance previous (- n 1))))
+        (if (== indices nil) (return nil))
+        [(map (fn [i] (@ items i)) indices) indices]))))
+
+(let range
+  (fn [(Integer a) (Integer b) (Integer step)]
+    (require (&& (!= step 0) (>= (* (- b a) step) 0)) "Domain")
+    (unfold
+      a
+      (fn [x]
+        (if (|| (&& (> step 0) (<= x b)) (&& (< step 0) (>= x b))) [x (+ x step)])))))
+
+;; 08  Numbers and bits
+
+(let abs (fn [x] (if (< x 0) (- x) x)))
+
+(let signum
+  (fn [x]
+    (if (< x 0) (return -1))
+    (if (> x 0) 1 0)))
+
+(let vec_add
+  (fn [a b]
+    (require (&& (positional? a) (positional? b)) "Type")
+    (let xs (if (lazy? a) (list a) a))
+    (let ys (if (lazy? b) (list b) b))
+    (require (== (size xs) (size ys)) "Domain")
+    (|> (zip xs ys)
+      (map (fn [[x y]] (require (&& (number? x) (number? y)) "Type") (+ x y))))))
+
+; Floor division eventually reaches zero or negative one.
+(let bit_and
+  (fn [(Integer a) (Integer b)]
+    (let bits
+      (fn [x y place out]
+        (if (|| (== x 0) (== y 0)) (return out))
+        (if (== x -1) (return (+ out (* y place))))
+        (if (== y -1) (return (+ out (* x place))))
+        (let part (* (% x 2) (% y 2) place))
+        (bits (/ x 2) (/ y 2) (* place 2) (+ out part))))
+    (bits a b 1 0)))
+
+(let bit_not (fn [(Integer a)] (- -1 a)))
+
+(let bit_or
+  (fn [(Integer a) (Integer b)]
+    (bit_not (bit_and (bit_not a) (bit_not b)))))
+
+(let bit_xor
+  (fn [(Integer a) (Integer b)]
+    (bit_and (bit_or a b) (bit_not (bit_and a b)))))
+
+(let bit_shift_left
+  (fn [(Integer a) (Integer n)]
+    (require (>= n 0) "Domain")
+    (if (== a 0) (return 0))
+    (let scale
+      (fn [value power left]
+        (if (== left 0) (return value))
+        (let next (if (== (% left 2) 1) (* value power) value))
+        (if (== left 1) (return next))
+        (scale next (* power power) (/ left 2))))
+    (scale a 2 n)))
+
+(let bit_shift_right
+  (fn [(Integer a) (Integer n)]
+    (require (>= n 0) "Domain")
+    (let shift
+      (fn [x left]
+        (if (|| (== left 0) (== x 0) (== x -1)) (return x))
+        (shift (/ x 2) (- left 1))))
+    (shift a n)))
+
+;; 09  Text
+
+(let replace
+  (fn [(String old) (String new) (String s)]
+    (let fields (split old s))
+    (if (== old "") (join new ["" ..fields ""]) (join new fields))))
+
+(let lines
+  (fn [(String s)]
+    (let fields (split "\n" (replace "\r\n" "\n" s)))
+    (if (== (@ fields -1) "") (@ fields (.. 0 -1)) fields)))
+
+(let ints (>> (regex_match_all "-?[0-9]+") (map int)))

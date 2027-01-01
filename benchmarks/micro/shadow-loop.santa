@@ -1,0 +1,8 @@
+// A local binding may share its spelling with a library function.
+let mut data = [0] * 128
+0..n
+  |> each |i| {
+    let count = data[i % 128]
+    data = assoc(i % 128, count + 1, data)
+  }
+sum(data)

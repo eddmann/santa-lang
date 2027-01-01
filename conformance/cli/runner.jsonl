@@ -1,0 +1,4 @@
+{"id": "runner.json", "source": "40 + 2", "expect": {"value": "42"}, "profile": "cli"}
+{"id": "runner.jsonpart", "source": "part_one: 42", "expect": {"parts": {"part_one": "42"}}, "profile": "cli"}
+{"id": "runner.stream", "source": "40 + 2", "expect": {"value": "42"}, "profile": "cli", "format": "jsonl"}
+{"id": "runner.inline", "source": "40 + 2", "expect": {"value": "42"}, "profile": "cli", "mode": "inline"}

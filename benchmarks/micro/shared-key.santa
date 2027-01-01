@@ -1,0 +1,6 @@
+// Reuse one immutable row across many distinct memo keys.
+let row = list(0..256)
+let score = memoize |index, values| values[index]
+0..n
+  |> map(|i| score(i % 256, row))
+  |> sum

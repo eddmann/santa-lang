@@ -1,0 +1,34 @@
+; A guest break crosses ordinary calls. Wrap normal results in a private
+; tag so even nil, a function or a lookalike List can travel either way.
+(let #{fail} (import "../../../shared/santa/diagnostics.santa"))
+(let normal (fn [] nil))
+(let returning (fn [] nil))
+(let tail_call (fn [] nil))
+
+(let capture (fn [run] (breakable (fn [] [normal (run)]))))
+
+; Evaluate operands before transfer. A tail call leaves the return
+; delimiter first, so recursive calls never build a stack of handlers.
+(let dispatch
+  (fn [tail f args]
+    (if tail (break [tail_call f args]))
+    (f ..args)))
+
+(let returning_body
+  (fn [run]
+    (match (capture run)
+      ((List [key result]) :when (== key normal) result)
+      ((List [key result]) :when (== key returning) result)
+      ((List [key f args]) :when (== key tail_call) (f ..args))
+      (value (break value)))))
+
+; Only an unhandled transfer reaching a program boundary is an error.
+(let boundary
+  (fn [run]
+    (match (capture run)
+      ((List [key result]) :when (== key normal) result)
+      ((List [key .._]) :when (|| (== key returning) (== key tail_call))
+        (fail "Control" "`return` has no function to leave."))
+      (_ (fail "Control" "`break` has nothing to stop.")))))
+
+#{returning dispatch boundary returning_body}

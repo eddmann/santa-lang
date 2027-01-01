@@ -1,0 +1,4 @@
+// Generate a pair at a time
+let fib = unfold([0, 1], |[a, b]| { [a, [b, a + b]] })
+
+fib |> take(8)

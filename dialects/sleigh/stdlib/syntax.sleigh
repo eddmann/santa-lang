@@ -1,0 +1,24 @@
+; Fold syntax, never values. Keep the original head on every binary call.
+(macro chain [op a b ..more]
+  (if (excludes? #["+" "*" "&&" "||" "|>" ">>"] (syntax_word op))
+    (syntax_error op "This operator does not support chaining."))
+  (let pair (fn [left right] `(,op ,left ,right)))
+  (fold (pair a b) pair more))
+
+; Both Dictionary expressions and patterns use the original spelling as
+; the key. Only the value or binding keeps the identifier's lexical scope.
+(macro field [x]
+  `[,(syntax_literal (syntax_word x)) ,x])
+
+; Only evaluate the selected branch. The name 'value' is private to this call.
+(macro choose [test yes no]
+  `(match ,test
+     (value :when value ,yes)
+     (_ ,no)))
+
+; Emit the return inside the function at the call site.
+(macro return_unless [test result]
+  `(if (! ,test) (return ,result)))
+
+(macro at [xs ..keys]
+  (fold xs (fn [value key] `(@ ,value ,key)) keys))

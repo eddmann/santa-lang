@@ -1,0 +1,68 @@
+;;;; Local, HTTP(S), and Advent of Code reads. Credentials go to curl's
+;;;; standard input and only for the single canonical puzzle request.
+(in-package :comet)
+(require :sb-posix)
+(defvar *route* #'identity)
+(defun http-url (s)
+  (and (or (and (>= (length s) 7) (string-equal s "http://" :end1 7))
+           (and (>= (length s) 8) (string-equal s "https://" :end1 8)))
+       (not (find (code-char 0) s))))
+(defun http-once (url token)
+  (let* ((wire-url (funcall *route* url))
+         (headers (when token (make-string-input-stream (fmt "Cookie: session=~A~%" token))))
+         (out (make-string-output-stream))
+         (args (append '("-q" "-s" "--globoff" "--proto" "=http,https" "--max-time" "15"
+                         "--write-out" "\\n%{response_code}%{redirect_url}")
+                       (when headers '("--header" "@-")) (list "--" wire-url))))
+    (unless wire-url (return-from http-once nil))
+    (let* ((proc (sb-ext:run-program "curl" args :search t :input headers :output out
+                                     :external-format :latin-1 :error nil))
+           (data (get-output-stream-string out)) (i (position #\Newline data :from-end t)))
+      (when (and i (zerop (sb-ext:process-exit-code proc)))
+        (values (parse-integer data :start (1+ i) :end (+ i 4))
+                (sb-ext:string-to-octets data :external-format :latin-1 :end i)
+                (subseq data (+ i 4)))))))
+(defun http-get (url &optional token)
+  (loop for hop from 0 to 5 while (http-url url) do
+    (multiple-value-bind (status bytes next) (http-once url token)
+      (cond ((not status) (return nil))
+            ((<= 200 status 299) (return bytes))
+            ((and (not token) (member status '(301 302 303 307 308))) (setf url next))
+            (t (return nil))))))
+;; Install a finished file atomically. A full disk or competing writer
+;; must leave the downloaded value usable and the existing cache untouched.
+(defun cache-input (path bytes)
+  (ignore-errors
+    (multiple-value-bind (fd tmp) (sb-posix:mkstemp (cat path ".XXXXXX"))
+      (unwind-protect
+           (progn
+             (with-open-stream (out (sb-sys:make-fd-stream fd :output t :element-type '(unsigned-byte 8)))
+               (write-sequence bytes out)
+               (finish-output out))
+             (sb-posix:link tmp path))
+        (sb-posix:unlink tmp)))))
+(defun puzzle-read (uri)
+  (let ((pieces (split-text "/" (subseq uri 6))))
+    (unless (and (= (length pieces) 2) (= (length (first pieces)) 4)
+                 (plusp (length (second pieces))) (every (lambda (s) (every #'digit s)) pieces))
+      (return-from puzzle-read nil))
+    (let* ((year (parse-integer (first pieces))) (day (parse-integer (second pieces)))
+           (path (fmt "~Aaoc~D_day~D.input" *base* year day))
+           (exists (probe-file (sb-ext:parse-native-namestring path))))
+      (unless (and (<= 2015 year) (<= 1 day 25)) (return-from puzzle-read nil))
+      (if (and exists (pathname-name exists))
+          (decoded (file-bytes path))
+          (let ((token (sb-ext:posix-getenv "SANTA_CLI_SESSION_TOKEN")))
+            (when (and token (plusp (length token))
+                       (every (lambda (c) (and (<= 33 (char-code c) 126) (char/= c #\;))) token))
+              (let* ((url (fmt "https://adventofcode.com/~D/day/~D/input" year day))
+                     (bytes (http-get url token)) (text (and bytes (decoded bytes))))
+                (when text
+                  (cache-input path bytes)
+                  text))))))))
+(defun external-read (name)
+  (ignore-errors
+    (unless (find (code-char 0) name)
+      (cond ((starts "aoc://" name) (puzzle-read name))
+            ((http-url name) (decoded (http-get name)))
+            (t (decoded (file-bytes (if (starts "/" name) name (cat *base* name)))))))))

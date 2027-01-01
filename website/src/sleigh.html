@@ -1,0 +1,41 @@
+<p>Sleigh is Santa with Lisp syntax and macros. Put the operation first and wrap the call in parentheses. The same <a href="{{root}}library/">library</a> works in both dialects. Open either side in the playground to edit and run it.</p>
+{% macro pair(key) %}
+<div class="pair sleigh-pair">
+{% for language in ("Santa", "Sleigh") %}
+{% set file = key + "." + language.lower() %}
+<div><div class="pair-title">{{language}}<a href="{{root}}playground/#example={{file}}&amp;dialect={{language.lower()}}" aria-label="Try {{file}} in playground">Try {{icon('arrow')}}</a></div>
+<pre><code data-syntax="{{language.lower()}}">{{samples[file]}}</code></pre></div>
+{% endfor %}
+</div>
+{% endmacro %}
+
+<h2 id="double">Double six numbers</h2>
+{{pair('double')}}
+<p>Start at <code>|&gt;</code>. Its first argument is the inclusive range from 1 to 6. Each remaining argument receives the previous result. The function <code>(fn [x] (* x 2))</code> doubles one number. Adding all six doubles gives <strong>42</strong>. Change <code>sum</code> to <code>list</code> to see the intermediate values.</p>
+
+<h2 id="patterns">Take a list apart</h2>
+{{pair('unpack')}}
+<p>Use brackets for a List or a pattern. Whitespace separates items. The two dots collect the tail, so both programs return <code>[8, [8, 13]]</code>. A semicolon starts a comment in Sleigh. Save commas for macro templates.</p>
+
+<h2 id="composition">Compose a parser</h2>
+{{pair('pipeline')}}
+<p><code>&gt;&gt;</code> builds a function. Read the lines, keep successful integer conversions and multiply the results. The question mark drops out and <code>2 × 3 × 7</code> gives <strong>42</strong>. Try replacing it with zero.</p>
+
+<h2 id="lazy">Stop an infinite stream</h2>
+{{pair('squares')}}
+<p>The open range <code>(.. 1)</code> keeps counting. <code>(take 5)</code> asks for five even squares, giving a total of <strong>220</strong>. Try the shorter predicate <code>(== (% _ 2) 0)</code>. The hole stands for the number supplied by <code>filter</code>.</p>
+
+<h2 id="dive">Dive!</h2>
+<p>In <a href="https://adventofcode.com/2021/day/2">Advent of Code 2021, Day 2</a>, commands move a submarine. Part one tracks distance and depth. Part two adds an aim angle. One macro builds a function for each table of commands.</p>
+<pre><code data-syntax="sleigh">{{samples['dive.sleigh'].split('(input:')[0].strip()}}</code></pre>
+<p>The backtick starts a template. <code>,name</code> inserts a function name, <code>,state</code> supplies a pattern and <code>,@rules</code> inserts all the match arms. The ordinary <a href="{{root}}library/#fn-fold">fold</a> function applies the resulting function to each command.</p>
+<p><a href="{{root}}playground/#example=dive.sleigh&amp;dialect=sleigh">Run Dive! in the playground {{icon('arrow')}}</a> Choose <strong>Run tests</strong> to check 150 and 900. Select <strong>Expanded Sleigh</strong> and look for <code>dive</code> and <code>aim</code>. For a puzzle without macros, compare <a href="{{root}}playground/#example=calories.sleigh&amp;dialect=sleigh">Calorie Counting in Sleigh</a> with <a href="{{root}}advent-of-code/calories/">the Santa solution</a>.</p>
+
+<h2 id="local">Run a file locally</h2>
+<p>From a <a href="{{root}}start/">checkout with Dancer built</a>, the repository launcher recognises the <code>.sleigh</code> extension. Use <code>-t</code> for the public sample. The playground also supplies that sample as the puzzle input.</p>
+<pre><code>./santa -t dialects/sleigh/examples/macros/aoc2021_day02.sleigh</code></pre>
+<div class="study-links">
+{% for path, name in [('writing.md','Writing Sleigh'),('specification.md','Specification'),('grammar.ebnf','Grammar'),('stdlib/standard.sleigh','Library source')] %}
+<a href="{{repo}}/blob/main/dialects/sleigh/{{path}}">{{name}} {{icon('external')}}</a>
+{% endfor %}
+</div>

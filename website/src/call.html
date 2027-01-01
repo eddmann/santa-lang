@@ -1,0 +1,64 @@
+{# One input from the worked program. The illustrations deliberately omit
+   bookkeeping instructions unrelated to the arithmetic. #}
+<figure class="call-view">
+<figcaption>{{engine.name}} · {% if engine.id=="rudolph" %}One iteration with <code>--compile</code>{% else %}Inside <code>double(x)</code>{% endif %}</figcaption>
+<div class="arguments" role="group" aria-label="Choose an input to double">
+<b>x =</b>{% for n in range(1,7) %}<button aria-pressed="{{'true' if n==3 else 'false'}}" data-x="{{n}}">{{n}}</button>{% endfor %}
+</div>
+<div aria-live="polite">
+{% for x in range(1,7) %}
+<div data-frame="{{x}}" {% if x!=3 %}hidden{% endif %}>
+{% if engine.id=='cupid' %}
+<div class="tree">
+<div><small>Binary *</small><strong>{{x*2}}</strong></div>
+<svg aria-hidden="true" viewBox="0 0 220 32" preserveAspectRatio="none"><path d="M110 0V16H1V32M110 16H219V32" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+<div><small>Slot 0</small><strong>{{x}}</strong></div><div><small>Int 2</small><strong>2</strong></div>
+</div>
+<p>Slot 0 supplies {{x}}. The right child stays fixed. Multiplication returns {{x*2}} to the caller.</p>
+{% elif engine.id=='dancer' %}
+<table><thead><tr><th>Instruction</th><th>r0</th><th>r1</th><th>r2</th></tr></thead>
+<tbody>
+<tr><th>Read x</th><td>–</td><td>{{x}}</td><td>–</td></tr>
+<tr><th>Const 2</th><td>–</td><td>{{x}}</td><td>2</td></tr>
+<tr><th>Binary *</th><td>{{x*2}}</td><td>–</td><td>–</td></tr>
+<tr><th>Return r0</th><td colspan="3">→ {{x*2}}</td></tr>
+</tbody></table>
+<p>Read down the table. A dash marks an empty temporary. Multiplication consumes r1 and r2, leaving {{x*2}} in r0.</p>
+{% elif engine.id=='comet' %}
+<div class="flow">
+<b>RESOLVE<strong>x</strong></b>{{icon('arrow')}}<b>CELL-VALUE<strong>{{x}}</strong></b>{{icon('arrow')}}<b>OPERATION<strong>{{x}} × 2 = {{x*2}}</strong></b>
+</div>
+<p>The Lisp function resolves the name x, reads {{x}} from its cell and passes both Integers to the Santa multiplication helper. The product is {{x*2}}.</p>
+{% elif engine.id=='vixen' %}
+<table><thead><tr><th>Instruction</th><th>Saved left</th><th>Last result</th></tr></thead>
+<tbody>
+<tr><th>3 · Lookup x</th><td>–</td><td>{{x}}</td></tr>
+<tr><th>4 · Literal 2</th><td>{{x}}</td><td>2</td></tr>
+<tr><th>5 · Binary *</th><td>–</td><td>{{x*2}}</td></tr>
+</tbody></table>
+<p>Frame 5 asks for instruction 3 and saves {{x}} before requesting instruction 4. It resumes with both operands, returns {{x*2}} and leaves the stack.</p>
+{% elif engine.id=='donner' %}
+<table><thead><tr><th>JVM operation</th><th>Santa values on the stack</th></tr></thead>
+<tbody>
+<tr><th>aaload</th><td>{{x}}</td></tr>
+<tr><th>Context.constant</th><td>{{x}}, 2</td></tr>
+<tr><th>Context.times</th><td>{{x*2}}</td></tr>
+<tr><th>areturn</th><td>→ {{x*2}}</td></tr>
+</tbody></table>
+<p>The method reads argument zero, loads the literal and calls the multiplication helper. The JVM also passes a context and source offset, omitted here.</p>
+{% elif engine.id=='rudolph' %}
+<div class="flow">
+<b>Index<strong>{{x}}</strong></b>{{icon('arrow')}}<b>× 2<strong>{{2*x}}</strong></b>{{icon('arrow')}}<b>+ {{x*(x-1)}}<strong>{{x*(x+1)}}</strong></b>
+</div>
+<p>In the fused loop, the incoming total is {{x*(x-1)}}. Both operations fit in 64 bits. {% if x==6 %}The exit test succeeds and the loop finishes at 42.{% else %}The next pass starts with index {{x+1}} and total {{x*(x+1)}}.{% endif %}</p>
+{% else %}
+<table><thead><tr><th>x0</th><th>x1</th><th>x2</th><th>x3</th></tr></thead>
+<tbody><tr><td>'*'</td><td>{{x}}</td><td>2</td><td>{1,20}</td></tr>
+<tr><td colspan="4">↓ santa_value:op/4</td></tr>
+<tr><td colspan="4">x0 ← {{x*2}}</td></tr></tbody></table>
+<p>The four argument registers carry the operator, both operands and the source position. The runtime returns {{x*2}} in x0.</p>
+{% endif %}
+</div>
+{% endfor %}
+</div>
+</figure>

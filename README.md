@@ -1,86 +1,57 @@
-<p align="center"><a href="https://eddmann.com/santa-lang/"><img src="./docs/assets/logo.png" alt="santa-lang" width="400px" /></a></p>
+<p align="center"><img src="website/public/hat.svg" width="76" alt=""></p>
 
-# santa-lang
+# santa-lang 2.0
 
-A functional, C-like programming language designed for solving [Advent of Code](https://adventofcode.com/) puzzles. [Read the docs →](https://eddmann.com/santa-lang/)
-
-## Features
-
-- First-class functions and closures with tail-call optimization
-- Functional pipelines (`|>`) and composition (`>>`)
-- Pattern matching with `match` expressions and guards
-- Lazy sequences and infinite ranges (`1..`)
-- Persistent immutable data structures
-- Placeholder syntax (`_ + 1`) for concise lambdas
-- Built-in memoization support
-- [Rich built-in function library](https://eddmann.com/santa-lang/builtins/) for AoC puzzles
-- AoC runner with automatic input fetching
-
-## Examples
-
-### Language Features
+**Do a lot with a little.** Santa is a functional language for solving [Advent of Code](https://adventofcode.com/) puzzles. Compose ordinary functions into a vocabulary for the problem at hand.
 
 ```santa
-// Pattern matching
-let fibonacci = |n| match n {
-  0 { 0 }
-  1 { 1 }
-  n { fibonacci(n - 1) + fibonacci(n - 2) }
-};
+let square = |n| n * n
 
-// Pipelines and functional operations
-let result = 1..10
+1..
   |> filter(|n| n % 2 == 0)
-  |> map(_ * 2)
-  |> sum;
-
-// Lazy infinite sequences
-let evens = 0.. |> filter(|n| n % 2 == 0) |> take(5);
+  |> map(square)
+  |> take(5)
+  |> sum
 ```
 
-### Advent of Code Solution
+The answer is `220`. The open range produces only the values needed for the first five even squares.
 
-A complete solution for [AoC 2015 Day 1](https://adventofcode.com/2015/day/1):
+## Try it
 
-```santa
-input: read("aoc://2015/1")
+On Linux, install Make, Python 3.10+, Rust 1.85.1+, Cargo, a C compiler,
+pkg-config and the development headers for libcurl, OpenSSL and zlib.
 
-part_one: {
-  input |> fold(0) |floor, direction| {
-    if direction == "(" { floor + 1 } else { floor - 1 }
-  }
-}
-
-part_two: {
-  zip(1.., input) |> fold(0) |floor, [index, direction]| {
-    let next_floor = if direction == "(" { floor + 1 } else { floor - 1 };
-    if next_floor < 0 { break index } else { next_floor }
-  }
-}
-
-test: {
-  input: "()())"
-  part_one: -1
-  part_two: 5
-}
+```sh
+make build
+./santa examples/fundamentals/squares.santa
+./santa -t examples/advent-of-code/floors.santa
+./santa check examples/
+./santa --list
 ```
 
-## Reindeer
+Dancer is the default. Try `make build IMPL=prancer` and `./santa --impl prancer`
+with the same file to run it on BEAM. See [the engine guide](implementations/)
+for the required toolchains.
 
-The language has multiple implementations (affectionately called "reindeer") exploring different execution models and technologies.
+## Explore Santa
 
-| Codename                                                 | Type                     | Language   |
-| -------------------------------------------------------- | ------------------------ | ---------- |
-| [Comet](https://github.com/eddmann/santa-lang-comet)     | Tree-walking interpreter | Rust       |
-| [Blitzen](https://github.com/eddmann/santa-lang-blitzen) | Bytecode VM              | Rust       |
-| [Dasher](https://github.com/eddmann/santa-lang-dasher)   | LLVM native compiler     | Rust       |
-| [Donner](https://github.com/eddmann/santa-lang-donner)   | JVM bytecode compiler    | Kotlin     |
-| [Vixen](https://github.com/eddmann/santa-lang-vixen)     | Embedded bytecode VM     | C          |
-| [Prancer](https://github.com/eddmann/santa-lang-prancer) | Tree-walking interpreter | TypeScript |
+- [Write Santa](language/writing.md) through [worked puzzles](examples/advent-of-code/). [Tinsel](tooling/tinsel/) checks programs and applies [Santa formatting](language/formatting.md).
+- Read the [philosophy](language/philosophy.md), [specification](language/specification.md) and [standard library](stdlib/standard.santa). The [conformance suite](conformance/) has 5,084 Core cases and 6,021 across all profiles.
+- Try [Sleigh](dialects/sleigh/), a Lisp dialect with hygienic macros and a compiler written in Sleigh.
+- Build an [interpreter](reference/interpreter/) or a [WebAssembly compiler](reference/compiler/) in Santa. Explore the [executable model in Lean](reference/lean/).
 
-## Tooling
+## Nine engines, one language
 
-| Name                                                         | Description    | Language    |
-| ------------------------------------------------------------ | -------------- | ----------- |
-| [Workbench](https://github.com/eddmann/santa-lang-workbench) | Desktop IDE    | Tauri/React |
-| [Tinsel](https://github.com/eddmann/santa-lang-tinsel)       | Code formatter | Zig         |
+| Engine | Host | How it runs Santa |
+| --- | --- | --- |
+| [Dasher](implementations/dasher/) (preview) | WAT + Node.js | WasmGC evaluator over linked IR |
+| [Dancer](implementations/dancer/) | Rust | Register bytecode VM |
+| [Prancer](implementations/prancer/) | Erlang / OTP | BEAM compiler |
+| [Vixen](implementations/vixen/) | C++20 | Portable VM |
+| [Comet](implementations/comet/) | SBCL | Common Lisp compiler |
+| [Cupid](implementations/cupid/) | OCaml | Tree-walking interpreter |
+| [Donner](implementations/donner/) | Java 25 | JVM compiler |
+| [Blitzen](implementations/blitzen/) (preview) | Racket | Racket language compiler |
+| [Rudolph](implementations/rudolph/) | Rust + LLVM | Native compiler |
+
+[Website and playground](website/) · [Benchmarks](benchmarks/) · [Build and verification](tooling/) · [MIT licence](LICENSE)

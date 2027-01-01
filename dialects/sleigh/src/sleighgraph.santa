@@ -1,0 +1,112 @@
+// Generated from ../compiler/sleighgraph.sleigh by make bootstrap-sleigh.
+let #{"graph": graph, "files": files, "relative": relative, "santa_path": santa_path} =
+  (import "../../../shared/santa/modules/linker.santa")
+
+let #{"changeable": changeable} = (import "./sleighcalls.santa")
+let #{"boundary": boundary} = (import "./sleighcontrol.santa")
+let #{"cell": cell} = (import "./sleighenv.santa")
+let #{"evaluate": evaluate} = (import "./sleigheval.santa")
+let #{"parse_unit": parse_unit} = (import "../../../shared/santa/frontend/parser.santa")
+let #{"lift": lift} = (import "../../../shared/santa/syntax/expand.santa")
+let #{"parse_sleigh_in": parse_sleigh_in} = (import "./sleigh.santa")
+
+let dialect? =
+  ((|path| (((((path) != (nil))) && ((((path)[(((-(7)))..)]) == (".sleigh")))))))
+
+let resolve = (
+  (
+    |file, path|
+      (
+        if ((dialect?)(path)) {
+          (relative)(file, path, ".sleigh")
+        } else {
+          (santa_path)(file, path)
+        }
+      )
+  )
+)
+
+let project = (
+  (
+    |expand, sections, program, checks| {
+      let [entry, fetch] = ((files)())
+      let mut sources = (#{})
+      let source = (
+        (
+          |file| {
+            if ((((sources)[file]) == (nil))) {
+              sources = ((assoc)(file, (fetch)(file), sources))
+            }
+            (sources)[file]
+          }
+        )
+      )
+      let select_reader = (
+        (
+          |file| {
+            if (((((file) == (entry))) || ((dialect?)(file)))) {
+              [(parse_sleigh_in)(file, source, expand), resolve]
+            } else {
+              [parse_unit, santa_path]
+            }
+          }
+        )
+      )
+      (graph)(entry, source, select_reader, sections, program, checks)
+    }
+  )
+)
+
+let instantiate = (
+  (
+    |[tree, order]| {
+      let start = (
+        (
+          |base| {
+            let install = (
+              (
+                |[key, body]| {
+                  let scope = (((base)["child"])(#{}))
+                  let [cached, save] = ((changeable)(nil))
+                  let force = (
+                    (
+                      || {
+                        if let [value] = ((cached)()) { return value }
+                        let result = ((boundary)((|| ((evaluate)(body, scope)))))
+                        (save)([result])
+                        result
+                      }
+                    )
+                  )
+                  ((base)["install"])(#{key: (cell)(false, force)})
+                }
+              )
+            )
+            (each)(install, order)
+            base
+          }
+        )
+      )
+      [tree, start]
+    }
+  )
+)
+
+let link = (
+  (
+    |sections, program, ..checks|
+      ((instantiate)((project)(lift, sections, program, checks)))
+  )
+)
+
+let link_santa = (
+  (
+    |sections, program, ..checks| {
+      let [entry, fetch] = ((files)())
+      let reader = ((|_| ([parse_unit, santa_path])))
+      (instantiate)((graph)(entry, fetch, reader, sections, program, checks))
+    }
+  )
+)
+
+#{"project": project, "link": link, "link_santa": link_santa, "dialect?": dialect?}

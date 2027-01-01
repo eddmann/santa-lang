@@ -1,0 +1,80 @@
+// Generated from ../compiler/sleighapi.sleigh by make bootstrap-sleigh.
+let #{"sleigh_tree": sleigh_tree} = (import "./sleigh.santa")
+let #{"link": link, "link_santa": link_santa} = (import "./sleighgraph.santa")
+let #{"evaluate": evaluate, "run_body": run_body} = (import "./sleigheval.santa")
+let #{"cell": cell, "root": root, "frame": frame} = (import "./sleighenv.santa")
+let #{"boundary": boundary} = (import "./sleighcontrol.santa")
+let #{"library": library, "primitives": primitives} = (import "./sleighlibrary.santa")
+let #{"native": native, "isolated": isolated} = (import "./sleighcalls.santa")
+let #{"use_files": use_files} = (import "../../../shared/santa/modules/linker.santa")
+
+let #{"fail_at": fail_at, "set_diagnostics": set_diagnostics} =
+  (import "../../../shared/santa/diagnostics.santa")
+
+let build_library = (
+  (
+    |definitions| {
+      if (((definitions) == (nil))) { return (root)(library) }
+      let [_, items] = (definitions)
+      let base = ((root)(primitives, true))
+      (boundary)((|| ((run_body)(items, base))))
+      let [visible] = (((base)["capture"])())
+      (frame)(visible, #{}, false)
+    }
+  )
+)
+
+let connect_with = (
+  (
+    |link, definitions| {
+      let bootstrap = ((|| ((build_library)(definitions))))
+      let interpret = (
+        (
+          |initial, program| {
+            let [tree, start] = ((link)(false, program))
+            let base = ((start)((bootstrap)()))
+            ((base)["install"])((map)((cell)(false), initial))
+            (boundary)((|| ((evaluate)(tree, base))))
+          }
+        )
+      )
+      let runner = (
+        #{
+          "link": link,
+          "root": root,
+          "library": library,
+          "native": native,
+          "run_body": run_body,
+          "evaluate": evaluate,
+          "boundary": boundary,
+          "isolated": isolated,
+          "cell": cell,
+          "fail_at": fail_at,
+          "bootstrap": bootstrap,
+        }
+      )
+      #{"interpret": interpret, "runner": runner}
+    }
+  )
+)
+
+let connect = ((connect_with)(link))
+let boot = ((((sleigh_tree)(false)) >> (connect)))
+
+let run_santa = (
+  (
+    |definitions, program| {
+      let #{"interpret": interpret} = ((connect_with)(link_santa, definitions))
+      (interpret)(#{}, program)
+    }
+  )
+)
+
+#{
+  "connect": connect,
+  "boot": boot,
+  "run_santa": run_santa,
+  "native": native,
+  "use_files": use_files,
+  "set_diagnostics": set_diagnostics,
+}

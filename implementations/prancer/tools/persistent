@@ -1,0 +1,5 @@
+#!/bin/sh
+# Local pipe for trusted Santa source. Normal CLI flags belong to ./santa.
+set -eu
+dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+exec "$dir/launch" persistent

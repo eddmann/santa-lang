@@ -1,0 +1,18 @@
+#!/bin/sh
+# Start one of Prancer's entry points. Usage: launch ENTRY [arguments...]
+#
+# Erlang puts "." first on its module path and loads modules through it while
+# it boots, so a stray maps.beam in the user's directory would run. Boot from
+# ebin instead. santa_cli:boot/1 returns to the original directory.
+# +fnu reads arguments, paths and the environment as UTF-8 in every locale.
+set -eu
+ebin=$(CDPATH='' cd -- "$(dirname -- "$0")/../ebin" && pwd)
+SANTA_PRANCER_CWD=$(pwd)
+export SANTA_PRANCER_CWD
+entry=$1
+shift
+cd -- "$ebin"
+# santa_limit ends a runaway program. If the VM fails even so, a dump of its
+# memory in ebin helps nobody.
+export ERL_CRASH_DUMP_BYTES=0
+exec erl +fnu +S 1:1 +A 1 +SDcpu 1 +SDio 1 -noshell -noinput -pa "$ebin" -s santa_cli boot "$entry" -extra "$@"

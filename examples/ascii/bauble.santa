@@ -1,0 +1,10 @@
+let radius = 3
+
+let row = |y| {
+  let r = radius - abs(y)
+  " " * abs(y) + "<" + "*" * (2 * r + 1) + ">"
+}
+
+let hook = " " * (radius + 1) + "o"
+
+hook + "\n" + (-radius..=radius |> map(row) |> join("\n"))

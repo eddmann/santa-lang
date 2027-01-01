@@ -1,0 +1,1 @@
+{"id": "more.missing", "source": "read(\"santa-audit-file-does-not-exist.input\")", "expect": {"value": "nil"}, "profile": "cli"}

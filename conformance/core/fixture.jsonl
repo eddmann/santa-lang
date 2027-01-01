@@ -1,0 +1,1 @@
+{"id": "fixture.cycles", "source": "let xs = scan(1, +, [0,3,0,-5]); range(1,5,2) |> map(|i| xs[i - 1] * i) |> sum", "expect": {"value": "8"}}

@@ -1,0 +1,197 @@
+{
+  "interpreter": {
+    "path":["Text","Tokens","Tagged Lists","Value"],
+    "artifact":"Santa syntax tree",
+    "mode":"Hosted by Dancer",
+    "trace":"The interpreter walks the tree in Santa. In the default demo its library calls go through Dancer. The sum collects the six mapped values before adding them.",
+    "focus":[
+      ["Bind double","lambda","A lambda node records the parameter patterns and the body. Evaluating it captures the names in scope."],
+      ["Read the range","..=","The two value nodes under the inclusive range supply its bounds."],
+      ["Call map","map","The inner pipe passes the range to map(double). The outer pipe supplies the resulting sequence to sum."]
+    ]
+  },
+  "cupid": {
+    "path":["Tokens","Syntax tree","Tree walk","Value"],
+    "artifact":"Syntax tree",
+    "mode":"OCaml interpreter",
+    "trace":"Cupid pulls each value through a specialised map and adds it immediately. It keeps an exact Integer total alongside a Decimal total in case a Decimal appears later. Here the Integer total wins.",
+    "focus":[
+      ["Bind double","Slot 0","The parser resolves x to a local slot. The multiplication reads the argument from that slot on every call."],
+      ["Make a range","Range inclusive","The two children give the endpoints. The range contains enough information to produce six inputs without allocating a List."],
+      ["Read the pipes","Binary |>","The outer pipe takes the inner pipe as its left child. Read the inner one first to see how map(double) gets its missing argument."]
+    ]
+  },
+  "dancer": {
+    "path":["Syntax tree","Prototypes","Registers","Value"],
+    "artifact":"Register bytecode",
+    "mode":"Rust VM",
+    "trace":"Dancer represents map over this range as a lazy pipeline. Its specialised sum checks the values and saves them in a buffer. Once it knows they are all Integers, it adds them.",
+    "focus":[
+      ["Make a range","Binary(3,","Registers 4 and 5 hold 1 and 6. This instruction writes their inclusive range into register 3."],
+      ["Fill the partial","Call(2, 6","The previous call left map(double) in register 6. This call gives it the range in register 3 and stores the resulting sequence in register 2."],
+      ["Run double","Binary(0,","Inside the second prototype, registers start at zero again. Multiply the argument in register 1 by the constant in register 2 and return register 0."]
+    ]
+  },
+  "rudolph": {
+    "path":["Syntax tree","LLVM IR","Native loop","Value"],
+    "artifact":"LLVM IR excerpt",
+    "mode":"Ahead-of-time build",
+    "trace":"With --compile, Rudolph recognises this pure pipeline and fuses it into one loop. Each iteration multiplies and adds with overflow checks. Neither check fails for these six inputs.",
+    "focus":[
+      ["Enter the loop","%iter8 = phi","A phi instruction takes its value from the incoming branch. The first visit starts at 1. Later visits take the next loop index."],
+      ["Multiply","@llvm.smul","The signed multiply returns both a product and an overflow flag. A true flag sends execution to the fallback path. Follow the branch after the overflow check."],
+      ["Accumulate","@llvm.sadd","The checked addition combines the running total and the product. After the sixth successful addition the loop can exit."]
+    ]
+  },
+  "donner": {
+    "path": [
+      "Source",
+      "Class file",
+      "JVM method",
+      "Value"
+    ],
+    "artifact": "JVM instructions",
+    "mode": "Java 25 class file",
+    "trace": "Donner emits one method for the script and one for double. The mapped range is lazy. Each request from sum calls double once before the next input is read.",
+    "focus": [
+      [
+        "Bind double",
+        "Context.lambda(",
+        "The script creates a closure for the second JVM method. The closure remembers its surrounding scope."
+      ],
+      [
+        "Start map",
+        "val=map]",
+        "The JVM loads the name map. A runtime lookup finds the function, then a call supplies double and the pipeline fills in the range."
+      ],
+      [
+        "Multiply",
+        "Context.times(",
+        "Inside body1, the first argument and the literal 2 become operands. The runtime handles the Santa rules for multiplication."
+      ]
+    ]
+  },
+  "prancer": {
+    "path":["Erlang forms","BEAM code","OTP runtime","Value"],
+    "artifact":"BEAM disassembly excerpt",
+    "mode":"Compiled module",
+    "trace":"Prancer runs the shared Santa definition of sum. The library builds a List of checked numbers before folding over it. The generated module delegates calls and pipes to the Erlang runtime helpers.",
+    "focus":[
+      ["Make a range","santa_value,op,4}}","The module passes the operator and two endpoints to the runtime. The pair {2,2} points back to the operator in the Santa source."],
+      ["Apply a pipe","santa_rt,pipe,4","The first pipe supplies a range to the partial. The second supplies its result to sum. The last call can discard the current frame."],
+      ["Run double","{atom,'*'}","The anonymous function extracts its argument, loads 2 and passes the multiplication to santa_value. The runtime handles Santa numeric rules."]
+    ]
+  },
+  "comet": {
+    "path": [
+      "Tokens",
+      "Santa tree",
+      "Lisp forms",
+      "Native code"
+    ],
+    "artifact": "Generated Lisp forms",
+    "mode": "Before native compilation",
+    "trace": "Comet builds these forms before handing them to SBCL. Token records appear here as their original spellings. The library checks and stores all six mapped values before adding them.",
+    "focus": [
+      [
+        "Bind double",
+        "MAKE-FN",
+        "The callable expects one argument. Its nested LAMBDA receives both the source site and the argument list."
+      ],
+      [
+        "Multiply",
+        "(OPERATION '\"*\"",
+        "The first star marks the source location. The second selects multiplication. Resolve x in the captured environment and multiply by the literal 2."
+      ],
+      [
+        "Call sum",
+        "RESOLVE '\"sum\"",
+        "The outer pipe binds INPUT to the mapped sequence. INVOKE supplies that one argument to the resolved function."
+      ]
+    ]
+  },
+  "vixen": {
+    "path": [
+      "Tokens",
+      "Instructions",
+      "VM frames",
+      "Value"
+    ],
+    "artifact": "Instruction table",
+    "mode": "Portable C++ VM",
+    "trace": "Vixen starts this standalone fragment at the last row. Arrows point to the instructions for each child. The shared sum collects the six checked products, then folds the resulting List.",
+    "focus": [
+      [
+        "Enter the block",
+        "Block -> 7 16",
+        "Instruction 7 binds double. Instruction 16 evaluates the outer pipe. Each points to earlier rows for its children."
+      ],
+      [
+        "Read the range",
+        "Binary ..= -> 8 9",
+        "Instructions 8 and 9 supply the two bounds. Instruction 14 pipes that range to the partial application at 13."
+      ],
+      [
+        "Run double",
+        "Binary * -> 3 4",
+        "The lambda at 6 pairs a parameter at 2 with a body at 5. Each call reads x at 3 and the literal 2 at 4."
+      ]
+    ]
+  },
+  "dasher": {
+    "path": [
+      "Santa source",
+      "Linked tree",
+      "Wasm module",
+      "Wasm host"
+    ],
+    "artifact": "Calls in $run_entry",
+    "mode": "Emitted Wasm",
+    "trace": "These are the call instructions from the saved module’s entry function, in file order. The conditional fallback handles other inputs. It is skipped for this program. Dasher checks all six mapped values before adding them.",
+    "focus": [
+      [
+        "Reserve a name",
+        "$em_reserve",
+        "Make the program’s future function bindings available before evaluating declarations."
+      ],
+      [
+        "Make double",
+        "$em_closure",
+        "Build a closure from the linked function body and environment. The following bind installs it."
+      ],
+      [
+        "Apply map",
+        "$em_apply",
+        "The explicit call map(double) produces a partial. The surrounding binary pipe supplies the range."
+      ]
+    ]
+  },
+  "blitzen": {
+    "path": [
+      "Santa source",
+      "Santa tree",
+      "Racket forms",
+      "Racket CS"
+    ],
+    "artifact": "Generated setup procedure",
+    "mode": "Before Racket compilation",
+    "trace": "The compiler quotes Santa names and creates fresh Racket locals. Here the generated parameter is labelled g0. The optimised sum tracks both numeric totals during one traversal.",
+    "focus": [
+      [
+        "Bind double",
+        "declare-function!",
+        "Install the function in its reserved slot. The nested procedure receives the arguments."
+      ],
+      [
+        "Multiply",
+        "(* a b)",
+        "Both inputs are exact integers here. With a Decimal, control would pass to binary-op."
+      ],
+      [
+        "Look up sum",
+        "lookup env 'sum",
+        "The second pipe invokes sum on the lazy sequence returned by the first pipe."
+      ]
+    ]
+  }
+}

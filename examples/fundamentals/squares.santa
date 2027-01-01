@@ -1,0 +1,8 @@
+// Sum the first five even squares
+let square = |n| n * n
+
+1..
+  |> filter(|n| n % 2 == 0)
+  |> map(square)
+  |> take(5)
+  |> sum

@@ -1,0 +1,6 @@
+let rows = 0..n |> map(|i| if i % 2 == 0 { "a" } else { "bc" })
+rows
+  |> chunk(7)
+  |> map(join(","))
+  |> join("\n")
+  |> size

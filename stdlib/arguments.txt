@@ -1,0 +1,83 @@
+int Integer|Boolean|Decimal|String
+ints String
+into List|Set|String|Dictionary Iterable
+list Iterable
+set Iterable
+dict Iterable
+number? Value
+id Value
+memoize Function
+get Value Iterable
+collection? Value
+positional? Value
+sequence? Value
+iterable? Value
+lazy? Value
+uncons Iterable
+seq Iterable
+size Iterable
+first Sequence
+second Sequence
+last Sequence
+rest Sequence
+keys Dictionary
+values Iterable
+push Value List|Set|String|Dictionary
+assoc Value Value List|Dictionary
+update Value Function List|Dictionary
+transform Function Iterable
+map Function Iterable
+filter Function Iterable
+filter_map Function Iterable
+flat_map Function Iterable
+each Function Iterable
+breakable Function
+require Boolean String
+reduce Function Iterable
+fold Value Function Iterable
+scan Value Function Iterable
+find Function Iterable
+find_map Function Iterable
+count Function Iterable
+any? Function Iterable
+all? Function Iterable
+includes? Iterable Value
+excludes? Iterable Value
+sum List|Set|Dictionary|Range|Lazy
+max Value ..Value
+min Value ..Value
+skip Integer Sequence
+limit Integer Iterable
+take Integer Sequence
+by Integer Sequence
+sort Function Sequence
+reverse Sequence
+rotate Integer Sequence
+chunk Integer Sequence
+union Value ..Value
+intersection Value ..Value
+zip Sequence ..Sequence
+repeat Value
+cycle Sequence
+iterate Function Value
+unfold Value Function
+combinations Integer Sequence
+range Integer Integer Integer
+abs Number
+signum Number
+vec_add List|Range|Lazy List|Range|Lazy
+bit_and Integer Integer
+bit_or Integer Integer
+bit_xor Integer Integer
+bit_not Integer
+bit_shift_left Integer Integer
+bit_shift_right Integer Integer
+lines String
+split String String
+replace String String String
+join String Sequence
+upper String
+lower String
+md5 String
+regex_match String String
+regex_match_all String String

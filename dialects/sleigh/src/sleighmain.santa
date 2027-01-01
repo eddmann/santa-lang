@@ -1,0 +1,58 @@
+let #{connect, boot, use_files, set_diagnostics, native} = import "./sleighapi.santa"
+let #{parse_sleigh_in} = import "./sleigh.santa"
+let #{translate} = import "./sleighprint.santa"
+let #{render} = import "./sleighback.santa"
+let #{dialect?} = import "./sleighgraph.santa"
+let #{lift} = import "../../../shared/santa/syntax/expand.santa"
+
+let #{set_files, set_source} = import "../../../shared/santa/diagnostics.santa"
+
+let #{run_sections, report_sections} = import "../../../shared/santa/runner.santa"
+
+let program = read("/dev/stdin")
+let mode = read("/dev/fd/3")
+let entry = read("/dev/fd/4")
+let emit = |..args| { if args { puts(["guest", join(" ", args)]) } }
+set_diagnostics(|kind, detail, line, col| puts([kind, detail, line, col]))
+if entry {
+  use_files(entry, read)
+  set_files(puts)
+  set_source(entry)
+}
+
+let parse = |expand|
+  parse_sleigh_in(
+    if entry { entry },
+    if entry { read },
+    expand,
+    true,
+    |path, _, _| ["import", path],
+    program,
+  )
+
+match mode {
+  "--ast" { parse(lift) }
+  "--translate" { emit(translate(program)) }
+  "--emit-santa" {
+    emit(render(|path| if dialect?(path) { path + ".santa" } else { path }, parse(id)))
+  }
+  _ {
+    let config = if read("/dev/fd/5") == "source" {
+      boot(read("../stdlib/standard.sleigh"))
+    } else {
+      connect(nil)
+    }
+    if includes?(#["--runner", "--test", "--slow"], mode) {
+      // No ambient filesystem access. Pass only the explicit input by basename.
+      let file = read("/dev/fd/6")
+      let reader = |String(key)| {
+        if file && key == last(split("/", file)) { read(file) }
+      }
+      let api = config["runner"] + #{emit, reader}
+      let report = run_sections(api, program, mode != "--runner", mode == "--slow")
+      report_sections(emit, report)
+    } else {
+      config["interpret"](#{"puts": native(0, nil, emit)}, program)
+    }
+  }
+}

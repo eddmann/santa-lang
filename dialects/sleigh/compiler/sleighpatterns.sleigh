@@ -1,0 +1,89 @@
+(let #{name reject numeric?} (import "./sleighforms.sleigh"))
+(let #{tags} (import "../../../shared/santa/syntax/bindings.santa"))
+(let #{quoted? unquote}
+  (import "../../../shared/santa/syntax/lexer.santa"))
+(let #{located}
+  (import "../../../shared/santa/diagnostics.santa"))
+
+; One name set per binding, parameter list or match arm. Literal and
+; interval tests are available only when matching.
+(let patterns
+  (fn [matching number field]
+    (let mut names #[])
+    (let bind
+      (fn [t]
+        (let key (name t))
+        (let identity [(@ t 0) (?? (@ t 5) 0)])
+        (if (includes? names identity) (reject t))
+        (set! names (push identity names))
+        key))
+    (let group
+      (fn [items final_only read]
+        (let mut seen false)
+        (map
+          (fn [t]
+            (if (&& seen final_only) (reject t))
+            (if (!= (@ t 0) "..") (return (read t)))
+            (if (|| seen (== (@ t 4) nil)) (reject t))
+            (set! seen true)
+            (let target (@ (@ t 4) 0))
+            ["rest" (if (== (@ target 0) "_") "_" (bind target))])
+          items)))
+    (let fields
+      (fn [items]
+        (let mut keys #[])
+        (group
+          items
+          true
+          (fn [t]
+            (let pair (field t))
+            (if (!= (size (@ pair 4)) 2) (reject pair))
+            (let [key value] (@ pair 4))
+            (let text
+              (if (quoted? (@ key 0))
+                (unquote key)
+                (do
+                  (name key)
+                  (@ key 0))))
+            (if (includes? keys text) (reject key))
+            (set! keys (push text keys))
+            ["field" text (pattern value)]))))
+    (let bound
+      (fn [t]
+        (if (|| (! (numeric? (@ t 0))) (includes? (@ t 0) ".")) (reject t))
+        (number t)))
+    (let pattern
+      (fn [t]
+        (let [word _ _ _ children] t)
+        (match word
+          ("_" ["wild"])
+          ("[" (located ["list" (group children false pattern)] t))
+          ("#{" (located ["dictionary" (fields children)] t))
+          ("("
+            (if (! children) (reject t))
+            (let [head ..args] children)
+            (let op (@ head 0))
+            (if (&& matching (|| (== op "..") (== op "..=")) (== (@ head 4) nil))
+              (do
+                (if (&& (!= (size args) 2) (! (&& (== op "..") (== (size args) 1))))
+                  (reject head))
+                (return
+                  ["interval"
+                   (bound (@ args 0))
+                   (if (@ args 1) (bound (@ args 1)))
+                   (== op "..=")])))
+            (if (|| (! (includes? tags op)) (!= (size args) 1)) (reject head))
+            (located ["tag" op (pattern (@ args 0))] t))
+          ("true" :when matching ["value" true])
+          ("false" :when matching ["value" false])
+          ("nil" :when matching ["value" nil])
+          (_ :when (&& matching (numeric? word)) ["value" (number t)])
+          (_ :when (&& matching (quoted? word)) ["value" (unquote t)])
+          (_ ["name" (bind t)]))))
+    (let params
+      (fn [t]
+        (if (!= (@ t 0) "[") (reject t))
+        (group (@ t 4) true pattern)))
+    #{pattern params}))
+
+#{patterns}

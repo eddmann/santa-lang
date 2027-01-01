@@ -1,0 +1,259 @@
+// Generated from ../compiler/sleighscopes.sleigh by make bootstrap-sleigh.
+let #{"name?": name?, "reject": reject} = (import "./sleighforms.santa")
+let #{"library": library} = (import "./sleighlibrary.santa")
+
+let resolver = (
+  (
+    |forms| {
+      let mut taken = (#[])
+      let collect = (
+        (
+          |t| {
+            taken = ((push)((t)[0], taken))
+            if ((((t)[4]) != (nil))) { (each)(collect, (t)[4]) }
+          }
+        )
+      )
+      (each)(collect, forms)
+      let mut serial = (0)
+      let fresh = (
+        (
+          |word| {
+            serial = (((serial) + (1)))
+            let candidate = ((((((("sleighG") + (serial))) + ("_"))) + (word)))
+            if ((includes?)(taken, candidate)) { return (fresh)(word) }
+            candidate
+          }
+        )
+      )
+      let ambient = (
+        (
+          |word|
+            (
+              (
+                ((((library)[word]) != (nil))) ||
+                  ((includes?)(#["read", "puts", "input"], word))
+              )
+            )
+        )
+      )
+      let mut private_names = (#{})
+      let private_name = (
+        (
+          |key| {
+            if ((((private_names)[key]) == (nil))) {
+              private_names = ((assoc)(key, (fresh)((key)[0]), private_names))
+            }
+            (private_names)[key]
+          }
+        )
+      )
+      let mut definitions = (#{})
+      let remember =
+        ((|mark, snapshot| { definitions = ((assoc)(mark, snapshot, definitions)) }))
+      let mut version = (0)
+      let mut protected = (#[])
+      let scope = (
+        (
+          |initial| {
+            let mut visible = (initial)
+            let lookup = (
+              (
+                |bindings, word|
+                  ((((bindings)[[word, 0]]) ?? (if ((ambient)(word)) { [word, 0] })))
+              )
+            )
+            let capture = (
+              (
+                |body| {
+                  let uses_memo = (
+                    (
+                      |t|
+                        (
+                          (
+                            ((((t)[0]) == ("memoize"))) ||
+                              ((((((t)[4]) != (nil))) && ((any?)(uses_memo, (t)[4]))))
+                          )
+                        )
+                    )
+                  )
+                  if (
+                    (
+                      ((any?)(uses_memo, body)) &&
+                        ((((visible)[["memoize", 0]]) == (nil)))
+                    )
+                  ) {
+                    protected = ((push)("memoize", protected))
+                  }
+                  let mut accessors = (#{})
+                  let mut declarations = ([])
+                  let accessor = (
+                    (
+                      |t, word, role| {
+                        let key = ([word, role])
+                        if ((((accessors)[key]) != (nil))) { return (accessors)[key] }
+                        let token = ((|s| ([s, ..((t)[((1)..(4))])])))
+                        let group = ((|op, items| ((push)(items, (token)(op)))))
+                        let form = ((group)("("))
+                        let vector = ((group)("["))
+                        let lambda = (
+                          (
+                            |params, ..body|
+                              ((form)([(token)("fn"), (vector)(params), ..(body)]))
+                          )
+                        )
+                        let declare = (
+                          (
+                            |value| {
+                              let id = ((fresh)(word))
+                              declarations = (
+                                (push)(
+                                  (form)([(token)("let"), (token)(id), value]),
+                                  declarations,
+                                )
+                              )
+                              id
+                            }
+                          )
+                        )
+                        let source = ((token)(word))
+                        let slot = ((token)((fresh)("argument")))
+                        let ids = (
+                          match (role) {
+                            "set!" {
+                              let assign =
+                                ((|rhs| ((form)([(token)("set!"), source, rhs]))))
+                              [
+                                (declare)(
+                                  (lambda)(
+                                    [],
+                                    (assign)(source),
+                                    (lambda)([slot], (assign)(slot)),
+                                  ),
+                                ),
+                              ]
+                            }
+                            "infix" {
+                              let op = ((token)((fresh)("operator")))
+                              let rhs = ((token)((fresh)("right")))
+                              let prepare = ((lambda)([slot], (vector)([slot, source])))
+                              let apply = (
+                                (lambda)(
+                                  [(vector)([slot, op]), rhs],
+                                  (form)([op, slot, rhs]),
+                                )
+                              )
+                              [(declare)(prepare), (declare)(apply)]
+                            }
+                            _ { [(declare)((lambda)([], source))] }
+                          }
+                        )
+                        accessors = ((assoc)(key, ids, accessors))
+                        ids
+                      }
+                    )
+                  )
+                  [visible, accessor, (|| (declarations))]
+                }
+              )
+            )
+            let reference = (
+              (
+                |t, role| {
+                  let word = ((t)[0])
+                  if ((!((name?)(word)))) { return t }
+                  let mark = ((((t)[5]) ?? (0)))
+                  let key = ([word, mark])
+                  let current =
+                    (if (mark) { (visible)[key] } else { (lookup)(visible, word) })
+                  let mut indirect = (nil)
+                  let alias = (
+                    if (((role) == ("bind"))) {
+                      let previous = (if (current) { (current)[0] } else { word })
+                      let target = (
+                        if (mark) {
+                          (private_name)(key)
+                        } else if ((includes?)(protected, previous)) {
+                          (fresh)(word)
+                        } else {
+                          previous
+                        }
+                      )
+                      version = (((version) + (1)))
+                      visible = ((assoc)(key, [target, version], visible))
+                      target
+                    } else if (current) {
+                      (current)[0]
+                    } else if (mark) {
+                      let [bindings, accessor] = ((definitions)[mark])
+                      let origin = ((lookup)(bindings, word))
+                      let caller = ((lookup)(visible, word))
+                      if ((!(origin))) {
+                        (private_name)(key)
+                      } else if (
+                        (
+                          (((((caller) != (origin))) && (((caller) != (nil))))) &&
+                            ((((caller)[0]) == ((origin)[0])))
+                        )
+                      ) {
+                        indirect = ((accessor)(t, (origin)[0], role))
+                        (indirect)[0]
+                      } else {
+                        (origin)[0]
+                      }
+                    } else {
+                      word
+                    }
+                  )
+                  [..((t)[((0)..(4))]), (t)[4], mark, alias, indirect, (t)[8]]
+                }
+              )
+            )
+            let pattern = (
+              (
+                |t| {
+                  if ((((t)[4]) == (nil))) { return (reference)(t, "bind") }
+                  let children = (
+                    match ((t)[0]) {
+                      "(" {
+                        if ((!((t)[4]))) { (reject)(t) }
+                        [((t)[4])[0], ..((map)(pattern, ((t)[4])[((1)..)]))]
+                      }
+                      "#{" {
+                        (map)(
+                          (
+                            |field| {
+                              if ((((field)[0]) != ("["))) { return (pattern)(field) }
+                              if ((((size)((field)[4])) != (2))) { (reject)(field) }
+                              (assoc)(
+                                4,
+                                [((field)[4])[0], (pattern)(((field)[4])[1])],
+                                field,
+                              )
+                            }
+                          ),
+                          (t)[4],
+                        )
+                      }
+                      _ { (map)(pattern, (t)[4]) }
+                    }
+                  )
+                  (assoc)(4, children, t)
+                }
+              )
+            )
+            #{
+              "reference": reference,
+              "pattern": pattern,
+              "capture": capture,
+              "child": (|| ((scope)(visible))),
+            }
+          }
+        )
+      )
+      #{"remember": remember, "root": (scope)(#{})}
+    }
+  )
+)
+
+#{"resolver": resolver}

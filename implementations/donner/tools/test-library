@@ -1,0 +1,29 @@
+#!/bin/sh
+# Modify only a disposable library and its expected result. Both argument
+# spellings must execute that library, even with a persistent worker.
+set -eu
+packet=$(mktemp -d)
+trap 'rm -rf "$packet"' EXIT
+cp -R ../../conformance ../../stdlib "$packet"
+ln -s "$PWD/../../language" "$packet/language"
+python3 - "$packet" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+source = root / 'stdlib/standard.santa'
+lines = source.read_text().splitlines(keepends=True)
+definition = next(i for i, line in enumerate(lines) if line.startswith('let abs = '))
+lines[definition] = 'let abs = |x| 7123\n'
+source.write_text(''.join(lines))
+examples = root / 'conformance/stdlib/library.jsonl'
+cases = [json.loads(line) for line in examples.read_text().splitlines()]
+next(c for c in cases if c['id'] == 'library.abs')['expect']['value'] = '7123'
+examples.write_text(''.join(json.dumps(c) + '\n' for c in cases))
+PY
+check() {
+    tools/check "$packet" --profile core --core-api --match '^library[.]abs$' "$@"
+}
+check --library-mode=source
+check --library-mode source

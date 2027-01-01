@@ -1,0 +1,10 @@
+let #{runner_api} = import "./reference/interpreter/interpreter.santa"
+let #{run_sections} = import "./shared/santa/runner.santa"
+
+// The last two flags select ordinary puzzle mode and skip slow tests.
+let solve = |source| {
+  let record = run_sections(runner_api, source, false, false)
+  [record["part_one"]["value"], record["part_two"]["value"]]
+}
+
+#{solve}

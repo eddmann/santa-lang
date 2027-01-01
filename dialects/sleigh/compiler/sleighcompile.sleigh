@@ -1,0 +1,20 @@
+; Both bootstrap paths use this function. File access belongs to the
+; caller. Only imports of other compiler modules change their suffix.
+(let #{parse_sleigh_in} (import "./sleigh.sleigh"))
+(let #{render} (import "./sleighback.sleigh"))
+
+(let compile_module
+  (fn [names fetch name]
+    (let target
+      (fn [path]
+        (if (== path "../src/sleighprelude.santa") (return "./sleighprelude.santa"))
+        (if (regex_match_all "^\\.\\./\\.\\./\\.\\./shared/santa/([a-z]+/)?[a-z]+\\.santa$" path)
+          (return path))
+        (require (&& (== (@ path (.. 0 2)) "./") (includes? names (@ path (.. 2)))) "Domain")
+        (+ (@ path (.. 0 -7)) ".santa")))
+    (let file (+ "compiler/" name))
+    (let edge (fn [path _ _] ["import" path]))
+    (let tree (parse_sleigh_in file fetch id false edge (fetch file)))
+    (render target tree)))
+
+#{compile_module}

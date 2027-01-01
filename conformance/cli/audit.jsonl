@@ -1,0 +1,1 @@
+{"id": "audit.partCache", "source": "let f=memoize(|i| { puts(i); i }); input: f(0); part_one: f(1); part_two: f(1)", "expect": {"parts": {"part_one": "1", "part_two": "1"}, "console": ["0", "1", "1"]}, "profile": "cli"}

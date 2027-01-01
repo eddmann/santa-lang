@@ -1,0 +1,42 @@
+let frames = import "./06-scope.santa"
+let #{scan, power, parse_with, operations, scope} = frames
+
+// A parenthesis after a primary starts a call.
+let calls = |head, peek, pop, expr| {
+  let arguments = |items| {
+    if peek() == ")" {
+      pop()
+      items
+    } else {
+      let more = push(expr(1), items)
+      let end = pop()
+      if end == "," {
+        arguments(more)
+      } else {
+        require(end == ")", "Pattern")
+        more
+      }
+    }
+  }
+  if peek() == "(" {
+    pop()
+    calls(["call", head, arguments([])], peek, pop, expr)
+  } else {
+    head
+  }
+}
+
+let parse = |source| parse_with(scan(source), power, calls)
+let start = || scope(#{}, parse, operations)
+
+let closure = |env, params, body| {
+  let saved = env["capture"]()
+  |..args| {
+    require(size(params) == size(args), "Arity")
+    let local = env["child"](saved)
+    each(|[name, value]| local["bind"](name, value), zip(params, args))
+    local["run"](body)
+  }
+}
+
+frames + #{parse, start, closure, calls}

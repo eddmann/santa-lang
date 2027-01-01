@@ -1,0 +1,6 @@
+let gcd = |a, b| match b {
+  0 { a }
+  _ { gcd(b, a % b) }
+}
+
+gcd(252, 105)

@@ -1,0 +1,12 @@
+; Run the same guest program twice. Each result is a real closure
+; whose private counter survives after the interpreter returns.
+(let #{connect} (import "../../compiler/sleighapi.sleigh"))
+(let #{interpret} (connect nil))
+
+(let counter
+  "(let mut n start)
+   (fn [] (set! n (+ n 1)))")
+
+(let a (interpret #{["start" 40]} counter))
+(let b (interpret #{["start" 0]} counter))
+[(a) (b) (a) (b)]

@@ -1,0 +1,323 @@
+let #{content, site_of, fail} = import "../../../shared/santa/diagnostics.santa"
+
+let #{
+  null_ref,
+  integer,
+  flag,
+  call,
+  get_local,
+  set_local,
+  drop,
+  block,
+  branch,
+  truth,
+  boolean,
+  present,
+} = import "./wat.santa"
+
+// Only direct lambda declarations and direct calls to the original memoize
+// reserve a recursive cell. The runtime checks the identity of memoize.
+let declaration = |target, init| {
+  match content(target) {
+    ["name", key] {
+      match content(init) {
+        ["lambda", .._] { [key, false] }
+        ["call", f, [["lambda", .._]]] if content(f) == ["name", "memoize"] {
+          [key, true]
+        }
+      }
+    }
+  }
+}
+
+// Each compilation unit owns a segment of the function table. Compiling a
+// nested lambda creates a new function. Its enclosing function only needs
+// to capture the environment, parameter patterns and table index.
+let emitter = |prefix, base, pool| {
+  let #{literal, name, array, pattern, site, site_id} = pool
+  let mut definitions = []
+  let mut functions = []
+  let mut imports = #{}
+
+  let compile_function = |file, root, in_function| {
+    let mut locals = 0
+    let temporary = || {
+      locals = locals + 1
+      locals
+    }
+    let location = |tree| {
+      let [line, column] = site_of(tree) ?? [nil, nil]
+      site(file, line, column)
+    }
+    let target = |p| pattern(p, file)
+    let mut statement = 0
+    let position = || site_id(file, statement, 1)
+
+    // The binding argument is passed only to the immediately bound lambda.
+    // A nested expression cannot inherit a declaration's recursive name.
+    let closure = |env, params, body, binding| {
+      let id = compile_function(file, body, true)
+      let [key, memo, origin] = binding ?? [nil, false, null_ref]
+      let label = if key != nil { name(key) } else { null_ref }
+      call(
+        "make_closure",
+        env,
+        position(),
+        array(map(target, params)),
+        integer(id),
+        label,
+        origin,
+        flag(memo),
+      )
+    }
+
+    let body = |env, items, tail| {
+      if !items { return null_ref }
+      let mut reservations = []
+      let mut code = []
+      let saved = statement
+      let last = size(items) - 1
+      each(
+        |index| {
+          statement = index + 1
+          let item = items[index]
+          match item {
+            ["let", p, writable, init] {
+              let recursive = declaration(p, init)
+              let reserve = call(
+                "reserve_binding",
+                env,
+                target(p),
+                position(),
+                flag(writable),
+                flag(recursive),
+              )
+              reservations = push(reserve, reservations)
+            }
+          }
+          let value = emit(item, env, tail && index == last, nil, true)
+          code = push(if index == last { value } else { drop(value) }, code)
+        },
+        0..size(items),
+      )
+      statement = saved
+      block(reverse(reservations) + code)
+    }
+
+    let scope = |parent, items, tail| {
+      let inner = temporary()
+      block(
+        [set_local(inner, call("child", parent)), body(get_local(inner), items, tail)],
+      )
+    }
+
+    let mut nested = 0
+    let bind = |env, p, writable, init, direct| {
+      // A let inside another expression isn't one of the Body's reserved
+      // declarations. Give it an identity distinct from every statement.
+      let origin = if direct {
+        position()
+      } else {
+        nested = nested + 1
+        site_id(file, 100000000 + nested, 1)
+      }
+      let recursive = declaration(p, init)
+      let value = emit(
+        init,
+        env,
+        false,
+        if recursive { push(origin, recursive) },
+        false,
+      )
+      call("bind", env, value, target(p), origin, flag(writable))
+    }
+
+    let evaluate = |tree, env, tail| emit(tree, env, tail, nil, false)
+
+    let collect = |env, items, as_set, binding| {
+      let value = |item| emit(item, env, false, binding, false)
+      let spread = |item| content(item)[0] == "spread"
+      if !as_set && !any?(spread, items) { return array(map(value, items)) }
+      let out = temporary()
+      let initial = if as_set { call("emptyset") } else { call("r_buf", integer(4)) }
+      let insert = |item| {
+        let expand = spread(item)
+        let expr = value(if expand { content(item)[1] } else { item })
+        let add = call(
+          "s_push",
+          get_local(out),
+          expr,
+          location(item),
+          flag(as_set),
+          flag(expand),
+        )
+        set_local(out, add)
+      }
+      let result = if as_set {
+        get_local(out)
+      } else {
+        call("r_finish", get_local(out))
+      }
+      block([set_local(out, initial), ..map(insert, items), result])
+    }
+
+    let dictionary = |env, entries| {
+      let out = temporary()
+      let key = temporary()
+      let pair = |[k, v]| {
+        let at = location(k)
+        let put = call(
+          "put",
+          get_local(out),
+          get_local(key),
+          evaluate(v, env, false),
+          at,
+        )
+        join(
+          "\n",
+          [
+            set_local(key, evaluate(k, env, false)),
+            call("hashcheck", get_local(key), at),
+            set_local(out, put),
+          ],
+        )
+      }
+      block([set_local(out, call("dict")), ..map(pair, entries), get_local(out)])
+    }
+
+    // Reuse one observation across arms so a failed guard doesn't force
+    // the same lazy head again. Only enter the successful arm's scope.
+    let choose = |env, subject, arms, tail| {
+      let observed = temporary()
+      let local = temporary()
+      let scope = get_local(local)
+      let arm = |[p, guard, result]| {
+        let probe = call("probe", env, get_local(observed), target(p), integer(1))
+        let test = truth(evaluate(guard, scope, false))
+        let value = evaluate(result, scope, tail)
+        set_local(local, probe) +
+          "\n(if " +
+          present(scope) +
+          " (then (if " +
+          test +
+          " (then (br 2 " +
+          value +
+          ")))))"
+      }
+      block([set_local(observed, call("observe", subject)), ..map(arm, arms), null_ref])
+    }
+
+    let binary = |env, op, left, right, at, tail| {
+      let a = evaluate(left, env, false)
+      let b = evaluate(right, env, tail && op == "??")
+      match op {
+        "&&" { branch(truth(a), boolean(truth(b)), boolean(integer(0))) }
+        "||" { branch(truth(a), boolean(integer(1)), boolean(truth(b))) }
+        "??" {
+          let lhs = temporary()
+          block([set_local(lhs, a), branch(present(get_local(lhs)), get_local(lhs), b)])
+        }
+        "|>" {
+          let first = temporary()
+          let invoke = call("apply", b, array([get_local(first)]), at, flag(tail))
+          block([set_local(first, a), invoke])
+        }
+        ["infix", key] {
+          let first = temporary()
+          let fn = call("lookup", env, name(content(key)), location(key))
+          let invoke = call("apply", fn, array([get_local(first), b]), at, flag(tail))
+          block([set_local(first, a), invoke])
+        }
+        _ { call("binary", a, b, literal(op), at) }
+      }
+    }
+
+    let emit = |tree, env, tail, binding, direct| {
+      let node = content(tree)
+      let at = location(tree)
+      let visit = |x| evaluate(x, env, false)
+      let finish = |x| evaluate(x, env, tail)
+
+      match node {
+        ["at", .._] { emit(node, env, tail, binding, direct) }
+        ["value", x] { literal(x) }
+        ["name", key] { call("lookup", env, name(key), at) }
+        ["operator", op] { call("lookup", "(global.get $standard)", literal(op), at) }
+        ["import", key] { call("load_module", integer(imports[key])) }
+        ["hole"] { call("hole") }
+        ["lambda", params, inner] { closure(env, params, inner, binding) }
+        ["body", items] { scope(env, items, tail) }
+        ["returnable", value] { finish(value) }
+        ["return", value] {
+          let result = evaluate(value, env, in_function)
+          if in_function {
+            "(return " + result + ")"
+          } else {
+            call("transfer", result, at, integer(0))
+          }
+        }
+        ["break", value] { call("transfer", visit(value), at, integer(1)) }
+        ["let", p, writable, init] { bind(env, p, writable, init, direct) }
+        ["assign", key, value] {
+          let cell = call("writable", env, name(key), at)
+          call("assign", cell, visit(value))
+        }
+        ["list", items] { call("list", collect(env, items, false, nil)) }
+        ["set", items] { collect(env, items, true, nil) }
+        ["dictionary", entries] { dictionary(env, entries) }
+        ["index", xs, key] { call("binary", visit(xs), visit(key), literal("[]"), at) }
+        ["prefix", op, inner] { call("unary", visit(inner), literal(op), at) }
+        ["binary", op, lhs, rhs] { binary(env, op, lhs, rhs, at, tail) }
+        ["call", f, args] {
+          // Operator diagnostics point at the symbol inside any grouping.
+          let [anchor, label] = match content(f) {
+            ["operator", _] { [location(f), null_ref] }
+            ["name", key] { [at, name(key)] }
+            _ { [at, null_ref] }
+          }
+          let actual = collect(env, args, false, binding)
+          call("apply_named", visit(f), actual, anchor, flag(tail), label)
+        }
+        ["if", p, test, yes, no] {
+          let x = visit(test)
+          if p == nil { return branch(truth(x), finish(yes), finish(no)) }
+          let child = temporary()
+          let probe = call("probe", env, x, target(p), integer(0))
+          let scope = get_local(child)
+          let result = branch(present(scope), evaluate(yes, scope, tail), finish(no))
+          block([set_local(child, probe), result])
+        }
+        ["match", subject, arms] { choose(env, visit(subject), arms, tail) }
+        _ { fail("Internal", "Cannot lower " + node[0]) }
+      }
+    }
+
+    let env = get_local(0)
+    let code = match root {
+      ["body", items] { body(env, items, in_function) }
+      _ { evaluate(root, env, in_function) }
+    }
+    let index = size(functions)
+    let label = "$" + prefix + "F" + index
+    let header = "(func " + label + " (param eqref) (result eqref)"
+    let temps = if locals { "(local" + " eqref" * locals + ")" } else { "" }
+    functions = push(label, functions)
+    definitions = push(header + temps + "\n" + code + ")\n", definitions)
+    base + index
+  }
+
+  let module = |file, key, tree| {
+    let id = compile_function(file, tree, false)
+    imports = assoc(key, id, imports)
+    id
+  }
+  let count = || size(functions)
+  let finish = || {
+    let linked =
+      "(elem (table $code) " + integer(base) + " func " + join(" ", functions) + ")\n"
+    join("", definitions) + linked
+  }
+  #{compile_function, module, count, finish}
+}
+
+emitter

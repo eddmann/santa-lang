@@ -1,0 +1,41 @@
+;; A compilation owns its sources. Module zero is the standard library and
+;; module one is the program. The graph is linked before anything executes.
+(global $files (export "files") (mut eqref) (ref.null eq))
+(global $entry (export "entry") (mut eqref) (ref.null eq))
+(global $std_env (mut eqref) (ref.null eq))
+(global $user_env (mut eqref) (ref.null eq))
+(global $test_env (mut eqref) (ref.null eq))
+(global $cache (mut eqref) (ref.null eq))
+(export "get" (func $get))
+(export "len" (func $len))
+(export "new" (func $new))
+(export "set" (func $set))
+(export "tag" (func $tag))
+(export "show" (func $display))
+(export "exception" (tag $throw))
+
+;; Copy the embedder's UTF-32 buffer to an immutable String.
+(func (export "string") (param $n i32) (result eqref)
+  (local $s eqref)
+  (local.set $s (call $strnew (local.get $n)))
+  (block $done (loop $loop
+    (br_if $done (i32.eqz (local.get $n)))
+    (call $set (local.get $s) (local.get $n)
+      (call $i (i32.load (i32.add (global.get $heap)
+        (i32.shl (i32.sub (local.get $n) (i32.const 1)) (i32.const 2))))))
+    (local.set $n (i32.sub (local.get $n) (i32.const 1)))
+    (br $loop)))
+  (local.get $s))
+
+(func $library (param $site eqref) (result i32)
+  (if (ref.is_null (local.get $site)) (then (return (i32.const 1))))
+  (i32.eqz (call $num (local.get $site) (i32.const 0))))
+
+(func $part (export "part") (param $p i32) (result eqref)
+  (call $branch (call $get (global.get $entry) (local.get $p)) (global.get $user_env)))
+(func (export "check") (param $fixture eqref) (param $p i32) (result eqref)
+  (local $actual eqref) (local $expected eqref) (local $passed eqref)
+  (local.set $expected (call $branch (call $get (local.get $fixture) (local.get $p)) (global.get $test_env)))
+  (local.set $actual (call $part (local.get $p)))
+  (local.set $passed (call $i (call $equal (local.get $expected) (local.get $actual))))
+  (array.new_fixed $a 3 (call $display (local.get $expected)) (call $display (local.get $actual)) (local.get $passed)))

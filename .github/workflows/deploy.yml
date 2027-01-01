@@ -1,0 +1,110 @@
+name: Santa 2.0
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the website after every check passes (main only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      spec: ${{ steps.select.outputs.spec }}
+      tinsel: ${{ steps.select.outputs.tinsel }}
+      interpreter: ${{ steps.select.outputs.interpreter }}
+      compiler: ${{ steps.select.outputs.compiler }}
+      lean: ${{ steps.select.outputs.lean }}
+      website: ${{ steps.select.outputs.website }}
+      engines: ${{ steps.select.outputs.engines }}
+      evidence: ${{ steps.select.outputs.evidence }}
+      firmware: ${{ steps.select.outputs.firmware }}
+      full: ${{ steps.select.outputs.full }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        run: python3 tooling/ci.py
+
+  spec:
+    needs: plan
+    if: needs.plan.outputs.spec == 'true'
+    uses: ./.github/workflows/spec.yml
+
+  tinsel:
+    needs: plan
+    if: needs.plan.outputs.tinsel == 'true'
+    uses: ./.github/workflows/tinsel.yml
+
+  engines:
+    needs: plan
+    if: needs.plan.outputs.engines != '[]' || needs.plan.outputs.firmware == 'true'
+    uses: ./.github/workflows/implementations.yml
+    with:
+      engines: ${{ needs.plan.outputs.engines }}
+      evidence: ${{ needs.plan.outputs.evidence == 'true' }}
+      firmware: ${{ needs.plan.outputs.firmware == 'true' }}
+
+  reference:
+    needs: plan
+    if: needs.plan.outputs.interpreter == 'true' || needs.plan.outputs.compiler == 'true'
+    uses: ./.github/workflows/reference.yml
+    with:
+      interpreter: ${{ needs.plan.outputs.interpreter == 'true' }}
+      compiler: ${{ needs.plan.outputs.compiler == 'true' }}
+
+  lean:
+    needs: plan
+    if: needs.plan.outputs.lean == 'true'
+    uses: ./.github/workflows/lean.yml
+
+  website:
+    needs: plan
+    if: needs.plan.outputs.website == 'true'
+    uses: ./.github/workflows/website.yml
+
+  # Branch protection can require this one name. The jobs above vary by change,
+  # and a job that was not selected counts as passed.
+  required:
+    name: Required checks
+    needs: [plan, spec, tinsel, engines, reference, lean, website]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fail if a selected job failed or was cancelled
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1;; esac
+
+  publish:
+    needs: [plan, spec, tinsel, engines, reference, lean, website]
+    if: >-
+      success() && inputs.publish && github.ref == 'refs/heads/main'
+      && needs.plan.outputs.full == 'true' && needs.plan.outputs.evidence == 'true'
+    runs-on: ubuntu-24.04
+    concurrency: publish-website
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: website
+          path: website/dist
+      - name: Refuse a stale deployment
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: website/dist

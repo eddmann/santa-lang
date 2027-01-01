@@ -1,0 +1,22 @@
+[package]
+name = "santa-dancer"
+version = "2.0.0"
+edition = "2021"
+rust-version = "1.85"
+default-run = "santa"
+
+[dependencies]
+im-rc = "15.1"
+num-bigint = "0.4"
+num-integer = "0.1"
+num-traits = "0.2"
+serde_json = "1"
+ryu = "1"
+md5 = "0.7"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+curl = "0.4"
+url = "=2.5.2"
+
+[profile.release]
+strip = "debuginfo"

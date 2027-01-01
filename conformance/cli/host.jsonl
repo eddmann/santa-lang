@@ -1,0 +1,12 @@
+{"id": "host.console", "source": "puts(); puts(\"hello\", 1, nil); puts([true]); 5", "expect": {"value": "5", "console": ["hello 1 nil", "[true]"]}, "profile": "cli"}
+{"id": "host.relative", "source": "read(\"data.txt\")", "expect": {"value": "\"hello\\n\""}, "profile": "cli", "files": {"data.txt": "hello\n"}}
+{"id": "host.cache", "source": "read(\"aoc://2022/1\")", "expect": {"value": "\"abc\""}, "profile": "cli", "files": {"aoc2022_day1.input": "abc"}}
+{"id": "host.stdin", "source": "21*2", "expect": {"value": "42"}, "profile": "cli", "mode": "stdin"}
+{"id": "host.usage", "source": "1", "expect": {"usage": true}, "profile": "cli", "flags": ["-o", "bad"]}
+{"id": "host.version", "source": "", "expect": {"version": true}, "profile": "cli", "mode": "version"}
+{"id": "host.parttwo", "source": "part_two: 3", "expect": {"parts": {"part_two": "3"}}, "profile": "cli"}
+{"id": "host.jsonl", "source": "puts(\"hi\"); 3", "expect": {"value": "3", "console": ["hi"]}, "profile": "cli", "format": "jsonl"}
+{"id": "host.streamerror", "source": "1 / 0", "expect": {"error": "ZeroDivision"}, "profile": "cli", "format": "jsonl"}
+{"id": "host.streamparts", "source": "part_one: 1; part_two: 2", "expect": {"parts": {"part_one": "1", "part_two": "2"}}, "profile": "cli", "format": "jsonl"}
+{"id": "host.streamtest", "source": "part_one: 1; test: { part_one: 1 }", "expect": {"tests": [{"slow": false, "part_one": ["1", "1", true]}]}, "profile": "cli", "format": "jsonl", "flags": ["-t"]}
+{"id": "host.inputonce", "source": "input: { puts(\"once\"); 3 }; part_one: input; part_two: input", "expect": {"parts": {"part_one": "3", "part_two": "3"}, "console": ["once"]}, "profile": "cli"}

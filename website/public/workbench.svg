@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 96" shape-rendering="crispEdges">
+<defs>
+  <path id="star" d="M-1-4H1V-1H4V1H1V4H-1V1H-4V-1H-1Z"/>
+  <g id="pine">
+    <path fill="#24374b" d="M-2 0H2V4H4V9H7V14H10V18H7V21H10V25H13V30H9V33H13V38H16V43H3V49H-3V43H-16V38H-13V33H-9V30H-13V25H-10V21H-7V18H-10V14H-7V9H-4V4H-2Z"/>
+    <path fill="#146558" d="M-2 5H2V10H5V14H8V16H5V22H8V26H11V28H7V34H11V39H14V41H-14V39H-11V34H-7V28H-11V26H-8V22H-5V16H-8V14H-5V10H-2Z"/>
+    <path fill="#239575" d="M-2 6H1V11H3V16H-7V14H-4V10H-2ZM-4 18H2V22H4V25H7V27H-10V26H-8V23H-4ZM-6 30H1V34H4V37H9V39H-12V38H-10V35H-6Z"/>
+    <path fill="#fff" d="M-1 2H1V6H3V10H5V13H1V11H-2V14H-6V11H-3V6H-1ZM-5 18H5V21H1V23H-3V21H-5ZM-7 30H7V32H4V34H0V32H-3V35H-7Z"/>
+    <path fill="#ffd45d" d="M2 14h3v3H2zM-8 24h3v3h-3zM5 36h3v3H5z"/>
+    <path fill="#ff5250" d="M-3 15h3v3h-3zM3 23h3v3H3zM-6 37h3v3h-3z"/>
+  </g>
+  <g id="gift">
+    <path fill="#203047" d="M0 0h3v-4h5v2h3v-2h5v4h3v7h-1v9H1V7H0Z"/>
+    <path fill="currentColor" d="M2 2h15v3H2zM3 7h13v7H3z"/>
+    <path fill="#ab2545" opacity=".3" d="M13 2h4v3h-4zM12 7h4v7h-4z"/>
+    <path fill="#fff3ab" d="M5-2h2v2H5zm7 0h2v2h-2zM8 2h3v12H8z"/>
+  </g>
+</defs>
+<g fill="#fff"><use href="#star" x="29" y="21"/><use href="#star" x="10" y="51"/><use href="#star" x="157" y="17"/><path d="M15 35h2v2h-2zM40 9h2v2h-2zM165 55h3v3h-3zM135 9h2v2h-2z"/></g>
+<g fill="#96c6eb"><path d="M27 35h2v2h-2zM62 14h2v2h-2zM125 27h2v2h-2zM157 44h2v2h-2z"/><use href="#star" transform="translate(47 23) scale(.65)"/><use href="#star" transform="translate(166 34) scale(.65)"/></g>
+<path fill="#bcd8ed" d="M11 79h9v-3h131v2h12v3h-5v2h-33v3h-18v4H52v-3H36v-3H16v-2H8v-2h3zM1 82h4v2H1zm138 5h7v2h-7zM25 87h5v1h-5zM165 80h8v2h-8z"/>
+<use href="#pine" transform="translate(139 30)"/>
+<use href="#star" fill="#e9912c" transform="translate(139 29) scale(1.5)"/>
+<use href="#star" fill="#ffd957" transform="translate(139 28)"/>
+<use href="#gift" transform="translate(141 66)" color="#ec4348"/>
+<use href="#gift" transform="translate(129 71) scale(.75)" color="#fbb13b"/>
+<!-- Monitor shell, recessed display and stand -->
+<path fill="#1c2c43" d="M49 27h3v-2h61v2h4v3h3v36h-3v4h-4v2h-13v4h5v5H54v-5h8v-4H49v-3h-3V30h3Z"/>
+<path fill="#8091a6" d="M63 71h35v6H63zM104 27h8v2h4v3h2v33h-3v3h-4v2h-7z"/>
+<path fill="#b4b8bb" d="M49 31h60v37H49zM67 73h19v4H67z"/>
+<path fill="#fff3d6" d="M51 28h54v2h3v36H49V30h2z"/>
+<path fill="#d4c5ab" d="M49 63h59v5H49zM52 31h52v30H52z"/>
+<path fill="#1c2c43" d="M54 33h48v25h-2v2H56v-2h-2zM54 64h8v2h-8zM64 64h3v2h-3zM94 63h8v3h-8zM111 43h5v2h-5zm0 4h5v2h-5zm0 4h5v2h-5z"/>
+<path fill="#204651" d="M58 36h40v2h2v18h-2v2H58v-2h-2V38h2z"/>
+<path fill="#31606a" d="M58 36h14v2h-5v2h-4v2h-3v3h-4v-7h2z"/>
+<path fill="#88ffd1" d="M59 42h3v2h2v2h2v2h-2v2h-2v2h-3v-3h2v-4h-2zM72 40h3v7h3v-7h3v13h-3v-3h-8v-6h2zM84 40h8v7h-3v1h-3v2h6v3h-9v-7h3v-1h3v-2h-5zM94 51h4v2h-4zM96 64h4v1h-4z"/>
+<!-- Santa hat -->
+<path fill="#253047" d="M68 28v-7h3v-3h4v-5h5V9h6V6h8V4h16v2h5v3h4v5h3v5h2v8h-3v3h-8v-3h-3v-6h-3v9H71v-2z"/>
+<path fill="#ed3d40" d="M75 22v-3h3v-5h5v-3h5V8h8V6h13v2h5v3h3v4h2v4h-5v-3h-5v-3h-5v4h-2v5z"/>
+<path fill="#ad2940" d="M88 21v-2h5v-3h4v-3h4v-2h5v3h-4v7zm21-8h4v2h3v3h-3v-2h-4z"/>
+<path fill="#ff8470" d="M82 14h5v2h-5zm6-4h7v2h-7z"/>
+<path fill="#c5d8e8" d="M71 22h34v6H71zM113 21h9v5h-2v2h-6v-2h-2v-4h1z"/>
+<path fill="#fff" d="M71 22h33v3H71zM113 21h2v-1h5v4h-2v2h-5z"/>
+<!-- Keyboard, mouse and cocoa -->
+<path fill="#1c2c43" d="M51 75h49v2h3v2h2v2h2v6H43v-6h2v-2h3v-2h3zM110 79h3v-2h11v2h3v5h-17z"/>
+<path fill="#a3abb2" d="M45 82h60v3H45zM112 80h13v2h-13z"/>
+<path fill="#fff0cf" d="M52 77h47v2h3v2h2v2H46v-2h3v-2h3zM114 79h8v2h-8z"/>
+<path stroke="#6b7788" stroke-width="1.5" stroke-dasharray="3 1" d="M53 78h45M50 80h50M48 82h15m22 0h15"/>
+<path fill="#1c2c43" d="M20 60h20v17h-2v3H22v-3h-2v-3h-6v-2h-2v-8h2v-2h6z"/>
+<path fill="#e33e40" d="M22 62h16v14h-2v2H24v-2h-2zM14 65h6v7h-6z"/>
+<path fill="#f9fdff" d="M16 66h4v4h-4zM22 62h16v2H22zM23 66h2v8h-2zM25 58v-5h-2v-5h2v-4h3v5h-2v3h2v6zM32 56v-6h2v-5h-2v-6h3v5h2v7h-2v5z"/>
+<use href="#star" x="31" y="70" fill="white"/>
+</svg>

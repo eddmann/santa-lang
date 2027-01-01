@@ -1,0 +1,212 @@
+// Generated from ../compiler/sleighprepare.sleigh by make bootstrap-sleigh.
+let #{
+  "callable": callable,
+  "operator_values": operator_values,
+  "compose": compose,
+  "uninitialized": uninitialized,
+} = (import "./sleighcalls.santa")
+
+let #{"operators": operators} = (import "../../../shared/santa/syntax/operators.santa")
+let #{"fail": fail} = (import "../../../shared/santa/diagnostics.santa")
+
+let #{"tags": tags, "bound_names": bound_names} =
+  (import "../../../shared/santa/syntax/bindings.santa")
+
+let #{"matcher": matcher, "decompose": decompose} = (import "./sleighmatch.santa")
+
+let prepare = (
+  (
+    |params, body, visible, inherited| {
+      let getter = (
+        (
+          |name, names| {
+            if let i = (((dict)((zip)(names, ((0)..))))[name]) {
+              (|args| ((args)[i]))
+            } else {
+              let slot = ((((visible)[name]) ?? ((inherited)[name])))
+              if (((slot) == (nil))) { break nil }
+              let [read_cell, .._] = (slot)
+              (
+                |_| {
+                  let x = ((read_cell)())
+                  if (((x) == (uninitialized))) {
+                    (fail)("Name", (((("`") + (name))) + ("` has no value yet.")))
+                  }
+                  x
+                }
+              )
+            }
+          }
+        )
+      )
+      let lower = (
+        (
+          |node, names| {
+            let visit = ((|inner| ((lower)(inner, names))))
+            match (node) {
+              ["name", name] { (getter)(name, names) }
+              ["value", x] { (|_| (x)) }
+              ["operator", op] { (|_| ((operator_values)[op])) }
+              ["body", []] { (|_| (nil)) }
+              ["body", [only]] { (visit)(only) }
+              ["list", []] { (|_| ([])) }
+              ["list", [["spread", xs]]] {
+                let a = ((visit)(xs))
+                (|args| ([..((a)(args))]))
+              }
+              ["list", [x]] {
+                let a = ((visit)(x))
+                (|args| ([(a)(args)]))
+              }
+              ["list", [x, y]] {
+                let a = ((visit)(x))
+                let b = ((visit)(y))
+                (|args| ([(a)(args), (b)(args)]))
+              }
+              ["dictionary", []] { (|_| (#{})) }
+              ["set", [x]] {
+                let a = ((visit)(x))
+                (|args| (#[(a)(args)]))
+              }
+              ["index", xs, key] {
+                let a = ((visit)(xs))
+                let b = ((visit)(key))
+                (|args| (((a)(args))[(b)(args)]))
+              }
+              ["prefix", "..", x] {
+                let a = ((visit)(x))
+                (|args| ((((a)(args))..)))
+              }
+              ["if", nil, test, yes, no] {
+                let condition = ((visit)(test))
+                let a = ((visit)(yes))
+                let b = ((visit)(no))
+                (|args| (if ((condition)(args)) { (a)(args) } else { (b)(args) }))
+              }
+              ["if", target, value, yes, no] {
+                let subject = ((visit)(value))
+                let a = ((bound)(target, yes, names))
+                let b = ((visit)(no))
+                (
+                  |args| {
+                    let x = ((subject)(args))
+                    let found =
+                      (if (((x) != (nil))) { (decompose)(target, x, "optional") })
+                    if (((found) != (nil))) { (a)(args, found) } else { (b)(args) }
+                  }
+                )
+              }
+              ["match", value, arms] {
+                let subject = ((visit)(value))
+                let choose = ((select)(arms, names))
+                (|args| ((choose)(args, (subject)(args), (matcher)("match"))))
+              }
+              ["lambda", [], inner] {
+                let outer = ((visit)(inner))
+                (|args| ((callable)(0, 0, (|_| ((outer)(args))))))
+              }
+              ["call", target, items] {
+                let f = ((visit)(target))
+                match (items) {
+                  [] { (|args| (((f)(args))())) }
+                  [x] {
+                    let a = ((visit)(x))
+                    (|args| (((f)(args))((a)(args))))
+                  }
+                  [x, y] {
+                    let a = ((visit)(x))
+                    let b = ((visit)(y))
+                    (|args| (((f)(args))((a)(args), (b)(args))))
+                  }
+                  _ { break nil }
+                }
+              }
+              ["binary", op, x, y] {
+                let a = ((visit)(x))
+                let b = ((visit)(y))
+                match (op) {
+                  "??" { (|args| ((((a)(args)) ?? ((b)(args))))) }
+                  "&&" { (|args| ((((a)(args)) && ((b)(args))))) }
+                  "||" { (|args| ((((a)(args)) || ((b)(args))))) }
+                  "|>" { (|args| ((((a)(args)) |> ((b)(args))))) }
+                  ">>" { (|args| ((compose)((a)(args), (b)(args)))) }
+                  ["infix", name] {
+                    let f = ((getter)(name, names))
+                    (
+                      |args| {
+                        let left = ((a)(args))
+                        ((f)(args))(left, (b)(args))
+                      }
+                    )
+                  }
+                  _ if (((operators)[op]) != (nil)) {
+                    let f = ((operators)[op])
+                    (|args| ((f)((a)(args), (b)(args))))
+                  }
+                  _ { break nil }
+                }
+              }
+              _ { break nil }
+            }
+          }
+        )
+      )
+      let bound = (
+        (
+          |target, node, names| {
+            let fresh = ((bound_names)(target))
+            let run = ((lower)(node, ((names) + (fresh))))
+            if ((!(fresh))) { return (|args, _| ((run)(args))) }
+            (|args, found| ((run)(((args) + ((map)((|name| ((found)[name])), fresh))))))
+          }
+        )
+      )
+      let test = (
+        (
+          |target|
+            (
+              match (target) {
+                ["wild"] { (|_| (#{})) }
+                ["value", expected] { (|x| (if (((x) == (expected))) { #{} })) }
+                ["tag", tag, ["wild"]] {
+                  let holds? = ((tags)[tag])
+                  (|x| (if ((holds?)(x)) { #{} }))
+                }
+                _ { nil }
+              }
+            )
+        )
+      )
+      let select = (
+        (
+          |arms, names|
+            (
+              match (arms) {
+                [] { (|_, _, _| (nil)) }
+                [[target, guard, yes], ..more] {
+                  let simple = ((test)(target))
+                  let condition = ((bound)(target, guard, names))
+                  let a = ((bound)(target, yes, names))
+                  let b = ((select)(more, names))
+                  (
+                    |args, x, probe| {
+                      let found =
+                        (if (simple) { (simple)(x) } else { (probe)(target, x) })
+                      if (((((found) != (nil))) && ((condition)(args, found)))) {
+                        (a)(args, found)
+                      } else {
+                        (b)(args, x, probe)
+                      }
+                    }
+                  )
+                }
+              }
+            )
+        )
+      )
+      (breakable)((|| ((lower)(body, (map)((|p| ((p)[1])), params)))))
+    }
+  )
+)
+
+#{"prepare": prepare}

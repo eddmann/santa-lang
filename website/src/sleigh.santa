@@ -1,0 +1,32 @@
+// Dancer runs this driver in a virtual project. The worker appends a call
+// with the editor text quoted as data. There is no guest file resolver.
+let #{read_forms} = import "../../dialects/sleigh/src/sleighforms.santa"
+
+let #{read_sleigh, sleigh_source, translate} =
+  import "../../dialects/sleigh/src/sleighprint.santa"
+
+let #{santa_source} = import "../../dialects/sleigh/src/sleighback.santa"
+let #{connect, set_diagnostics} = import "../../dialects/sleigh/src/sleighapi.santa"
+let #{compile_module} = import "../../dialects/sleigh/src/sleighcompile.santa"
+
+set_diagnostics(|kind, detail, line, col| puts([kind, detail, line, col]))
+
+let inspect = |mode, source, names| {
+  match mode {
+    "translate" { [translate(source)] }
+    "read" { read_forms(source) }
+    "interpret" {
+      let #{interpret} = connect(nil)
+      interpret(#{}, source)
+    }
+    "bootstrap" {
+      let file = "sleighcompile.sleigh"
+      let fetch = |path| if path == "compiler/" + file { source }
+      [compile_module(names, fetch, file)]
+    }
+    _ {
+      let tree = read_sleigh(source)
+      [sleigh_source(tree), santa_source(tree)]
+    }
+  }
+}

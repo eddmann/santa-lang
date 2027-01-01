@@ -1,0 +1,145 @@
+(let #{callable operator_values compose uninitialized}
+  (import "./sleighcalls.sleigh"))
+
+(let #{operators} (import "../../../shared/santa/syntax/operators.santa"))
+
+(let #{fail} (import "../../../shared/santa/diagnostics.santa"))
+
+(let #{tags bound_names} (import "../../../shared/santa/syntax/bindings.santa"))
+
+(let #{matcher decompose} (import "./sleighmatch.sleigh"))
+
+; Prepare a simple function once. Each node becomes a function from an
+; argument vector to its value. Captured cells are read on every call.
+; An unsupported node breaks out of preparation before any guest effects.
+(let prepare
+  (fn [params body visible inherited]
+    (let getter
+      (fn [name names]
+        (do
+          (if-let [i (@ (dict (zip names (.. 0))) name)]
+            (fn [args] (@ args i))
+            (do
+              (let slot (?? (@ visible name) (@ inherited name)))
+              (if (== slot nil) (break nil))
+              (let [read_cell .._] slot)
+              (fn [_]
+                (let x (read_cell))
+                (if (== x uninitialized)
+                  (fail "Name" (+ "`" name "` has no value yet.")))
+                x))))))
+    (let lower
+      (fn [node names]
+        (let visit (fn [inner] (lower inner names)))
+        (match node
+          (["name" name] (getter name names))
+          (["value" x] (fn [_] x))
+          (["operator" op] (fn [_] (@ operator_values op)))
+          (["body" []] (fn [_] nil))
+          (["body" [only]] (visit only))
+          (["list" []] (fn [_] []))
+          (["list" [["spread" xs]]]
+            (let a (visit xs))
+            (fn [args] [..(a args)]))
+          (["list" [x]]
+            (let a (visit x))
+            (fn [args] [(a args)]))
+          (["list" [x y]]
+            (let a (visit x))
+            (let b (visit y))
+            (fn [args] [(a args) (b args)]))
+          (["dictionary" []] (fn [_] #{}))
+          (["set" [x]]
+            (let a (visit x))
+            (fn [args] #[(a args)]))
+          (["index" xs key]
+            (let a (visit xs))
+            (let b (visit key))
+            (fn [args] (@ (a args) (b args))))
+          (["prefix" ".." x]
+            (let a (visit x))
+            (fn [args] (.. (a args))))
+          (["if" nil test yes no]
+            (let condition (visit test))
+            (let a (visit yes))
+            (let b (visit no))
+            (fn [args] (if (condition args) (a args) (b args))))
+          (["if" target value yes no]
+            (let subject (visit value))
+            (let a (bound target yes names))
+            (let b (visit no))
+            (fn [args]
+              (let x (subject args))
+              (let found (if (!= x nil) (decompose target x "optional")))
+              (if (!= found nil) (a args found) (b args))))
+          (["match" value arms]
+            (let subject (visit value))
+            (let choose (select arms names))
+            (fn [args] (choose args (subject args) (matcher "match"))))
+          (["lambda" [] inner]
+            (let outer (visit inner))
+            (fn [args] (callable 0 0 (fn [_] (outer args)))))
+          (["call" target items]
+            (let f (visit target))
+            (match items
+              ([] (fn [args] ((f args))))
+              ([x]
+                (let a (visit x))
+                (fn [args] ((f args) (a args))))
+              ([x y]
+                (let a (visit x))
+                (let b (visit y))
+                (fn [args] ((f args) (a args) (b args))))
+              (_ (break nil))))
+          (["binary" op x y]
+            (let a (visit x))
+            (let b (visit y))
+            (match op
+              ("??" (fn [args] (?? (a args) (b args))))
+              ("&&" (fn [args] (&& (a args) (b args))))
+              ("||" (fn [args] (|| (a args) (b args))))
+              ("|>" (fn [args] (|> (a args) (b args))))
+              (">>" (fn [args] (compose (a args) (b args))))
+              (["infix" name]
+                (let f (getter name names))
+                (fn [args]
+                  (let left (a args))
+                  ((f args) left (b args))))
+              (_ :when (!= (@ operators op) nil)
+                (let f (@ operators op))
+                (fn [args] (f (a args) (b args))))
+              (_ (break nil))))
+          (_ (break nil)))))
+    ; Pattern bindings extend the argument vector only inside their branch.
+    (let bound
+      (fn [target node names]
+        (let fresh (bound_names target))
+        (let run (lower node (+ names fresh)))
+        (if (! fresh) (return (fn [args _] (run args))))
+        (fn [args found] (run (+ args (map (fn [name] (@ found name)) fresh))))))
+    (let test
+      (fn [target]
+        (match target
+          (["wild"] (fn [_] #{}))
+          (["value" expected] (fn [x] (if (== x expected) #{})))
+          (["tag" tag ["wild"]]
+            (let holds? (@ tags tag))
+            (fn [x] (if (holds? x) #{})))
+          (_ nil))))
+    (let select
+      (fn [arms names]
+        (match arms
+          ([] (fn [_ _ _] nil))
+          ([[target guard yes] ..more]
+            (let simple (test target))
+            (let condition (bound target guard names))
+            (let a (bound target yes names))
+            (let b (select more names))
+            (fn [args x probe]
+              (let found (if simple (simple x) (probe target x)))
+              (if (&& (!= found nil) (condition args found))
+                (a args found)
+                (b args x probe)))))))
+    (breakable (fn [] (lower body (map (fn [p] (@ p 1)) params))))))
+
+#{prepare}

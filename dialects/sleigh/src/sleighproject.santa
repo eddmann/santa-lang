@@ -1,0 +1,79 @@
+// Generated from ../compiler/sleighproject.sleigh by make bootstrap-sleigh.
+let #{"project": project, "dialect?": dialect?} = (import "./sleighgraph.santa")
+let #{"render": render} = (import "./sleighback.santa")
+let #{"files": files} = (import "../../../shared/santa/modules/linker.santa")
+
+let #{"validate_sections": validate_sections} =
+  (import "../../../shared/santa/runner.santa")
+
+let #{"fail_at": fail_at} = (import "../../../shared/santa/diagnostics.santa")
+
+let relative_path = (
+  (
+    |entry, target| {
+      let a = (((split)("/", entry))[((0)..((-(1))))])
+      let b = ((split)("/", target))
+      let loop = (
+        (
+          |i| {
+            if (((((i) < ((size)(a)))) && ((((a)[i]) == ((b)[i]))))) {
+              return (loop)(((i) + (1)))
+            }
+            (
+              ((("./") + ((("../") * ((((size)(a)) - (i))))))) +
+                ((join)("/", (b)[((i)..)]))
+            )
+          }
+        )
+      )
+      (loop)(0)
+    }
+  )
+)
+
+let export_project = (
+  (
+    |program, dir| {
+      let [entry] = ((files)())
+      let check = (
+        (
+          |tree| {
+            (validate_sections)(fail_at, tree)
+            tree
+          }
+        )
+      )
+      let [tree, order] = ((project)(id, true, program, [check]))
+      let modules = ((filter)((|[key, _]| ((dialect?)(key))), order))
+      let names = (
+        (fold)(
+          #{},
+          (|d, [key, _]| ((assoc)(key, (((("") + ((size)(d)))) + (".santa")), d))),
+          modules,
+        )
+      )
+      let path = (
+        (
+          |root, key| {
+            if ((names)[key]) {
+              return (
+                (if (root) { (((("./") + (dir))) + ("/")) } else { "./" }) +
+                  ((names)[key])
+              )
+            }
+            (
+              (if (root) { "" } else { "../" }) +
+                ((relative_path)(entry, (key)[((1)..)]))
+            )
+          }
+        )
+      )
+      [
+        (render)((path)(true), tree),
+        ..((map)((|[_, module]| ((render)((path)(false), module))), modules)),
+      ]
+    }
+  )
+)
+
+#{"export_project": export_project}

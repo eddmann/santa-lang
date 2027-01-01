@@ -1,0 +1,5 @@
+let mut seen = #[]
+0..40000 |> each |x| {
+  seen = seen + #[[x, x + 1, x - 1]]
+}
+if includes?(seen, [42, 43, 41]) { size(seen) }

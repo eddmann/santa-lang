@@ -1,0 +1,34 @@
+<p>What would a Santa function look like in WebAssembly? Edit a program and follow the code a compiler written in Santa generates for it. <a href="{{root}}implementations/dancer/">Dancer</a> runs the compiler in your browser.</p>
+<nav class="tour-steps" aria-label="Compiling Santa walkthrough">
+{% for key, title, source in lessons %}
+<a href="#{{key}}"><span>{{loop.index}}</span>{{title}}</a>
+{% endfor %}
+</nav>
+{% for key, title, source in lessons %}
+<section id="{{key}}" data-lesson="wat" tabindex="-1" {% if not loop.first %}hidden{% endif %}>
+{% if key=='values' %}
+<h2>Read an instruction from the inside out</h2>
+<p>The <a href="{{root}}inside/santa-in-santa/">interpreter</a> and compiler start with the same syntax tree. Where the interpreter multiplies 6 by 7, the compiler writes a call to <code>$binary</code>. The operands inside that call run first. Replace the whole expression with <code>42</code>. Which call disappears?</p>
+{% elif key=='branches' %}
+<h2>Keep both paths, take one</h2>
+<p>Find <code>(if</code> and follow the call to <code>$truth</code>. Both arms appear in the WebAssembly text (WAT). Only one runs. Change <code>6 &gt; 0</code> to <code>false</code>. Look for the multiplication in the generated code, then open the source in the playground to check the result.</p>
+{% elif key=='closures' %}
+<h2>Where does the factor live?</h2>
+<p>The compiler emits a function for the program and one for each lambda. Look for three <code>(func $uF</code> declarations. The first call to <code>scale</code> returns a closure that remembers the environment with <code>k</code> bound to 2. Find <code>$make_closure</code>. Replace the two lambdas with <code>|k, x| k * x</code> and call <code>scale(2, 21)</code>. Count again.</p>
+{% else %}
+<h2>Compile a piece of the compiler</h2>
+<p>You’re looking at <a href="{{repo}}/blob/main/reference/compiler/compiler/wat.santa">wat.santa</a>, the compiler’s own helpers for writing instructions. Find <code>branch</code>, which builds the conditional from step 2. The editor holds a copy. Change the text it returns and recompile. Compare the constants under Fragment. The running compiler still uses the original module.</p>
+{% endif %}
+<script type="application/json">{{source|tojson}}</script>
+</section>
+{% endfor %}
+{% set language = 'Santa' %}
+{% include 'tour-lab.html' %}
+<p>This lab compiles a single Core file with a minimal <code>nil</code> library. Choose <strong>Functions</strong> for the program code or <strong>Fragment</strong> to include constants and initialisation. The <a href="{{repo}}/blob/main/reference/compiler/compiler/emit.santa">Santa emitter</a> produces WAT that needs the runtime before it can execute.</p>
+<h2 id="local">Build the complete compiler locally</h2>
+<p>With the <a href="{{repo}}/tree/main/reference/compiler/">build tools</a> installed, run these commands from the repository root. The local driver includes the full standard library, links the runtime and assembles a runnable module.</p>
+<pre><code>make build
+make bootstrap-compiler
+reference/compiler/santa -e 'let scale = |k| |x| k * x; scale(2)(21)'</code></pre>
+<p>The last command prints <strong>42</strong>. During bootstrap, Dancer runs the compiler on its own sources to produce C1. C1 compiles those same files to produce C2, then C2 builds C3. The build checks that all three binaries match byte for byte. This checks reproducibility. Use <code>make verify-compiler</code> to test language behaviour.</p>
+<p>Compare <a href="{{root}}inside/dasher/">Dasher</a>, the independent engine whose compiler is written by hand in WAT. Both projects use the <a href="{{repo}}/tree/main/shared/wasm/">same runtime helpers</a>.</p>

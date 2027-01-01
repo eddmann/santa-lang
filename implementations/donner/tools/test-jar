@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+printf '|n| n * 2\n' > "$dir/twice.santa"
+printf 'let twice = import "./twice.santa"\n1..=6 |> map(twice) |> sum\n' > "$dir/code.santa"
+./santa bytecode "$dir/code.santa" > "$dir/listing"
+grep -q body0 "$dir/listing"
+./santa compile "$dir/code.santa" -o "$dir/code.jar"
+printf 'must survive' > "$dir/existing.jar"
+if ./santa compile "$dir/code.santa" -o "$dir/existing.jar" 2>"$dir/error"; then
+    echo "Compiler overwrote an existing file" >&2
+    exit 1
+fi
+grep -q 'Output file exists' "$dir/error"
+test "$(cat "$dir/existing.jar")" = "must survive"
+printf 'let total = 1\nputs(totl)\n' > "$dir/bad.santa"
+./santa compile "$dir/bad.santa" -o "$dir/bad.jar"
+printf 'let f = |n| 1 + f(n + 1)\nf(1)\n' > "$dir/endless.santa"
+./santa compile "$dir/endless.santa" -o "$dir/endless.jar"
+rm "$dir/code.santa" "$dir/twice.santa" "$dir/bad.santa"
+if "${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar "$dir/bad.jar" 2>"$dir/error"; then exit 1; fi
+grep -q 'Name error at line 2, column 6' "$dir/error"
+grep -q 'Unknown name `totl`. Did you mean `total`?' "$dir/error"
+status=0
+"${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar "$dir/endless.jar" 2>"$dir/error" || status=$?
+test "$status" = 2
+grep -q 'Resource error at line 1, column 17' "$dir/error"
+test "$("${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar "$dir/code.jar")" = 42
+echo "Standalone JAR and disassembly passed"

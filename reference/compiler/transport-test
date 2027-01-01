@@ -1,0 +1,6 @@
+#!/bin/sh
+# For the isolated conformance harness only. The normal CLI never selects
+# this adapter or consults the mock origin.
+set -eu
+dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+exec node -e 'process.exitCode = require(process.argv[1])(process.argv.slice(2), "santa-transport")' -- "$dir/cli.cjs" "$@"

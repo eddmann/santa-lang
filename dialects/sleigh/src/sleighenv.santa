@@ -1,0 +1,153 @@
+// Generated from ../compiler/sleighenv.sleigh by make bootstrap-sleigh.
+let #{"changeable": changeable, "uninitialized": uninitialized} =
+  (import "./sleighcalls.santa")
+
+let #{"content": content, "fail": fail} =
+  (import "../../../shared/santa/diagnostics.santa")
+
+let #{"bound_names": bound_names} =
+  (import "../../../shared/santa/syntax/bindings.santa")
+
+let #{"decompose": decompose} = (import "./sleighmatch.santa")
+
+let cell = (
+  (
+    |writable, initial| {
+      if (writable) { return [..((changeable)(initial)), true] }
+      let mut value = (initial)
+      [(|| (value)), (|x| (value = (x))), false]
+    }
+  )
+)
+
+let bindings = (
+  (
+    |target, x, writable|
+      ((((decompose)(target, x, "required")) |> ((map)((cell)(writable)))))
+  )
+)
+
+let frame = (
+  (
+    |initial, inherited, in_library| {
+      let mut visible = (initial)
+      let mut future = (#{})
+      let install = ((|additions| (visible = (((visible) + (additions))))))
+      let advance = ((|later| (future = (later))))
+      let capture = ((|| ([visible, ((inherited) + (future)), in_library])))
+      let resolve = ((|name| ((((visible)[name]) ?? ((inherited)[name])))))
+      let child = (
+        (
+          |additions| {
+            let inner = ((frame)(((visible) + (additions)), inherited, in_library))
+            ((inner)["advance"])(future)
+            inner
+          }
+        )
+      )
+      #{
+        "install": install,
+        "advance": advance,
+        "capture": capture,
+        "resolve": resolve,
+        "child": child,
+      }
+    }
+  )
+)
+
+let root = (
+  (
+    |initial, ..library| {
+      let builtin = ((|x| ([..((cell)(false, x)), true])))
+      (frame)((map)(builtin, initial), #{}, (((library)[0]) ?? (false)))
+    }
+  )
+)
+
+let lookup = (
+  (
+    |env, name| {
+      let location = (
+        (
+          (((env)["resolve"])(name))
+            ?? ((fail)("Name", (((("Unknown name `") + (name))) + ("`."))))
+        )
+      )
+      let [read_value, .._] = (location)
+      if ((((read_value)()) == (uninitialized))) {
+        (fail)("Name", (((("`") + (name))) + ("` has no value yet.")))
+      }
+      location
+    }
+  )
+)
+
+let read_name = (
+  (
+    |env, name| {
+      let [read_value, .._] = ((lookup)(env, name))
+      (read_value)()
+    }
+  )
+)
+
+let candidate = (
+  (
+    |init|
+      (
+        match ((content)(init)) {
+          ["lambda", .._] { "lambda" }
+          ["call", target, [["lambda", .._]]] if
+            (((content)(target)) == (["name", "memoize"])) { "memo" }
+        }
+      )
+  )
+)
+
+let reserve = (
+  (
+    |items| {
+      let step = (
+        (
+          |[later, out], node|
+            (
+              match (node) {
+                ["let", ["name", name], writable, init] {
+                  let slot =
+                    (if ((candidate)(init)) { (cell)(writable, uninitialized) })
+                  [(assoc)(name, slot, later), (push)([node, later, slot], out)]
+                }
+                ["let", target, .._] {
+                  let blocked = (
+                    (fold)(
+                      later,
+                      (|d, name| ((assoc)(name, nil, d))),
+                      (bound_names)(target),
+                    )
+                  )
+                  [blocked, (push)([node, later, nil], out)]
+                }
+                _ { [later, (push)([node, later, nil], out)] }
+              }
+            )
+        )
+      )
+      (
+        (((((((items) |> (reverse))) |> ((fold)([#{}, []], step)))) |> (last)))
+          |> (reverse)
+      )
+    }
+  )
+)
+
+#{
+  "frame": frame,
+  "root": root,
+  "cell": cell,
+  "bindings": bindings,
+  "lookup": lookup,
+  "read_name": read_name,
+  "candidate": candidate,
+  "reserve": reserve,
+}

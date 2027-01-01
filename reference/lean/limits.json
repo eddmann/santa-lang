@@ -1,0 +1,12 @@
+{
+  "calls.breakable": {
+    "inconclusive": "depth",
+    "run": true,
+    "reason": "100,000 nested calls need more than the 2,048 levels of the evaluator's depth budget. 1,000 nested calls pass."
+  },
+  "more.deepDisplay": {
+    "inconclusive": "memory",
+    "run": false,
+    "reason": "size reads a String of 200,002 units one by one. The store never frees a cell, and each step keeps a copy of the remaining text, about 20 GB in all."
+  }
+}

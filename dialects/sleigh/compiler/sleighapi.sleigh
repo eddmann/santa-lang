@@ -1,0 +1,44 @@
+; Each invocation, including each Runner fixture, gets new library cells.
+(let #{sleigh_tree} (import "./sleigh.sleigh"))
+(let #{link link_santa} (import "./sleighgraph.sleigh"))
+(let #{evaluate run_body} (import "./sleigheval.sleigh"))
+(let #{cell root frame} (import "./sleighenv.sleigh"))
+(let #{boundary} (import "./sleighcontrol.sleigh"))
+(let #{library primitives} (import "./sleighlibrary.sleigh"))
+(let #{native isolated} (import "./sleighcalls.sleigh"))
+(let #{use_files} (import "../../../shared/santa/modules/linker.santa"))
+(let #{fail_at set_diagnostics}
+  (import "../../../shared/santa/diagnostics.santa"))
+
+; Source mode starts with just the primitive bindings. Closures retain
+; their library origin. Code using those bindings gets an ordinary frame.
+(let build_library
+  (fn [definitions]
+    (if (== definitions nil) (return (root library)))
+    (let [_ items] definitions)
+    (let base (root primitives true))
+    (boundary (fn [] (run_body items base)))
+    (let [visible] ((@ base "capture")))
+    (frame visible #{} false)))
+
+(let connect_with
+  (fn [link definitions]
+    (let bootstrap (fn [] (build_library definitions)))
+    (let interpret
+      (fn [initial program]
+        (let [tree start] (link false program))
+        (let base (start (bootstrap)))
+        ((@ base "install") (map (cell false) initial))
+        (boundary (fn [] (evaluate tree base)))))
+    (let runner
+      #{link root library native run_body evaluate boundary isolated cell fail_at bootstrap})
+    #{interpret runner}))
+
+(let connect (connect_with link))
+(let boot (>> (sleigh_tree false) connect))
+(let run_santa
+  (fn [definitions program]
+    (let #{interpret} (connect_with link_santa definitions))
+    (interpret #{} program)))
+
+#{connect boot run_santa native use_files set_diagnostics}

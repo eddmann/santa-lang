@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% from 'badge.html' import badge %}
+{% block main %}
+<div class="wrap reader">
+<div class="rail">
+<a class="back-home" href="{{root}}inside/">{{icon('arrow')}} Inside Santa</a>
+<details open><summary>{{badge(engine.id)}} {{engine.name}}{{icon('down')}}</summary>
+<nav aria-label="Chapters">
+{% for item in labs %}
+<a href="{{root}}inside/{{engine.id}}/{{item.route}}" {% if item.slug==lab.slug %}aria-current="page"{% endif %}><span>{{'%02d'|format(loop.index)}}</span>{{item.name}}</a>
+{% endfor %}</nav></details>
+</div>
+<div class="lesson">
+<nav class="switch" aria-label="Compare this chapter">
+{% for e in engines %}<a href="{{root}}inside/{{e.id}}/{{lab.route}}" {% if e.id==engine.id %}aria-current="page"{% endif %}>{{badge(e.id)}}{{e.name}}</a>{% endfor %}
+</nav>
+<div class="kicker">{{engine.name}} &nbsp; / &nbsp; {{'%02d'|format(index+1)}} &nbsp; {{lab.name}}</div>
+<h1>{{heading}}</h1>
+{% if not index %}
+<div class="flow" aria-label="{{engine.name}} stages for double.santa">
+{% for stage in guide.path %}<b>{{stage}}</b>{% if not loop.last %}{{icon('arrow')}}{% endif %}{% endfor %}
+</div>
+<pre class="mini"><code class="language-santa">{{examples[0].source}}</code></pre>
+{% endif %}
+<div class="lesson-jumps"><a href="#source">{{engine.name}} source</a> · <a href="#exercise">Try this example</a></div>
+<div class="prose">{{body|safe}}</div>
+{% if lab.slug=="execution" %}{% include "call.html" %}{% endif %}
+{% if lab.slug=="collections" %}{% include "storage.html" %}{% endif %}
+{% if lab.slug in ("architecture","execution","optimisation") %}
+<p><a class="inside-link" href="{{root}}inside/?engine={{engine.id}}#trace">Inspect the {{guide.artifact|lower}} for double.santa →</a></p>
+{% endif %}
+<section class="source-view" id="source">
+<div class="filename"><b>{{file}}</b><span>Lines {{line}}–{{line+snippet.splitlines()|length-1}}</span></div>
+<pre tabindex="0" aria-label="{{engine.name}} source">{% for row in snippet.splitlines() %}<span aria-hidden="true">{{line+loop.index0}}</span>{{row}}{{'\n' if not loop.last}}{% endfor %}</pre>
+</section>
+<section class="exercise" id="exercise">
+<h2>Try it yourself</h2>
+{% if lab.slug in ("library", "sequences", "execution") %}
+<p>Follow the Santa definitions of <a href="{{root}}library/#fn-map">map</a>, <a href="{{root}}library/#fn-transform">transform</a> and <a href="{{root}}library/#fn-sum">sum</a>.</p>
+{% endif %}
+<p>{{lab.task}}</p>
+<p class="hint">Edit the code or choose the second example. The browser runs Dancer. The source excerpt above comes from {{engine.name}}.</p>
+<div style="--rows:{{ rows }}">{% include 'editor.html' %}</div>
+<details><summary>Why this result? {{icon('down')}}</summary><p>{{lab.note}}</p></details>
+</section>
+<nav class="pager" aria-label="Continue reading">
+{% if index %}<a href="{{root}}inside/{{engine.id}}/{{labs[index-1].route}}">{{icon('arrow')}} {{labs[index-1].name}}</a>{% else %}<a href="{{root}}implementations/{{engine.id}}/">Run {{engine.name}} locally</a>{% endif %}
+{% if index+1 < labs|length %}<a href="{{root}}inside/{{engine.id}}/{{labs[index+1].route}}">{{labs[index+1].name}} {{icon('arrow')}}</a>{% else %}<a href="{{root}}inside/#topics">Compare all engines {{icon('arrow')}}</a>{% endif %}
+</nav>
+</div></div>
+{% endblock %}

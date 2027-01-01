@@ -1,0 +1,178 @@
+; Expand raw reader forms before either parser path performs placeholder
+; lifting. A fresh guest environment has standard bindings but no resolver,
+; external functions, runtime locals, puzzle input or access to host files.
+
+(import_macros "../stdlib/syntax.sleigh")
+
+(let #{read_forms name reject} (import "./sleighforms.sleigh"))
+(let #{syntax parameters compile_quotes problem}
+  (import "./sleighsyntax.sleigh"))
+(let #{resolver} (import "./sleighscopes.sleigh"))
+(let #{library}
+  (import "./sleighlibrary.sleigh"))
+(let #{root cell}
+  (import "./sleighenv.sleigh"))
+(let #{evaluate}
+  (import "./sleigheval.sleigh"))
+(let #{boundary}
+  (import "./sleighcontrol.sleigh"))
+(let #{declarations head} (import "./sleighimports.sleigh"))
+
+(let transformer
+  (fn [params body lower]
+    (let bind (parameters params))
+    (let prepare (fn [ctx] (lower (map (compile_quotes ctx) body))))
+
+    ; Validate unused definitions, without executing their bodies.
+    (prepare (syntax params 0))
+    (fn [call mark]
+      (let ctx (syntax call mark))
+      (let [_ ..arguments] (@ call 4))
+      (let values (bind arguments ctx))
+      (let env (root library))
+      ((@ env "install") (map (cell false) (+ (@ ctx "tools") values)))
+      (let tree (prepare ctx))
+      ((@ ctx "open") (boundary (fn [] (evaluate tree env)))))))
+
+(let expand_macros
+  (fn [raw lower file fetch]
+    (let [forms imported] (declarations file raw fetch))
+    (return_unless (any? (fn [t] (== (head t) "macro")) forms) forms)
+    (let #{remember ["root" top]} (resolver forms))
+    (let mut macros #{})
+    (let mut visibility #{})
+    (let mut serial 0)
+    (let mut remaining 100000)
+    (let walk
+      (fn [env depth t]
+        (set! remaining (- remaining 1))
+        (if (< remaining 0)
+          (problem t "Macro expansion produced too many forms."))
+        (if (== (@ t 4) nil) (return ((@ env "reference") t "read")))
+        (let visit (walk env depth))
+        (let child (@ env "child"))
+        (let inside (fn [part] (walk (child) depth part)))
+        (let xs (@ t 4))
+        (return_unless (== (@ t 0) "(") (assoc 4 (map visit xs) t))
+        (if (! xs) (reject t))
+        (let [h ..args] xs)
+        (let op (@ h 0))
+
+        ; A template can refer to itself or macros available at its definition.
+        ; Caller-provided heads keep their own expansion context.
+        (let mark (?? (@ h 5) 0))
+        (let active
+          (if (|| (! mark) (includes? (@ visibility mark) op)) (@ macros op)))
+        (if-let [[expand origin allowed] active]
+          (do
+            (set! serial (+ serial 1))
+            (if (|| (>= depth 64) (> serial 1024))
+              (problem t "Macro expansion limit exceeded."))
+            (remember serial origin)
+            (set! visibility (assoc serial allowed visibility))
+            (return (walk env (+ depth 1) (expand t serial)))))
+        (let [a b c] args)
+        (let check (fn [ok] (do (if (! ok) (reject h)))))
+        (let branch (fn [scope parts] (map (walk scope depth) parts)))
+        (let arm
+          (fn [part]
+            (if (|| (!= (@ part 0) "(") (! (@ part 4))) (reject part))
+            (let local (child))
+            (let [pattern ..body] (@ part 4))
+            (let target ((@ local "pattern") pattern))
+            (assoc 4 [target ..(branch local body)] part)))
+        (let next
+          (match op
+            ("macro" (reject h))
+            ("import_macros" (reject h))
+            ("fn"
+              (check (&& (!= a nil) (== (@ a 0) "[")))
+              (let local (child))
+              (let params ((@ local "pattern") a))
+              [h params ..(branch local (@ args (.. 1)))])
+            ("do" [h ..(branch (child) args)])
+            ("let"
+              (check (!= a nil))
+              (let mutability (== (@ a 0) "mut"))
+              (check (== (size args) (if mutability 3 2)))
+              (let rhs (@ args -1))
+              (let prefix (if mutability [h a] [h]))
+              (let recursive
+                (||
+                  (== (head rhs) "fn")
+                  (&&
+                    (== (head rhs) "memoize")
+                    (== (size (@ rhs 4)) 2)
+                    (== (head (at rhs 4 1)) "fn"))))
+              (let value (if (! recursive) (visit rhs)))
+              (let binding ((@ env "pattern") (@ args -2)))
+              [..prefix binding (?? value (visit rhs))])
+            ("if"
+              (check (>= (size args) 2))
+              [h (visit a) ..(map inside (@ args (.. 1)))])
+            ("if-let"
+              (check (&& (>= (size args) 2) (== (@ a 0) "[") (== (size (@ a 4)) 2)))
+              (let [pattern subject] (@ a 4))
+              (let condition (visit subject))
+              (let local (child))
+              (let target ((@ local "pattern") pattern))
+              [h
+               (assoc 4 [target condition] a)
+               (walk local depth b)
+               ..(map inside (@ args (.. 2)))])
+            ("match"
+              (check (!= a nil))
+              [h (visit a) ..(map arm (@ args (.. 1)))])
+            ("call" [h ..(map visit args)])
+            ("set!"
+              (check (== (size args) 2))
+              [h ((@ env "reference") a op) (visit b)])
+            ("infix"
+              (check (== (size args) 3))
+              [h (visit a) ((@ env "reference") b op) (visit c)])
+            (_ :when (|| (== (@ op -1) ":") (&& (== (@ op 0) "@") (> (size op) 1)))
+              [h ..(branch (child) args)])
+            (_ (map visit xs))))
+        (assoc 4 next t)))
+
+    ; Delay capture declarations until every use has been resolved.
+    (let item
+      (fn [t]
+        (if (!= (head t) "macro")
+          (do
+            (let expanded (walk top 0 t))
+            (return (fn [] [expanded]))))
+        (let [_ id params ..body] (@ t 4))
+        (if (|| (== id nil) (== params nil) (! body)) (reject t))
+        (let key (name id))
+        (if (||
+          (!= (@ macros key) nil)
+          (includes? #["fn" "do" "macro" "import_macros" "infix" "call"] key))
+          (reject id))
+        (let allowed
+          (??
+            (@ imported [(@ t 8) (@ t 1) (@ t 3)])
+            (push key (set (keys macros)))))
+        (let snapshot ((@ top "capture") body))
+        (set! macros
+          (assoc key [(transformer params body lower) snapshot allowed] macros))
+        (@ snapshot 2)))
+    (let items (map item forms))
+    (flat_map (fn [emit] (emit)) items)))
+
+; Grammar reductions operate on already resolved forms. Their templates
+; introduce only grouping or literals. All identifiers are substitutions.
+; Cache each transformer and lower its templates against the smaller grammar.
+(let reducers
+  (fn [source kernel]
+    (let definitions (memoize (fn [] (read_forms source))))
+    (memoize
+      (fn [key]
+        (let [_ id params ..body]
+          (@ (find (fn [t] (== (at t 4 1 0) key)) (definitions)) 4))
+        (let apply (transformer params body kernel))
+        (fn [site items]
+          (let call ["(" ..(@ site (.. 1 4)) [id ..items] nil nil nil (@ site 8)])
+          (apply call 0))))))
+
+#{expand_macros reducers}

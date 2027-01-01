@@ -1,0 +1,160 @@
+#lang racket/base
+(require racket/list racket/string file/md5 "runtime.rkt" "collections.rkt" "unicode.rkt" "regex.rkt")
+(provide bootstrap)
+(define internal-site (pos 'library 1 1 ""))
+(define (contract-error code) (fail code internal-site))
+(define (convert-int x)
+  (cond
+    [(boolean? x) (if x 1 0)] [(exact-integer? x) x]
+    [(flonum? x)
+     (define mag (floor (+ (abs (inexact->exact x)) 1/2)))
+     (if (< x 0) (- mag) mag)]
+    [else
+     (define n (string-length x))
+     (define a (for/first ([i (in-range n)] #:unless (whitespace? (string-ref x i))) i))
+     (define b (for/first ([i (in-range (sub1 n) -1 -1)] #:unless (whitespace? (string-ref x i))) i))
+     (define s (and a (substring x a (add1 b))))
+     (or (and s (regexp-match? #px"^[+-]?[0-9]+$" s) (string->number s)) 'nil)]))
+(define (memo f)
+  (define cache (box (hash)))
+  (define (run args p tail?)
+    (define key (check-key (list->treelist args) p))
+    (hash-ref (unbox cache) key
+              (lambda ()
+                (define result (invoke f args p tail?))
+                (if (deferred? result)
+                    (remember result cache key)
+                    (remember! cache key result)))))
+  (callable (callable-min f) (callable-max f) (or (callable-public f) (callable-name f)) 'memo run #f))
+(define (unfold seed step)
+  (stream seed
+          (lambda (state)
+            (define pair (invoke step (list state) internal-site))
+            (cond [(nil? pair) #f]
+                  [(and (treelist? pair) (= (treelist-length pair) 2))
+                   (cons (treelist-first pair) (treelist-ref pair 1))]
+                  [else (contract-error 'Pattern)]))))
+(define (validate ok code)
+  (unless (member code '("Type" "Arity" "Pattern" "Domain" "Empty" "Hash" "Numeric" "ZeroDivision" "Regex"))
+    (contract-error 'Domain))
+  (unless ok
+    (define k (string->symbol code))
+    (if (equal? "require" (responsibility-name (blame)))
+        (fault k (responsibility-site (blame)) "A `require` check failed.")
+        (fail k internal-site "A `require` check failed.")))
+  'nil)
+(define (service name types impl)
+  (define n (length types))
+  (define (call args p tail?)
+    (for ([t (in-list types)] [v (in-list args)])
+      (unless (accepts? t v) (contract-error 'Type)))
+    (wrap (apply impl (for/list ([t (in-list types)] [v (in-list args)])
+                        (if (eq? t 'String) (raw v) v)))))
+  (callable n n name 'service call name))
+(define (services)
+  (define (regex all?)
+    (lambda (pattern s)
+      (list->treelist (map wrap (search pattern s all? (lambda () (contract-error 'Regex)))))))
+  (list
+   (service "int" '(Value) (lambda (x)
+                            (unless (or (number? x) (text? x) (boolean? x)) (contract-error 'Type))
+                            (convert-int (raw x))))
+   (service "memoize" '(Function) memo)
+   (service "unfold" '(Value Function) unfold)
+   (callable 1 1 "breakable" 'service
+             (lambda (args p tail?)
+               (define f (car args))
+               (unless (callable? f) (contract-error 'Type))
+               (define v (breakable
+                          (lambda ()
+                            (if (and tail? (not (library-site? p)))
+                                (invoke f '() p #t)
+                                (invoke f '() internal-site)))))
+               (if (deferred? v) (guarded v) v)) "breakable")
+   (service "require" '(Boolean String) validate)
+   (service "split" '(String String)
+            (lambda (sep s) (list->treelist (map wrap (if (equal? sep "") (units s)
+                                               (regexp-split (regexp (regexp-quote sep)) s))))))
+   (service "upper" '(String) unicode-upper)
+   (service "lower" '(String) unicode-lower)
+   (service "md5" '(String) (lambda (s) (bytes->string/utf-8 (md5 (string->bytes/utf-8 s)))))
+   (service "regex_match" '(String String) (regex #f))
+   (service "regex_match_all" '(String String) (regex #t))))
+
+(define (optimized)
+  (define (uncons xs)
+    (define step (probe xs internal-site))
+    (if step (treelist (car step) (cdr step)) 'nil))
+  (define (size xs)
+    (cond [(treelist? xs) (treelist-length xs)]
+          [(ordered? xs) (hash-count (ordered-table xs))]
+          [(text? xs)
+           (define-values (n _) (unit-index (text-source xs) (text-start xs)))
+           n]
+          [(and (interval? xs) (interval-b xs)) (range-size xs)]
+          [else (spread-fold xs internal-site 0 (lambda (i _) (add1 i)))]))
+  (define (associate k x xs)
+    (cond
+      [(eq? (tag xs) 'Dictionary) (insert xs (check-key k internal-site) x)]
+      [(and (treelist? xs) (exact-integer? k))
+       (define n (treelist-length xs))
+       (define i (if (< k 0) (+ n k) k))
+       (cond [(< i 0) (contract-error 'Domain)]
+             ;; Copy just the path to the modified leaf, leaving aliases intact.
+             [(< i n) (treelist-set xs i x)]
+             [else
+              (define gap (repeat-value (treelist 'nil) (- i n) internal-site))
+              (treelist-add (treelist-append xs gap) x)])]
+      [else (contract-error 'Type)]))
+  (define (update k f xs)
+    (unless (or (eq? (tag xs) 'Dictionary) (and (treelist? xs) (exact-integer? k)))
+      (contract-error 'Type))
+    (when (and (treelist? xs) (< k (- (treelist-length xs)))) (contract-error 'Domain))
+    (associate k (invoke f (list (subscript xs k internal-site)) internal-site) xs))
+  (define (shift-left x n)
+    (when (negative? n) (contract-error 'Domain))
+    (cond [(zero? x) 0]
+          [(not (fixnum? n)) (contract-error 'Resource)]
+          [else (arithmetic-shift x n)]))
+  (define (shift-right x n)
+    (when (negative? n) (contract-error 'Domain))
+    (arithmetic-shift x (- (min n (integer-length x)))))
+  ;; Copy non-overlapping literal matches straight into one output
+  ;; string. Empty patterns still use Santa grapheme boundaries.
+  (define (replace-items old new s)
+    (cond [(string=? old "")
+           (define out (open-output-string))
+           (write-string new out)
+           (for ([part (in-list (units s))])
+             (write-string part out)
+             (write-string new out))
+           (get-output-string out)]
+          [else (string-replace s old new)]))
+  (define replacements
+    (list (service "replace" '(String String String) replace-items)
+          (service "uncons" '(Iterable) uncons)
+          (service "assoc" '(Value Value Value) associate)
+          (service "update" '(Value Function Value) update)
+          (service "size" '(Iterable) size)
+          (service "bit_and" '(Integer Integer) bitwise-and)
+          (service "bit_or" '(Integer Integer) bitwise-ior)
+          (service "bit_xor" '(Integer Integer) bitwise-xor)
+          (service "bit_shift_left" '(Integer Integer) shift-left)
+          (service "bit_shift_right" '(Integer Integer) shift-right)
+          (service "bit_not" '(Integer) bitwise-not)))
+  (for/hash ([f (in-list (append replacements (collection-services service)))])
+    (values (callable-public f) f)))
+(define (bootstrap library optimize?)
+  (define env (new-scope))
+  (for ([op (in-list operators)])
+    (define (dispatch args p tail?)
+      (with-continuation-mark blame-key #f (binary-op op (car args) (cadr args) (caller p))))
+    (define-value! env op (callable 2 2 op 'operator dispatch #f)))
+  (for ([f (in-list (services))]) (define-value! env (callable-public f) f))
+  (parameterize ([standard env] [native-libraries (if optimize? (optimized) (hash))])
+    (library env))
+  (for ([(k cell) (in-hash (scope-visible env))])
+    (define v (unbox (slot-value cell)))
+    (when (and (callable? v) (not (member (symbol->string k) operators)))
+      (set-callable-public! v (symbol->string k))))
+  env)

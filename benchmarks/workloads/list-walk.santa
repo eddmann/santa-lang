@@ -1,0 +1,5 @@
+let xs = [1] * n
+let walk = |rest, acc| if let [head, tail] = uncons(rest) {
+  walk(tail, acc + head)
+} else { acc }
+walk(xs, 0)

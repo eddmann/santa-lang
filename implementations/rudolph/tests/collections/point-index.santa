@@ -1,0 +1,8 @@
+let points =
+  0..20000
+    |> map(|n| [n, n + 1])
+    |> list
+
+let table = zip(points, 0..) |> dict
+
+size(set(points)) + table[[19999, 20000]]

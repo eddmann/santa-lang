@@ -1,135 +1,54 @@
-# Santa Lang
+# Working on Santa
 
-A functional, C-like programming language designed for solving [Advent of Code](https://adventofcode.com/) puzzles.
+This is the Santa 2.0 monorepo. Start in the repository root. Check the branch,
+revision and working tree before using an existing build or comparison. Read
+[the build guide](tooling/) and the nearest project guide as needed.
 
-## Overview
+**Do a lot with a little.** Try expressing a feature in ordinary Santa first.
+[The numbered specification](language/specification.md) defines behaviour.
+[Design decisions](language/decisions.md) explain why. A fast engine, a majority
+vote among engines and a previous benchmark are all fallible evidence.
 
-Santa-lang is a domain-specific language with the primary goal of aiding in the development of solutions to Advent of Code problems. The language provides a batteries-included approach with many built-in functions for tackling general-purpose and AoC-specific problems.
+## Pick the skill that fits the task
 
-### Key Features
+Read the linked file directly if your client does not discover repository skills.
+Commands in these guides run from the repo root unless stated otherwise.
+In Codex, type `$` followed by the skill name to select it explicitly.
 
-- **First-class functions and closures** with tail-call optimization
-- **Functional pipelines** (`|>`) and composition (`>>`)
-- **Pattern matching** with `match` expressions and guards
-- **Lazy sequences** and infinite ranges (`1..`)
-- **Persistent immutable data structures**
-- **Placeholder syntax** (`_ + 1`) for concise lambdas
-- **Built-in memoization** support
-- **Rich built-in function library** for AoC puzzles
-- **AoC runner** with automatic input fetching
+| Task | Skill |
+| --- | --- |
+| Build a new implementation from the spec in isolation | [$santa-new-engine](.agents/skills/santa-new-engine/SKILL.md) |
+| Add an engine to the registry, launcher, CI and site | [$santa-integrate-engine](.agents/skills/santa-integrate-engine/SKILL.md) |
+| Explain a disagreement, fix a runtime, revise the language or library | [$santa-conformance](.agents/skills/santa-conformance/SKILL.md) |
+| Profile, optimise or compare builds and Advent of Code solutions | [$santa-benchmarks](.agents/skills/santa-benchmarks/SKILL.md) |
+| Write, migrate or review idiomatic Santa programs and puzzles | [$santa-write](.agents/skills/santa-write/SKILL.md) |
+| Develop the shared formatter or static checker | [$santa-tinsel](.agents/skills/santa-tinsel/SKILL.md) |
+| Work on Interpreting Santa, Compiling Santa, the shared reader or Lean | [$santa-hosted](.agents/skills/santa-hosted/SKILL.md) |
+| Change the Lisp dialect, macros or stage-zero seed | [$santa-sleigh](.agents/skills/santa-sleigh/SKILL.md) |
+| Check a release candidate or a linked pair of PRs | [$santa-review](.agents/skills/santa-review/SKILL.md) |
+| Change the website, playground, lessons or published evidence | [$santa-website](.agents/skills/santa-website/SKILL.md) |
 
-### AoC Runner
+## Working agreements
 
-The language includes a Runner that provides a DSL for expressing and validating solutions:
-- `input:` section for puzzle input
-- `part_one:` and `part_two:` sections for solutions
-- `test:` sections for validation with expected results
-- Support for `@slow` attribute to skip expensive tests during iteration
+- Get current desktop engine names from [the registry](implementations/engines.json).
+  The reference projects and Sleigh dialect are outside the desktop matrix.
+  Use `make help` for current targets. The default is Dancer.
+  `IMPL=standard` covers seven engines and `IMPL=all` includes both previews.
+- `make check-spec` checks the suite and its supporting tools. It does not prove
+  that any engine passes. Report the actual command, scope, build, exclusions
+  and failures. Keep source-library checks distinct from normal execution.
+- When work is split, give each contributor a specific set of files to own.
+  One integrator coordinates shared files and verifies the combined revision.
+  For spec-only work, prepare the isolated handoff before opening engine code.
+- Keep private puzzle inputs, answer manifests, tokens and raw private runs
+  outside the checkout. Use synthetic cases for public regressions.
+- Preserve unrelated edits. Use focused Conventional Commits when committing.
+  Publishing, pushing and opening PRs are separate from local verification.
 
-## This Repository
+## Leave a reproducible handoff
 
-This is the **documentation and specification repository** for Santa Lang. It contains:
-
-- `docs/lang.txt` - **Canonical language specification** used by both documentation and implementations
-- `docs/` - Human-readable documentation (published to [eddmann.com/santa-lang](https://eddmann.com/santa-lang/))
-- `runner/` - Interactive code runner for the docs website (uses `@eddmann/santa-lang-wasm`)
-- `Makefile` - Build commands for the documentation site
-- `mkdocs.yml` - MkDocs configuration
-
-The actual language implementations live in separate repositories (see Implementations table below).
-
-### Source of Truth
-
-The `docs/lang.txt` file is the **canonical language specification**. This file should be used as the authoritative reference when:
-
-- Building or updating documentation in `docs/`
-- Implementing language features across all implementations
-- Resolving discrepancies between implementations
-
-When there are conflicts:
-
-- Implementation bugs should be fixed to match `docs/lang.txt`
-- If an implementation behaves differently from the spec, investigate whether `docs/lang.txt` or the implementation is incorrect
-- Spec changes should be made to `docs/lang.txt` first, then propagated to other docs and implementations
-
-### Building Documentation
-
-```bash
-make serve    # Serve docs locally at http://localhost:8000
-make build    # Build static site to ./site
-```
-
-Note: Requires Docker. The runner uses the WASM build of santa-lang to enable interactive code execution in the documentation.
-
-### Formatting Documentation
-
-After making any changes to documentation files, always run Prettier to ensure consistent formatting:
-
-```bash
-npx prettier --write docs/
-```
-
-This applies to all markdown files in the `docs/` directory.
-
-## Reindeer
-
-The language has multiple implementations (affectionately called "reindeer") exploring different execution models and technologies. **When making cross-implementation changes (e.g., adding a new built-in function), spawn separate subagents to explore and implement in each project concurrently.**
-
-| Codename | Type | Description | Project Location |
-|----------|------|-------------|------------------|
-| **Comet** | Rust tree-walking interpreter | The primary Rust implementation using AST interpretation | `~/Projects/santa-lang-comet` |
-| **Blitzen** | Rust bytecode VM | High-performance Rust implementation with bytecode compilation | `~/Projects/santa-lang-blitzen` |
-| **Dasher** | Rust LLVM-based native compiler | AOT compiler generating native executables via LLVM | `~/Projects/santa-lang-dasher` |
-| **Donner** | Kotlin JVM bytecode compiler | AOT compiler generating JVM bytecode via ASM | `~/Projects/santa-lang-donner` |
-| **Vixen** | C embedded bytecode VM | Lightweight subset VM for microcontrollers (ESP32, Raspberry Pi Pico) | `~/Projects/santa-lang-vixen` |
-| **Prancer** | TypeScript tree-walking interpreter | TypeScript/JavaScript implementation for browser and Node.js | `~/Projects/santa-lang-prancer` |
-
-## Tooling
-
-| Name | Type | Description | Project Location |
-|------|------|-------------|------------------|
-| **Tinsel** | Zig code formatter | Opinionated code formatter for santa-lang source files | `~/Projects/santa-lang-tinsel` |
-| **Workbench** | Tauri desktop IDE | Desktop IDE for writing and testing santa-lang solutions | `~/Projects/santa-lang-workbench` |
-
-## Working with Implementations
-
-**Before making any changes to an implementation, always explore that project first.** Each implementation has its own `AGENTS.md`, `CLAUDE.md`, or `README.md` that explains how the project works, its structure, conventions, and how to build/test.
-
-### Workflow
-
-1. **Explore first**: Navigate to the implementation's project directory and read its `AGENTS.md`/`CLAUDE.md`/`README.md` to understand the codebase
-2. **Understand patterns**: Look at existing code to understand conventions before adding new code
-3. **Make changes**: Implement the feature following the project's established patterns
-4. **Verify**: Run the project's tests to ensure changes work correctly
-
-### Cross-Implementation Changes
-
-When a task affects multiple implementations (e.g., adding a new built-in function):
-
-1. Spawn separate subagents for each implementation
-2. Each subagent should explore its target project's documentation first
-3. Implement in parallel, respecting each project's conventions
-4. Update documentation in this repo (`docs/`) if the language spec changes
-
-## Documentation Reference
-
-- **Language syntax**: `docs/` directory
-- **Built-in functions**: `docs/builtins.md` - comprehensive list of all available functions
-- **Runner DSL**: `docs/runner.md` - AoC solution structure and testing
-- **Examples**: `docs/examples.md` - real-world usage in AoC solutions
-
-## Built-in Function Categories
-
-The language provides built-in functions across these categories:
-- **Collection**: `list`, `set`, `dict`, `get`, `size`, `push`, `assoc`, `update`, `map`, `filter`, `fold`, `reduce`, `find`, `zip`, `sort`, `reverse`, etc.
-- **Math**: `abs`, `vec_add`, `signum`
-- **Bitwise**: `bit_and`, `bit_or`, `bit_xor`, `bit_shift_left`, `bit_shift_right`, `bit_not`
-- **String**: `int`, `ints`, `lines`, `split`, `regex_match`, `regex_match_all`, `md5`, `upper`, `lower`, `replace`, `join`
-- **Miscellaneous**: `range`, `id`, `memoize`, `type`
-
-## External Functions (Runtime-Specific)
-
-Different runtimes provide their own external functions:
-- `puts(...values)` - Print to stdout
-- `read(path)` - Read from file, URL, or `aoc://YEAR/DAY` for puzzle inputs
-- `env()` - Display current REPL environment
+Give the next contributor the branch and commit, any uncommitted work,
+the smallest reproducer, exact verification commands and remaining gaps.
+For a public review, check the entire proposed commit range for personal
+data, private fixtures, local paths and generated artifacts. Review the
+merge-base diff and the individual commits, including files later deleted.

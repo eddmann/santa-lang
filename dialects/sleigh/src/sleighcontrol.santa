@@ -1,0 +1,51 @@
+// Generated from ../compiler/sleighcontrol.sleigh by make bootstrap-sleigh.
+let #{"fail": fail} = (import "../../../shared/santa/diagnostics.santa")
+let normal = ((|| (nil)))
+let returning = ((|| (nil)))
+let tail_call = ((|| (nil)))
+let capture = ((|run| ((breakable)((|| ([normal, (run)()]))))))
+
+let dispatch = (
+  (
+    |tail, f, args| {
+      if (tail) { break [tail_call, f, args] }
+      (f)(..(args))
+    }
+  )
+)
+
+let returning_body = (
+  (
+    |run|
+      (
+        match ((capture)(run)) {
+          List([key, result]) if ((key) == (normal)) { result }
+          List([key, result]) if ((key) == (returning)) { result }
+          List([key, f, args]) if ((key) == (tail_call)) { (f)(..(args)) }
+          value { break value }
+        }
+      )
+  )
+)
+
+let boundary = (
+  (
+    |run|
+      (
+        match ((capture)(run)) {
+          List([key, result]) if ((key) == (normal)) { result }
+          List([key, .._]) if ((((key) == (returning))) || (((key) == (tail_call)))) {
+            (fail)("Control", "`return` has no function to leave.")
+          }
+          _ { (fail)("Control", "`break` has nothing to stop.") }
+        }
+      )
+  )
+)
+
+#{
+  "returning": returning,
+  "dispatch": dispatch,
+  "boundary": boundary,
+  "returning_body": returning_body,
+}

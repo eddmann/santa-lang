@@ -1,0 +1,112 @@
+// A hole consumes an argument position. nil fills one.
+let triple = |a, b, c| [a, b, c]
+let pending = triple(_, 2, _)
+require(pending(nil)(3) == pending(nil, 3), "Domain")
+require(pending(_, 3)(nil) == [nil, 2, 3], "Domain")
+require(id(_)(42) == 42, "Domain")
+
+// Eager List mapping happens before limit. Lazy mapping waits for a pull.
+let observe = |xs| {
+  let mut calls = 0
+  let visit = |x| {
+    calls = calls + 1
+    x
+  }
+  let total =
+    xs
+      |> map(visit)
+      |> limit(0)
+      |> fold(0, +)
+  [total, calls]
+}
+
+require(observe([1, 2]) == [0, 2], "Domain")
+require(observe(seq([1, 2])) == [0, 0], "Domain")
+
+// Preserve every pull, including a real nil. Never request a third item.
+let mut events = []
+
+let source = unfold(1) |i| {
+  require(i <= 2, "Domain")
+  events = push(["read", i], events)
+  [i, i + 1]
+}
+
+let visit = |i| {
+  events = push(["map", i], events)
+  if i == 2 { nil } else { i }
+}
+
+let append = |xs, x| {
+  events = push(["fold", x], events)
+  push(x, xs)
+}
+
+let result =
+  source
+    |> map(visit)
+    |> limit(2)
+    |> fold([], append)
+
+require(result == [1, nil], "Domain")
+require(
+  events ==
+    [
+      ["read", 1],
+      ["map", 1],
+      ["fold", 1],
+      ["read", 2],
+      ["map", 2],
+      ["fold", nil],
+    ],
+  "Domain",
+)
+
+// A break inside the mapped producer crosses the fold boundary.
+let stop = |i| if i == 3 { break "done" } else { i }
+require(
+  (
+    1..
+      |> map(stop)
+      |> limit(5)
+      |> fold(0, +)
+  ) ==
+    "done",
+  "Domain",
+)
+
+// Keep a snapshot, overwrite in bounds, then grow through a nil gap.
+let original = [1, 2, 3]
+let edited = original |> assoc(-1, 4) |> assoc(5, 6)
+require(original == [1, 2, 3], "Domain")
+require(edited == [1, 2, 4, nil, nil, 6], "Domain")
+
+// Three arms observe the same item and the same End.
+let mut probes = 0
+
+let single = unfold(0) |i| {
+  probes = probes + 1
+  if i == 0 { [nil, 1] }
+}
+
+let matched = match single {
+  [_, _, _] { false }
+  [_, _] { false }
+  [nil] { true }
+  _ { false }
+}
+
+require(matched && probes == 2, "Domain")
+
+// A captured name keeps its original cell across a shadowing call.
+// Eliminating the addition must leave the increment in place.
+let mut counter = 0
+
+let bump = || {
+  counter = counter + 1
+  counter
+}
+
+let shadow = |counter| [counter, bump() + 0, counter]
+require(shadow(42) == [42, 1, 42] && counter == 1, "Domain")
+true

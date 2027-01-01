@@ -1,0 +1,37 @@
+; These expectations cross the dialect boundary twice when the host is the target.
+(let mut calls 0)
+(let tick (fn [] (set! calls (+ calls 1))))
+(let later (+ _ (tick)))
+(let now (call + _ (tick)))
+
+(let choose
+  (fn [(List [head ..tail]) ..extra]
+    [head tail extra]))
+
+(let squares
+  (>> (map (fn [x] (* x x))) (take 3)))
+
+(let even? (fn [n] (if (== n 0) true (odd? (- n 1)))))
+(let odd? (fn [n] (if (== n 0) false (even? (- n 1)))))
+
+(let #{[score (Integer n)] ..other} #{["score" 42] ["a" 7]})
+(let fn (fn [x] x))
+
+[
+  [calls (later 10) (now 10) calls]
+  (choose [1 2 3] ..[4 5])
+  (squares (.. 2))
+  (even? 20)
+  (call fn n)
+  (@ other "a")
+  (match -2
+    ((..= 4 -2) :when true "in range")
+    (_ "miss"))
+  (if-let [x false] x 5)
+  (?? nil 11)
+  (|> (..= 1 6) (map (* _ 2)) sum)
+  (match (.. 1)
+    ([a b] [])
+    ([x ..xs] (take 2 xs)))
+  ((fn [n] (if (> n 0) (return n)) 0) 42)
+]

@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Repository launcher. A native invocation is forwarded without re-parsing its source."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+IMPLEMENTATIONS = ROOT / "implementations"
+ENGINES = json.loads((IMPLEMENTATIONS / "engines.json").read_text())
+REFERENCE = ROOT / "reference"
+PROJECTS = {"interpreter": "Interpreting Santa", "compiler": "Compiling Santa"}
+EXPORT = ROOT / "dialects/sleigh/src/export.santa"
+sys.path.insert(0, str(ROOT / "shared/santa"))
+from santa_bundle import quote
+from santa_host import invalid_utf8, result
+
+
+def folder(name):
+    return Path(os.environ.get("SANTA_ENGINE_ROOT", ROOT)).resolve() / "implementations" / name
+
+
+def binary(name):
+    return folder(name) / ENGINES[name]["binary"]
+
+
+def built(name):
+    entry = ENGINES[name]
+    artifact = folder(name) / entry.get("artifact", entry["binary"])
+    return artifact.is_file() and os.access(binary(name), os.X_OK)
+
+
+def translate(host, path, directory=None):
+    """Export a standalone form or stage a linked project, using seekable stdin."""
+    data = path.read_bytes()
+    if error := invalid_utf8(data):
+        return None, error
+    exporter = EXPORT
+    if directory is not None:
+        # File names are data. Only the compiler interprets import paths.
+        header = directory.name + "\n" + quote(str(path)) + "\n"
+        data = header.encode() + data
+        exporter = EXPORT.with_name("project.santa")
+    env = os.environ.copy()
+    env.pop("SANTA_CLI_SESSION_TOKEN", None)
+    env.pop("SANTA_CONFORMANCE_LIBRARY", None)
+    with tempfile.TemporaryFile() as source:
+        source.write(data)
+        source.seek(0)
+        child = subprocess.run([host, "-o", "jsonl", exporter],
+                               stdin=source, stdout=subprocess.PIPE, env=env)
+    emitted = []
+    doc = result(child.stdout, child.returncode, files=directory is not None,
+                         emit=emitted.append)
+    if doc["type"] == "error":
+        return None, doc
+    if not emitted or (directory is None and len(emitted) != 1):
+        raise RuntimeError("expected a Santa entry from the Sleigh exporter")
+    for index, module in enumerate(emitted[1:]):
+        with (directory / f"{index}.santa").open("x", encoding="utf-8") as file:
+            file.write(module + "\n")
+    return (emitted[0] + "\n").encode(), None
+
+
+def sleigh_format(args):
+    """Only recognize complete file invocations. Leave CLI errors to the engine."""
+    if not args or not args[-1].endswith(".sleigh"):
+        return None
+    options = args[:-1]
+    if options[-1:] == ["--"]:
+        options = options[:-1]
+    elif args[-1].startswith("-"):
+        return None
+    seen = set()
+    output = "text"
+    tokens = iter(options)
+    for token in tokens:
+        key = {"-o": "output", "--output": "output", "-t": "test", "--test": "test",
+               "-s": "slow", "--slow": "slow"}.get(token)
+        if key is None or key in seen:
+            return None
+        seen.add(key)
+        if key == "output":
+            output = next(tokens, None)
+            if output not in ("text", "json", "jsonl"):
+                return None
+    if "slow" in seen and "test" not in seen:
+        return None
+    return output
+
+
+def report(error, path, output):
+    if output in ("json", "jsonl"):
+        print(json.dumps(error))
+    else:
+        place = error["location"]
+        label = place.get("file", path)
+        print(f"{label}:{place['line']}:{place['column']}: "
+              f"{error['code']}: {error['message']}", file=sys.stderr)
+    return 2
+
+
+def inventory():
+    for key, spec in ENGINES.items():
+        state = "built" if built(key) else "unbuilt"
+        if spec.get("preview"):
+            state += ", preview"
+        print(f"{key:<12} {spec['model']} ({spec['host']}) · {state}")
+    host = os.environ.get("SANTA") or str(binary("dancer"))
+    compiler = Path(os.environ.get("SANTA_WASM_COMPILER", ROOT / "build/wasm/c3.wasm"))
+    for key, label in PROJECTS.items():
+        if key == "interpreter":
+            import shutil
+            state = "host available" if shutil.which(host) else "needs a Santa host"
+        else:
+            state = "bootstrapped" if compiler.is_file() else "needs bootstrap"
+        print(f"{key:<12} {label} · {state}")
+
+
+def main(args):
+    if args == ["--list"]:
+        inventory()
+        return 0
+    engine = os.environ.get("SANTA_IMPL", "dancer")
+    if args[:1] == ["--impl"]:
+        if len(args) < 2:
+            raise ValueError("expected an implementation after --impl")
+        engine, args = args[1], args[2:]
+    if engine not in ENGINES and engine not in PROJECTS:
+        raise ValueError("choose " + ", ".join([*ENGINES, *PROJECTS]))
+    if args in (["--help"], ["-h"]):
+        print("Usage: ./santa [--impl NAME] [OPTIONS] PROGRAM.santa|PROGRAM.sleigh")
+        print("Use --list to see each implementation and its build status.")
+        print("Engines: " + ", ".join([*ENGINES, *PROJECTS]))
+        print("Preview engines: " + ", ".join(k for k, v in ENGINES.items() if v.get("preview")))
+        print("SANTA_IMPL defaults to dancer. Interpreting Santa accepts its own run options.")
+        print("Desktop options: -t/--test, -s/--slow, -o/--output text|json|jsonl,")
+        print("-e/--eval SOURCE, stdin, -v/--version, -h/--help, fmt, check")
+        return 0
+    if engine == "interpreter":
+        os.environ.setdefault("SANTA", str(binary("dancer")))
+        if len(args) == 1 and args[0].endswith(".sleigh"):
+            args = ["--runner", *args]
+        os.execv(REFERENCE / "interpreter/run", ["run", *args])
+    target = REFERENCE / "compiler/santa" if engine == "compiler" else binary(engine)
+    if engine in ENGINES and not built(engine) and args[:1] not in (["fmt"], ["check"]):
+        raise ValueError(f"build {engine} first with make build IMPL={engine}")
+    output = sleigh_format(args)
+    if output is None:
+        os.execv(target, [str(target), *args])
+    path = Path(os.path.abspath(args[-1]))
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix=".sleigh-") as folder:
+        program, error = translate(os.environ.get("SLEIGH_HOST", target), path, Path(folder))
+        if error:
+            return report(error, path, output)
+        # Runner reads are relative to the entry, including paths with ../.
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".sleigh-", suffix=".santa") as entry:
+            entry.write(program)
+            entry.flush()
+            status = subprocess.call([target, *args[:-1], entry.name])
+            return status if status >= 0 else 128 - status
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (ValueError, OSError, RuntimeError) as error:
+        print(f"santa: {error}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)

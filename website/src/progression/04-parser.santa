@@ -1,0 +1,46 @@
+let atoms = import "./03-leaves.santa"
+let #{scan, leaf} = atoms
+
+let power = #{"==": 1, "+": 2, "-": 2, "*": 3}
+
+let parse_with = |tokens, powers, postfix| {
+  let mut i = 0
+  let peek = || tokens[i]
+  let pop = || {
+    let word = peek()
+    i = i + 1
+    word
+  }
+
+  // A higher minimum leaves weaker operators for the caller.
+  let expr = |minimum| {
+    let extend = |left| {
+      let strength = powers[peek()] ?? 0
+      if strength < minimum {
+        left
+      } else {
+        let op = pop()
+        let right = expr(strength + 1)
+        extend(["binary", op, left, right])
+      }
+    }
+    let first = pop()
+    let head = if first == "(" {
+      let group = expr(1)
+      require(pop() == ")", "Pattern")
+      group
+    } else {
+      leaf(first)
+    }
+    extend(postfix(head, peek, pop, expr))
+  }
+
+  let tree = expr(1)
+  require(i == size(tokens), "Pattern")
+  tree
+}
+
+// No postfix syntax yet. Pass each primary through unchanged.
+let parse = |source| parse_with(scan(source), power, |head, _, _, _| head)
+
+atoms + #{power, parse_with, parse}

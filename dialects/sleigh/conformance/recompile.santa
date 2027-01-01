@@ -1,0 +1,9 @@
+// The seed interprets the editable compiler. Only the outer host reads
+// files. The returned function emits Santa source for each requested name.
+let #{connect, use_files, native} = import "../src/sleighapi.santa"
+let #{interpret} = connect(nil)
+use_files("dialects/sleigh/rebuild.sleigh", |file| read("../../../" + file))
+let #{compile_module} = interpret(#{}, "(import \"./compiler/sleighcompile.sleigh\")")
+let names = split("\n", read("/dev/stdin"))
+let fetch = native(1, 1, |file| read("../" + file))
+each(|name| puts(compile_module(names, fetch, name)), names)

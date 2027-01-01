@@ -1,0 +1,22 @@
+let evaluator = import "./05-walk.santa"
+let #{walk, parse, operations} = evaluator
+
+let cell = |initial| {
+  let mut value = initial
+  [|| value, |next| { value = next }]
+}
+
+let scope = |parent, parser, table| {
+  let mut names = parent
+  let capture = || names
+  let bind = |name, value| { names = assoc(name, cell(value), names) }
+  let read = |name| names[name][0]()
+  let write = |name, value| names[name][1](value)
+  let run = |source| walk(parser(source), read, table)
+  let child = |saved| scope(saved, parser, table)
+  #{bind, read, write, run, capture, child}
+}
+
+let start = || scope(#{}, parse, operations)
+
+evaluator + #{scope, start}

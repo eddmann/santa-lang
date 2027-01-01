@@ -1,0 +1,13 @@
+// Only the driver reads source files and reports diagnostics. The compiler
+// owns the translation, including the paths of generated modules.
+let #{compile_module} = import "./src/sleighcompile.santa"
+let #{set_diagnostics} = import "../../shared/santa/diagnostics.santa"
+let names = split("\n", read("/dev/stdin"))
+
+each(
+  |name| {
+    set_diagnostics(|kind, detail, line, col| puts([name, kind, detail, line, col]))
+    puts(compile_module(names, read, name))
+  },
+  names,
+)

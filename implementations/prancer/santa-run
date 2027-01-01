@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+self=$(readlink -f -- "$0" 2>/dev/null) || self=$0
+dir=$(CDPATH='' cd -- "$(dirname -- "$self")" && pwd)
+exec "$dir/tools/launch" compiled "$@"

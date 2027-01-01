@@ -1,0 +1,2 @@
+let fields = ["row=x42"] * 20000
+fields |> map(|s| regex_match("x([0-9]+)", s)[0]) |> count(_ == "42")

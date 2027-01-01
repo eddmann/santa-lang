@@ -1,0 +1,12 @@
+// Each repeated input calls a new memoized function with a private counter.
+let rows = (32..64 |> list) * n
+
+let work = |offset, index| {
+  let mut visits = 0
+  let fib = memoize |i| {
+    visits = visits + 1
+    if i < 2 { return i }
+    fib(i - 1) + fib(i - 2)
+  }
+  [fib(index) + offset, visits]
+}

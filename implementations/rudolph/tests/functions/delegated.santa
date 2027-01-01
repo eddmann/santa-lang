@@ -1,0 +1,2 @@
+let double=|x| x*2
+1..=200000 |> map(|x| double(x)) |> sum

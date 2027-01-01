@@ -1,0 +1,263 @@
+// Generated from ../compiler/sleighprint.sleigh by make bootstrap-sleigh.
+let #{"parse_with": parse_with} = (import "../../../shared/santa/frontend/parser.santa")
+let #{"parse_sleigh_with": parse_sleigh_with} = (import "./sleigh.santa")
+let unresolved = ((|path, _, _| (["import", path])))
+let read_santa = ((parse_with)(id, true, unresolved))
+let read_sleigh = ((parse_sleigh_with)(id, true, unresolved))
+let quoted = ((|x| (((("") + ([x])))[((1)..((-(1))))])))
+let escape_heads = (#["fn", "call", "infix", "do", "macro", "import_macros"])
+let chains = (#["|>", ">>", "+", "*", "&&", "||"])
+
+let sleigh_source = (
+  (
+    |tree| {
+      let form = (
+        (
+          |head, args, split_lines| {
+            let flat = ((((("(") + ((join)(" ", [head, ..(args)])))) + (")")))
+            if (
+              (
+                ((!(args))) ||
+                  (
+                    (
+                      ((((!(split_lines))) && ((((size)(flat)) <= (72))))) &&
+                        ((!((includes?)(flat, "\n"))))
+                    )
+                  )
+              )
+            ) {
+              return flat
+            }
+            (
+              (
+                (
+                  ((((("(") + (head))) + ("\n  "))) +
+                    ((replace)("\n", "\n  ", (join)("\n", args)))
+                )
+              ) +
+                (")")
+            )
+          }
+        )
+      )
+      let group = ((|items| ((((("[") + ((join)(" ", (map)(write, items))))) + ("]")))))
+      let pair = (
+        (
+          |entry|
+            (
+              match (entry) {
+                ["rest", _] { (write)(entry) }
+                ["field", key, ["name", target]] if ((key) == (target)) { key }
+                ["field", key, p] {
+                  (((((((("[") + ((quoted)(key)))) + (" "))) + ((write)(p)))) + ("]"))
+                }
+                [["value", key], ["name", target]] if ((key) == (target)) { key }
+                [k, v] { (group)([k, v]) }
+              }
+            )
+        )
+      )
+      let clause = (
+        (
+          |[target, guard, block]| {
+            let prefix = (
+              (
+                ((write)(target)) +
+                  (
+                    if (((guard) == (["value", true]))) {
+                      ""
+                    } else {
+                      ((" :when ") + ((write)(guard)))
+                    }
+                  )
+              )
+            )
+            (form)(prefix, (map)(write, (block)[1]), (((size)((block)[1])) > (1)))
+          }
+        )
+      )
+      let operands = (
+        (
+          |op, left, rest| {
+            if (
+              (
+                ((((includes?)(chains, op)) && ((((left)[0]) == ("binary"))))) &&
+                  ((((left)[1]) == (op)))
+              )
+            ) {
+              return (operands)(op, (left)[2], [(left)[3], ..(rest)])
+            }
+            [left, ..(rest)]
+          }
+        )
+      )
+      let branch = (
+        (
+          |node|
+            (
+              match (node) {
+                ["body", [x]] if (((x)[0]) != ("body")) { (write)(x) }
+                _ { (write)(node) }
+              }
+            )
+        )
+      )
+      let write = (
+        (
+          |node|
+            (
+              match (node) {
+                ["name", key] { key }
+                ["operator", op] { op }
+                ["value", x] { (quoted)(x) }
+                ["wild"] { "_" }
+                ["hole"] { "_" }
+                ["rest", key] { (("..") + (key)) }
+                ["spread", x] { (("..") + ((write)(x))) }
+                ["list", xs] { (group)(xs) }
+                ["set", xs] { (("#") + ((group)(xs))) }
+                ["dictionary", xs] {
+                  (((("#{") + ((join)(" ", (map)(pair, xs))))) + ("}"))
+                }
+                ["tag", tag, p] { (form)(tag, [(write)(p)], false) }
+                ["interval", a, b, inclusive] {
+                  let op = (if (inclusive) { "..=" } else { ".." })
+                  (form)(
+                    op,
+                    if (((b) == (nil))) {
+                      [(quoted)(a)]
+                    } else {
+                      [(quoted)(a), (quoted)(b)]
+                    },
+                    false,
+                  )
+                }
+                ["body", items] {
+                  (form)("do", (map)(write, items), (((size)(items)) > (1)))
+                }
+                ["let", p, writable, x] {
+                  let prefix = (if (writable) { "let mut " } else { "let " })
+                  (form)(((prefix) + ((write)(p))), [(write)(x)], false)
+                }
+                ["assign", key, x] { (form)((("set! ") + (key)), [(write)(x)], false) }
+                ["import", path] { (form)("import", [(quoted)(path)], false) }
+                ["lambda", params, inner] {
+                  let x = (
+                    if ((((inner)[0]) == ("returnable"))) { (inner)[1] } else { inner }
+                  )
+                  let items = (
+                    if ((((((x)[0]) == ("body"))) && ((((size)((x)[1])) != (1))))) {
+                      (x)[1]
+                    } else {
+                      [x]
+                    }
+                  )
+                  (form)(
+                    (("fn ") + ((group)(params))),
+                    (map)(write, items),
+                    (((size)(items)) > (1)),
+                  )
+                }
+                ["call", f, args] {
+                  let callee = ((write)(f))
+                  let key = (
+                    if (
+                      (
+                        ((((f)[0]) == ("operator"))) ||
+                          ((includes?)(escape_heads, callee))
+                      )
+                    ) {
+                      (("call ") + (callee))
+                    } else {
+                      callee
+                    }
+                  )
+                  (form)(key, (map)(write, args), false)
+                }
+                ["index", x, k] { (form)("@", [(write)(x), (write)(k)], false) }
+                ["prefix", "-", ["value", x]] if (number?)(x) {
+                  (("-") + ((quoted)(x)))
+                }
+                ["prefix", op, x] { (form)(op, [(write)(x)], false) }
+                ["binary", ["infix", key], a, b] {
+                  (form)("infix", [(write)(a), key, (write)(b)], false)
+                }
+                ["binary", op, a, b] {
+                  let xs = ((operands)(op, a, [b]))
+                  if (((((op) == ("|>"))) || (((op) == (">>"))))) {
+                    (form)(
+                      ((((op) + (" "))) + ((write)((xs)[0]))),
+                      (map)(write, (xs)[((1)..)]),
+                      (((size)(xs)) > (3)),
+                    )
+                  } else {
+                    (form)(op, (map)(write, xs), false)
+                  }
+                }
+                ["if", target, test, yes, no] {
+                  let prefix = (
+                    if (target) {
+                      (
+                        (
+                          (
+                            ((((("if-let [") + ((write)(target)))) + (" "))) +
+                              ((write)(test))
+                          )
+                        ) +
+                          ("]")
+                      )
+                    } else {
+                      (("if ") + ((write)(test)))
+                    }
+                  )
+                  let other = (
+                    match (no) {
+                      ["body", [["if", .._]]] { (write)(no) }
+                      _ { (branch)(no) }
+                    }
+                  )
+                  let arms = (
+                    if (((no) == (["value", nil]))) {
+                      [(branch)(yes)]
+                    } else {
+                      [(branch)(yes), other]
+                    }
+                  )
+                  (form)(prefix, arms, false)
+                }
+                ["match", x, arms] {
+                  (form)((("match ") + ((write)(x))), (map)(clause, arms), true)
+                }
+                ["section", key, attr, suite, _, braced] {
+                  let prefix = (if (attr) { (((("@") + (attr))) + (" ")) } else { "" })
+                  if (((((key) == ("test"))) && ((!(braced))))) {
+                    (require)(false, "Domain")
+                  }
+                  let items = (if (((key) == ("test"))) { (suite)[1] } else { [suite] })
+                  (form)(
+                    ((((prefix) + (key))) + (":")),
+                    (map)(write, items),
+                    ((key) == ("test")),
+                  )
+                }
+                [key, x] if ((((key) == ("return"))) || (((key) == ("break")))) {
+                  (form)(key, [(write)(x)], false)
+                }
+                ["returnable", x] { (write)(x) }
+                _ { (require)(false, "Domain") }
+              }
+            )
+        )
+      )
+      (join)("\n\n", (map)(write, (tree)[1]))
+    }
+  )
+)
+
+let translate = (((read_santa) >> (sleigh_source)))
+#{
+  "translate": translate,
+  "read_santa": read_santa,
+  "read_sleigh": read_sleigh,
+  "sleigh_source": sleigh_source,
+}

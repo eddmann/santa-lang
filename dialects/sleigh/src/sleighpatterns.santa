@@ -1,0 +1,150 @@
+// Generated from ../compiler/sleighpatterns.sleigh by make bootstrap-sleigh.
+let #{"name": name, "reject": reject, "numeric?": numeric?} =
+  (import "./sleighforms.santa")
+
+let #{"tags": tags} = (import "../../../shared/santa/syntax/bindings.santa")
+
+let #{"quoted?": quoted?, "unquote": unquote} =
+  (import "../../../shared/santa/syntax/lexer.santa")
+
+let #{"located": located} = (import "../../../shared/santa/diagnostics.santa")
+
+let patterns = (
+  (
+    |matching, number, field| {
+      let mut names = (#[])
+      let bind = (
+        (
+          |t| {
+            let key = ((name)(t))
+            let identity = ([(t)[0], (((t)[5]) ?? (0))])
+            if ((includes?)(names, identity)) { (reject)(t) }
+            names = ((push)(identity, names))
+            key
+          }
+        )
+      )
+      let group = (
+        (
+          |items, final_only, read| {
+            let mut seen = (false)
+            (map)(
+              (
+                |t| {
+                  if (((seen) && (final_only))) { (reject)(t) }
+                  if ((((t)[0]) != (".."))) { return (read)(t) }
+                  if (((seen) || ((((t)[4]) == (nil))))) { (reject)(t) }
+                  seen = (true)
+                  let target = (((t)[4])[0])
+                  [
+                    "rest",
+                    if ((((target)[0]) == ("_"))) { "_" } else { (bind)(target) },
+                  ]
+                }
+              ),
+              items,
+            )
+          }
+        )
+      )
+      let fields = (
+        (
+          |items| {
+            let mut keys = (#[])
+            (group)(
+              items,
+              true,
+              (
+                |t| {
+                  let pair = ((field)(t))
+                  if ((((size)((pair)[4])) != (2))) { (reject)(pair) }
+                  let [key, value] = ((pair)[4])
+                  let text = (
+                    if ((quoted?)((key)[0])) {
+                      (unquote)(key)
+                    } else {
+                      (name)(key)
+                      (key)[0]
+                    }
+                  )
+                  if ((includes?)(keys, text)) { (reject)(key) }
+                  keys = ((push)(text, keys))
+                  ["field", text, (pattern)(value)]
+                }
+              ),
+            )
+          }
+        )
+      )
+      let bound = (
+        (
+          |t| {
+            if ((((!((numeric?)((t)[0])))) || ((includes?)((t)[0], ".")))) {
+              (reject)(t)
+            }
+            (number)(t)
+          }
+        )
+      )
+      let pattern = (
+        (
+          |t| {
+            let [word, _, _, _, children] = (t)
+            match (word) {
+              "_" { ["wild"] }
+              "[" { (located)(["list", (group)(children, false, pattern)], t) }
+              "#{" { (located)(["dictionary", (fields)(children)], t) }
+              "(" {
+                if ((!(children))) { (reject)(t) }
+                let [head, ..args] = (children)
+                let op = ((head)[0])
+                if (
+                  (
+                    (((matching) && (((((op) == (".."))) || (((op) == ("..="))))))) &&
+                      ((((head)[4]) == (nil)))
+                  )
+                ) {
+                  if (
+                    (
+                      ((((size)(args)) != (2))) &&
+                        ((!(((((op) == (".."))) && ((((size)(args)) == (1)))))))
+                    )
+                  ) {
+                    (reject)(head)
+                  }
+                  return [
+                    "interval",
+                    (bound)((args)[0]),
+                    if ((args)[1]) { (bound)((args)[1]) },
+                    ((op) == ("..=")),
+                  ]
+                }
+                if ((((!((includes?)(tags, op)))) || ((((size)(args)) != (1))))) {
+                  (reject)(head)
+                }
+                (located)(["tag", op, (pattern)((args)[0])], t)
+              }
+              "true" if matching { ["value", true] }
+              "false" if matching { ["value", false] }
+              "nil" if matching { ["value", nil] }
+              _ if ((matching) && ((numeric?)(word))) { ["value", (number)(t)] }
+              _ if ((matching) && ((quoted?)(word))) { ["value", (unquote)(t)] }
+              _ { ["name", (bind)(t)] }
+            }
+          }
+        )
+      )
+      let params = (
+        (
+          |t| {
+            if ((((t)[0]) != ("["))) { (reject)(t) }
+            (group)((t)[4], true, pattern)
+          }
+        )
+      )
+      #{"pattern": pattern, "params": params}
+    }
+  )
+)
+
+#{"patterns": patterns}

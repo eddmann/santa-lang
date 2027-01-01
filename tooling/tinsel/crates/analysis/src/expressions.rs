@@ -1,0 +1,337 @@
+use super::*;
+impl<'a> Analyzer<'a> {
+    // Each argument, collection item, pipeline stage and composition operand
+    // starts its own placeholder region (§7.1). A whole argument hole is special.
+    pub(super) fn free(&self, n: &Node, out: &mut Vec<usize>) {
+        match n.kind {
+            Atom if self.word(n) == "_" => out.push(n.start),
+            Group | Call | Index | Trailing | Prefix | Binary(PIPE) => self.free(&n.kids[0], out),
+            Binary(COMPOSE) => {}
+            Binary(_) | Range => {
+                for x in &n.kids {
+                    self.free(x, out)
+                }
+            }
+            _ => {}
+        }
+    }
+    pub(super) fn region(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
+        let mut holes = vec![];
+        self.free(n, &mut holes);
+        if n.kind != Lambda && holes.is_empty() {
+            return self.expr(n, env);
+        }
+        let (min, rest) = if n.kind == Lambda {
+            self.parameters(n).unwrap()
+        } else {
+            (holes.len(), false)
+        };
+        let captured = self.captured.keep(env.capture());
+        if self.depth == 0 {
+            // A body can be stored indefinitely or never called. Keep lexical
+            // checks, but only diagnose runtime failures at a known invocation.
+            let outer = std::mem::take(&mut self.diagnostics);
+            let old = std::mem::replace(&mut self.preview, true);
+            self.lambda(n, &captured, &vec![unknown(); min]);
+            self.preview = old;
+            self.diagnostics.retain(|(_, code), _| lexical(code));
+            self.diagnostics.extend(outer);
+        }
+        callable(min, rest, Target::Lambda(n, captured))
+    }
+    pub(super) fn lambda(&mut self, n: &'a Node, captured: &Env<'a>, args: &[Ty<'a>]) -> Ty<'a> {
+        if self.dead {
+            return unknown();
+        }
+        // A return or break leaves this call, not the code around it.
+        let dead = std::mem::take(&mut self.dead);
+        let result = self.invoke(n, captured, args);
+        self.dead = dead;
+        result
+    }
+    fn invoke(&mut self, n: &'a Node, captured: &Env<'a>, args: &[Ty<'a>]) -> Ty<'a> {
+        let mut env = captured.clone();
+        if n.kind == Lambda {
+            for (i, p) in n.kids[0].kids.iter().enumerate() {
+                if p.kind == Prefix {
+                    let rest = if self.depth == 0 {
+                        ty(LIST)
+                    } else {
+                        list(args[i..].to_vec())
+                    };
+                    self.bind(last(p), rest, &mut env, false, Mode::Required)
+                } else {
+                    self.bind(p, args[i].clone(), &mut env, false, Mode::Required)
+                }
+            }
+            let body = last(n);
+            let v = self.region(body, &mut env);
+            // An early exit can bypass the final expression.
+            if transfers(body) {
+                unknown()
+            } else {
+                v
+            }
+        } else {
+            let mut holes = vec![];
+            self.free(n, &mut holes);
+            let old = std::mem::replace(
+                &mut self.holes,
+                holes.into_iter().zip(args.iter().cloned()).collect(),
+            );
+            let result = self.expr(n, &mut env);
+            self.holes = old;
+            result
+        }
+    }
+    fn declare(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
+        let pat = &n.kids[0];
+        let name = self.word(pat);
+        if self.word(n) != "let" {
+            match env.get(name).cloned() {
+                Some(b) if self.uninitialized(n.start, &b) || b.mutable => {}
+                None if !self.builtin(n.start) => {
+                    self.issue(n.start, "Name", words::unknown_name(name))
+                }
+                _ => self.issue(
+                    n.start,
+                    "Immutable",
+                    format!("Cannot change `{name}`. Declare it with `let mut` to allow that."),
+                ),
+            }
+            return self.region(last(n), env);
+        }
+        let value = self.initializer(n, env);
+        let mutable = self.tokens[n.start + 1].text == "mut";
+        self.bind(pat, value.clone(), env, mutable, Mode::Required);
+        value
+    }
+    /// A directly bound function can refer to itself (§6.1).
+    pub(super) fn initializer(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
+        let pat = &n.kids[0];
+        let name = self.word(pat);
+        if pat.kind == Atom && name != "_" {
+            if let Some((min, rest)) = self.signature(last(n), env.get("memoize").is_none()) {
+                env.insert(
+                    name,
+                    BindingInfo {
+                        mutable: self.tokens[n.start + 1].text == "mut",
+                        future: None,
+                        value: callable(
+                            min,
+                            rest,
+                            Target::Forward(Rc::new(std::cell::Cell::new(true))),
+                        )
+                        .named(name),
+                    },
+                );
+                return self.region(last(n), env).named(name);
+            }
+        }
+        self.region(last(n), env)
+    }
+    pub(super) fn expr(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
+        let w = self.word(n);
+        let kids = &n.kids;
+        match n.kind {
+            Block => {
+                // Only a lambda creation site can capture a later declaration
+                // in its own body. A nested block does not inherit reservations.
+                self.body(n, &mut env.clone())
+            }
+            Import => {
+                let Some(&id) = self.modules.targets.get(&n.start) else {
+                    self.issue(
+                        n.start,
+                        "Import",
+                        format!("Cannot import {}.", self.tokens[n.start + 1].text),
+                    );
+                    return unknown();
+                };
+                // A module runs once. A preview must not run it once per path
+                // to it either, so both keep its value and its findings.
+                let key = (id, self.preview);
+                if !self.imported.contains_key(&key) {
+                    let outer = std::mem::take(&mut self.diagnostics);
+                    let dead = std::mem::take(&mut self.dead);
+                    let value = self.body(&self.modules.files[id].root, &mut Env::default());
+                    self.dead = dead;
+                    let found = std::mem::replace(&mut self.diagnostics, outer);
+                    self.imported.insert(key, (value, found));
+                }
+                let (value, found) = &self.imported[&key];
+                for (at, message) in found {
+                    self.diagnostics
+                        .entry(*at)
+                        .or_insert_with(|| message.clone());
+                }
+                value.clone()
+            }
+            Binding => self.declare(n, env),
+            Transfer => {
+                self.region(last(n), env);
+                self.dead = true;
+                unknown()
+            }
+            Group => self.expr(&kids[0], env),
+            Atom => match w {
+                "_" => self.holes.get(&n.start).cloned().unwrap_or_else(unknown),
+                _ if self.literal(n) => self.known(n, env).unwrap(),
+                _ => match self.tokens[n.start].class {
+                    Class::Name => self.lookup(n.start, env),
+                    _ => callable(2, false, Target::Named(w)),
+                },
+            },
+            Lambda => self.region(n, env),
+            Call | Trailing => self.call_expr(n, env),
+            List | Set => {
+                let mut items = vec![];
+                let mut exact = true;
+                for node in kids {
+                    if node.kind == Prefix && self.word(node) == ".." {
+                        let v = self.region(last(node), env);
+                        if let Some(xs) = v.items() {
+                            items.extend_from_slice(xs)
+                        } else {
+                            exact = false
+                        }
+                    } else {
+                        let v = self.region(node, env);
+                        if n.kind == Set && !self.hashable(&v, node.start) {
+                            return unknown();
+                        }
+                        items.push(v)
+                    }
+                }
+                if !exact {
+                    ty(if n.kind == Set { SET } else { LIST })
+                } else if n.kind == Set {
+                    element(SET, union(&items))
+                } else {
+                    list(items)
+                }
+            }
+            Dictionary => self.dictionary(n, env),
+            Index => {
+                let xs = self.expr(&kids[0], env);
+                let key = self.region(&kids[1], env);
+                self.get(&key, &xs, kids[1].start, None)
+            }
+            Range => {
+                let ends: Vec<_> = kids.iter().map(|x| self.expr(x, env)).collect();
+                if ends.iter().any(|v| v.0 & INT == 0) {
+                    let at = kids[0].end;
+                    self.misuse(at, self.tokens[at].text, &ends.iter().collect::<Vec<_>>())
+                }
+                ty(if kids.len() == 1 { OPEN } else { BOUND })
+            }
+            Prefix => {
+                let v = self.expr(last(n), env);
+                if w == "!" {
+                    v.truth().map_or(ty(BOOL), |b| boolean(!b))
+                } else {
+                    if v.0 & NUM == 0 {
+                        self.misuse(n.start, "-", &[&v])
+                    }
+                    v.negated()
+                }
+            }
+            Binary(AND | OR) => self.logical(n, env),
+            Binary(COALESCE) => self.coalesce(n, env),
+            Binary(level) => {
+                let mut lhs = if level == COMPOSE {
+                    self.region(&kids[0], env)
+                } else {
+                    self.expr(&kids[0], env)
+                };
+                for pair in kids.windows(2) {
+                    let at = pair[0].end;
+                    let op = self.tokens[at].text;
+                    let stage = &pair[1];
+                    // The callee of an infix call comes before its operand.
+                    let infix = (op == "`").then(|| self.lookup(at + 1, env));
+                    let rhs = if matches!(level, PIPE | COMPOSE) {
+                        self.region(stage, env)
+                    } else {
+                        self.expr(stage, env)
+                    };
+                    if self.dead {
+                        return unknown();
+                    }
+                    if let Some(f) = infix {
+                        lhs = self.apply(f, vec![Some(lhs), Some(rhs)], at);
+                        continue;
+                    }
+                    lhs = match op {
+                        "|>" => self.apply(rhs, vec![Some(lhs)], stage.start),
+                        ">>" => {
+                            if lhs.0 & FUN == 0 || rhs.0 & FUN == 0 {
+                                self.misuse(at, op, &[&lhs, &rhs])
+                            }
+                            if let Some(f) = lhs.function() {
+                                callable(f.remaining(), f.variadic, Target::Compose(lhs, rhs))
+                            } else {
+                                ty(FUN)
+                            }
+                        }
+                        // Even an unknown value is equal to itself.
+                        "==" | "!=" if kids.len() == 2 && self.same(&kids[0], stage, env) => {
+                            boolean(op == "==")
+                        }
+                        _ => self.operator(op, &lhs, &rhs, at),
+                    };
+                    if level == PIPE {
+                        self.hint(stage.start, &lhs)
+                    }
+                }
+                lhs
+            }
+            If => self.conditional(n, env),
+            Match => self.matching(n, env),
+            _ => unknown(),
+        }
+    }
+
+    fn call_expr(&mut self, n: &'a Node, env: &mut Env<'a>) -> Ty<'a> {
+        let base = &n.kids[0];
+        // A trailing lambda appends the last argument of an existing call.
+        let (callee, args) = if n.kind == Call {
+            (base, n.kids[1].kids.as_slice())
+        } else if base.kind == Call {
+            (&base.kids[0], base.kids[1].kids.as_slice())
+        } else {
+            (base, &[][..])
+        };
+        let f = self.expr(callee, env);
+        let mut slots = vec![];
+        let mut exact = true;
+        for x in args {
+            let bare = ungroup(x);
+            if bare.kind == Atom && self.word(bare) == "_" {
+                slots.push(None)
+            } else if x.kind == Prefix && self.word(x) == ".." {
+                let v = self.region(last(x), env);
+                if let Some(items) = v.items() {
+                    slots.extend(items.iter().cloned().map(Some))
+                } else {
+                    exact = false
+                }
+            } else {
+                slots.push(Some(self.region(x, env)))
+            }
+        }
+        if n.kind == Trailing {
+            slots.push(Some(self.region(last(n), env)))
+        }
+        if exact && !self.dead {
+            self.apply(f, slots, n.start)
+        } else {
+            unknown()
+        }
+    }
+}
+
+// Return and break can cross expression boundaries, but never inspect a nested closure here.
+fn transfers(n: &Node) -> bool {
+    n.kind == Transfer || n.kind != Lambda && n.kids.iter().any(transfers)
+}

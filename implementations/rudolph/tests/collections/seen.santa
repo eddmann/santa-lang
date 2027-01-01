@@ -1,0 +1,5 @@
+let mut seen = #[]
+0..80000 |> each |x| {
+  if !includes?(seen, x) { seen = seen + #[x] }
+}
+size(seen)

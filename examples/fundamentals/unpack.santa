@@ -1,0 +1,2 @@
+let [first, second, ..others] = [3, 5, 8, 13]
+[first + second, others]

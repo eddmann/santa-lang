@@ -1,0 +1,3 @@
+let #{compare} = import "./trees.santa"
+each(compare, split("\n;--- sleigh fixture ---\n", read("/dev/stdin")))
+true

@@ -1,0 +1,12 @@
+[package]
+name = "tinsel-check"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+tinsel-analysis.workspace = true
+tinsel-syntax.workspace = true
+tinsel-diagnostics.workspace = true
+serde_json.workspace = true

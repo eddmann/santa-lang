@@ -1,0 +1,18 @@
+<div class="pair tour-lab">
+<div>
+<div class="pair-title"><label for="tour-input">{{language}}</label><button data-tour-reset>Reset</button></div>
+<textarea id="tour-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">{{lessons[0][-1]}}</textarea>
+</div>
+<div>
+<div class="pair-title" data-tour-tabs><button aria-pressed="true">{{'Functions' if language=='Santa' else 'Expanded Sleigh'}}</button><button aria-pressed="false">{{'Fragment' if language=='Santa' else 'Generated Santa'}}</button></div>
+<pre tabindex="0" role="region" data-tour-artifact></pre>
+</div>
+</div>
+<div class="tour-result">
+<button class="run" title="Ctrl or Command + Enter">{{'Compile' if language=='Santa' else 'Read forms'}}</button>
+<output aria-label="Experiment result" aria-live="polite" tabindex="0"></output>
+</div>
+<div class="tour-links">
+<a data-tour-open>Open in playground {{icon('external')}}</a>
+<a data-tour-next></a>
+</div>

@@ -1,0 +1,13 @@
+; Follow one program through the compiler written in Sleigh.
+(let #{read_forms} (import "../../compiler/sleighforms.sleigh"))
+(let #{read_sleigh} (import "../../compiler/sleighprint.sleigh"))
+(let #{export_santa} (import "../../compiler/sleighback.sleigh"))
+(let #{connect} (import "../../compiler/sleighapi.sleigh"))
+
+(let source "(macro twice [x] `(+ ,x ,x)) (twice 21)")
+(let #{interpret} (connect nil))
+
+(puts "Forms" (size (read_forms source)))
+(puts "Expanded" (read_sleigh source))
+(puts "Santa" (export_santa source))
+(interpret #{} source)
