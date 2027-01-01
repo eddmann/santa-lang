@@ -1,0 +1,15 @@
+// A small Runner program that works in Node and the browser host.
+let readings = lines >> map(ints >> sum)
+
+input: "5 8 13
+34 55
+1 2 3 5"
+
+part_one: readings(input) |> sum
+part_two: readings(input) |> max
+
+test: {
+  input: "1 2 3\n8"
+  part_one: 14
+  part_two: 8
+}

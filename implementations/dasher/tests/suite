@@ -1,0 +1,32 @@
+#!/bin/sh
+# One process at a time, as each response pipe belongs to a single reader.
+# Other invocation shapes exercise the regular command, including stdin,
+# text, JSONL, test flags, invalid arguments and mock HTTP traffic.
+set -eu
+cd "$(dirname "$0")/.."
+mode=$1
+shift
+case "$mode" in
+    source|optimized) profile=core; exe=santa-core ;;
+    cli) profile=cli; mode=optimized; exe=santa ;;
+    *) exit 2 ;;
+esac
+export DASHER_BIN="$PWD/build/$exe"
+DASHER_TEST=$(mktemp -d)
+export DASHER_TEST
+unset SANTA_CLI_SESSION_TOKEN SANTA_CONFORMANCE_AOC_ORIGIN SANTA_CONFORMANCE_LIBRARY
+mkfifo "$DASHER_TEST/request" "$DASHER_TEST/response"
+ulimit -s 65536 2>/dev/null || :
+node --stack-size=6144 tests/server.cjs "$exe" <>"$DASHER_TEST/request" > "$DASHER_TEST/response" &
+pid=$!
+cleanup() {
+    kill "$pid" 2>/dev/null || :
+    wait "$pid" 2>/dev/null || :
+    unlink "$DASHER_TEST/request"
+    unlink "$DASHER_TEST/response"
+    rmdir "$DASHER_TEST"
+}
+trap cleanup EXIT
+exec 3<> "$DASHER_TEST/response"
+python3 -B ../../conformance/run.py --profile "$profile" --library-mode "$mode" "$@" \
+    --jobs 1 --timeout 90 -- "$PWD/tests/relay"

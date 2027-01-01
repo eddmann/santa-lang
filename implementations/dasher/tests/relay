@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+if [ "$#" = 3 ] && [ "$1" = "-o" ] && [ "$2" = json ] && [ -f "$3" ] && [ -z "${SANTA_CLI_SESSION_TOKEN-}" ]; then
+    case "$3" in
+        /*/case.santa)
+            printf '%s\n%s\n' "${SANTA_CONFORMANCE_LIBRARY-}" "$3" > "$DASHER_TEST/request"
+            {
+                IFS= read -r status
+                IFS= read -r line
+            } < "$DASHER_TEST/response"
+            printf '%s\n' "$line"
+            exit "$status" ;;
+    esac
+fi
+exec "$DASHER_BIN" "$@"

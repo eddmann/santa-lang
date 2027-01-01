@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+d=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+case "${1-}" in
+  fmt|check)
+    if [ -x "$d/tinsel" ]; then exec "$d/tinsel" "$@"; fi
+    if command -v tinsel >/dev/null 2>&1; then exec tinsel "$@"; fi
+    echo 'Tinsel is required for fmt and check.' >&2
+    exit 2 ;;
+esac
+# Keep V8's stack below the operating system's thread stack.
+ulimit -s 65536 2>/dev/null || :
+size=$(ulimit -s)
+case "$size" in
+  unlimited) size=65536 ;;
+esac
+exec node --stack-size="$((size * 3 / 4))" "$d/../host/main.cjs" "${0##*/}" "$@"
