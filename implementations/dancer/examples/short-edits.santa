@@ -1,0 +1,12 @@
+// Time repeated short numeric updates while keeping the initial table reachable.
+let original = list(0..4194304)
+let mut table = original
+0..96
+  |> each |j| {
+    0..4096
+      |> each |i| {
+        let k = j * 4096 + i
+        table = assoc(k, table[k] + 3, table)
+      }
+  }
+[table[0], table[393215], table[393216], original[0], original[393215]]

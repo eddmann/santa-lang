@@ -1,0 +1,11 @@
+// Fixed work for comparing direct collection paths and store collection.
+let entries = set(0..2048)
+let points = 0..50 |> map(|i| [i%7,i/7]) |> list
+let measure = |i| {
+    let mut offset = i
+    let distances = points |> map(|[x,y]| abs(offset-x)+abs(y))
+    let best=sort(<, distances)
+    best[0]
+}
+let total = 0..96 |> map(measure) |> sum
+[total, count(|i| includes?(entries,i),0..256)]
