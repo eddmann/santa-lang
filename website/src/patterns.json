@@ -3,6 +3,10 @@
     "Pipelines",
     "Double six numbers and add them up"
   ],
+  "deliveries": [
+    "Cycling and zipping",
+    "Take turns delivering to even-numbered houses"
+  ],
   "groups": [
     "Joining and chunking",
     "Separate grapheme clusters and group distinct values"
