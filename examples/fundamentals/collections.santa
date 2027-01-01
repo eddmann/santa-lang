@@ -1,0 +1,3 @@
+let gifts = #{"Ada": 2, "Lin": 3}
+let updated = assoc("Ada", 5, gifts)
+[gifts["Ada"], updated["Ada"]]

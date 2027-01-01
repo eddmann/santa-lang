@@ -1,0 +1,22 @@
+let length = 5
+
+let hat = [
+  "      _____",
+  "     / ..= \\",
+  "    /  |>  \\*",
+  "   /_________\\",
+  "   |_________|",
+]
+
+let face = [
+  "   |  o   o  |",
+  "   (    ^    )",
+  "   /  >> <<  \\",
+]
+
+let row = |n| {
+  let side = "~" * (length - n)
+  " " * (7 - length + n) + "\\" + side + "_" + side + "/"
+}
+
+[..hat, ..face, ..(1..=length |> map(row) |> list)] |> join("\n")

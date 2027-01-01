@@ -1,0 +1,5 @@
+let rows = 6
+let stitch = |n| if n % 2 == 0 { "><" } else { "<>" }
+let stripe = |n| stitch(n) * 4 + " * " + stitch(n + 1) * 4
+
+1..=rows |> map(stripe) |> join("\n")

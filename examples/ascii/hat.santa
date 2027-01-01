@@ -1,0 +1,18 @@
+let rows = 5
+let tip = " " * (rows) + "___"
+
+let row = |n| {
+  let margin = " " * (rows - n)
+  let pattern = if n == 2 { " |> " } else { " ** " }
+  margin +
+    "/" +
+    " " * (n - 1) +
+    pattern +
+    " " * (n - 1) +
+    "\\" +
+    if n == 1 { "o" } else { "" }
+}
+
+let brim = "[" + "=" * (rows * 2 + 2) + "]"
+
+[tip, ..(1..=(rows) |> map(row) |> list), brim] |> join("\n")

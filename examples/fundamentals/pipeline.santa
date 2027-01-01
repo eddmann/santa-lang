@@ -1,0 +1,5 @@
+// A function made from two smaller ones
+let parse = lines >> filter_map(int)
+let product = fold(1, *)
+
+"2\n?\n3\n7" |> parse |> product
