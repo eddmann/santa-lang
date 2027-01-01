@@ -1,0 +1,12 @@
+// Use the normal Core entry point with a tiny library unit. The browser
+// displays a WAT fragment without linking or executing the guest program.
+let compile = import "../../reference/compiler/compiler/compile.santa"
+let #{set_controls} = import "../../reference/compiler/compiler/patterns.santa"
+let #{set_diagnostics} = import "../../shared/santa/diagnostics.santa"
+
+set_diagnostics(|code, message, line, column| puts([code, message, line, column]))
+
+let inspect = |controls, source| {
+  set_controls(controls)
+  [compile("nil", "guest.santa", #{"guest.santa": source}, false)]
+}

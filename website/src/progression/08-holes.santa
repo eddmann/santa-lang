@@ -1,0 +1,34 @@
+let functions = import "./07-functions.santa"
+let #{closure, start: empty_scope} = functions
+
+// nil can be an argument. Only this function means an empty slot.
+let hole = || nil
+
+let start = || {
+  let env = empty_scope()
+  env["bind"]("_", hole)
+  env
+}
+
+let partial = |env, params, body| {
+  let invoke = closure(env, params, body)
+  let fill = |slots| {
+    |..incoming| {
+      let mut i = 0
+      let next = |value| {
+        if value == hole && i < size(incoming) {
+          i = i + 1
+          incoming[i - 1]
+        } else {
+          value
+        }
+      }
+      let args = map(next, slots)
+      require(i == size(incoming), "Arity")
+      if includes?(args, hole) { fill(args) } else { invoke(..args) }
+    }
+  }
+  fill(map(|_| hole, params))
+}
+
+functions + #{start, partial, hole}

@@ -1,0 +1,16 @@
+<p>{{puzzle.question}}</p>
+<div class="study-links">
+{% if puzzle.browser %}<a href="../../playground/#example={{puzzle.name}}.santa">Run sample in playground {{icon('play')}}</a>{% endif %}
+<a href="../{{puzzle.name}}.santa" download>Download {{puzzle.name}}.santa</a>
+<a href="https://adventofcode.com/{{puzzle.year}}/day/{{puzzle.day}}">Original puzzle {{icon('external')}}</a>
+</div>
+{% if not puzzle.browser %}<p>Run the full 10,000 rounds locally with <code>santa {{puzzle.name}}.santa</code>. This simulation can exceed the browser’s eight-second limit.</p>{% endif %}
+<h2>{{puzzle.idea}}</h2>
+<p>{{puzzle.reason}}</p>
+<section data-solution>
+<pre><code class="language-santa">{{puzzle.source}}</code></pre>
+</section>
+<h2>Check the answers</h2>
+<p>{% if puzzle.browser %}Choose <strong>Run tests</strong> in the playground, or run {% else %}Run {% endif %}<code>santa -t {{puzzle.name}}.santa</code> locally. Each test supplies its own input and expected answers.</p>
+<p>Explore {% for name,slug in puzzle.related %}<a href="../../library/#{{slug}}"><code>{{name}}</code></a>{{", " if not loop.last}}{% endfor %} in the standard library.</p>
+<a href="../">All nine puzzles</a>

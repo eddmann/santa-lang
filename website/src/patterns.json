@@ -1,0 +1,46 @@
+{
+  "double": [
+    "Pipelines",
+    "Double six numbers and add them up"
+  ],
+  "groups": [
+    "Joining and chunking",
+    "Separate grapheme clusters and group distinct values"
+  ],
+  "partial": [
+    "Partial application",
+    "Make a product function from fold"
+  ],
+  "pipeline": [
+    "Function composition",
+    "Connect a parser to a calculation"
+  ],
+  "unpack": [
+    "Destructuring",
+    "Take two items and keep the rest"
+  ],
+  "patterns": [
+    "Pattern matching",
+    "Filter records with a guard"
+  ],
+  "squares": [
+    "Infinite ranges",
+    "Sum the first five even squares"
+  ],
+  "fibonacci": [
+    "Lazy sequences",
+    "Generate Fibonacci numbers with unfold"
+  ],
+  "recursion": [
+    "Recursion",
+    "Find a greatest common divisor"
+  ],
+  "memo": [
+    "Memoization",
+    "Count paths with one or two steps at a time"
+  ],
+  "collections": [
+    "Immutable collections",
+    "Update a dictionary and keep the original"
+  ]
+}

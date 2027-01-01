@@ -1,0 +1,17 @@
+{% macro drawing(item, root, icon) %}
+<div class="drawing draw-{{item.art}}" data-drawing="{{item.art}}" id="{{item.art}}">
+<h3>{{item.label}}</h3>
+<div class="sketch">
+<pre role="img" aria-label="{{item.label}} drawn by {{item.name}}">{{item.value}}</pre>
+</div>
+<div class="adjust">
+<button type="button" data-less aria-label="Decrease {{item.label}} {{item.param}}">−</button>
+<span aria-live="polite">{{item.param}} {{item.size}}</span>
+<button type="button" data-more aria-label="Increase {{item.label}} {{item.param}}">+</button>
+</div>
+<p>{{item.prompt}}</p>
+<a href="{{root}}playground/#example={{item.name}}" title="Edit this drawing in the playground">{{item.name}} {{icon('arrow')}}</a>
+<details><summary>View source</summary><pre><code>{{item.source}}</code></pre></details>
+<script type="application/json">{{item|tojson}}</script>
+</div>
+{% endmacro %}

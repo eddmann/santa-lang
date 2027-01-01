@@ -1,0 +1,232 @@
+// Browser adapter for a single Dasher invocation. Source paths refer only
+// to the project submitted in this message. No filesystem or URL reads.
+function projectSources({ entry, files }, linked) {
+  function read(path) {
+    if (!Object.hasOwn(files, path)) return null;
+    linked.add(path);
+    return { path: path === entry ? "" : path, source: files[path].replace(/^\uFEFF/, "") };
+  }
+  return (from, name) => {
+    const parts = (from || entry).split("/");
+    parts.pop();
+    for (const part of name.split("/")) {
+      if (part === "..") {
+        if (!parts.length) return null;
+        parts.pop();
+      } else if (part && part !== ".") parts.push(part);
+    }
+    return read(parts.join("/"));
+  };
+}
+
+function diagnosticText(error, { files, sites }) {
+  const { file, line, column } = error.location;
+  const label = file ? "in " + file + "," : "at";
+  const rows = [error.code + " error " + label + " line " + line + ", column " + column, ""];
+  const source = files[file || ""]?.split(/\r\n?|\n/)[line - 1]?.replace(/\t/g, " ");
+  if (source !== undefined && Array.from(source).length <= 100) {
+    const lead = "  " + line + " | ";
+    const site = sites.find(([r, c, , f]) => line === r && column === c && f === (file || ""));
+    rows.push(lead + source, " ".repeat(lead.length + column - 1) + "^".repeat(site?.[2] || 1));
+  }
+  rows.push(error.message);
+  if (error.stack.length > 1) for (const frame of error.stack) {
+    rows.push("  in " + frame.function + ", " + (frame.file ? frame.file + ", " : "") +
+      "line " + frame.line + ", column " + frame.column);
+  }
+  return rows.join("\n");
+}
+
+function present(runner, test, line) {
+  const parts = ["part_one", "part_two"];
+  const entry = runner.entry;
+  if (!test) {
+    const setup = runner.setup();
+    if (!parts.some(p => p in entry)) line(runner.display(setup.result));
+    parts.forEach((part, i) => {
+      if (part in entry) line("Part " + (i + 1) + ": " + runner.display(setup.part(part)));
+    });
+    return true;
+  }
+  if (!entry.tests.length) line("No tests declared");
+  let ok = true;
+  entry.tests.forEach((fixture, i) => {
+    const label = "Test " + (i + 1);
+    if (fixture.slow) return line(label + " skipped");
+    const setup = runner.setup(fixture);
+    const failures = [];
+    parts.forEach((part, index) => {
+      if (!(part in fixture)) return;
+      const result = setup.assert(part);
+      if (!result.passed) failures.push("Part " + (index + 1) + " expected " +
+        result.expected + ", got " + result.actual);
+    });
+    if (failures.length) ok = false;
+    line(label + (failures.length ? " failed" : " passed"));
+    failures.forEach(line);
+  });
+  return ok;
+}
+
+// Bound retained console output as well as the lines posted to the page.
+// Failure or cancellation can arrive before the last line is ready.
+function transcript() {
+  let first = "", last = "", total = 0;
+  function line(text) {
+    const value = (total ? "\n" : "") + text;
+    total += value.length;
+    const keep = Math.min(64000 - first.length, value.length);
+    if (keep) first += value.slice(0, keep);
+    last += value.slice(keep);
+    if (last.length > 32000) last = last.slice(-16000);
+    if (room > 0) {
+      self.postMessage({ print: text.slice(0, room) });
+      room -= text.length + 40;
+    }
+  }
+  function output() {
+    if (total === first.length + last.length) return shorten(first + last);
+    return shorten(first + last, total);
+  }
+  return { line, output };
+}
+
+// A bounded cursor for the code section and optional debug names. Dasher
+// reserves five bytes even for short function bodies, so accept padded LEBs.
+function cursor(bytes) {
+  let offset = 0;
+  function take(n) {
+    const start = offset;
+    offset += n;
+    if (offset > bytes.length) throw new Error("Incomplete Wasm field");
+    return bytes.subarray(start, offset);
+  }
+  function byte() {
+    if (offset >= bytes.length) throw new Error("Incomplete Wasm field");
+    return bytes[offset++];
+  }
+  function integer() {
+    let value = 0;
+    for (let shift = 0; shift < 35; shift += 7) {
+      const b = byte();
+      value |= (b & 127) << shift;
+      if (!(b & 128)) return value >>> 0;
+    }
+    throw new Error("Invalid Wasm integer");
+  }
+  return { byte, integer, vector: () => take(integer()), more: () => offset < bytes.length };
+}
+
+function functionNames(module) {
+  const names = new Map();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  for (const section of WebAssembly.Module.customSections(module, "name")) {
+    const data = cursor(new Uint8Array(section));
+    while (data.more()) {
+      const kind = data.byte();
+      const labels = cursor(data.vector());
+      if (kind !== 1) continue;
+      for (let left = labels.integer(); left; left--) {
+        names.set(labels.integer(), decoder.decode(labels.vector()));
+      }
+    }
+  }
+  return names;
+}
+
+// Decode exactly the instructions generated by $em_code in emit.wat.
+// Never scan for 0x10: that byte can occur inside another instruction.
+// An unfamiliar body must still be runnable and downloadable.
+function entryCalls(module, index, body) {
+  const names = functionNames(module);
+  if (names.get(index) !== "run_entry") {
+    return { unavailable: "No $run_entry name found. The call list is unavailable." };
+  }
+  const input = cursor(body);
+  for (let groups = input.integer(); groups; groups--) {
+    input.integer();
+    if (input.byte() !== 0x6d) throw new Error("Unknown local type");
+  }
+  const calls = [];
+  let total = 0;
+  while (input.more()) {
+    switch (input.byte()) {
+      case 0x10: { // call
+        const target = input.integer();
+        if (total++ < 128) calls.push(names.has(target) ? "$" + names.get(target) : String(target));
+        break;
+      }
+      case 0x20: case 0x21: case 0x41: // local.get, local.set, i32.const
+        input.integer();
+        break;
+      case 0x04: // if, empty result
+        if (input.byte() !== 0x40) throw new Error("Unknown block type");
+        break;
+      case 0xd0: // ref.null eq
+        if (input.byte() !== 0x6d) throw new Error("Unknown heap type");
+        break;
+      case 0x0b: case 0x0f: case 0x1a: break; // end, return, drop
+      default: throw new Error("Unknown instruction");
+    }
+  }
+  return { calls, total };
+}
+
+function codeStats(bytes, module) {
+  const sections = cursor(bytes.subarray(8)); // magic and version
+  while (sections.more()) {
+    const id = sections.byte();
+    const code = cursor(sections.vector());
+    if (id !== 10) continue;
+    // The function index space includes imported functions. The code
+    // vector only contains definitions. Dasher replaces the final body.
+    const imported = WebAssembly.Module.imports(module).filter(i => i.kind === "function").length;
+    const functions = code.integer();
+    let body;
+    for (let i = 0; i < functions; i++) body = code.vector();
+    let instructions;
+    try {
+      instructions = entryCalls(module, imported + functions - 1, body);
+    } catch {
+      instructions = { unavailable: "The inspector cannot decode this entry. You can still run the module." };
+    }
+    return { functions, entrySize: body.length, instructions };
+  }
+  throw new Error("No code section in the emitted module.");
+}
+
+function dasherPlay(mode, project, module, template, { standard, signatures }) {
+  const { line, output } = transcript();
+  const linked = new Set();
+  const runner = Dasher(module, {
+    puts: line, signatures,
+    source: mode === "start" ? undefined : projectSources(project, linked),
+  });
+  const vm = runner.exports;
+  // These per-instance limits never travel with a downloaded module.
+  vm.maxDepth.value = 256;
+  vm.bulkSlots.value = 16 * 1024 * 1024;
+  try {
+    if (mode === "start") runner.start();
+    else {
+      const { entry, files } = project;
+      linked.add(entry);
+      runner.compile(files[entry].replace(/^\uFEFF/, ""), standard, false, true);
+    }
+    if (mode === "emit") {
+      const bytes = runner.emit(template);
+      const artifact = new WebAssembly.Module(bytes);
+      const imports = WebAssembly.Module.imports(artifact).map(i => i.module + "." + i.name);
+      return { ok: true, bytes, imports, files: [...linked], ...codeStats(bytes, artifact),
+        output: "Compiled with Dasher. Nothing ran." };
+    }
+    return { ok: present(runner, mode === "test", line), output: output() };
+  } catch (error) {
+    if (error instanceof WebAssembly.Exception && error.is(vm.storageLimit)) {
+      return { stopped: "Resource: browser allocation limit reached. Try a smaller input." };
+    }
+    if (error.type !== "error") throw error;
+    line(diagnosticText(error, runner.data));
+    return { ok: false, output: output(), place: error.location };
+  }
+}

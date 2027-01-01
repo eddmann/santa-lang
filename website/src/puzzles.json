@@ -1,0 +1,137 @@
+[
+  {
+    "name": "floors",
+    "question": "Each opening parenthesis moves Santa up one floor. Each closing one takes him down. Where does he finish, and when does he first enter the basement?",
+    "functions": [
+      "map",
+      "sum",
+      "zip",
+      "fold"
+    ],
+    "year": 2015,
+    "day": 1,
+    "title": "Not Quite Lisp",
+    "idea": "Turn parentheses into moves",
+    "reason": "A move is either 1 or −1. Add all the moves to find the final floor. For the first basement visit, pair each move with its position and stop the fold as soon as the floor drops below zero."
+  },
+  {
+    "name": "calories",
+    "question": "Elves separate their inventories with blank lines. Find the largest calorie total and the sum of the three largest totals.",
+    "functions": [
+      "split",
+      "ints",
+      "map",
+      "sum",
+      "sort",
+      "take"
+    ],
+    "year": 2022,
+    "day": 1,
+    "title": "Calorie Counting",
+    "idea": "Give each part one expression",
+    "reason": "Both parts start with a list of totals. The name calories describes that result. The first part needs a single maximum. The second sorts in descending order, keeps three totals and adds them. Try adding another inventory to check the limit."
+  },
+  {
+    "name": "wrapping",
+    "question": "How much paper and ribbon do the presents need? Each box needs extra paper for its smallest side and a bow sized by its volume.",
+    "functions": [
+      "map",
+      "sort",
+      "min",
+      "reduce"
+    ],
+    "year": 2015,
+    "day": 2,
+    "title": "Wrapping paper",
+    "idea": "Separate the formula from the traversal",
+    "reason": "Name each calculation once. The parts show what happens to every box. In ribbon, binding two names takes only the two shortest sides from the sorted dimensions. The volume still uses all three."
+  },
+  {
+    "name": "sonar",
+    "question": "Count increases between depth readings, then between sums of three consecutive readings.",
+    "functions": [
+      "zip",
+      "skip",
+      "count"
+    ],
+    "year": 2021,
+    "day": 1,
+    "title": "Sonar Sweep",
+    "idea": "Find the difference between windows",
+    "reason": "Compare a + b + c with b + c + d. The middle readings cancel, leaving only a and d. Pair each reading with the one three places later. Changing the gap to one gives the answer to the first part."
+  },
+  {
+    "name": "trees",
+    "question": "Which trees can you see from the edge of the forest? Find the best viewing score across the four directions.",
+    "functions": [
+      "any?",
+      "all?",
+      "fold",
+      "reduce"
+    ],
+    "year": 2022,
+    "day": 8,
+    "title": "Treetop Tree House",
+    "idea": "Name the condition for a clear view",
+    "reason": "The views function supplies heights in four directions, nearest first. A direction is clear when every height is lower. An empty view passes all? immediately, so the rule also covers trees at the edge."
+  },
+  {
+    "name": "hill",
+    "question": "Find the shortest climb to the summit from the marked start, then from any spot at the lowest elevation.",
+    "functions": [
+      "find",
+      "flat_map",
+      "filter",
+      "set"
+    ],
+    "year": 2022,
+    "day": 12,
+    "title": "Hill Climbing Algorithm",
+    "idea": "Walk down from the summit",
+    "reason": "Both searches can start at E and follow valid steps in reverse. A predecessor can be at most one level lower. Only the stopping rule changes. Part one needs S specifically. Part two accepts every cell of height zero, including S."
+  },
+  {
+    "name": "packets",
+    "question": "Compare pairs of nested packets. Find the sum of the correctly ordered pair indices and the positions of the two divider packets.",
+    "functions": [
+      "chunk",
+      "filter_map",
+      "count"
+    ],
+    "year": 2022,
+    "day": 13,
+    "title": "Distress Signal",
+    "idea": "Find the two ranks without sorting",
+    "reason": "Count the entries that would precede or tie each divider in a stable sort. Add one for the first divider itself. Add two for the second because the first also precedes it. This distinguishes an inserted divider from an equal packet already present."
+  },
+  {
+    "name": "monkeys",
+    "question": "Track thrown items through a troop of monkeys. Multiply the two largest inspection counts after 20 rounds and again after 10,000 rounds.",
+    "functions": [
+      "map",
+      "get",
+      "assoc",
+      "each"
+    ],
+    "year": 2022,
+    "day": 11,
+    "title": "Monkey in the Middle",
+    "idea": "Follow one item across rounds",
+    "reason": "Each item travels independently. Follow its path and count each inspection. A throw to a monkey later in the turn order stays in the current round. A throw back to an earlier monkey starts the next round for this item. Run the 10,000 rounds with the local CLI."
+  },
+  {
+    "name": "dish",
+    "question": "Measure the load on the north edge after one tilt, then after a billion spins.",
+    "functions": [
+      "zip",
+      "map",
+      "join",
+      "count"
+    ],
+    "year": 2023,
+    "day": 14,
+    "title": "Parabolic Reflector Dish",
+    "idea": "Read a spin in compass order",
+    "reason": "A tilt packs each gap towards one end. Memoise the row transformation so an identical row only needs packing once. Transposing turns columns into rows, so north and south can reuse the same moves. Read spin aloud to check the order."
+  }
+]

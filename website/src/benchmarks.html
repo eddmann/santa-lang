@@ -1,0 +1,112 @@
+<p>Compare all nine desktop engines on whole puzzles. Then explore the earlier seven-engine study, from a single pipeline to the Silver and Gold targets.</p>
+<nav class="example-jumps" aria-label="Benchmark sections"><a href="#candidate">Nine engines</a><a href="#compare">Public programs</a><a href="#puzzles">Silver and Gold</a><a href="#outside">Other programs</a><a href="#correctness">Conformance</a></nav>
+
+<section id="candidate">
+<h2>One launch per puzzle</h2>
+<p>Using <a href="{{repo}}/tree/{{candidate.santa}}">Santa <code>{{candidate.santa[:8]}}</code></a>, we ran {{candidate.programs}} Santa 2.0 programs covering {{candidate.parts}} puzzle parts from <a href="https://github.com/eddmann/advent-of-code/tree/{{candidate.aoc}}">Advent of Code <code>{{candidate.aoc[:8]}}</code></a>. Each run started a fresh CLI on Linux. A pass means every answer matched in under {{candidate.budget}} CPU seconds.</p>
+<div class="candidate-scroll" role="region" aria-label="Puzzle comparison" tabindex="0">
+<table aria-label="Nine desktop engines on complete puzzles">
+<thead><tr><th>Engine</th><th>Passed</th><th>Over</th><th>Timeout</th><th>Error</th><th>CPU (ms)</th><th>RSS (MiB)</th></tr></thead>
+<tbody>
+{% for engine in desktop %}
+{% set row = candidate.engines[engine.id] %}
+<tr><th scope="row"><a href="../implementations/{{engine.id}}/">{{engine.name}}</a></th><td>{{row.ok}}</td><td>{{row.over}}</td><td>{{row.timeout}}</td><td>{{row.error}}</td><td>{{row.cpu_ms|reading if candidate.shared else '—'}}</td><td>{{row.rss_mib|reading if candidate.shared else '—'}}</td></tr>
+{% endfor %}
+</tbody></table>
+</div>
+<p>CPU time and peak memory are medians over the <strong>{{candidate.shared}} programs</strong> that passed on all nine engines. “Over” means correct but over budget. A timeout hit the CPU or elapsed limit before we could check the answer. Errors include wrong answers and failed runs.</p>
+<p>This single trial includes both longer programs and does not award medals. <a href="../results/candidate.csv">Every measurement</a> · <a href="../results/candidate.json">Summary and runtime hashes</a> · <a href="{{repo}}/tree/main/benchmarks/#repeat-the-nine-engine-comparison">Reproduce the comparison</a></p>
+</section>
+
+<h2 id="compare">Seven engines on the same source</h2>
+<p>The public examples and medal study below used <a href="../results/revisions.json">Santa <code>{{measured.santa[:8]}}</code></a>. We ran these public programs one at a time on shared hardware. Each bar shows the median of three launches after one warmup.</p>
+<div class="study-controls metrics">
+<label>Program<select id="workload">
+<option value="range-map">Range and map</option>
+<option value="callback-map">Nested callback</option>
+<option value="lazy-prefix">Lazy prefix</option>
+<option value="dictionary">Dictionary updates</option>
+<option value="aoc-2020-15">Memory Game</option>
+</select></label>
+<label>Size<select id="size"><option>Small</option><option selected>Large</option></select></label>
+<label>Measure<select id="metric"><option value="cpu">CPU time</option><option value="wall">Elapsed time</option><option value="peak">Peak memory</option></select></label>
+</div>
+<div id="chart" aria-live="polite" aria-atomic="true">
+<p id="task"></p>
+<div class="chart-heading"><strong>Start a CLI and run source</strong><span>Median · <span data-unit>ms</span></span></div>
+{% for e in engines + [engines | selectattr("id", "equalto", "rudolph") | first] %}
+{% if loop.last %}<div class="chart-heading reuse"><strong>Reuse a compiled executable</strong></div>{% endif %}
+<div class="timing" data-series="{{e.id}}{{ '_native' if loop.last }}">
+<a href="../implementations/{{e.id}}/">{{e.name}}</a>
+<div class="track" aria-hidden="true"><div></div></div>
+<b></b>
+</div>
+{% endfor %}
+<p id="compilation"></p>
+</div>
+<details class="trials">
+<summary>Inspect the measured program</summary>
+<pre><code id="measured"></code></pre>
+<a class="try" id="try-measured">Try in playground →</a>
+</details>
+<details class="trials" id="readings">
+<summary>All three readings · <span data-unit>ms</span></summary>
+<table><thead><tr><th>Engine</th><th>Run 1</th><th>Run 2</th><th>Run 3</th></tr></thead><tbody></tbody></table>
+</details>
+<script type="application/json" id="timings">{{timings|tojson}}</script>
+<noscript><a href="../results/cli.csv">Read the measurements as CSV</a></noscript>
+
+{% set scores = study.scores %}
+<section id="puzzles">
+<h2>Silver and Gold</h2>
+<p>We timed {{scores.programs}} programs from <a href="https://github.com/eddmann/advent-of-code/tree/{{measured['advent-of-code']}}">Advent of Code <code>{{measured['advent-of-code'][:8]}}</code></a> on personal inputs. Each trial started a fresh CLI. A successful run had to match every declared answer. The <a href="../results/programs.txt">timed set</a> counts two solutions for Rope Bridge separately. The <a href="#outside">other three programs</a> are outside the medal study.</p>
+<div class="scores">
+<div><span>Silver</span><strong>{{scores.silver.passed}} / {{scores.programs}}</strong><div>Under 12 CPU seconds on every engine</div></div>
+<div><span>Gold</span><strong>{{scores.gold.passed}} / {{scores.programs}}</strong><div>Under 5 CPU seconds on Rudolph</div></div>
+<div><span>Both</span><strong>{{study.both}} / {{scores.programs}}</strong><div>Met both targets in all three trials</div></div>
+</div>
+<p>Each target requires three passes. A single slow run misses that target. A program can earn Gold even if another engine takes too long for Silver.</p>
+<h3>How do the seven engines compare?</h3>
+<p>Time and memory use the same {{scores.silver.passed}} Silver programs. For each program we took the middle of three readings. Typical values are the medians across those programs. The last two columns count programs across the entire timed set. Four workers ran concurrently alongside other checks on a shared host. Scheduling especially affects elapsed times.</p>
+<table class="engine-results">
+<thead><tr><th>Engine</th><th>Typical CPU</th><th>Typical elapsed</th><th>Total CPU</th><th>Typical peak</th><th>Verified</th><th>Under 12 s</th></tr></thead>
+<tbody>{% for e in engines %}{% set val = study.summary[e.id] %}
+<tr><th scope="row"><a href="../implementations/{{e.id}}/">{{e.name}}</a></th><td>{{'%.3f'|format(val.cpu)}} s</td><td>{{'%.3f'|format(val.wall)}} s</td><td>{{'%.1f'|format(val.total)}} s</td><td>{{'%.1f'|format(val.memory)}} MiB</td><td>{{val.verified}} / {{scores.programs}}</td><td>{{val.under}} / {{scores.programs}}</td></tr>
+{% endfor %}</tbody></table>
+<p>{{study.verified}} programs produced verified answers on all seven engines. A timeout leaves the answer open until a successful run confirms it. A runtime error or wrong answer stays visible even if another trial succeeds. {% if study.has_retries %}Longer checks can verify answers but never change medals.{% else %}This study ended at the 12-second CPU limit. We ran no longer follow-ups.{% endif %}</p>
+<details id="puzzle-browser" class="trials">
+<summary>Explore all {{scores.programs}} programs</summary>
+<div class="study-controls metrics">
+<label>Results<select id="selection"><option value="all">Every program</option><option value="silver">Missed Silver</option><option value="gold">Missed Gold</option><option value="neither">Missed both</option><option value="slow">Missed 12 s on this engine</option><option value="open">Unverified on this engine</option><option value="timeout">Unresolved timeout</option><option value="error">Execution error</option><option value="wrong">Wrong answer</option></select></label>
+<label>Engine<select id="puzzle-engine">{% for e in engines %}<option value="{{e.id}}" data-timeouts="{{study.summary[e.id].timeouts}}" data-failures="{{study.summary[e.id].failures}}">{{e.name}}</option>{% endfor %}</select></label>
+</div>
+<p id="puzzle-count" role="status"></p>
+<p>Choose a year and day to read the measured source. Medals apply to the whole program. Times and peak RSS are medians for the selected engine. A dash replaces the median unless all three timed runs produced verified answers.{% if study.has_retries %} Retry shows the final longer check in CPU seconds when one was needed.{% endif %}</p>
+<div class="puzzle-scroll" tabindex="0" role="region" aria-label="Puzzle timings">
+<table><thead><tr><th>Year / day</th><th>Medals</th><th>Result</th><th>CPU</th><th>Elapsed</th><th>Peak RSS</th><th>Under 12 s</th>{% if study.has_retries %}<th id="puzzle-retry">Retry</th>{% endif %}</tr></thead><tbody></tbody></table>
+</div>
+</details>
+<script type="application/json" id="puzzle-data" data-source="https://github.com/eddmann/advent-of-code/blob/{{measured['advent-of-code']}}/">{{study.cases|tojson}}</script>
+<p><a href="../results/puzzles.csv">Download all trials{% if study.has_retries %} and follow-ups{% endif %}</a> · <a href="../advent-of-code/">Try the worked puzzles</a></p>
+</section>
+
+<section id="outside">
+<h2>Outside the medal study</h2>
+<p>In the seven-engine study, two longer programs each had one run per engine with a 12 CPU-second limit. These single trials do not affect Silver, Gold or the time and memory summaries above. A timeout records the resources spent before the process stopped. Its answer remains unknown.</p>
+{% set aoc = "https://github.com/eddmann/advent-of-code/blob/" ~ measured["advent-of-code"] ~ "/" %}
+<details class="trials" id="extra-trials">
+<summary>Compare 2015 Day 4 and 2016 Day 5</summary>
+<table>
+<thead><tr><th>Year / day</th><th>Engine</th><th>Result</th><th>CPU</th><th>Elapsed</th><th>Peak RSS</th></tr></thead>
+<tbody>
+{% for item in unscored %}
+{% for e in engines %}
+{% set r = item.readings[e.id] %}
+<tr><th scope="row"><a href="{{aoc}}{{item.path}}">{{item.day}}</a></th><td>{{e.name}}</td><td>{{r.result}}</td><td>{{'%.3f'|format(r.cpu)}} s</td><td>{{'%.3f'|format(r.wall)}} s</td><td>{{'%.1f'|format(r.memory)}} MiB</td></tr>
+{% endfor %}
+{% endfor %}
+</tbody></table>
+<a href="../results/extra.csv">Download the separate trials</a>
+</details>
+<p><a href="{{aoc}}2020/santa-lang/aoc2020_day25.santa">2020 Day 25</a> was a Santa 1.x solution at that revision and received a static review only. Both comparisons exclude it.</p>
+</section>

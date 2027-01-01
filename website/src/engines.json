@@ -1,0 +1,74 @@
+{
+  "cupid": {
+    "needs": "OCaml 5, Dune 3.6+, Zarith, GMP, Yojson and Make. Install the OCaml packages with `opam install dune zarith yojson`.",
+    "intro": "Start here to follow the evaluator in a debugger. Cupid walks the parsed expression tree and stores captured names in lexical environments.",
+    "trace": "The evaluator resolves the pipeline and calls map with a function that has captured the multiplication operation. A range supplies elements on demand. The traversal feeds each doubled integer to sum. Cupid can take a faster path for numeric loops when it can prove that the observable results are the same.",
+    "trade": "There is no external compiler step when running a script. Walking nodes and resolving dynamic calls can become expensive in a tight loop. Look at `eval.ml` for evaluation and `fast.ml` for the specialised cases.",
+    "topic": "execution",
+    "tour": "Walk the expression tree"
+  },
+  "dancer": {
+    "needs": "Rust 1.85.1+, Cargo, a C compiler, pkg-config, libcurl with TLS, OpenSSL and zlib development headers.",
+    "intro": "Dancer compiles each function to a stream of instructions. It is a useful default for writing puzzles, and the same VM powers the browser playground.",
+    "trace": "The compiler assigns temporary values to registers. It turns double into a callable value, sets up the range and emits calls for the pipeline. The VM reads the instructions, dispatches map and sum and returns the result in a register. Its dispatch loop also runs ordinary Santa library definitions.",
+    "trade": "Bytecode avoids repeatedly walking the syntax tree. Dispatch and dynamic values still cost CPU time. Packed storage reduces the footprint of many integer lists. The browser build disables host input and runs with bounded memory.",
+    "topic": "execution",
+    "tour": "Trace a function through four instructions"
+  },
+  "rudolph": {
+    "needs": "x86-64 Linux, Rust 1.85+, Cargo, the LLVM 19 shared library, cc, ar and an ELF linker. Set `SANTA_LLVM` to the library path if needed. Install curl for network input.",
+    "intro": "Rudolph runs native code in memory or links an executable. Choose it when you want to inspect native code or run a compiled puzzle many times.",
+    "trace": "Rudolph specialises collection operations in Santa IR, then calls LLVM directly to generate native code. The linked runtime supplies dynamic arithmetic, collections and the shared library. You can inspect the IR alongside the final executable.",
+    "trade": "Compiling once spreads the cost of code generation over repeated runs. Dynamic operations still call into the runtime. Compare the time to run from source with the cost of reusing the same executable.",
+    "topic": "optimisation",
+    "tour": "See Rudolph fuse a pipeline into one loop"
+  },
+  "donner": {
+    "needs": "JDK 25, Make, curl and sha256sum. The first build fetches ICU4J from Maven Central.",
+    "intro": "Donner turns each Santa function into a JVM method. Use it to inspect generated instructions, run scripts with Java or share a program as an executable JAR.",
+    "trace": "The class contains two methods. The first creates the range and passes double to map. Each time sum requests an item, the second method multiplies the next input by two. The final result is 42.",
+    "trade": "The default CLI starts a JVM for each script. A packaged JAR saves compilation but still starts a JVM. Persistent mode keeps the runtime and recent classes in memory between requests. Each invocation gets an independent session.",
+    "topic": "execution",
+    "tour": "Inspect a JVM method"
+  },
+  "prancer": {
+    "needs": "Erlang/OTP 27+ with the compiler, EUnit, Crypto, Inets, SSL and public-key applications, a C compiler and Make.",
+    "intro": "Prancer translates Santa into Erlang abstract forms and uses OTP to compile a module. Choose it to explore how a functional runtime hosts another language.",
+    "trace": "The compiler represents the callback as a BEAM function. Generated code calls runtime helpers for traversal, calls and arithmetic. The host executes the result in a monitored Erlang process. A fresh puzzle part receives its own snapshot of setup state.",
+    "trade": "BEAM supplies garbage collection and tail calls. VM startup matters for small scripts, and repeated appends on ordinary linked lists can be costly. Santa code has the same sequential semantics here as on the other engines.",
+    "topic": "memory",
+    "tour": "Follow a captured counter on the BEAM"
+  },
+  "comet": {
+    "needs": "Linux, SBCL with the `sb-md5` and `sb-posix` contribs, a UTF-8 locale and curl for HTTP reads.",
+    "intro": "Comet translates Santa into Common Lisp forms. Steel Bank Common Lisp (SBCL) compiles them into native code. Choose Comet to see what closures, scopes and pipes look like in another functional language.",
+    "trace": "The compiler emits a Lisp function for double. In the first pipe a local variable holds the range while map(double) produces a partial application. The next pipe passes the lazy result to sum. The shared Santa definition checks all six Integers before folding from zero.",
+    "trade": "The executable already contains the compiled standard library. Compiling each new script still takes time. List slices share storage, and edits copy small sections. Sets and Dictionaries keep a hash index alongside the insertion order. That speeds up lookup and costs extra space.",
+    "topic": "collections",
+    "tour": "Trace one edit through a shared List"
+  },
+  "vixen": {
+    "needs": "A POSIX host, a C++20 compiler with floating-point `std::to_chars` support and libcurl development files (7.85+).",
+    "intro": "Vixen runs the same C++ virtual machine on a computer and on an ESP32-S3. Explore how to keep a parser, evaluator and garbage collector small enough to run on a microcontroller.",
+    "trace": "The compiler records the multiplication once, at instruction 5 in the standalone example. Each call to double supplies a new x. A frame suspends the caller while the VM computes x * 2. The shared sum checks the products, then adds them to make 42.",
+    "trade": "An explicit frame stack lets the evaluator suspend and resume work without a matching C++ call for every step. Small List literals fit into compact slots. Repeated items can share a single page until an edit splits the path to it. A large live collection can exhaust device memory even when the same program fits on a laptop.",
+    "topic": "memory",
+    "tour": "See which values survive a collection"
+  },
+  "dasher": {
+    "needs": "Node 24, wasm-tools 1.227.1 and curl for HTTP reads on Linux.",
+    "intro": "Dasher is written in WebAssembly text (WAT). Use the same Santa compiler in the browser and on the command line. Either run a script directly or save the linked program as a Wasm module.",
+    "trace": "Dasher reserves a binding for double, creates a closure and binds it. The first pipe gives map(double) a range. When sum pulls the sequence it checks each result, then adds the six Integers. In a saved module the entry function contains Wasm calls for the top-level operations. The evaluator still handles the closure body.",
+    "trade": "A saved module carries the runtime and linked dependencies, so it can run without reading the original files. That increases download size. Garbage collection, exception handling and tail calls require a recent Wasm engine.",
+    "topic": "execution",
+    "tour": "Follow an emitted Wasm call"
+  },
+  "blitzen": {
+    "needs": "the full Racket 8.16 CS distribution, a POSIX shell, GNU date and the C.UTF-8 locale on Linux.",
+    "intro": "Blitzen makes Santa a language in Racket. Start with the familiar Santa CLI or put #lang santa at the top of a Racket module. Both ways use the same compiler.",
+    "trace": "The generated code binds double to a closure. Its parameter becomes a Racket local. For every item the generated multiplication checks for two exact integers, so 3 * 2 takes the short path. The optimised sum keeps an exact total and a floating-point total in case a Decimal appears later. Here the exact total wins.",
+    "trade": "Racket supplies arbitrary-precision integers, shared collection storage and garbage collection. Starting Racket and compiling forms can dominate a short CLI run. A compiled Racket module can reuse those forms.",
+    "topic": "functions",
+    "tour": "See which names become locals"
+  }
+}

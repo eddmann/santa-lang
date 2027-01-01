@@ -1,0 +1,74 @@
+[
+  {
+    "slug":"architecture", "name":"Architecture",
+    "task":"Change the upper bound from 6 to 3. Which products disappear from the total?",
+    "note":"Six inputs become 2, 4, 6, 8, 10 and 12. The first three contribute 12. The remaining three contribute 30.",
+    "samples":[["double.santa","@double.santa","42"],["short.santa","let double = |x| x * 2\n1..=3 |> map(double) |> sum","12"]]
+  },
+  {
+    "slug":"parsing","name":"Lexing and parsing",
+    "task":"Remove the equals sign from the range operator. Where does the new range stop?",
+    "note":"The lexer reads a different range token after the edit. The parser groups the range before piping it to list. Both versions start at 1, but only the inclusive form visits 6.",
+    "samples":[["inclusive.santa","1..=6 |> list","[1, 2, 3, 4, 5, 6]"],["exclusive.santa","1..6 |> list","[1, 2, 3, 4, 5]"]]
+  },
+  {
+    "slug":"values","name":"Representing values",
+    "task":"Cross the signed 63-bit boundary, then try the decimal example. Which operation changes the Santa type?",
+    "note":"The large result stays an exact Integer. A Decimal operand changes the addition to Decimal arithmetic, independently of how an engine stores integers.",
+    "samples":[["integer.santa","let n = 4611686018427387903 + 1\nlet tag = match n {\n  Integer(_) { \"Integer\" }\n  Decimal(_) { \"Decimal\" }\n}\n[n, tag]","[4611686018427387904, \"Integer\"]"],["decimal.santa","let n = 41 + 0.5\nlet tag = match n {\n  Integer(_) { \"Integer\" }\n  Decimal(_) { \"Decimal\" }\n}\n[n, tag]","[41.5, \"Decimal\"]"]]
+  },
+  {
+    "slug":"execution","name":"Executing expressions",
+    "task":"Run the pipeline. Replace sum with list to see the values that cross the last pipe.",
+    "note":"The pipe supplies the missing argument to map(double). The final consumer determines whether we see six individual values or their sum.",
+    "samples":[["double.santa","@double.santa","42"],["intermediate.santa","let double = |x| x * 2\n1..=6 |> map(double) |> list","[2, 4, 6, 8, 10, 12]"]]
+  },
+  {
+    "slug":"functions","name":"Closures and partials",
+    "task":"Compare a closure with a partial application. Why can both wait for the last argument?",
+    "note":"The closure remembers factor in its environment. The partial retains 2 in the first argument slot of multiply. Both return 42 when supplied with 21.",
+    "samples":[["closure.santa","let scale = |factor| |x| factor * x\nlet double = scale(2)\ndouble(21)","42"],["partial.santa","let multiply = |factor, x| factor * x\nlet double = multiply(2)\ndouble(21)","42"]]
+  },
+  {
+    "slug":"patterns","name":"Pattern matching",
+    "task":"The first arm fails. How often does the second arm need to ask the producer for the first value?",
+    "note":"Within one match the second arm can reuse what the first already saw. An independent traversal of the same sequence starts again. The counter makes those observations visible.",
+    "samples":[["match.santa","let mut pulls = 0\nlet xs = unfold(1, |n| {\n  pulls = pulls + 1\n  [n, n + 1]\n})\nlet item = match xs {\n  [0, .._] { 0 }\n  [x, .._] { x }\n}\n[item, pulls]","[1, 1]"],["replay.santa","let mut pulls = 0\nlet xs = unfold(1, |n| {\n  pulls = pulls + 1\n  [n, n + 1]\n})\n[first(xs), first(xs), pulls]","[1, 1, 2]"]]
+  },
+  {
+    "slug":"collections","name":"Immutable collections",
+    "task":"Change the replacement value. Does the saved version change when you edit the middle element?",
+    "note":"The first binding remains observable, so any internal storage reuse must preserve it. The second example makes two edits from the same starting point.",
+    "samples":[["snapshot.santa","let xs = [1, 2, 3]\nlet ys = assoc(1, 9, xs)\n[xs, ys]","[[1, 2, 3], [1, 9, 3]]"],["branch.santa","let xs = [1, 2, 3]\n[assoc(1, 8, xs), assoc(1, 9, xs)]","[[1, 8, 3], [1, 9, 3]]"]]
+  },
+  {
+    "slug":"sequences","name":"Lazy sequences",
+    "task":"Predict the number of calls to the step function. Compare limiting the sequence with taking a prefix.",
+    "note":"limit creates a view. No items are requested until a consumer such as list pulls on it. take does that work immediately. Both stop after the third value.",
+    "samples":[["limit.santa","let mut pulls = 0\nlet xs = unfold(1, |n| {\n  pulls = pulls + 1\n  [n * 2, n + 1]\n})\nlet part = limit(3, xs)\n[pulls, list(part), pulls]","[0, [2, 4, 6], 3]"],["take.santa","let mut pulls = 0\nlet xs = unfold(1, |n| {\n  pulls = pulls + 1\n  [n * 2, n + 1]\n})\nlet part = take(3, xs)\n[pulls, part, pulls]","[3, [2, 4, 6], 3]"]]
+  },
+  {
+    "slug":"memory","name":"Memory management",
+    "task":"Does the captured counter survive the call that created it? Compare shared and separate counters.",
+    "note":"The returned function keeps its mutable binding reachable. Copying that function shares the counter. Calling the factory again creates a different binding. The answers show lifetime and identity. To measure reclaimed bytes you would need a profiler.",
+    "samples":[["shared.santa","let counter = || {\n  let mut n = 0\n  || { n = n + 1; n }\n}\nlet a = counter()\nlet b = a\n[a(), b(), a()]","[1, 2, 3]"],["separate.santa","let counter = || {\n  let mut n = 0\n  || { n = n + 1; n }\n}\nlet a = counter()\nlet b = counter()\n[a(), b(), a()]","[1, 1, 2]"]]
+  },
+  {
+    "slug":"library","name":"Standard library",
+    "task":"Rebuild seq with the same two public operations the library uses. Try a string instead of the list.",
+    "note":"unfold carries state between steps. uncons uses a collection as state and returns its first item and the remaining collection, or nil at the end. The library also checks the input type.",
+    "samples":[["from-parts.santa","let view = |xs| unfold(xs, uncons)\n[2, 4, 6] |> view |> take(2)","[2, 4]"],["library.santa","[2, 4, 6] |> seq |> take(2)","[2, 4]"]]
+  },
+  {
+    "slug":"optimisation","name":"Optimisation",
+    "task":"Compare a pure callback with one that reports each input. Can an optimiser safely skip a call?",
+    "note":"Both sums are 42. The second program also has six ordered effects. A shortcut must preserve their order and multiplicity, including when a faster representation stops working.",
+    "samples":[["pure.santa","@double.santa","42"],["effects.santa","let double = |x| {\n  puts(x)\n  x * 2\n}\n1..=6 |> map(double) |> sum","1\n2\n3\n4\n5\n6\n42"]]
+  },
+  {
+    "slug":"performance","name":"Performance and limits",
+    "task":"Change the input of map. Does the callback count change when the input is a concrete List?",
+    "note":"The range pipeline requests three doubled values. Mapping a concrete List produces a new List immediately, so the second program calls its function 100 times. The count measures work without relying on a noisy timer.",
+    "samples":[["range.santa","let mut calls = 0\nlet double = |x| {\n  calls = calls + 1\n  x * 2\n}\nlet xs = 1..=100\nlet first3 = xs |> map(double) |> take(3)\n[first3, calls]","[[2, 4, 6], 3]"],["list.santa","let mut calls = 0\nlet double = |x| {\n  calls = calls + 1\n  x * 2\n}\nlet xs = list(1..=100)\nlet first3 = xs |> map(double) |> take(3)\n[first3, calls]","[[2, 4, 6], 100]"]]
+  }
+]

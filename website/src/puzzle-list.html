@@ -1,0 +1,5 @@
+<div class="sample-list puzzles">
+{% for item in puzzles %}
+<a href="{{root}}advent-of-code/{{item.name}}/"><small>{{item.year}} / {{'%02d'|format(item.day)}}</small><span><strong>{{item.title}}</strong>{{item.idea}}</span>{{icon('arrow')}}</a>
+{% endfor %}
+</div>

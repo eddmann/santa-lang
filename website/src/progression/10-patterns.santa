@@ -1,0 +1,36 @@
+let language = import "./09-pipes.santa"
+
+// A probe returns [value] for a present item and nil at the end.
+// Here a String binds a name, an Integer tests equality and .. ignores a tail.
+let choose = |env, probe, arms| {
+  let attempt = |[pattern, guard, result]| {
+    let local = env["child"](env["capture"]())
+    let matches = |i| {
+      if i == size(pattern) {
+        probe(i) == nil
+      } else if pattern[i] == ".." {
+        true
+      } else if let [value] = probe(i) {
+        match pattern[i] {
+          String(name) {
+            local["bind"](name, value)
+            matches(i + 1)
+          }
+          Integer(n) { value == n && matches(i + 1) }
+        }
+      } else {
+        false
+      }
+    }
+    if matches(0) && local["run"](guard) { [local["run"](result)] }
+  }
+  let found = find_map(attempt, arms)
+  if found { found[0] }
+}
+
+let select = |env, items, arms| {
+  let probe = |i| if i < size(items) { [items[i]] }
+  choose(env, probe, arms)
+}
+
+language + #{choose, select}

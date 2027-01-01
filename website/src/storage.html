@@ -1,0 +1,51 @@
+<figure class="call-view storage">
+{% set dictionary = engine.id == 'prancer' %}
+{% set rope = engine.id == 'comet' %}
+{% set fork = engine.id == 'vixen' %}
+{% set paged = engine.id == 'rudolph' %}
+{% set overlay = engine.id == 'dancer' %}
+{% set width = 128 if paged else 32 %}
+{% set choices = ['Ada','Lin','Jo'] if dictionary else ([0,127,128,300,1023] if paged else [0,31,32,73,127]) %}
+{% if rope %}{% set choices = [0,31,32,300,1023] %}{% endif %}
+{% if fork %}{% set choices = ['xs','ys'] %}{% endif %}
+{% set unit = 'page' if paged or rope else 'leaf' %}
+<figcaption>{{engine.name}} · {% if dictionary %}Set a gift count to 9{% elif fork %}Append 5 to a saved List{% elif overlay %}Edit a packed List{% else %}Which {{unit}} changes?{% endif %}</figcaption>
+<div class="arguments" role="group" aria-label="Choose an entry to edit">
+<b>{{'Key' if dictionary else 'List' if fork else 'Index'}}</b>
+{% for choice in choices %}<button aria-pressed="{{'true' if loop.first else 'false'}}" data-x="{{choice}}">{{choice}}</button>{% endfor %}
+</div>
+<div aria-live="polite">
+{% for choice in choices %}
+<div data-frame="{{choice}}" {% if not loop.first %}hidden{% endif %}>
+{% if dictionary %}
+<div class="blocks"><b>Before</b><span>Ada · 1</span><span>Lin · 2</span></div>
+<div class="blocks"><b>After</b>
+{% for name,value in [('Ada',1),('Lin',2),('Jo',3)] if name!='Jo' or choice=='Jo' %}
+<span {% if name==choice %}class="changed"{% endif %}>{{name}} · {{9 if name==choice else value}}</span>
+{% endfor %}
+</div>
+<p>{% if choice=='Jo' %}Jo is new. Prancer appends the key to the order queue and adds a map entry. The original queue still ends with Lin.{% else %}{{choice}} already has a place in the queue. Both versions use the same queue. Only the new map associates {{choice}} with 9.{% endif %}</p>
+{% elif rope %}
+{% set start = (choice//32)*32 %}
+<div class="blocks"><b>Original</b><span>0 … 1023</span></div>
+<div class="blocks"><b>Edited</b>{% if start %}<span>0 … {{start-1}}</span>{% endif %}<span class="changed">{{start}} … {{start+31}}</span>{% if start+32 < 1024 %}<span>{{start+32}} … 1023</span>{% endif %}</div>
+<p>Index {{choice}} is in page {{choice//32}}. In the new page, slot {{choice%32}} now holds 99. The original vector still holds {{choice}} at that index.</p>
+{% elif fork %}
+<div class="blocks"><b>xs</b><span>1</span><span>2</span><span>3</span></div>
+<div class="blocks"><b>ys</b><span>1</span><span>2</span><span>3</span><span>4</span></div>
+<div class="blocks"><b>Result</b><span>1</span><span>2</span><span>3</span>{% if choice=='ys' %}<span>4</span>{% endif %}<span class="changed">5</span></div>
+<p>{% if choice=='xs' %}The shared store already has 4 in its fourth slot. Copy the first three values and append 5 in a new store.{% else %}The view ends at the end of the shared store. Append 5 there. The old views keep their lengths of three and four.{% endif %}</p>
+{% elif overlay %}
+<div class="blocks"><b>Base</b>{% if choice %}<span>0 … {{choice-1}}</span>{% endif %}<span>{{choice}}</span>{% if choice<127 %}<span>{{choice+1}} … 127</span>{% endif %}</div>
+<div class="blocks"><b>Edits</b><span class="changed">{{choice}} → 999</span></div>
+<p>Both Lists refer to the same packed numbers. In the new List an edit overrides index {{choice}}. Read that index in the original and you still get {{choice}}.</p>
+{% else %}
+{% for label in ['Before','After'] %}
+<div class="blocks"><b>{{label}}</b>{% for n in range(8 if paged else 4) %}<span {% if label=='After' and n==choice//width %}class="changed"{% endif %}>{{n}}</span>{% endfor %}</div>
+{% endfor %}
+<p>Index {{choice}} is at offset {{choice%width}} in {{unit}} {{choice//width}}. The new List gets a copy of that {{unit}}. Both versions share the other {{'seven pages' if paged else 'three leaves'}}. {% if paged %}Each page holds 128 items.{% else %}Here the tree starts with four full leaves of 32 items each.{% endif %}</p>
+{% endif %}
+</div>
+{% endfor %}
+</div>
+</figure>
