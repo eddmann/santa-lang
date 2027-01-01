@@ -1,0 +1,2 @@
+let walk = |xs, n| if let [x, tail] = uncons(xs) { walk(tail, n + x) } else { n }
+walk(set(1..=20000), 0)

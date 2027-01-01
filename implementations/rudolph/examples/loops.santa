@@ -1,0 +1,8 @@
+// Both functions take runtime arguments. Inspect the generated LLVM for
+// loop-carried scalar values, checked arithmetic and the generic cold path.
+let fib_mod = |n, a, b| {
+    if n == 0 { return a }
+    fib_mod(n - 1, b, (a + b) % 1000000007)
+}
+let weighted = |n| 1..=n |> filter(_ % 2 == 0) |> map(_ * 2) |> sum
+[fib_mod(100000, 0, 1), weighted(10000)]

@@ -1,0 +1,3 @@
+let original = set(1..=5000)
+let insertions = 1..=10000 |> map(|n| size(original + #[-n]))
+sum(insertions) + size(original)

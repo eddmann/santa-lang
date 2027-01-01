@@ -1,0 +1,2 @@
+let xs = list(1..=100000)
+xs |> map(_ + 1) |> filter(_ % 2 == 0) |> reduce(+)

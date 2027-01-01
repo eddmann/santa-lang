@@ -1,0 +1,7 @@
+let mut xs = [nil] * 8192
+let snapshot = xs
+0..100000 |> each |i| {
+  let k = i % 8192
+  xs = assoc(k, (xs[k] ?? 0) + 1, xs)
+}
+if snapshot[0] == nil { sum(xs) }

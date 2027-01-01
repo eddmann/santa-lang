@@ -1,0 +1,2 @@
+let xs = list(1..=100000)
+xs |> filter(_ % 2 == 0) |> map(_ * 2) |> fold(0, +)

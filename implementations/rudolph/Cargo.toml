@@ -1,0 +1,30 @@
+[package]
+name = "santa-rudolph"
+version = "2.0.0"
+edition = "2021"
+default-run = "santa"
+
+[[bin]]
+name = "santa"
+path = "src/main.rs"
+
+[lib]
+name = "santa_runtime"
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive","rc"] }
+serde_json = { version = "1", features = ["float_roundtrip", "unbounded_depth"] }
+num-bigint = "0.4"
+num-integer = "0.1"
+num-traits = "0.2"
+md5 = "0.7"
+ryu = "1"
+libloading = "0.8"
+tempfile = "3"
+im-rc = "15"
+
+[build-dependencies]
+libloading = "0.8"
+serde = { version = "1", features = ["derive","rc"] }
+serde_json = { version = "1", features = ["float_roundtrip","unbounded_depth"] }

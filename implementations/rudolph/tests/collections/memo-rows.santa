@@ -1,0 +1,6 @@
+let score = memoize |row, pos| row[pos]
+let row = [nil] * 12
+
+0..120000
+  |> map(|i| score(assoc(i % 12, i % 1024, row), i % 12))
+  |> sum
