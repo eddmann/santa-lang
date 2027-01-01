@@ -1,0 +1,118 @@
+let source_label = import "./paths.santa"
+// Compilation takes ordinary Santa values and returns a WebAssembly text
+// fragment. Only the driver reads the job and writes the resulting text.
+let #{parse_unit, parse} = import "../../../shared/santa/frontend/parser.santa"
+let #{graph, santa_path} = import "../../../shared/santa/modules/linker.santa"
+let #{validate_sections} = import "../../../shared/santa/runner.santa"
+let #{tokenize, identifier?} = import "../../../shared/santa/syntax/lexer.santa"
+let #{fail_at, set_trace, set_source} = import "../../../shared/santa/diagnostics.santa"
+let #{pool} = import "./patterns.santa"
+let #{call, integer, null_ref} = import "./wat.santa"
+let emitter = import "./emit.santa"
+
+// The library is its own compilation unit, so a long-running host can
+// link the same fragment for many independently compiled programs.
+let compile_library = |standard| {
+  set_source("#")
+  let data = pool("l")
+  let #{literal, array, source} = data
+  let code = emitter("l", 0, data)
+  source(0, standard, [])
+  let root = code["compile_function"](0, parse(standard), false)
+  let file = array([literal("#"), literal(standard), array([])])
+  let metadata = "(func $library_file (result eqref) " + file + ")\n"
+  let fragment = data["finish"]() + metadata + code["finish"]()
+  [fragment, code["count"](), root]
+}
+
+let compile = |standard, entry, files, sections| {
+  set_trace(|_, _| nil)
+  if entry == nil { return compile_library(files) }
+  let [library, base, root] = match standard {
+    String(s) { compile_library(s) }
+    List(cached) { cached }
+  }
+
+  let read_source = match files {
+    Function(load) { memoize(load) }
+    Dictionary(project) { |path| project[path] }
+  }
+  let reader = |_| [parse_unit, santa_path]
+  let checks = [validate_sections(fail_at)]
+  let [program, dependencies] = graph(
+    entry,
+    read_source,
+    reader,
+    sections,
+    read_source(entry),
+    checks,
+  )
+
+  let data = pool("u")
+  let #{literal, array, source} = data
+  let code = emitter("u", base, data)
+  let #{compile_function, module} = code
+
+  // File 0 is the standard library. The main program has file 1.
+  // Dependencies are in postorder. Their Bodies become functions and
+  // each import expression dispatches through the runtime's module cache.
+  let describe = |index, label, text| {
+    let tokens = tokenize(text)
+    source(index, text, tokens)
+    // Diagnostics break ties by first occurrence. Keep that order while
+    // storing a frequently referenced spelling only once.
+    let names =
+      tokens
+        |> filter_map(|[word]| if identifier?(word) { word })
+        |> set
+        |> list
+        |> map(literal)
+    array([literal(label), literal(text), array(names)])
+  }
+  let mut sources = [call("library_file"), describe(1, "", read_source(entry))]
+  each(
+    |[key, tree]| {
+      let path = key[1..]
+      let file = size(sources)
+      sources = push(
+        describe(file, source_label(entry, path), read_source(path)),
+        sources,
+      )
+      module(file, key, tree)
+    },
+    dependencies,
+  )
+
+  let suite = |record, slow| {
+    let #{ordinary, suites, tests} = record
+    let thunk = |tree| if tree != nil {
+      literal(compile_function(1, tree, false))
+    } else {
+      null_ref
+    }
+    let fixtures = map(|[slow, test]| suite(test, slow), tests)
+    array(
+      [
+        thunk(["body", ordinary]),
+        thunk(suites["input"]),
+        thunk(suites["part_one"]),
+        thunk(suites["part_two"]),
+        array(fixtures),
+        literal(if slow { 1 } else { 0 }),
+      ],
+    )
+  }
+
+  let main = if sections {
+    suite(program, false)
+  } else {
+    call("suite", integer(compile_function(1, program, false)))
+  }
+  let table = "(table $code " + (base + code["count"]()) + " funcref)\n"
+  let start = call("program", array(sources), main, integer(root))
+  let init =
+    "(func $init_program (call $lconstants) (call $uconstants) " + start + ")\n"
+  join("", [library, table, data["finish"](), code["finish"](), init])
+}
+
+compile

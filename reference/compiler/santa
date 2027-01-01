@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+case "${1-}" in
+  fmt|check)
+    tinsel="${CARGO_TARGET_DIR:-$dir/../../tooling/tinsel/target}/release/tinsel"
+    if [ -x "$tinsel" ]; then exec "$tinsel" "$@"; fi
+    if command -v tinsel >/dev/null 2>&1; then exec tinsel "$@"; fi
+    echo 'Tinsel is required for fmt and check.' >&2
+    exit 2 ;;
+esac
+# Leave headroom for V8 and the host stack when compiling deep expressions.
+ulimit -s 65536 2>/dev/null || :
+size=$(ulimit -s)
+case "$size" in
+  unlimited) size=65536 ;;
+esac
+exec node --stack-size="$((size * 3 / 4))" "$dir/cli.cjs" "$@"

@@ -1,0 +1,19 @@
+// Keep the full lexical identities during linking. Source locations in
+// diagnostics and saved modules are relative to the entry directory.
+let source_label = |entry, file| {
+  if file == entry { return "" }
+  if file[0] != "/" { return file }
+  let base = split("/", entry)[0..-1]
+  let target = split("/", file)
+  let prefix = |i| {
+    if i < size(base) && i + 1 < size(target) && base[i] == target[i] {
+      prefix(i + 1)
+    } else {
+      i
+    }
+  }
+  let shared = prefix(0)
+  join("/", [".."] * (size(base) - shared) + target[shared..])
+}
+
+source_label

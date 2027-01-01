@@ -1,0 +1,52 @@
+// The host supplies only input files and receives the text to assemble.
+// This same entry runs on a desktop seed and in every compiled generation.
+let compile = import "./compiler/compile.santa"
+let source_label = import "./compiler/paths.santa"
+let #{set_controls} = import "./compiler/patterns.santa"
+let #{set_diagnostics, set_files} = import "../../shared/santa/diagnostics.santa"
+let #{runner_json} = import "../../shared/santa/runner.santa"
+
+set_controls(read("job/controls"))
+let entry = read("job/entry")
+let mut current = entry
+set_files(|[kind, path]| { if kind == "file" { current = path } })
+set_diagnostics(
+  |code, message, line, column| {
+    let position = #{line, column}
+    let location = if current == entry || !current {
+      position
+    } else {
+      assoc("file", source_label(entry, current), position)
+    }
+    puts(runner_json(#{"type": "error", code, message, location, "stack": []}))
+  },
+)
+
+let mode = read("job/mode")
+if mode == "library" {
+  let [fragment, count, root] = compile(nil, nil, read("job/standard"), false)
+  puts(fragment)
+  puts(runner_json([count, root]))
+} else {
+  let standard = if mode == "cached" {
+    ["", int(read("job/count")), int(read("job/root"))]
+  } else {
+    read("job/standard")
+  }
+  let names = lines(read("job/names"))
+  let source = |i| [names[i], read("job/file" + i)]
+  let files = 0..size(names) |> map(source) |> dict
+  // The compiler resolves imports. A filesystem host supplies only the
+  // dependencies requested by the linker, including empty source files.
+  let project = if read("job/imports") == "yes" {
+    |path| {
+      if files[path] != nil { return files[path] }
+      let response = read("module/" + path)
+      if response { response[2..] }
+    }
+  } else {
+    files
+  }
+  puts(compile(standard, entry, project, read("job/sections") == "yes"))
+}
+nil

@@ -1,0 +1,35 @@
+// Each expression is a folded WebAssembly instruction. Its operands are
+// evaluated from left to right. No source text becomes a WAT identifier.
+let null_ref = "(ref.null eq)"
+let integer = |n| "(i32.const " + n + ")"
+let flag = |yes| if yes { integer(1) } else { integer(0) }
+
+let call = |helper, ..args| "(call $" + helper + " " + join(" ", args) + ")"
+let get_local = |id| "(local.get " + id + ")"
+let set_local = |id, expr| "(local.set " + id + " " + expr + ")"
+let drop = |expr| "(drop " + expr + ")"
+
+let block = |code| "(block (result eqref)\n" + join("\n", code) + ")"
+
+let branch = |test, yes, no| {
+  "(if (result eqref) " + test + "\n(then " + yes + ")\n(else " + no + "))"
+}
+
+let truth = |x| call("truth", x)
+let boolean = |x| call("bool", x)
+let present = |expr| "(i32.eqz (ref.is_null " + expr + "))"
+
+#{
+  null_ref,
+  integer,
+  flag,
+  call,
+  get_local,
+  set_local,
+  drop,
+  block,
+  branch,
+  truth,
+  boolean,
+  present,
+}
