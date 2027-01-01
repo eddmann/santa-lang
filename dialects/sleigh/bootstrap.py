@@ -31,7 +31,7 @@ def compile_stage(host, stage, sources, *, interpreted=False):
     driver = stage / DIALECT / ("conformance/recompile.santa" if interpreted else "compile.santa")
     # JSONL preserves the reader's source diagnostic on a terminal error.
     proc = run([host, "-o", "jsonl", driver], "\n".join(sources).encode(),
-               check=False, timeout=1800 if interpreted else 180)
+               check=False, timeout=5400 if interpreted else 180)
     messages = []
     for line in proc.stdout.splitlines():
         patch = json.loads(line)
