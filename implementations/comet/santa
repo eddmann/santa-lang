@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+# Find the installation even when started through symbolic links.
+self=$0
+while [ -L "$self" ]; do
+    target=$(readlink "$self")
+    case $target in
+        /*) self=$target ;;
+        *) self=$(dirname -- "$self")/$target ;;
+    esac
+done
+dir=$(CDPATH='' cd -- "$(dirname -- "$self")" && pwd)
+case ${1-} in
+    fmt|check)
+        if [ -x "$dir/tinsel" ]; then exec "$dir/tinsel" "$@"; fi
+        if command -v tinsel >/dev/null 2>&1; then exec tinsel "$@"; fi
+        echo "santa $1 requires tinsel next to santa or on PATH" >&2
+        exit 2 ;;
+esac
+# SBCL decodes argv using the startup locale.
+export LC_ALL=C.UTF-8 SANTA_COMET_CORE=0
+exec "$dir/build/comet" "$@"
