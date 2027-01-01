@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# The host reads the driver as a file, so imports are resolved normally.
+# Guest text travels as data on stdin. Only --self needs a source bundle.
+set -euo pipefail
+here=$(cd -- "$(dirname -- "$0")" && pwd -P)
+mode=
+entry=
+reader=main
+library=
+fixture=
+if [[ ${1-} == --sleigh ]]; then reader=sleighmain; shift; fi
+if [[ ${1-} == --stdlib && $reader == sleighmain ]]; then library=source; shift; fi
+if [[ ${1-} == --input ]]; then
+  [[ $# -ge 2 && -f $2 && -r $2 ]] || { echo "Expected a readable input file" >&2; exit 2; }
+  fixture=$(realpath -ms -- "$2")
+  reader=sleighmain
+  shift 2
+fi
+case ${1-} in
+  --translate|--emit-santa) reader=sleighmain; mode=$1; shift ;;
+  --runner|--walk|--ast|--self|--stdlib) mode=$1; shift ;;
+  -t|--test)
+    shift
+    mode=--test
+    if [[ ${1-} == -s || ${1-} == --slow ]]; then mode=--slow; shift; fi ;;
+esac
+launch() {
+  if [[ $entry == *.sleigh ]]; then reader=sleighmain; fi
+  if [[ -n $fixture && $mode != --runner && $mode != --test && $mode != --slow ]]; then
+    echo "--input requires --runner or -t" >&2
+    exit 2
+  fi
+  if [[ $reader == sleighmain ]]; then
+    case $mode in
+      --stdlib) library=source; mode= ;;
+      --self|--walk) echo "Unsupported Sleigh mode" >&2; exit 2 ;;
+    esac
+  fi
+  python3 "$here/launch.py" "$mode" "$reader" 3< <(printf %s "$mode") 4< <(printf %s "$entry") 5< <(
+    if [[ $mode == --self ]]; then python3 "$here/bundle.py"; else printf %s "$library"; fi
+  ) 6< <(printf %s "$fixture")
+}
+if [[ $# == 0 || ( $# == 1 && $1 == - ) ]]; then
+  launch
+elif [[ $# == 2 && $1 == -e ]]; then
+  launch < <(printf %s "$2")
+elif [[ $# == 1 && $1 != -* ]]; then
+  entry=$(realpath -ms -- "$1")
+  launch < "$1"
+else
+  echo "usage: $0 [--sleigh [--stdlib]] [--input FILE] [--translate | --emit-santa | --ast | --walk | --self | --stdlib | --runner | -t [-s]] [FILE | -e SOURCE]" >&2
+  exit 2
+fi

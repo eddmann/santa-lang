@@ -1,0 +1,38 @@
+let #{use_files, files, graph, relative, santa_path} =
+  import "../../shared/santa/modules/linker.santa"
+
+let #{parse_unit} = import "../../shared/santa/frontend/parser.santa"
+let #{changeable} = import "./calls.santa"
+let #{cell} = import "./environment.santa"
+let #{boundary} = import "./control.santa"
+let #{evaluate} = import "./evaluator.santa"
+
+let instantiate = |[tree, order]| {
+  let start = |base| {
+    let install = |[key, body]| {
+      let scope = base["child"](#{})
+      let [cached, save] = changeable(nil)
+      let force = || {
+        if let [value] = cached() { return value }
+        let result = boundary(|| evaluate(body, scope))
+        save([result])
+        result
+      }
+      base["install"](#{key: cell(false, force)})
+    }
+    each(install, order)
+    base
+  }
+  [tree, start]
+}
+
+let link_with = |entry_parser, sections, program, ..checks| {
+  let [origin, read_module] = files()
+  let select_reader = |file|
+    [if file == origin { entry_parser } else { parse_unit }, santa_path]
+  instantiate(graph(origin, read_module, select_reader, sections, program, checks))
+}
+
+let link = link_with(parse_unit)
+
+#{link, link_with, use_files, files, graph, instantiate, relative, santa_path}

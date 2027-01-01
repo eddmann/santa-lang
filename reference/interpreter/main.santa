@@ -1,0 +1,58 @@
+// Host driver. Only this file has access to the filesystem and console.
+let #{
+  parse,
+  interpret_with,
+  interpret_source,
+  use_files,
+  use_preparation,
+  set_diagnostics,
+  native,
+  runner_api,
+} = import "./interpreter.santa"
+
+let #{set_files} = import "../../shared/santa/diagnostics.santa"
+let #{run_sections, report_sections} = import "../../shared/santa/runner.santa"
+
+let program = read("/dev/stdin")
+let mode = read("/dev/fd/3")
+let entry = read("/dev/fd/4")
+if entry {
+  use_files(entry, read)
+  set_files(puts)
+}
+
+// Each console event is one tagged record. Guest messages, including embedded
+// newlines, never become control records when the host reports an error.
+let emit = |..args| { if args { puts(["guest", join(" ", args)]) } }
+let report = |kind, detail, line, col| puts([kind, detail, line, col])
+
+set_diagnostics(report)
+let interpret = interpret_with(#{"puts": native(0, nil, emit)})
+
+match mode {
+  "--ast" { parse(program) }
+  "--stdlib" { interpret_source(read("../../stdlib/standard.santa"), program) }
+  "--self" {
+    let source = read("/dev/fd/5")
+    // Give the inner linker a reader. Its guest still starts in Core.
+    let inputs = #{
+      "origin_file": entry,
+      "fetch_file": native(1, 1, read),
+      "guest": program,
+      "report_error": native(4, 4, report),
+      "report_file": native(1, 1, puts),
+    }
+    let setup = "\nset_diagnostics(report_error)\nif origin_file { use_files(origin_file, fetch_file); interpreter_diagnostics[\"set_files\"](report_file) }"
+    interpret_with(inputs, source + setup + "\ninterpret_core(guest)")
+  }
+  "--walk" {
+    use_preparation(false)
+    interpret(program)
+  }
+  "" { interpret(program) }
+  _ {
+    let api = runner_api + #{"emit": emit}
+    let report = run_sections(api, program, mode != "--runner", mode == "--slow")
+    report_sections(emit, report)
+  }
+}
