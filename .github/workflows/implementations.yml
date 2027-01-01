@@ -1,0 +1,215 @@
+name: Implementations
+on:
+  workflow_call:
+    inputs:
+      engines:
+        description: Selected engines and checks as a JSON matrix
+        required: true
+        type: string
+      firmware:
+        description: Cross-compile both ESP32-S3 targets and verify Vixen in QEMU
+        required: true
+        type: boolean
+      evidence:
+        description: Validate the combined reports when all engines run conformance
+        required: true
+        type: boolean
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: inputs.engines != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.engines) }}
+    env:
+      IMPL: ${{ matrix.engine }}
+      CLANG: clang-19
+      JOBS: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        if: matrix.engine == 'dasher'
+        with:
+          node-version: '24'
+      - uses: taiki-e/install-action@v2
+        if: matrix.engine == 'dasher'
+        with:
+          tool: wasm-tools@1.227.1
+      - uses: Bogdanp/setup-racket@v1.14
+        if: matrix.engine == 'blitzen'
+        with:
+          version: '8.16'
+          variant: CS
+          distribution: full
+      - uses: actions/setup-java@v4
+        if: matrix.engine == 'donner'
+        with:
+          distribution: temurin
+          java-version: '25'
+      - if: matrix.engine == 'rudolph'
+        run: sudo apt-get update && sudo apt-get install -y clang-19 libllvm19
+      - if: matrix.engine == 'dancer'
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libssl-dev pkg-config zlib1g-dev
+      - if: matrix.engine == 'comet'
+        name: Install SBCL 2.5.2 and its contrib modules
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fLsS --retry 3 https://deb.debian.org/debian/pool/main/s/sbcl/sbcl_2.5.2-1_amd64.deb -o sbcl.deb
+          echo 'c4153abbe1def77e5e2bd62d2f25295d60df80333ea1a13c44b53209d179ef67  sbcl.deb' | sha256sum -c -
+          dpkg-deb -x sbcl.deb sbcl
+          echo "$PWD/sbcl/usr/bin" >> "$GITHUB_PATH"
+          echo "SBCL_HOME=$PWD/sbcl/usr/lib/sbcl" >> "$GITHUB_ENV"
+      - if: matrix.engine == 'vixen'
+        run: sudo apt-get update && sudo apt-get install -y g++ libcurl4-openssl-dev
+      - uses: erlef/setup-beam@v1
+        if: matrix.engine == 'prancer'
+        with:
+          otp-version: '27'
+      - uses: ocaml/setup-ocaml@v3
+        if: matrix.engine == 'cupid'
+        with:
+          ocaml-compiler: '5.3'
+      - if: matrix.engine == 'cupid'
+        run: |
+          opam install -y dune zarith yojson ocamlfind
+          opam var bin >> "$GITHUB_PATH"
+          echo "OPAM_SWITCH_PREFIX=$(opam var prefix)" >> "$GITHUB_ENV"
+      # The spec and Tinsel workflows own the shared tests. Keep each launcher's
+      # integration tests here, next to its language-specific build.
+      - name: Engine tests and examples
+        if: matrix.verify
+        run: python3 tooling/engines.py test "$IMPL"
+      - name: Check changed examples
+        if: matrix.examples && !matrix.verify
+        run: python3 tooling/engines.py examples "$IMPL"
+      - name: Inside Santa exercises
+        if: matrix.examples
+        run: python3 website/check_labs.py "$IMPL"
+      - name: Inside Santa captures
+        if: matrix.capture
+        run: python3 website/capture.py --check "$IMPL"
+      - name: Build launcher for shared tools and dialects
+        if: ${{ !matrix.examples }}
+        run: python3 tooling/engines.py build "$IMPL"
+      - name: Sleigh through this engine
+        if: matrix.sleigh
+        run: make check-sleigh-engines IMPL="$IMPL"
+      - name: Sleigh as a Racket module
+        if: matrix.sleigh && matrix.engine == 'blitzen'
+        working-directory: implementations/blitzen
+        run: |
+          export PLTCOLLECTS="$PWD/collects:"
+          test "$(racket tests/sleigh.rkt)" = 42
+      - name: Check fmt and check dispatch
+        if: matrix.dispatch
+        run: |
+          make tinsel
+          python3 tooling/tinsel/tests/engines.py "$IMPL"
+      - name: Check saved Wasm artifacts
+        if: matrix.verify && matrix.engine == 'dasher'
+        run: make -C implementations/dasher artifacts
+      - name: Native code and ownership regressions
+        if: matrix.verify && matrix.engine == 'rudolph'
+        working-directory: implementations/rudolph
+        run: |
+          sh tests/standalone.sh
+          python tests/checked.py
+          python tests/ownership.py
+      - name: All conformance profiles with loopback only
+        if: matrix.verify
+        run: |
+          sudo unshare --net bash -ec '
+            ip link set lo up
+            user=$1
+            shift
+            exec runuser -u "$user" -- "$@"
+          ' _ "$USER" env HOME="$HOME" PATH="$PATH" SBCL_HOME="${SBCL_HOME:-}" IMPL="$IMPL" CLANG="$CLANG" JOBS="$JOBS" \
+            OPAM_SWITCH_PREFIX="${OPAM_SWITCH_PREFIX:-}" CARGO_NET_OFFLINE=true JAVA_HOME="${JAVA_HOME:-}" \
+            bash -ec '
+              python3 tooling/engines.py conformance "$IMPL"
+              python3 tooling/engines.py compare-core "$IMPL"
+            '
+      - name: Measure growth on representative workloads
+        if: matrix.verify
+        id: scaling
+        run: make scaling IMPL="$IMPL"
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.scaling.outcome == 'success' || steps.scaling.outcome == 'failure')
+        with:
+          name: scaling-${{ matrix.engine }}
+          path: build/scaling/${{ matrix.engine }}.log
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.verify
+        with:
+          name: conformance-${{ matrix.engine }}
+          path: |
+            build/conformance/
+            build/compare-core/
+
+  evidence:
+    runs-on: ubuntu-24.04
+    needs: test
+    if: inputs.evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: conformance-*
+          merge-multiple: true
+          path: build
+      - run: python3 benchmarks/site_results.py --checks build --include-previews --output build/verified
+
+  firmware:
+    name: Vixen on ESP32-S3
+    if: inputs.firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install ESP-IDF 5.4.2 and Espressif QEMU with S3 PSRAM
+        working-directory: ${{ runner.temp }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libusb-1.0-0 libpixman-1-0 libgcrypt20 libsdl2-2.0-0 libslirp0
+          curl -fLsS --retry 3 https://github.com/espressif/esp-idf/releases/download/v5.4.2/esp-idf-v5.4.2.zip -o idf.zip
+          echo '5fd4eb083a8a5007af4ea28bd04f0d595c9d310b86ad4321d9dd72fbaac2bcd2  idf.zip' | sha256sum -c -
+          unzip -q idf.zip
+          esp-idf-v5.4.2/install.sh esp32s3
+          curl -fLsS --retry 3 https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20260417/qemu-xtensa-softmmu-esp_develop_9.2.2_20260417-x86_64-linux-gnu.tar.xz -o qemu.tar.xz
+          echo '0eecb2a34a5586c0e59110f77b9343b7b336e82fdb0e1a30e1dc1bab8a547e35  qemu.tar.xz' | sha256sum -c -
+          tar -xf qemu.tar.xz
+      - name: Build the octal board and run Core and Runner on the quad emulator
+        run: |
+          source "$RUNNER_TEMP/esp-idf-v5.4.2/export.sh"
+          export PATH="$RUNNER_TEMP/qemu/bin:$PATH"
+          python3 -m unittest discover -s implementations/vixen/firmware
+          make firmware IMPL=vixen
+          make emulate IMPL=vixen OPTIONS="--match . --timeout 450 --retry-timeout --report build-qemu/core.json"
+          make emulate IMPL=vixen OPTIONS="--suite runner --timeout 90 --retry-timeout --report build-qemu/runner.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vixen-esp32s3-reports
+          path: |
+            implementations/vixen/firmware/build-qemu/core.json
+            implementations/vixen/firmware/build-qemu/runner.json
+          if-no-files-found: error

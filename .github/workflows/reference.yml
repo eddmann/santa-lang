@@ -1,0 +1,66 @@
+name: Reference projects
+on:
+  workflow_call:
+    inputs:
+      interpreter:
+        required: true
+        type: boolean
+      compiler:
+        required: true
+        type: boolean
+permissions:
+  contents: read
+
+jobs:
+  interpreter:
+    if: inputs.interpreter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Dancer and Tinsel for both bootstrap paths
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev libssl-dev pkg-config zlib1g-dev
+          make build IMPL=dancer
+      - run: make verify-interpreter OPTIONS="--timeout 900"
+      - run: make verify-sleigh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: interpreter-and-sleigh
+          path: build/reference/
+  compiler:
+    if: inputs.compiler
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-tools@1.227.1
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev libssl-dev pkg-config zlib1g-dev
+          python3 tooling/engines.py build dancer
+          make verify-compiler
+      - name: Exercise saved programs and loopback-only transport
+        run: |
+          sudo unshare --net bash -ec '
+            ip link set lo up
+            exec runuser -u "$1" -- env PATH="$2" make verify-compiler-transport
+          ' _ "$USER" "$PATH"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compiler
+          path: build/wasm/*.json

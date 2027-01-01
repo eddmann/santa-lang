@@ -1,0 +1,58 @@
+name: Website
+on: workflow_call
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-tools@1.227.1
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: |
+          pip install -r website/requirements.txt playwright==1.66.1
+          python -m playwright install --with-deps chromium
+          make build IMPL=dancer
+          make check-website
+          node tooling/tinsel/tests/parity.mjs examples dancer
+          python conformance/run.py --profile core --dump > core.jsonl
+          node implementations/dancer/tests/web.mjs website/dist/dancer.wasm core.jsonl
+          node website/test_dasher.mjs website/dist core.jsonl
+      - name: Interpreting Santa capture and course projects on native Dancer
+        run: |
+          python website/capture.py --check interpreter
+          python website/src/progression/check.py
+      # The export step of make spec. The spec workflow runs its checks.
+      - name: Specification as HTML, PDF and ZIP
+        run: python language/export.py
+      - name: Follow the implementer instructions in an empty directory
+        run: |
+          packet=$(mktemp -d)
+          python -m zipfile -e language/dist/santa-lang-2.0.zip "$packet"
+          cd "$packet"
+          python3 conformance/run.py --check
+          python3 -m unittest discover -s conformance
+      - uses: actions/upload-artifact@v4
+        with:
+          name: implementer-kit
+          path: language/dist/santa-lang-2.0.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website
+          path: website/dist/
+          if-no-files-found: error
+          include-hidden-files: true

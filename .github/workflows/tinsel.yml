@@ -1,0 +1,23 @@
+name: Tinsel
+on: workflow_call
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: '5.3'
+      - name: Build Cupid's parser for the syntax tree comparison
+        run: |
+          opam install -y dune zarith yojson ocamlfind
+          cd implementations/cupid
+          opam exec -- dune build santa_lang.cmxa
+      - name: Check formatting, syntax trees and static analysis
+        run: opam exec -- make check-tinsel IMPL=cupid CORPUS_OPTIONS=--cupid
