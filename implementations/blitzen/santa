@@ -1,0 +1,14 @@
+#!/bin/sh
+dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
+case "${1-}" in
+  fmt|check)
+    if [ -x "$dir/tinsel" ]; then exec "$dir/tinsel" "$@"; fi
+    if command -v tinsel >/dev/null 2>&1; then exec tinsel "$@"; fi
+    echo 'Tinsel is required for fmt and check.' >&2
+    exit 2
+    ;;
+esac
+started=$(date +%s%3N)
+export LC_ALL=C.UTF-8 BLITZEN_START_MS="$started"
+export PLTCOLLECTS="$dir/collects:${PLTCOLLECTS-}"
+exec racket "$dir/main.rkt" "$@"

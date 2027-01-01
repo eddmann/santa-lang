@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+
+[ "$("$root/santa" -e '1..=6 |> map(_ * 2) |> sum')" = 42 ]
+printf 'let answer = 40 + 2; answer\n' > ./check
+[ "$("$root/santa" -- check)" = 42 ]
+printf '#!/bin/sh\nprintf "%%s/%%s" "$1" "$2"\n' > ./tinsel
+chmod +x ./tinsel
+if [ ! -x "$root/tinsel" ]; then
+    [ "$(PATH="$work:$PATH" "$root/santa" fmt example)" = fmt/example ]
+fi
+
+# Check the real override file is used. An absent file must not silently
+# fall back, and an override must never leak into the production command.
+export SANTA_CONFORMANCE_LIBRARY="$work/library.santa"
+if "$root/santa-core" -e 'id(1)' >out 2>err; then exit 1; fi
+[ ! -s out ] && [ -s err ]
+printf 'let id = |_| 99\n' > library.santa
+[ "$("$root/santa-core" -e 'id(1)')" = 99 ]
+[ "$("$root/santa" -e 'id(1)')" = 1 ]
+unset SANTA_CONFORMANCE_LIBRARY
+
+# A compiled module must be self-contained, even when its linked source
+# disappears between compilation and instantiation.
+printf 'let multiply = _ * _; multiply\n' > factor.santa
+printf '#lang santa\nlet f = import "./factor.santa"\nf(6,7)\n' > linked.rkt
+raco make linked.rkt
+rm factor.santa
+[ "$(racket linked.rkt)" = 42 ]
+
+# Racket converts both command-line arguments and file names using the
+# host locale. The CLI accepts Unicode paths even for a plain C caller.
+printf '→é' > 'é🎅.txt'
+[ "$(LC_ALL=C "$root/santa" -e '[size("é🎅"), "é🎅", read("é🎅.txt")]')" = '[2, "é🎅", "→é"]' ]

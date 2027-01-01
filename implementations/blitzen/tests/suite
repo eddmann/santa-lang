@@ -1,0 +1,20 @@
+#!/bin/sh
+# Run the unmodified conformance harness. Use one warm Racket instance per run.
+set -eu
+for flag in "$@"; do
+    if [ "$flag" = --mock-aoc ]; then
+        echo "Use santa-transport for the isolated transport checks." >&2
+        exit 1
+    fi
+done
+cd "$(dirname "$0")/.."
+export LC_ALL=C.UTF-8
+export PLTCOLLECTS="$PWD/collects:${PLTCOLLECTS-}"
+tmp=$(mktemp -d)
+export BLITZEN_SOCKET="$tmp/worker"
+cc -Wall -O2 tests/client.c -o "$tmp/relay"
+racket tests/server.rkt "$1" </dev/null &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true; rm -rf "$tmp"' EXIT
+while ! [ -S "$BLITZEN_SOCKET" ]; do kill -0 "$pid"; sleep .1; done
+python3 -B ../../conformance/run.py --timeout 60 --profile "$@" -- "$tmp/relay"
