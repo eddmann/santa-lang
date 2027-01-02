@@ -20,20 +20,33 @@ $(".skip").onclick = (e) => {
 };
 const finder = $("#finder"),
   search = $("input", finder);
-let pages;
+let pages, pendingSearch;
 async function openSearch() {
+  pendingSearch = false;
   finder.showModal();
   search.focus();
   search.select();
   try {
-    pages ??= await (await fetch(root + "search.json")).json();
-    search.oninput();
+    if (!pages) {
+      $(".search-count", finder).textContent = "Loading search…";
+      const response = await fetch(root + "search.json");
+      if (!response.ok) throw new Error("Search unavailable");
+      pages = await response.json();
+    }
+    if (!finder.open) return;
+    renderResults();
+    if (pendingSearch) $("#matches a")?.click();
   } catch {
+    $(".search-count", finder).textContent = "";
     $("#matches").textContent = "Search unavailable. Please reload this page.";
   }
 }
 search.oninput = () => {
-  if (!pages) return;
+  // Editing cancels an Enter pressed while the index was in flight.
+  pendingSearch = false;
+  if (pages) renderResults();
+};
+function renderResults() {
   const q = search.value.trim().toLowerCase();
   const hits = pages.filter(([label, group, , aliases = ""]) =>
     (label + " " + group + " " + aliases).toLowerCase().includes(q),
@@ -59,7 +72,7 @@ search.oninput = () => {
   $("#matches").replaceChildren(
     ...(list.length ? list : ["No results. Try a function name."]),
   );
-};
+}
 finder.onkeydown = (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
@@ -68,7 +81,8 @@ finder.onkeydown = (e) => {
   }
   if (e.target === search && e.key === "Enter") {
     e.preventDefault();
-    $("#matches a")?.click();
+    if (pages) $("#matches a")?.click();
+    else pendingSearch = true;
   }
   if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
   const results = [...finder.querySelectorAll("#matches a")];

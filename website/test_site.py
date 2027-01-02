@@ -683,9 +683,14 @@ def browser_test(url):
         page.click(".run")
         expect(page.locator("output")).to_have_text("42")
         page.click("#theme")
-        page.click("#search")
+        # Exercise a fast submission on a slow connection, without a timing race.
+        delayed = []
+        page.route("**/search.json", lambda route: delayed.append(route), times=1)
+        with page.expect_request("**/search.json"):
+            page.click("#search")
         page.fill("#finder input", "flat_map")
         page.press("#finder input", "Enter")
+        delayed.pop().fulfill(path=OUT / "search.json", content_type="application/json")
         expect(page.locator("#fn-flat_map")).to_have_attribute("open", "")
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
         assert page.locator(".fn").count() == 83
