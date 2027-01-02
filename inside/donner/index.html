@@ -6,10 +6,10 @@
 
 <link rel="canonical" href="https://eddmann.com/santa-lang/inside/donner/">
 <meta property="og:url" content="https://eddmann.com/santa-lang/inside/donner/">
-<title>Donner · Architecture · santa-lang</title>
-<meta name="description" content="Give the JVM a Santa program · Donner · Architecture">
-<meta property="og:title" content="Donner · Architecture · santa-lang">
-<meta property="og:description" content="Give the JVM a Santa program · Donner · Architecture">
+<title>Donner · santa-lang</title>
+<meta name="description" content="Java’s class-file API lets Donner generate a class directly. Each Santa function becomes a JVM method. The JVM can optimise frequently executed methods as the program runs.">
+<meta property="og:title" content="Donner · santa-lang">
+<meta property="og:description" content="Java’s class-file API lets Donner generate a class directly. Each Santa function becomes a JVM method. The JVM can optimise frequently executed methods as the program runs.">
 <meta property="og:image" content="https://eddmann.com/santa-lang/social.png">
 <meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
 <meta name="twitter:card" content="summary_large_image">
@@ -20,18 +20,22 @@
 
 
 <link rel="stylesheet" href="../../inside.css">
+
 <script src="../../inside.js" defer></script>
 
+
+<link rel="stylesheet" href="../../winter.css">
+<script src="../../winter.js" defer></script>
 </head>
 <body data-root="../../" data-page="inside/donner">
 <a class="skip" href="#main">Skip to content</a>
 
 <header><div class="wrap top">
 
-<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang</a>
 
 <nav id="nav" aria-label="Main">
-<a href="../../learn/" >Learn</a><a href="../../examples/" >Examples</a><a href="../../library/" >Library</a><a href="../../inside/" aria-current="page">Inside Santa</a><a href="../../specification/" >Spec</a><a href="../../playground/" >Playground</a>
+<a href="../../learn/" >Learn</a><a href="../../examples/" >Examples</a><a href="../../inside/" aria-current="page">Inside Santa</a><a href="../../library/" >Reference</a><a href="../../playground/" >Playground</a>
 </nav>
 <div class="actions">
 <button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
@@ -40,153 +44,740 @@
 <button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" class="i-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
 </div></div></header>
 <main id="main" tabindex="-1">
-<div class="wrap reader">
-<div class="rail">
-<a class="back-home" href="../../inside/"><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg> Inside Santa</a>
-<details open><summary>
-<svg aria-hidden="true" class="badge donner" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M3 0h2v2H4v2H2V2h1zm5 0h2v2H9v2H7V2h1zM1 5h14v6h-4v2H3v-2H1zm10 2v2h2V7zM0 14h14v2H0z"/>
-</svg>
- Donner<svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
-<nav aria-label="Chapters">
 
-<a href="../../inside/donner/" aria-current="page"><span>01</span>Architecture</a>
 
-<a href="../../inside/donner/parsing/" ><span>02</span>Lexing and parsing</a>
 
-<a href="../../inside/donner/values/" ><span>03</span>Representing values</a>
+<section class="snowfield profile-sky" data-scene="donner">
+<canvas id="land" aria-hidden="true"></canvas><div id="snow" aria-hidden="true"></div>
+<div class="wrap">
 
-<a href="../../inside/donner/execution/" ><span>04</span>Executing expressions</a>
+<a class="crumb" href="../../inside/#engines">← All reindeer</a>
+<h1>Donner</h1>
+<div class="kind">Java 25 · JVM compiler</div>
+<p>What does a Santa function become?</p>
 
-<a href="../../inside/donner/functions/" ><span>05</span>Closures and partials</a>
-
-<a href="../../inside/donner/patterns/" ><span>06</span>Pattern matching</a>
-
-<a href="../../inside/donner/collections/" ><span>07</span>Immutable collections</a>
-
-<a href="../../inside/donner/sequences/" ><span>08</span>Lazy sequences</a>
-
-<a href="../../inside/donner/memory/" ><span>09</span>Memory management</a>
-
-<a href="../../inside/donner/library/" ><span>10</span>Standard library</a>
-
-<a href="../../inside/donner/optimisation/" ><span>11</span>Optimisation</a>
-
-<a href="../../inside/donner/performance/" ><span>12</span>Performance and limits</a>
-</nav></details>
 </div>
-<div class="lesson">
-<nav class="switch" aria-label="Compare this chapter">
-<a href="../../inside/dasher/" >
-<svg aria-hidden="true" class="badge dasher" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M0 2h3v8h2V6h2v4h2V2h3v12H8v-2H5v2H0zM13 2h3v3h-3zm0 5h3v7h-3z"/>
-</svg>
-Dasher</a><a href="../../inside/dancer/" >
-<svg aria-hidden="true" class="badge dancer" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M3 0h2v2h2V0h2v2h2V0h2v2h1v1h2v2h-2v2h2v2h-2v2h2v2h-2v1h-1v2h-2v-2H9v2H7v-2H5v2H3v-2H2v-1H0v-2h2V9H0V7h2V5H0V3h2V2h1zM4 4v8h8V4zm2 2h4v4H6z"/>
-</svg>
-Dancer</a><a href="../../inside/prancer/" >
-<svg aria-hidden="true" class="badge prancer" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M0 2h7v5H0zm9 0h7v5H9zM0 9h7v5H0zm9 0h7v5H9z"/>
-</svg>
-Prancer</a><a href="../../inside/vixen/" >
-<svg aria-hidden="true" class="badge vixen" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M0 1h2v2h2v2h8V3h2V1h2v9h-2v2h-3v2H9v2H7v-2H5v-2H2v-2H0zm3 6v2h3V7zm7 0v2h3V7zm-3 4v2h2v-2z"/>
-</svg>
-Vixen</a><a href="../../inside/comet/" >
-<svg aria-hidden="true" class="badge comet" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M14 0h2v2h-2v2h-2v2h-2V4h2V2h2zM8 0h2v2H8v2H6V2h2zm6 6h2v2h-2v2h-2V8h2z"/><path fill-rule="evenodd" d="M3 6h5v2h2v5H8v2H3v-2H1V8h2zm1 2v1H3v2h2V9h2V8z"/>
-</svg>
-Comet</a><a href="../../inside/cupid/" >
-<svg aria-hidden="true" class="badge cupid" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M6 0h4v4H9v2h5v4h2v5h-5v-5h1V8H4v2h1v5H0v-5h2V6h5V4H6z"/>
-</svg>
-Cupid</a><a href="../../inside/donner/" aria-current="page">
-<svg aria-hidden="true" class="badge donner" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M3 0h2v2H4v2H2V2h1zm5 0h2v2H9v2H7V2h1zM1 5h14v6h-4v2H3v-2H1zm10 2v2h2V7zM0 14h14v2H0z"/>
-</svg>
-Donner</a><a href="../../inside/blitzen/" >
-<svg aria-hidden="true" class="badge blitzen" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M3 0h4v2H5v2H3v8h2v2h2v2H3v-2H1V2h2zm6 0h4v2h2v12h-2v2H9v-2h2v-2h2V4h-2V2H9zM6 6h4v4H6z"/>
-</svg>
-Blitzen</a><a href="../../inside/rudolph/" >
-<svg aria-hidden="true" class="badge rudolph" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M8 0h6v2h-2v2h-2v2h4v2h-2v2h-2v2H8v2H6v2H4v-4h1V9H1V7h2V5h2V3h2V1h1z"/>
-</svg>
-Rudolph</a>
-</nav>
-<div class="kicker">Donner &nbsp; / &nbsp; 01 &nbsp; Architecture</div>
-<h1>Give the JVM a Santa program</h1>
+<button id="motion" hidden aria-label="Pause animation"></button>
+</section>
 
+<div class="wrap engine-profile">
+<section class="engine-overview" id="trace">
+<div>
+<div class="kicker">How it works</div>
+<h2>From Santa to 42.</h2>
 <div class="flow" aria-label="Donner stages for double.santa">
 <b>Source</b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Class file</b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>JVM method</b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Value</b>
 </div>
-<pre class="mini"><code class="language-santa">let double = |x| x * 2
-1..=6 |&gt; map(double) |&gt; sum</code></pre>
+<p>Java’s class-file API lets Donner generate a class directly. Each Santa function becomes a JVM method. The JVM can optimise frequently executed methods as the program runs.</p>
+<p><a href="../../playground/#example=double.santa">Run double.santa in the playground <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></p>
+</div>
+<div class="engine-capture" data-inspector="donner">
+<div class="output-label">double.santa <b>→ 42</b></div>
+<pre data-syntax="santa">let double = |x| x * 2
+1..=6 |&gt; map(double) |&gt; sum</pre>
+<div class="focus" role="group" aria-label="Highlight jvm instructions">
 
-<div class="lesson-jumps"><a href="#source">Donner source</a> · <a href="#exercise">Try this example</a></div>
-<div class="prose"><p>Donner emits one class for the script, or several for a huge one. Each function and deferred section gets a static method. The JVM verifies the bytes when Donner links the class. A method handle lets the runtime call a body by its number, so the evaluator can drop the syntax tree.</p>
-<p>Follow the example through the <a href="../#trace">class file</a>. The script lives in <code>body0</code> and the body of <code>double</code> lives in <code>body1</code>. Both take a context and an array of arguments. A fresh session can run the same compiled program again.</p>
+<button data-needle="Context.lambda(" aria-pressed="true">Bind double</button>
+
+<button data-needle="val=map]" aria-pressed="false">Start map</button>
+
+<button data-needle="Context.times(" aria-pressed="false">Multiply</button>
+
+</div>
+<div class="output-label">JVM instructions · captured output</div>
+<pre class="artifact" tabindex="0" aria-label="Donner JVM instructions"><span>body0(Ldonner/Context;[Ljava/lang/Object;)Ljava/lang/Object;</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_0]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.reserve(I)V]</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_1]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_1]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_0]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_0]</span>
+<span>  LoadConstant[OP=LDC, val=double]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_0]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_0]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_M1]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.lambda(IIZILjava/lang/String;IZI)Ljava/lang/Object;]</span>
+<span>  UnboundStackInstruction[op=POP]</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_1]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.constant(I)Ljava/lang/Object;]</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_2]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.constant(I)Ljava/lang/Object;]</span>
+<span>  LoadConstant[OP=LDC, val=..=]</span>
+<span>  ArgumentConstant[OP=BIPUSH, val=24]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.binary(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;I)Ljava/lang/Object;]</span>
+<span>  Store[OP=ASTORE_3, slot=3]</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  LoadConstant[OP=LDC, val=map]</span>
+<span>  ArgumentConstant[OP=BIPUSH, val=32]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.read(Ljava/lang/String;I)Ljava/lang/Object;]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_1]</span>
+<span>  NewRefArray[OP=ANEWARRAY, type=java/lang/Object]</span>
+<span>  UnboundStackInstruction[op=DUP]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_0]</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  LoadConstant[OP=LDC, val=double]</span>
+<span>  ArgumentConstant[OP=BIPUSH, val=36]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.read(Ljava/lang/String;I)Ljava/lang/Object;]</span>
+<span>  UnboundArrayStoreInstruction[op=AASTORE]</span>
+<span>  ArgumentConstant[OP=BIPUSH, val=32]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_0]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.call(Ljava/lang/Object;[Ljava/lang/Object;IZ)Ljava/lang/Object;]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_1]</span>
+<span>  NewRefArray[OP=ANEWARRAY, type=java/lang/Object]</span>
+<span>  UnboundStackInstruction[op=DUP]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_0]</span>
+<span>  Load[OP=ALOAD_3, slot=3]</span>
+<span>  UnboundArrayStoreInstruction[op=AASTORE]</span>
+<span>  ArgumentConstant[OP=BIPUSH, val=29]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_0]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.call(Ljava/lang/Object;[Ljava/lang/Object;IZ)Ljava/lang/Object;]</span>
+<span>  Store[OP=ASTORE_2, slot=2]</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  LoadConstant[OP=LDC, val=sum]</span>
+<span>  ArgumentConstant[OP=BIPUSH, val=47]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.read(Ljava/lang/String;I)Ljava/lang/Object;]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_1]</span>
+<span>  NewRefArray[OP=ANEWARRAY, type=java/lang/Object]</span>
+<span>  UnboundStackInstruction[op=DUP]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_0]</span>
+<span>  Load[OP=ALOAD_2, slot=2]</span>
+<span>  UnboundArrayStoreInstruction[op=AASTORE]</span>
+<span>  ArgumentConstant[OP=BIPUSH, val=44]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_0]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.call(Ljava/lang/Object;[Ljava/lang/Object;IZ)Ljava/lang/Object;]</span>
+<span>  Return[OP=ARETURN]</span>
+<span>body1(Ldonner/Context;[Ljava/lang/Object;)Ljava/lang/Object;</span>
+<span>  Load[OP=ALOAD_1, slot=1]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_0]</span>
+<span>  UnboundArrayLoadInstruction[op=AALOAD]</span>
+<span>  Store[OP=ASTORE_2, slot=2]</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  Load[OP=ALOAD_2, slot=2]</span>
+<span>  Load[OP=ALOAD_0, slot=0]</span>
+<span>  UnboundIntrinsicConstantInstruction[op=ICONST_3]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.constant(I)Ljava/lang/Object;]</span>
+<span>  ArgumentConstant[OP=BIPUSH, val=19]</span>
+<span>  Invoke[OP=INVOKEVIRTUAL, m=donner/Context.times(Ljava/lang/Object;Ljava/lang/Object;I)Ljava/lang/Object;]</span>
+<span>  Return[OP=ARETURN]</span></pre>
+<div aria-live="polite">
+<p data-detail >The script creates a closure for the second JVM method. The closure remembers its surrounding scope.</p><p data-detail hidden>The JVM loads the name map. A runtime lookup finds the function, then a call supplies double and the pipeline fills in the range.</p><p data-detail hidden>Inside body1, the first argument and the literal 2 become operands. The runtime handles the Santa rules for multiplication.</p>
+</div>
+</div>
+</section>
+<section class="engine-topics">
+<div class="kicker">Under the hood</div>
+<h2>Inside Donner</h2>
+<p>Donner emits one method for the script and one for double. The mapped range is lazy. Each request from sum calls double once before the next input is read. <a href="../../inside/?engine=donner#trace">Trace the sum <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></p>
+<div class="profile-links">
+<a href="#execution">Inspect a JVM method <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></a>
+<a href="#build">Run locally <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></a>
+<a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner">Source <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </div>
 
+<details class="topic" id="architecture">
+<summary><b>Architecture</b><span>Give the JVM a Santa program</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Donner emits one class for the script, or several for a huge one. Each function and deferred section gets a static method. The JVM verifies the bytes when Donner links the class. A method handle lets the runtime call a body by its number, so the evaluator can drop the syntax tree.</p>
+<p>Follow the example through the <a href="#trace">class file</a>. The script lives in <code>body0</code> and the body of <code>double</code> lives in <code>body1</code>. Both take a context and an array of arguments. A fresh session can run the same compiled program again.</p>
 
 
-<p><a class="inside-link" href="../../inside/?engine=donner#trace">Inspect the jvm instructions for double.santa →</a></p>
 
-<section class="source-view" id="source">
-<div class="filename"><b>src/main/java/donner/Program.java</b><span>Lines 39–44</span></div>
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/src/main/java/donner/Program.java#L39-L44">src/main/java/donner/Program.java <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 39–44</span>
+</div>
 <pre tabindex="0" aria-label="Donner source"><span aria-hidden="true">39</span>for (Unit unit : classes) {
 <span aria-hidden="true">40</span>    var lookup = MethodHandles.lookup().defineHiddenClass(unit.bytes, true);
 <span aria-hidden="true">41</span>    for (int end = id + unit.methods; id &lt; end; id++) {
 <span aria-hidden="true">42</span>        bodies[id] = lookup.findStatic(lookup.lookupClass(), &#34;body&#34; + id, type);
 <span aria-hidden="true">43</span>    }
 <span aria-hidden="true">44</span>}</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+sum">double.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D3+%7C%3E+map%28double%29+%7C%3E+sum">short.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="parsing">
+<summary><b>Lexing and parsing</b><span>Finish parsing before reporting overflow</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>The scanner keeps offsets and line breaks. The parser uses them to tell when an expression can continue on the next line. It also tracks which underscores belong to an enclosing expression so it can turn <code>_ * 2</code> into a function.</p>
+<p>A literal can overflow while the rest of a script still contains a syntax error. Donner remembers the literal’s position and finishes parsing. A malformed pattern or invalid expression takes priority. Only a syntactically valid program reaches the deferred numeric check.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/src/main/java/donner/Parser.java#L207-L218">src/main/java/donner/Parser.java <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 207–218</span>
+</div>
+<pre tabindex="0" aria-label="Donner source"><span aria-hidden="true">207</span>static Unit parse(String source, int base) {
+<span aria-hidden="true">208</span>    Parser p = new Parser(source, base);
+<span aria-hidden="true">209</span>    Body program;
+<span aria-hidden="true">210</span>    try {
+<span aria-hidden="true">211</span>        program = p.body(&#34;eof&#34;);
+<span aria-hidden="true">212</span>    } catch (StackOverflowError deep) {
+<span aria-hidden="true">213</span>        throw new Fault(&#34;Resource&#34;, p.here().pos);
+<span aria-hidden="true">214</span>    }
+<span aria-hidden="true">215</span>    // Syntax and pattern validation take precedence over literal overflow.
+<span aria-hidden="true">216</span>    if (p.overflow &gt;= 0) throw new Fault(&#34;Numeric&#34;, p.overflow);
+<span aria-hidden="true">217</span>    return new Unit(program, p.imports, p.program.children());
+<span aria-hidden="true">218</span>}</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=1..%3D6+%7C%3E+list">inclusive.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=1..6+%7C%3E+list">exclusive.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="values">
+<summary><b>Representing values</b><span>Keep large integers exact</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>An Integer lives in a Java <code>BigInteger</code>. A Decimal uses binary64. That distinction matters above 2⁵³, where converting an Integer to a double can lose the very bit needed to order two values.</p>
+<p>For a mixed comparison Donner constructs exact decimal representations of both operands. This use of <code>BigDecimal</code> is local to the comparison. A mixed addition still produces a Santa Decimal.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/src/main/java/donner/Values.java#L686-L691">src/main/java/donner/Values.java <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 686–691</span>
+</div>
+<pre tabindex="0" aria-label="Donner source"><span aria-hidden="true">686</span>public static int compare(Object a, Object b) {
+<span aria-hidden="true">687</span>    if (a instanceof BigInteger x &amp;&amp; b instanceof BigInteger y) return x.compareTo(y);
+<span aria-hidden="true">688</span>    if (a instanceof Double x &amp;&amp; b instanceof Double y) return x.compareTo(y);
+<span aria-hidden="true">689</span>    // Construct exactly from binary64; valueOf would compare display decimals.
+<span aria-hidden="true">690</span>    if (a instanceof BigInteger x &amp;&amp; b instanceof Double y) return new BigDecimal(x).compareTo(new BigDecimal(y));
+<span aria-hidden="true">691</span>    if (a instanceof Double x &amp;&amp; b instanceof BigInteger y) return new BigDecimal(x).compareTo(new BigDecimal(y));</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+n+%3D+4611686018427387903+%2B+1%0Alet+tag+%3D+match+n+%7B%0A++Integer%28_%29+%7B+%22Integer%22+%7D%0A++Decimal%28_%29+%7B+%22Decimal%22+%7D%0A%7D%0A%5Bn%2C+tag%5D">integer.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+n+%3D+41+%2B+0.5%0Alet+tag+%3D+match+n+%7B%0A++Integer%28_%29+%7B+%22Integer%22+%7D%0A++Decimal%28_%29+%7B+%22Decimal%22+%7D%0A%7D%0A%5Bn%2C+tag%5D">decimal.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="execution">
+<summary><b>Executing expressions</b><span>Read the operands of double</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Select an input below. The method reads the first argument from an array and saves it in JVM local slot 2. It reloads the argument and fetches a constant from the compiled program. The JVM operand stack now holds both numbers. An invocation of <code>Context.times</code> consumes them and the method returns the product.</p>
+<p>In this example both operands are Integers. For other combinations the method delegates to the full Santa operator rules. The source position travels with the call so a failure can point at the multiplication.</p>
+
+
+<figure class="call-view">
+<figcaption>Donner · Inside <code>double(x)</code></figcaption>
+<div class="arguments" role="group" aria-label="Choose an input to double">
+<b>x =</b><button aria-pressed="false" data-x="1">1</button><button aria-pressed="false" data-x="2">2</button><button aria-pressed="true" data-x="3">3</button><button aria-pressed="false" data-x="4">4</button><button aria-pressed="false" data-x="5">5</button><button aria-pressed="false" data-x="6">6</button>
+</div>
+<div aria-live="polite">
+
+<div data-frame="1" hidden>
+
+<table><thead><tr><th>JVM operation</th><th>Santa values on the stack</th></tr></thead>
+<tbody>
+<tr><th>aaload</th><td>1</td></tr>
+<tr><th>Context.constant</th><td>1, 2</td></tr>
+<tr><th>Context.times</th><td>2</td></tr>
+<tr><th>areturn</th><td>→ 2</td></tr>
+</tbody></table>
+<p>The method reads argument zero, loads the literal and calls the multiplication helper. The JVM also passes a context and source offset, omitted here.</p>
+
+</div>
+
+<div data-frame="2" hidden>
+
+<table><thead><tr><th>JVM operation</th><th>Santa values on the stack</th></tr></thead>
+<tbody>
+<tr><th>aaload</th><td>2</td></tr>
+<tr><th>Context.constant</th><td>2, 2</td></tr>
+<tr><th>Context.times</th><td>4</td></tr>
+<tr><th>areturn</th><td>→ 4</td></tr>
+</tbody></table>
+<p>The method reads argument zero, loads the literal and calls the multiplication helper. The JVM also passes a context and source offset, omitted here.</p>
+
+</div>
+
+<div data-frame="3" >
+
+<table><thead><tr><th>JVM operation</th><th>Santa values on the stack</th></tr></thead>
+<tbody>
+<tr><th>aaload</th><td>3</td></tr>
+<tr><th>Context.constant</th><td>3, 2</td></tr>
+<tr><th>Context.times</th><td>6</td></tr>
+<tr><th>areturn</th><td>→ 6</td></tr>
+</tbody></table>
+<p>The method reads argument zero, loads the literal and calls the multiplication helper. The JVM also passes a context and source offset, omitted here.</p>
+
+</div>
+
+<div data-frame="4" hidden>
+
+<table><thead><tr><th>JVM operation</th><th>Santa values on the stack</th></tr></thead>
+<tbody>
+<tr><th>aaload</th><td>4</td></tr>
+<tr><th>Context.constant</th><td>4, 2</td></tr>
+<tr><th>Context.times</th><td>8</td></tr>
+<tr><th>areturn</th><td>→ 8</td></tr>
+</tbody></table>
+<p>The method reads argument zero, loads the literal and calls the multiplication helper. The JVM also passes a context and source offset, omitted here.</p>
+
+</div>
+
+<div data-frame="5" hidden>
+
+<table><thead><tr><th>JVM operation</th><th>Santa values on the stack</th></tr></thead>
+<tbody>
+<tr><th>aaload</th><td>5</td></tr>
+<tr><th>Context.constant</th><td>5, 2</td></tr>
+<tr><th>Context.times</th><td>10</td></tr>
+<tr><th>areturn</th><td>→ 10</td></tr>
+</tbody></table>
+<p>The method reads argument zero, loads the literal and calls the multiplication helper. The JVM also passes a context and source offset, omitted here.</p>
+
+</div>
+
+<div data-frame="6" hidden>
+
+<table><thead><tr><th>JVM operation</th><th>Santa values on the stack</th></tr></thead>
+<tbody>
+<tr><th>aaload</th><td>6</td></tr>
+<tr><th>Context.constant</th><td>6, 2</td></tr>
+<tr><th>Context.times</th><td>12</td></tr>
+<tr><th>areturn</th><td>→ 12</td></tr>
+</tbody></table>
+<p>The method reads argument zero, loads the literal and calls the multiplication helper. The JVM also passes a context and source offset, omitted here.</p>
+
+</div>
+
+</div>
+</figure>
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/src/main/java/donner/Context.java#L153-L156">src/main/java/donner/Context.java <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 153–156</span>
+</div>
+<pre tabindex="0" aria-label="Donner source"><span aria-hidden="true">153</span>Object times(Object a, Object b, int at) {
+<span aria-hidden="true">154</span>    if (a instanceof BigInteger x &amp;&amp; b instanceof BigInteger y) return Values.multiply(x, y, at);
+<span aria-hidden="true">155</span>    return binary(a, b, &#34;*&#34;, at);
+<span aria-hidden="true">156</span>}</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+sum">double.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+list">intermediate.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="functions">
+<summary><b>Closures and partials</b><span>Keep holes distinct from nil</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>After <code>map(double)</code> the function still needs a collection. The runtime keeps the arguments so far and returns a function for the remaining positions. The pipe passes in the range. Only then does the call have enough information to run.</p>
+<p>Java <code>null</code> marks an argument hole inside this array. Santa <code>nil</code> has its own representation and fills a position like any other value. Try passing nil to a predicate that tests for absence.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/src/main/java/donner/Fn.java#L146-L153">src/main/java/donner/Fn.java <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 146–153</span>
+</div>
+<pre tabindex="0" aria-label="Donner source"><span aria-hidden="true">146</span>int holes = Math.max(0, f.min - args.length);
+<span aria-hidden="true">147</span>for (Object a : args) if (a == null) holes++;
+<span aria-hidden="true">148</span>if (holes != 0) {
+<span aria-hidden="true">149</span>    if (args.length &lt; f.min) args = Arrays.copyOf(args, f.min);
+<span aria-hidden="true">150</span>    int remaining = f.max == Integer.MAX_VALUE ? f.max : holes + f.max - args.length;
+<span aria-hidden="true">151</span>    Fn partial = new Fn(holes, remaining, null, null, args, f);
+<span aria-hidden="true">152</span>    partial.label = label;
+<span aria-hidden="true">153</span>    partial.preset = preset;</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+scale+%3D+%7Cfactor%7C+%7Cx%7C+factor+%2A+x%0Alet+double+%3D+scale%282%29%0Adouble%2821%29">closure.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+multiply+%3D+%7Cfactor%2C+x%7C+factor+%2A+x%0Alet+double+%3D+multiply%282%29%0Adouble%2821%29">partial.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="patterns">
+<summary><b>Pattern matching</b><span>Share observations across match arms</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Suppose two arms inspect the first item of a lazy stream. Pulling the item might call a function that changes a counter. If the first arm fails its guard, the second must see the same item without another call.</p>
+<p>A probe stores observations at each structural position. A later arm reuses the cached child or advances the continuation just far enough to answer a new question. An exhausted stream and a stream containing nil remain distinct.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/src/main/java/donner/Patterns.java#L26-L43">src/main/java/donner/Patterns.java <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 26–43</span>
+</div>
+<pre tabindex="0" aria-label="Donner source"><span aria-hidden="true">26</span>Probe at(int i) {
+<span aria-hidden="true">27</span>    if (positions == null) positions = new ArrayList&lt;&gt;();
+<span aria-hidden="true">28</span>    while (positions.size() &lt;= i) {
+<span aria-hidden="true">29</span>        if (remaining == null) return null;
+<span aria-hidden="true">30</span>        if (value instanceof Vec v) {
+<span aria-hidden="true">31</span>            if (positions.size() == v.size()) return null;
+<span aria-hidden="true">32</span>            positions.add(new Probe(v.get(positions.size())));
+<span aria-hidden="true">33</span>        } else {
+<span aria-hidden="true">34</span>            Object pair = uncons(remaining);
+<span aria-hidden="true">35</span>            if (pair == NIL) {
+<span aria-hidden="true">36</span>                if (remaining instanceof Lazy) remaining = null;
+<span aria-hidden="true">37</span>                return null;
+<span aria-hidden="true">38</span>            }
+<span aria-hidden="true">39</span>            Vec step = (Vec) pair;
+<span aria-hidden="true">40</span>            positions.add(new Probe(step.get(0)));
+<span aria-hidden="true">41</span>            remaining = step.get(1);
+<span aria-hidden="true">42</span>        }
+<span aria-hidden="true">43</span>    }</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+mut+pulls+%3D+0%0Alet+xs+%3D+unfold%281%2C+%7Cn%7C+%7B%0A++pulls+%3D+pulls+%2B+1%0A++%5Bn%2C+n+%2B+1%5D%0A%7D%29%0Alet+item+%3D+match+xs+%7B%0A++%5B0%2C+.._%5D+%7B+0+%7D%0A++%5Bx%2C+.._%5D+%7B+x+%7D%0A%7D%0A%5Bitem%2C+pulls%5D">match.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+mut+pulls+%3D+0%0Alet+xs+%3D+unfold%281%2C+%7Cn%7C+%7B%0A++pulls+%3D+pulls+%2B+1%0A++%5Bn%2C+n+%2B+1%5D%0A%7D%29%0A%5Bfirst%28xs%29%2C+first%28xs%29%2C+pulls%5D">replay.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="collections">
+<summary><b>Immutable collections</b><span>Copy only the path to an edit</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>A List is a balanced tree with up to 32 elements in a leaf. Choose an index in the four-leaf example below. The edit clones that leaf and reconstructs the nodes on the way to the root. Read the two branches of the return expression to see which sibling survives unchanged.</p>
+<p>A Dictionary also uses a vector, to store entries in insertion order. A separate hash index finds the position for a key. Replacing a value preserves its traversal position.</p>
+
+
+<figure class="call-view storage">
+
+
+
+
+
+
+
+
+
+
+
+
+<figcaption>Donner · Which leaf changes?</figcaption>
+<div class="arguments" role="group" aria-label="Choose an entry to edit">
+<b>Index</b>
+<button aria-pressed="true" data-x="0">0</button><button aria-pressed="false" data-x="31">31</button><button aria-pressed="false" data-x="32">32</button><button aria-pressed="false" data-x="73">73</button><button aria-pressed="false" data-x="127">127</button>
+</div>
+<div aria-live="polite">
+
+<div data-frame="0" >
+
+
+<div class="blocks"><b>Before</b><span >0</span><span >1</span><span >2</span><span >3</span></div>
+
+<div class="blocks"><b>After</b><span class="changed">0</span><span >1</span><span >2</span><span >3</span></div>
+
+<p>Index 0 is at offset 0 in leaf 0. The new List gets a copy of that leaf. Both versions share the other three leaves. Here the tree starts with four full leaves of 32 items each.</p>
+
+</div>
+
+<div data-frame="31" hidden>
+
+
+<div class="blocks"><b>Before</b><span >0</span><span >1</span><span >2</span><span >3</span></div>
+
+<div class="blocks"><b>After</b><span class="changed">0</span><span >1</span><span >2</span><span >3</span></div>
+
+<p>Index 31 is at offset 31 in leaf 0. The new List gets a copy of that leaf. Both versions share the other three leaves. Here the tree starts with four full leaves of 32 items each.</p>
+
+</div>
+
+<div data-frame="32" hidden>
+
+
+<div class="blocks"><b>Before</b><span >0</span><span >1</span><span >2</span><span >3</span></div>
+
+<div class="blocks"><b>After</b><span >0</span><span class="changed">1</span><span >2</span><span >3</span></div>
+
+<p>Index 32 is at offset 0 in leaf 1. The new List gets a copy of that leaf. Both versions share the other three leaves. Here the tree starts with four full leaves of 32 items each.</p>
+
+</div>
+
+<div data-frame="73" hidden>
+
+
+<div class="blocks"><b>Before</b><span >0</span><span >1</span><span >2</span><span >3</span></div>
+
+<div class="blocks"><b>After</b><span >0</span><span >1</span><span class="changed">2</span><span >3</span></div>
+
+<p>Index 73 is at offset 9 in leaf 2. The new List gets a copy of that leaf. Both versions share the other three leaves. Here the tree starts with four full leaves of 32 items each.</p>
+
+</div>
+
+<div data-frame="127" hidden>
+
+
+<div class="blocks"><b>Before</b><span >0</span><span >1</span><span >2</span><span >3</span></div>
+
+<div class="blocks"><b>After</b><span >0</span><span >1</span><span >2</span><span class="changed">3</span></div>
+
+<p>Index 127 is at offset 31 in leaf 3. The new List gets a copy of that leaf. Both versions share the other three leaves. Here the tree starts with four full leaves of 32 items each.</p>
+
+</div>
+
+</div>
+</figure>
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/src/main/java/donner/Values.java#L277-L285">src/main/java/donner/Values.java <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 277–285</span>
+</div>
+<pre tabindex="0" aria-label="Donner source"><span aria-hidden="true">277</span>private Vec replace(int index, Object item) {
+<span aria-hidden="true">278</span>    if (leaf != null &amp;&amp; !(leaf instanceof Object[])) {
+<span aria-hidden="true">279</span>        if (leaf instanceof int[] small &amp;&amp; PackedLoop.fits(item) &amp;&amp; PackedLoop.narrow(PackedLoop.word(item))) {
+<span aria-hidden="true">280</span>            int[] copy = small.clone();
+<span aria-hidden="true">281</span>            copy[index] = PackedLoop.compact(PackedLoop.word(item));
+<span aria-hidden="true">282</span>            return new Vec(copy);
+<span aria-hidden="true">283</span>        }
+<span aria-hidden="true">284</span>        if (leaf instanceof long[] packed &amp;&amp; PackedLoop.fits(item)) {
+<span aria-hidden="true">285</span>            var copy = packed.clone();</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+xs+%3D+%5B1%2C+2%2C+3%5D%0Alet+ys+%3D+assoc%281%2C+9%2C+xs%29%0A%5Bxs%2C+ys%5D">snapshot.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+xs+%3D+%5B1%2C+2%2C+3%5D%0A%5Bassoc%281%2C+8%2C+xs%29%2C+assoc%281%2C+9%2C+xs%29%5D">branch.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="sequences">
+<summary><b>Lazy sequences</b><span>Pull one result through map</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Calling map creates a lazy transformation. The sum loop asks for an iterator. Each request pulls one input, calls double and passes the result straight to sum. The iterator remembers a pending item so two consecutive checks for availability call double only once.</p>
+<p>A second traversal gets a fresh iterator. Santa code that calls uncons directly still receives a pair with a reusable continuation. An internal skip signal advances a filter without yielding an item. A mapped nil is a real result.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/src/main/java/donner/Fast.java#L212-L223">src/main/java/donner/Fast.java <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 212–223</span>
+</div>
+<pre tabindex="0" aria-label="Donner source"><span aria-hidden="true">212</span>final Iterator&lt;Object&gt; input = items(xs).iterator();
+<span aria-hidden="true">213</span>final Fn.Callback callback = new Fn.Callback(f, 1, site);
+<span aria-hidden="true">214</span>Object pending;
+<span aria-hidden="true">215</span>public boolean hasNext() {
+<span aria-hidden="true">216</span>    while (pending == null &amp;&amp; input.hasNext()) {
+<span aria-hidden="true">217</span>        Object x = input.next();
+<span aria-hidden="true">218</span>        pending = transformed(op, x, callback.invoke(x), site);
+<span aria-hidden="true">219</span>    }
+<span aria-hidden="true">220</span>    return pending != null;
+<span aria-hidden="true">221</span>}
+<span aria-hidden="true">222</span>public Object next() {
+<span aria-hidden="true">223</span>    if (!hasNext()) throw new java.util.NoSuchElementException();</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+mut+pulls+%3D+0%0Alet+xs+%3D+unfold%281%2C+%7Cn%7C+%7B%0A++pulls+%3D+pulls+%2B+1%0A++%5Bn+%2A+2%2C+n+%2B+1%5D%0A%7D%29%0Alet+part+%3D+limit%283%2C+xs%29%0A%5Bpulls%2C+list%28part%29%2C+pulls%5D">limit.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+mut+pulls+%3D+0%0Alet+xs+%3D+unfold%281%2C+%7Cn%7C+%7B%0A++pulls+%3D+pulls+%2B+1%0A++%5Bn+%2A+2%2C+n+%2B+1%5D%0A%7D%29%0Alet+part+%3D+take%283%2C+xs%29%0A%5Bpulls%2C+part%2C+pulls%5D">take.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="memory">
+<summary><b>Memory management</b><span>Fork a puzzle session</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>A captured variable names a location. The active session holds its latest value. Puzzle parts can share immutable data and compiled methods while making independent writes to the same captured location.</p>
+<p>Forking copies the write table and each memo table. It costs more as those tables grow. The JVM garbage collector can reclaim discarded tables and unreferenced hidden classes after the last session or closure releases them.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/src/main/java/donner/Session.java#L65-L70">src/main/java/donner/Session.java <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 65–70</span>
+</div>
+<pre tabindex="0" aria-label="Donner source"><span aria-hidden="true">65</span>public Session fork(Session environment) {
+<span aria-hidden="true">66</span>    Session branch = new Session(program, environment.scope);
+<span aria-hidden="true">67</span>    branch.writes.putAll(writes);
+<span aria-hidden="true">68</span>    branch.modules.putAll(modules);
+<span aria-hidden="true">69</span>    tables.forEach((fn, cache) -&gt; branch.tables.put(fn, new HashMap&lt;&gt;(cache)));
+<span aria-hidden="true">70</span>    return branch;</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+counter+%3D+%7C%7C+%7B%0A++let+mut+n+%3D+0%0A++%7C%7C+%7B+n+%3D+n+%2B+1%3B+n+%7D%0A%7D%0Alet+a+%3D+counter%28%29%0Alet+b+%3D+a%0A%5Ba%28%29%2C+b%28%29%2C+a%28%29%5D">shared.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+counter+%3D+%7C%7C+%7B%0A++let+mut+n+%3D+0%0A++%7C%7C+%7B+n+%3D+n+%2B+1%3B+n+%7D%0A%7D%0Alet+a+%3D+counter%28%29%0Alet+b+%3D+counter%28%29%0A%5Ba%28%29%2C+b%28%29%2C+a%28%29%5D">separate.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="library">
+<summary><b>Standard library</b><span>Install the Santa definitions</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>The build compiles the shared Santa library into an image. The first session links that image and runs it over the public services. Later sessions share the resulting definitions. Selected functions have Java implementations that can take over during installation.</p>
+<p>Run <code>make compare-core IMPL=donner</code> to check both routes. The source run reads the canonical file directly. The optimised run uses the bundled library and its replacements.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/src/main/java/donner/Program.java#L123-L132">src/main/java/donner/Program.java <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 123–132</span>
+</div>
+<pre tabindex="0" aria-label="Donner source"><span aria-hidden="true">123</span>String path = System.getProperty(&#34;donner.library&#34;);
+<span aria-hidden="true">124</span>if (path != null) library = new Bytecode(true).compile(Files.readString(Path.of(path)), null, true);
+<span aria-hidden="true">125</span>else try (InputStream image = Program.class.getResourceAsStream(&#34;/standard.donner&#34;)) {
+<span aria-hidden="true">126</span>    if (image != null) library = readFrom(new java.io.BufferedInputStream(image));
+<span aria-hidden="true">127</span>    else try (InputStream stream = Program.class.getResourceAsStream(&#34;/standard.santa&#34;)) {
+<span aria-hidden="true">128</span>        if (stream == null) throw new IOException(&#34;Missing /standard.santa&#34;);
+<span aria-hidden="true">129</span>        String source = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+<span aria-hidden="true">130</span>        library = new Bytecode(true).compile(source, null, true);
+<span aria-hidden="true">131</span>    }
+<span aria-hidden="true">132</span>}</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+view+%3D+%7Cxs%7C+unfold%28xs%2C+uncons%29%0A%5B2%2C+4%2C+6%5D+%7C%3E+view+%7C%3E+take%282%29">from-parts.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=%5B2%2C+4%2C+6%5D+%7C%3E+seq+%7C%3E+take%282%29">library.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="optimisation">
+<summary><b>Optimisation</b><span>Know when the range formula applies</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>With a finite range, sum can use the number of items and the first and last values. The last value matters because the endpoint might be excluded. The product is even, so a right shift divides exactly by two.</p>
+<p>Now add <code>map(double)</code>. The consumer receives a lazy stream. Mapping may have effects, so Donner requests each item. The general loop keeps a floating-point total from the start in case it encounters a Decimal late in the stream.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/src/main/java/donner/Fast.java#L323-L336">src/main/java/donner/Fast.java <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 323–336</span>
+</div>
+<pre tabindex="0" aria-label="Donner source"><span aria-hidden="true">323</span>private static Object sum(Object xs) {
+<span aria-hidden="true">324</span>    if (xs instanceof String) throw new Fault(&#34;Type&#34;);
+<span aria-hidden="true">325</span>    if (xs instanceof Range r &amp;&amp; r.end() != null) {
+<span aria-hidden="true">326</span>        BigInteger n = r.size();
+<span aria-hidden="true">327</span>        if (n.signum() == 0) return ZERO;
+<span aria-hidden="true">328</span>        return n.multiply(r.start().add((BigInteger) get(r, ONE.negate()))).shiftRight(1);
+<span aria-hidden="true">329</span>    }
+<span aria-hidden="true">330</span>    // Keep both possible totals until we see a decimal. Defer the
+<span aria-hidden="true">331</span>    // finiteness check so any later type error or transfer takes priority.
+<span aria-hidden="true">332</span>    BigInteger integral = ZERO;
+<span aria-hidden="true">333</span>    double floating = 0;
+<span aria-hidden="true">334</span>    boolean mixed = false;
+<span aria-hidden="true">335</span>    for (Object item : items(xs)) {
+<span aria-hidden="true">336</span>        if (!(value(xs, item) instanceof Number x)) throw new Fault(&#34;Type&#34;);</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+sum">pure.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+double+%3D+%7Cx%7C+%7B%0A++puts%28x%29%0A++x+%2A+2%0A%7D%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+sum">effects.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="performance">
+<summary><b>Performance and limits</b><span>Separate compilation from execution</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>The CLI usually parses source, emits a class, links it and runs the program in a fresh JVM. A <a href="#build">compiled JAR</a> saves parsing and emission. A Java application can go further by keeping a linked Program and starting a fresh session for each run.</p>
+<p>These choices have different costs. Measure them separately. A long-running JVM can optimise frequently executed methods. A very large function can exceed the JVM limit on method size, so Donner divides it into several methods that share one context.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/src/main/java/donner/Bytecode.java#L222-L239">src/main/java/donner/Bytecode.java <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 222–239</span>
+</div>
+<pre tabindex="0" aria-label="Donner source"><span aria-hidden="true">222</span>private void segment(int pos, boolean returns, Consumer&lt;MethodEmitter&gt; code) {
+<span aria-hidden="true">223</span>    int id = methods.size(), at = item;
+<span aria-hidden="true">224</span>    methods.add(new Generated(pos, builder -&gt; {
+<span aria-hidden="true">225</span>        var m = new MethodEmitter(builder, userFunction, true);
+<span aria-hidden="true">226</span>        m.item = at;
+<span aria-hidden="true">227</span>        code.accept(m);
+<span aria-hidden="true">228</span>        builder.areturn();
+<span aria-hidden="true">229</span>    }));
+<span aria-hidden="true">230</span>    b.aload(0).swap().loadConstant(id);
+<span aria-hidden="true">231</span>    op(&#34;segment&#34;);
+<span aria-hidden="true">232</span>    if (!returns || !userFunction) return;
+<span aria-hidden="true">233</span>    var resume = b.newLabel();
+<span aria-hidden="true">234</span>    b.dup();
+<span aria-hidden="true">235</span>    op(&#34;returned&#34;);
+<span aria-hidden="true">236</span>    b.ifeq(resume);
+<span aria-hidden="true">237</span>    if (!segment) op(&#34;result&#34;);
+<span aria-hidden="true">238</span>    b.areturn().labelBinding(resume);
+<span aria-hidden="true">239</span>}</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+mut+calls+%3D+0%0Alet+double+%3D+%7Cx%7C+%7B%0A++calls+%3D+calls+%2B+1%0A++x+%2A+2%0A%7D%0Alet+xs+%3D+1..%3D100%0Alet+first3+%3D+xs+%7C%3E+map%28double%29+%7C%3E+take%283%29%0A%5Bfirst3%2C+calls%5D">range.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+mut+calls+%3D+0%0Alet+double+%3D+%7Cx%7C+%7B%0A++calls+%3D+calls+%2B+1%0A++x+%2A+2%0A%7D%0Alet+xs+%3D+list%281..%3D100%29%0Alet+first3+%3D+xs+%7C%3E+map%28double%29+%7C%3E+take%283%29%0A%5Bfirst3%2C+calls%5D">list.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="trade-offs">
+<summary><b>Trade-offs</b><span>When to choose Donner</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>The default CLI starts a JVM for each script. A packaged JAR saves compilation but still starts a JVM. Persistent mode keeps the runtime and recent classes in memory between requests. Each invocation gets an independent session.</p>
+<p><a href="../../benchmarks/#candidate">Compare time and memory across all nine engines <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></p>
+</div>
+</details>
+<details class="topic" id="build">
+<summary><b>Run locally</b><span>Build Donner from source</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>From the repository root, use Make, Python 3.10+ and Cargo with Rust 1.85+ for <a href="../../tinsel/">Tinsel</a>. Donner also needs JDK 25, Make, curl and sha256sum. The first build fetches ICU4J from Maven Central.</p>
+<pre tabindex="0">make build IMPL=donner
+./santa --impl donner examples/fundamentals/double.santa</pre>
+<p>The result is <code>42</code>.</p>
+
+<p>Inspect the generated methods or run a compiled JAR in a new JVM.</p>
+<pre tabindex="0">./santa --impl donner bytecode examples/fundamentals/double.santa
+./santa --impl donner compile examples/fundamentals/double.santa -o double.jar
+java -jar double.jar</pre>
+
+<div class="profile-links">
+<a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner">Build requirements and CLI options <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/donner/ARCHITECTURE.md">Architecture guide <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</div>
+</div>
+</details>
 </section>
-<section class="exercise" id="exercise">
-<h2>Try it yourself</h2>
+<section>
+<h3>Follow the same program elsewhere</h3>
+<nav class="engine-picker" aria-label="Explore another implementation">
 
-<p>Change the upper bound from 6 to 3. Which products disappear from the total?</p>
-<p class="hint">Edit the code or choose the second example. The browser runs Dancer. The source excerpt above comes from Donner.</p>
-<div style="--rows:3">
+<a href="../../inside/dancer/" ><canvas data-reindeer="dancer" width="40" height="40" aria-hidden="true"></canvas>Dancer</a>
 
-<div class="editor" data-editor>
-<div class="bar"><span class="lights"><i></i><i></i><i></i></span>
-<label class="choose"><select aria-label="Choose example">
-<option value="0">double.santa</option>
-<option value="1">short.santa</option></select><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></label>
-<button data-copy class="icon" title="Copy code" aria-label="Copy code"><svg aria-hidden="true" class="i-copy" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M9 9h12v12H9z"/></svg></button>
-</div>
+<a href="../../inside/prancer/" ><canvas data-reindeer="prancer" width="40" height="40" aria-hidden="true"></canvas>Prancer</a>
 
-<div class="code">
-<div class="numbers" aria-hidden="true"></div>
-<div class="source"><pre aria-hidden="true"></pre><textarea aria-label="Santa source code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off">let double = |x| x * 2
-1..=6 |&gt; map(double) |&gt; sum</textarea></div>
-</div>
+<a href="../../inside/vixen/" ><canvas data-reindeer="vixen" width="40" height="40" aria-hidden="true"></canvas>Vixen</a>
 
-<div class="result">
+<a href="../../inside/comet/" ><canvas data-reindeer="comet" width="40" height="40" aria-hidden="true"></canvas>Comet</a>
 
-<div class="readout"><span class="prompt" aria-hidden="true"><svg aria-hidden="true" class="i-terminal" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h7"/></svg></span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">42</output></div>
+<a href="../../inside/cupid/" ><canvas data-reindeer="cupid" width="40" height="40" aria-hidden="true"></canvas>Cupid</a>
 
-<button class="run" title="Run (Ctrl or Command + Enter)"><svg aria-hidden="true" class="i-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4 20 12 6 20Z"/></svg>Run</button></div>
+<a href="../../inside/donner/" aria-current="page"><canvas data-reindeer="donner" width="40" height="40" aria-hidden="true"></canvas>Donner</a>
 
+<a href="../../inside/rudolph/" ><canvas data-reindeer="rudolph" width="40" height="40" aria-hidden="true"></canvas>Rudolph</a>
 
-<div class="extras"><span>Dancer · WebAssembly</span><button data-bytecode>Bytecode</button><button data-reset>Reset</button></div>
+<a href="../../inside/dasher/" ><canvas data-reindeer="dasher" width="40" height="40" aria-hidden="true"></canvas>Dasher</a>
 
-</div>
-<script type="application/json" id="samples">[{"name": "double.santa", "source": "let double = |x| x * 2\n1..=6 |\u003e map(double) |\u003e sum", "value": "42"}, {"name": "short.santa", "source": "let double = |x| x * 2\n1..=3 |\u003e map(double) |\u003e sum", "value": "12"}]</script></div>
-<details><summary>Why this result? <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary><p>Six inputs become 2, 4, 6, 8, 10 and 12. The first three contribute 12. The remaining three contribute 30.</p></details>
-</section>
-<nav class="pager" aria-label="Continue reading">
-<a href="../../implementations/donner/">Run Donner locally</a>
-<a href="../../inside/donner/parsing/">Lexing and parsing <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<a href="../../inside/blitzen/" ><canvas data-reindeer="blitzen" width="40" height="40" aria-hidden="true"></canvas>Blitzen</a>
+
 </nav>
-</div></div>
+</section>
+</div>
 </main>
 <footer><div class="wrap"><div>
-<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang</a>
 <p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
 <nav aria-label="Footer">
-<a href="../../start/">Get started</a><a href="../../examples/">Examples</a><a href="../../writing/">Writing Santa</a><a href="../../tinsel/">Tinsel</a><a href="../../implementations/">Engines</a><a href="../../inside/interpreter/">Interpreting Santa</a><a href="../../inside/compiler/">Compiling Santa</a><a href="../../inside/lean/">Santa in Lean</a><a href="../../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a href="../../learn/">Learn Santa</a><a href="../../examples/">Examples</a><a href="../../inside/">Inside Santa</a><a href="../../benchmarks/">Benchmarks</a><a href="../../library/">Library</a><a href="../../specification/">Spec</a><a href="../../tinsel/">Tinsel</a><a href="../../playground/">Playground</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </nav></div></footer>
 <dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
 </body>

@@ -19,18 +19,24 @@
 <script src="../../site.js" defer></script>
 
 
+<link rel="stylesheet" href="../../inside.css">
+
+<link rel="stylesheet" href="../../projects.css">
 <script src="../../tour.js" defer></script>
 
+
+<link rel="stylesheet" href="../../winter.css">
+<script src="../../winter.js" defer></script>
 </head>
 <body data-root="../../" data-page="inside/compiler">
 <a class="skip" href="#main">Skip to content</a>
 
 <header><div class="wrap top">
 
-<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang</a>
 
 <nav id="nav" aria-label="Main">
-<a href="../../learn/" >Learn</a><a href="../../examples/" >Examples</a><a href="../../library/" >Library</a><a href="../../inside/" aria-current="page">Inside Santa</a><a href="../../specification/" >Spec</a><a href="../../playground/" >Playground</a>
+<a href="../../learn/" >Learn</a><a href="../../examples/" >Examples</a><a href="../../inside/" aria-current="page">Inside Santa</a><a href="../../library/" >Reference</a><a href="../../playground/" >Playground</a>
 </nav>
 <div class="actions">
 <button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
@@ -44,71 +50,76 @@
 
 <h3>Learn</h3>
 
-<a href="../../start/" >Getting started</a><a href="../../learn/" >Learn Santa</a><a href="../../learn/sleigh/" >Learn Sleigh</a><a href="../../writing/" >Writing Santa</a><a href="../../formatting/" >Formatting Santa</a><a href="../../tinsel/" >Tinsel</a><a href="../../philosophy/" >Philosophy</a>
+<a href="../../learn/" >Learn Santa</a><a href="../../writing/" >Writing Santa</a><a href="../../learn/sleigh/" >Learn Sleigh</a><a href="../../philosophy/" >Philosophy</a>
 
 <h3>Examples</h3>
 
 <a href="../../examples/" >Examples</a><a href="../../advent-of-code/" >Advent of Code</a>
 
+<h3>Inside Santa</h3>
+<a href="../../inside/">Meet the reindeer</a>
+<a href="../../inside/interpreter/" >Interpreting Santa</a><a href="../../inside/compiler/" aria-current="page">Compiling Santa</a><a href="../../inside/sleigh/" >Sleigh in Sleigh</a><a href="../../inside/lean/" >Santa in Lean</a><a href="../../benchmarks/" >Benchmarks</a>
+
 <h3>Reference</h3>
 
-<a href="../../library/" >Standard library</a><a href="../../specification/" >Specification</a><a href="../../playground/" >Playground</a>
-
-<h3>Inside Santa</h3>
-<a href="../../inside/">Interactive guide</a>
-<a href="../../implementations/" >Compare engines</a><a href="../../benchmarks/" >Benchmarks</a><a href="../../inside/interpreter/" >Interpreting Santa</a><a href="../../inside/compiler/" aria-current="page">Compiling Santa</a><a href="../../reference/interpreter/" >Interpreter guide</a><a href="../../inside/santa-in-santa/" >Run the interpreter</a><a href="../../inside/lean/" >Santa in Lean</a><a href="../../inside/sleigh/" >Sleigh in Sleigh</a><a href="../../implementations/dasher/" >Dasher</a><a href="../../implementations/dancer/" >Dancer</a><a href="../../implementations/prancer/" >Prancer</a><a href="../../implementations/vixen/" >Vixen</a><a href="../../implementations/comet/" >Comet</a><a href="../../implementations/cupid/" >Cupid</a><a href="../../implementations/donner/" >Donner</a><a href="../../implementations/blitzen/" >Blitzen</a><a href="../../implementations/rudolph/" >Rudolph</a>
+<a href="../../library/" >Standard library</a><a href="../../specification/" >Specification</a><a href="../../tinsel/" >Tinsel</a><a href="../../formatting/" >Formatting Santa</a><a href="../../playground/" >Playground</a>
 
 </nav></aside>
 <article class="wide">
+
 <div class="article-title">
-<div><div class="kicker">Inside Santa</div>
-<h1>Compiling Santa</h1></div>
+<div><div class="kicker"><img class="article-pixel" src="../../compiler.svg" alt="" width="40" height="36">Inside Santa</div>
+<h1>Compiling Santa</h1>
+</div>
 </div>
 
 
 
 
-<p>What would a Santa function look like in WebAssembly? Edit a program and follow the code a compiler written in Santa generates for it. <a href="../../implementations/dancer/">Dancer</a> runs the compiler in your browser.</p>
-<nav class="tour-steps" aria-label="Compiling Santa walkthrough">
+<p>The <a href="../../inside/interpreter/">interpreter</a> reads <code>6 * 7</code> and returns <code>42</code>. The compiler reads the same tree and writes instructions that can multiply those numbers later. Both are written in Santa.</p>
+<nav class="project-flow" aria-label="Compiler source">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/santa/frontend/parser.santa">Syntax tree</a>
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/compiler/compiler/emit.santa">Emitter</a>
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/compiler/compiler/wat.santa">Wasm text</a>
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/compiler/host.cjs">Module</a>
+</nav>
+<p>Edit a program to see the WebAssembly text (WAT) generated by the compiler running on <a href="../../inside/dancer/">Dancer</a>. The browser shows a fragment. The local build links it with the runtime and standard library to make an executable module.</p>
+<nav class="tour-steps" aria-label="Compiler examples">
 
-<a href="#values"><span>1</span>Values</a>
+<a href="#values">Values</a>
 
-<a href="#branches"><span>2</span>Branches</a>
+<a href="#branches">Branches</a>
 
-<a href="#closures"><span>3</span>Closures</a>
+<a href="#closures">Closures</a>
 
-<a href="#bootstrap"><span>4</span>Bootstrap</a>
+<a href="#bootstrap">Compiler source</a>
 
 </nav>
 
-<section id="values" data-lesson="wat" tabindex="-1" >
+<section id="values" data-showcase="wat" tabindex="-1" >
 
-<h2>Read an instruction from the inside out</h2>
-<p>The <a href="../../inside/santa-in-santa/">interpreter</a> and compiler start with the same syntax tree. Where the interpreter multiplies 6 by 7, the compiler writes a call to <code>$binary</code>. The operands inside that call run first. Replace the whole expression with <code>42</code>. Which call disappears?</p>
+<p><code>$binary</code> receives both operands before it multiplies them. Replace the expression with <code>42</code> and the call disappears.</p>
 
 <script type="application/json">"6 * 7"</script>
 </section>
 
-<section id="branches" data-lesson="wat" tabindex="-1" hidden>
+<section id="branches" data-showcase="wat" tabindex="-1" hidden>
 
-<h2>Keep both paths, take one</h2>
-<p>Find <code>(if</code> and follow the call to <code>$truth</code>. Both arms appear in the WebAssembly text (WAT). Only one runs. Change <code>6 &gt; 0</code> to <code>false</code>. Look for the multiplication in the generated code, then open the source in the playground to check the result.</p>
+<p>The compiler emits both arms of the <code>if</code>. At runtime <code>$truth</code> decides which one runs, even if you change the condition to <code>false</code>.</p>
 
 <script type="application/json">"if 6 \u003e 0 { 6 * 7 } else { 0 }"</script>
 </section>
 
-<section id="closures" data-lesson="wat" tabindex="-1" hidden>
+<section id="closures" data-showcase="wat" tabindex="-1" hidden>
 
-<h2>Where does the factor live?</h2>
-<p>The compiler emits a function for the program and one for each lambda. Look for three <code>(func $uF</code> declarations. The first call to <code>scale</code> returns a closure that remembers the environment with <code>k</code> bound to 2. Find <code>$make_closure</code>. Replace the two lambdas with <code>|k, x| k * x</code> and call <code>scale(2, 21)</code>. Count again.</p>
+<p>Each lambda gets a function. Look for three <code>(func $uF</code> declarations, one for the program and two for the nested functions.</p>
 
 <script type="application/json">"let scale = |k| |x| if x \u003e 0 { k * x } else { 0 }\nscale(2)(21)"</script>
 </section>
 
-<section id="bootstrap" data-lesson="wat" tabindex="-1" hidden>
+<section id="bootstrap" data-showcase="wat" tabindex="-1" hidden>
 
-<h2>Compile a piece of the compiler</h2>
-<p>You’re looking at <a href="https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/reference/compiler/compiler/wat.santa">wat.santa</a>, the compiler’s own helpers for writing instructions. Find <code>branch</code>, which builds the conditional from step 2. The editor holds a copy. Change the text it returns and recompile. Compare the constants under Fragment. The running compiler still uses the original module.</p>
+<p>This is <a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/compiler/compiler/wat.santa">wat.santa</a>, part of the compiler itself. Edit the text returned by <code>branch</code> and look under <strong>Fragment</strong> for the new constants. The running compiler keeps its original copy.</p>
 
 <script type="application/json">"// Each expression is a folded WebAssembly instruction. Its operands are\n// evaluated from left to right. No source text becomes a WAT identifier.\nlet null_ref = \"(ref.null eq)\"\nlet integer = |n| \"(i32.const \" + n + \")\"\nlet flag = |yes| if yes { integer(1) } else { integer(0) }\n\nlet call = |helper, ..args| \"(call $\" + helper + \" \" + join(\" \", args) + \")\"\nlet get_local = |id| \"(local.get \" + id + \")\"\nlet set_local = |id, expr| \"(local.set \" + id + \" \" + expr + \")\"\nlet drop = |expr| \"(drop \" + expr + \")\"\n\nlet block = |code| \"(block (result eqref)\\n\" + join(\"\\n\", code) + \")\"\n\nlet branch = |test, yes, no| {\n  \"(if (result eqref) \" + test + \"\\n(then \" + yes + \")\\n(else \" + no + \"))\"\n}\n\nlet truth = |x| call(\"truth\", x)\nlet boolean = |x| call(\"bool\", x)\nlet present = |expr| \"(i32.eqz (ref.is_null \" + expr + \"))\"\n\n#{\n  null_ref,\n  integer,\n  flag,\n  call,\n  get_local,\n  set_local,\n  drop,\n  block,\n  branch,\n  truth,\n  boolean,\n  present,\n}\n"</script>
 </section>
@@ -130,18 +141,17 @@
 </div>
 <div class="tour-links">
 <a data-tour-open>Open in playground <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
-<a data-tour-next></a>
 </div>
-<p>This lab compiles a single Core file with a minimal <code>nil</code> library. Choose <strong>Functions</strong> for the program code or <strong>Fragment</strong> to include constants and initialisation. The <a href="https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/reference/compiler/compiler/emit.santa">Santa emitter</a> produces WAT that needs the runtime before it can execute.</p>
-<h2 id="local">Build the complete compiler locally</h2>
-<p>With the <a href="https://github.com/eddmann/santa-lang/tree/674990a8d859cba85b762871d14047da0bb84b50/reference/compiler/">build tools</a> installed, run these commands from the repository root. The local driver includes the full standard library, links the runtime and assembles a runnable module.</p>
+<h2 id="environment">Where does the factor live?</h2>
+<p>In <a href="#closures">Closures</a>, <code>scale(2)</code> returns a function that remembers <code>k</code>. The compiler emits a call to <code>$make_closure</code> that keeps the environment and a slot in a table of functions. Calling the result with <code>21</code> gives that function access to both <code>k</code> and <code>x</code>. It returns <code>42</code>.</p>
+<p>The browser compiles a single Core file with <code>nil</code> in place of the library. <strong>Functions</strong> shows the program code. <strong>Fragment</strong> includes constants and initialisation.</p>
+<h2 id="local">A compiler that builds itself</h2>
+<p>Dancer runs the compiler on its own source to produce the first Wasm binary. That binary compiles the same source to produce a second, which produces a third. The build requires all three to match byte for byte.</p>
 <pre><code>make build
 make bootstrap-compiler
 reference/compiler/santa -e 'let scale = |k| |x| k * x; scale(2)(21)'</code></pre>
-<p>The last command prints <strong>42</strong>. During bootstrap, Dancer runs the compiler on its own sources to produce C1. C1 compiles those same files to produce C2, then C2 builds C3. The build checks that all three binaries match byte for byte. This checks reproducibility. Use <code>make verify-compiler</code> to test language behaviour.</p>
-<p>Compare <a href="../../inside/dasher/">Dasher</a>, the independent engine whose compiler is written by hand in WAT. Both projects use the <a href="https://github.com/eddmann/santa-lang/tree/674990a8d859cba85b762871d14047da0bb84b50/shared/wasm/">same runtime helpers</a>.</p>
-
-
+<p>Matching binaries show reproducibility. <code>make verify-compiler</code> checks language behaviour. Compare <a href="../../inside/dasher/">Dasher</a>, a separate engine written in WAT. The projects share <a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/wasm/">runtime helpers</a>.</p>
+<p><a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/compiler/">Build requirements</a> · <a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/compiler/ARCHITECTURE.md">Compiler architecture</a></p>
 
 
 
@@ -160,10 +170,10 @@ reference/compiler/santa -e 'let scale = |k| |x| k * x; scale(2)(21)'</code></pr
 </div>
 </main>
 <footer><div class="wrap"><div>
-<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang</a>
 <p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
 <nav aria-label="Footer">
-<a href="../../start/">Get started</a><a href="../../examples/">Examples</a><a href="../../writing/">Writing Santa</a><a href="../../tinsel/">Tinsel</a><a href="../../implementations/">Engines</a><a href="../../inside/interpreter/">Interpreting Santa</a><a href="../../inside/compiler/">Compiling Santa</a><a href="../../inside/lean/">Santa in Lean</a><a href="../../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a href="../../learn/">Learn Santa</a><a href="../../examples/">Examples</a><a href="../../inside/">Inside Santa</a><a href="../../benchmarks/">Benchmarks</a><a href="../../library/">Library</a><a href="../../specification/">Spec</a><a href="../../tinsel/">Tinsel</a><a href="../../playground/">Playground</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </nav></div></footer>
 <dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
 </body>

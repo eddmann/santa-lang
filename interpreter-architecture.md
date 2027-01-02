@@ -1,6 +1,6 @@
 # Interpreting Santa · an interpreter in Santa
 
-Start with `interpret_with` in [interpreter.santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/reference/interpreter/interpreter.santa).
+Start with `interpret_with` in [interpreter.santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/interpreter/interpreter.santa).
 It takes an environment and a String. The call to `link` resolves imports and builds trees.
 `evaluate` walks the entry tree in a fresh scope. Partial application supplies different
 starting environments for the Core adapter and the interactive launcher.
@@ -15,7 +15,7 @@ caller ← boundary ← evaluate ← frame ← initial bindings
 
 For a first pass, try `./run --walk -e 'let x = 6; x * 7'`. The plain walker
 makes guest calls follow the lambda arm of `evaluate`. The default path
-also tries `prepare` on eligible bodies. See [the launcher guide](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/reference/interpreter/README.md)
+also tries `prepare` on eligible bodies. See [the launcher guide](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/interpreter/README.md)
 for choosing a host and running the fixtures.
 
 1. **Scanning.** Each token carries a word, start and end lines, and a
@@ -55,8 +55,8 @@ for choosing a host and running the fixtures.
 
 ## From imports to shared values
 
-[modules.santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/reference/interpreter/modules.santa) asks [parser.santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/shared/santa/frontend/parser.santa) to record
-each import. Both Interpreting Santa and Sleigh use [linker.santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/shared/santa/modules/linker.santa) to
+[modules.santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/interpreter/modules.santa) asks [parser.santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/santa/frontend/parser.santa) to record
+each import. Both Interpreting Santa and Sleigh use [linker.santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/santa/modules/linker.santa) to
 construct the graph. Each interpreter installs its own module thunks.
 The linker waits for the file's own syntax, literal and
 section checks to finish before following any edge. It visits imports
@@ -68,18 +68,18 @@ It caches a one-element List, so even a module returning nil runs once.
 The same journal used by mutable bindings restores module results between
 Runner branches.
 
-[expand.santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/shared/santa/syntax/expand.santa) determines which function owns a return
-after filling in implicit lambdas. [evaluator.santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/reference/interpreter/evaluator.santa)
+[expand.santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/santa/syntax/expand.santa) determines which function owns a return
+after filling in implicit lambdas. [evaluator.santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/interpreter/evaluator.santa)
 passes tail position through final branches. When an explicit return
-contains a tail call, [control.santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/reference/interpreter/control.santa) carries the callee and
+contains a tail call, [control.santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/interpreter/control.santa) carries the callee and
 arguments through the delimiter and invokes it once the handler is gone.
 
 ## Guest diagnostics
 
-[diagnostics.santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/shared/santa/diagnostics.santa) associates operations with positions
+[diagnostics.santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/santa/diagnostics.santa) associates operations with positions
 and filenames during traced parsing. Guest lambdas report their binding
 name when entered and balance that event when returning or propagating
-a break. The [adapter](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/reference/interpreter/adapter.py) records the most recent caller site on
+a break. The [adapter](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/interpreter/adapter.py) records the most recent caller site on
 each entry, so a native arithmetic failure can still report guest frames.
 The linker announces the entry first and then each file it compiles.
 If a read returns nil, it also announces the resolved path. Only that event
@@ -89,7 +89,7 @@ position in any other file carries that file's path from the entry's directory.
 A Set member and a dictionary key get an outer position for the hash check
 as well as the positions of the expression inside.
 
-While tracing, [library.santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/reference/interpreter/library.santa) records the site of each
+While tracing, [library.santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/interpreter/library.santa) records the site of each
 fresh stream constructor. A pull carries this site separately from the
 consumer position. If a library contract fails, the adapter uses the
 innermost active producer in that frame. A user callback instead gets
@@ -100,12 +100,12 @@ Closures remember whether their lexical frame belongs to the source
 library. When a lazy stream requests a callback, the callback adds a
 guest frame and the intervening library functions stay hidden.
 
-For text output, [main.santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/reference/interpreter/main.santa) tags the whole message from a
+For text output, [main.santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/interpreter/main.santa) tags the whole message from a
 guest `puts` before passing it to the host. The launcher reads these
 events from the host's JSON Lines stream, keeping guest text separate
 from diagnostic records and the final script value.
 
-The [text launcher](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/reference/interpreter/launch.py) and adapter distinguish failed reads from
+The [text launcher](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/interpreter/launch.py) and adapter distinguish failed reads from
 invalid UTF-8 using a byte check only on the failed local path.
 
 ## The optional call optimisation
@@ -121,7 +121,7 @@ over 11 public services.
 
 ## Branches and tests
 
-[runner.santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/shared/santa/runner.santa) registers sections before evaluation. It
+[runner.santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/santa/runner.santa) registers sections before evaluation. It
 reports the earliest Section error in the file, before resolving imports.
 It creates a fresh environment for each active test. Each expectation and
 part branches from the same starting state. During `isolated`, a write to
@@ -134,11 +134,11 @@ kept. Runner input defaults to a reader returning nil.
 In the browser, Dancer executes the interpreter in a disposable worker.
 The guest program reaches it as a quoted String. In the final lab a second
 copy of the interpreter is itself that String, with the user's program
-quoted one layer deeper. [bundle.py](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/reference/interpreter/bundle.py) packages the fixed modules for this
+quoted one layer deeper. [bundle.py](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/interpreter/bundle.py) packages the fixed modules for this
 String and the single-file adapter. Guest imports always use the Santa linker. The inner Core program has no I/O bindings.
 
 The host supplies arithmetic, data structures, stream machinery and the
 execution substrate throughout. Interpreting Santa supplies the language semantics
-above them. Lean loads the [shared parser](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/shared/santa/frontend/parser.santa)
+above them. Lean loads the [shared parser](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/santa/frontend/parser.santa)
 directly and evaluates the same trees independently.
-The [specification](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/language/specification.md) decides disagreements.
+The [specification](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/language/specification.md) decides disagreements.

@@ -19,16 +19,18 @@
 <script src="../site.js" defer></script>
 <script src="../guides.js" defer></script>
 
+<link rel="stylesheet" href="../winter.css">
+
 </head>
 <body data-root="../" data-page="benchmarks">
 <a class="skip" href="#main">Skip to content</a>
 
 <header><div class="wrap top">
 
-<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang</a>
 
 <nav id="nav" aria-label="Main">
-<a href="../learn/" >Learn</a><a href="../examples/" >Examples</a><a href="../library/" >Library</a><a href="../inside/" aria-current="page">Inside Santa</a><a href="../specification/" >Spec</a><a href="../playground/" >Playground</a>
+<a href="../learn/" >Learn</a><a href="../examples/" >Examples</a><a href="../inside/" aria-current="page">Inside Santa</a><a href="../library/" >Reference</a><a href="../playground/" >Playground</a>
 </nav>
 <div class="actions">
 <button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
@@ -42,25 +44,27 @@
 
 <h3>Learn</h3>
 
-<a href="../start/" >Getting started</a><a href="../learn/" >Learn Santa</a><a href="../learn/sleigh/" >Learn Sleigh</a><a href="../writing/" >Writing Santa</a><a href="../formatting/" >Formatting Santa</a><a href="../tinsel/" >Tinsel</a><a href="../philosophy/" >Philosophy</a>
+<a href="../learn/" >Learn Santa</a><a href="../writing/" >Writing Santa</a><a href="../learn/sleigh/" >Learn Sleigh</a><a href="../philosophy/" >Philosophy</a>
 
 <h3>Examples</h3>
 
 <a href="../examples/" >Examples</a><a href="../advent-of-code/" >Advent of Code</a>
 
+<h3>Inside Santa</h3>
+<a href="../inside/">Meet the reindeer</a>
+<a href="../inside/interpreter/" >Interpreting Santa</a><a href="../inside/compiler/" >Compiling Santa</a><a href="../inside/sleigh/" >Sleigh in Sleigh</a><a href="../inside/lean/" >Santa in Lean</a><a href="../benchmarks/" aria-current="page">Benchmarks</a>
+
 <h3>Reference</h3>
 
-<a href="../library/" >Standard library</a><a href="../specification/" >Specification</a><a href="../playground/" >Playground</a>
-
-<h3>Inside Santa</h3>
-<a href="../inside/">Interactive guide</a>
-<a href="../implementations/" >Compare engines</a><a href="../benchmarks/" aria-current="page">Benchmarks</a><a href="../inside/interpreter/" >Interpreting Santa</a><a href="../inside/compiler/" >Compiling Santa</a><a href="../reference/interpreter/" >Interpreter guide</a><a href="../inside/santa-in-santa/" >Run the interpreter</a><a href="../inside/lean/" >Santa in Lean</a><a href="../inside/sleigh/" >Sleigh in Sleigh</a><a href="../implementations/dasher/" >Dasher</a><a href="../implementations/dancer/" >Dancer</a><a href="../implementations/prancer/" >Prancer</a><a href="../implementations/vixen/" >Vixen</a><a href="../implementations/comet/" >Comet</a><a href="../implementations/cupid/" >Cupid</a><a href="../implementations/donner/" >Donner</a><a href="../implementations/blitzen/" >Blitzen</a><a href="../implementations/rudolph/" >Rudolph</a>
+<a href="../library/" >Standard library</a><a href="../specification/" >Specification</a><a href="../tinsel/" >Tinsel</a><a href="../formatting/" >Formatting Santa</a><a href="../playground/" >Playground</a>
 
 </nav></aside>
 <article class="wide">
+
 <div class="article-title">
 <div><div class="kicker">Inside Santa</div>
-<h1>Benchmarks</h1></div>
+<h1>Benchmarks</h1>
+</div>
 </div>
 
 
@@ -85,36 +89,36 @@
 <tbody>
 
 
-<tr><th scope="row"><a href="../implementations/dasher/">Dasher</a></th><td>145</td><td>1</td><td>12</td><td>0</td><td>403.39</td><td>49.20</td></tr>
+<tr><th scope="row"><a href="../inside/dasher/">Dasher</a></th><td>145</td><td>1</td><td>12</td><td>0</td><td>403.39</td><td>49.20</td></tr>
 
 
-<tr><th scope="row"><a href="../implementations/dancer/">Dancer</a></th><td>154</td><td>1</td><td>3</td><td>0</td><td>80.22</td><td>9.53</td></tr>
+<tr><th scope="row"><a href="../inside/dancer/">Dancer</a></th><td>154</td><td>1</td><td>3</td><td>0</td><td>80.22</td><td>9.53</td></tr>
 
 
-<tr><th scope="row"><a href="../implementations/prancer/">Prancer</a></th><td>153</td><td>1</td><td>4</td><td>0</td><td>825.86</td><td>65.46</td></tr>
+<tr><th scope="row"><a href="../inside/prancer/">Prancer</a></th><td>153</td><td>1</td><td>4</td><td>0</td><td>825.86</td><td>65.46</td></tr>
 
 
-<tr><th scope="row"><a href="../implementations/vixen/">Vixen</a></th><td>114</td><td>3</td><td>41</td><td>0</td><td>625.12</td><td>7.04</td></tr>
+<tr><th scope="row"><a href="../inside/vixen/">Vixen</a></th><td>114</td><td>3</td><td>41</td><td>0</td><td>625.12</td><td>7.04</td></tr>
 
 
-<tr><th scope="row"><a href="../implementations/comet/">Comet</a></th><td>127</td><td>2</td><td>29</td><td>0</td><td>395.55</td><td>76.77</td></tr>
+<tr><th scope="row"><a href="../inside/comet/">Comet</a></th><td>127</td><td>2</td><td>29</td><td>0</td><td>395.55</td><td>76.77</td></tr>
 
 
-<tr><th scope="row"><a href="../implementations/cupid/">Cupid</a></th><td>153</td><td>1</td><td>4</td><td>0</td><td>69.48</td><td>8.75</td></tr>
+<tr><th scope="row"><a href="../inside/cupid/">Cupid</a></th><td>153</td><td>1</td><td>4</td><td>0</td><td>69.48</td><td>8.75</td></tr>
 
 
-<tr><th scope="row"><a href="../implementations/donner/">Donner</a></th><td>155</td><td>1</td><td>2</td><td>0</td><td>806.26</td><td>52.74</td></tr>
+<tr><th scope="row"><a href="../inside/donner/">Donner</a></th><td>155</td><td>1</td><td>2</td><td>0</td><td>806.26</td><td>52.74</td></tr>
 
 
-<tr><th scope="row"><a href="../implementations/blitzen/">Blitzen</a></th><td>145</td><td>1</td><td>12</td><td>0</td><td>712.55</td><td>90.38</td></tr>
+<tr><th scope="row"><a href="../inside/blitzen/">Blitzen</a></th><td>145</td><td>1</td><td>12</td><td>0</td><td>712.55</td><td>90.38</td></tr>
 
 
-<tr><th scope="row"><a href="../implementations/rudolph/">Rudolph</a></th><td>154</td><td>0</td><td>4</td><td>0</td><td>94.15</td><td>36.95</td></tr>
+<tr><th scope="row"><a href="../inside/rudolph/">Rudolph</a></th><td>154</td><td>0</td><td>4</td><td>0</td><td>94.15</td><td>36.95</td></tr>
 
 </tbody></table>
 </div>
 <p>CPU time and peak memory are medians over the <strong>114 programs</strong> that passed on all nine engines. “Over” means correct but over budget. A timeout hit the CPU or elapsed limit before we could check the answer. Errors include wrong answers and failed runs.</p>
-<p>This single trial includes both longer programs and does not award medals. <a href="../results/candidate.csv">Every measurement</a> · <a href="../results/candidate.json">Summary and runtime hashes</a> · <a href="https://github.com/eddmann/santa-lang/tree/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/#repeat-the-nine-engine-comparison">Reproduce the comparison</a></p>
+<p>This single trial includes both longer programs and does not award medals. <a href="../results/candidate.csv">Every measurement</a> · <a href="../results/candidate.json">Summary and runtime hashes</a> · <a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/#repeat-the-nine-engine-comparison">Reproduce the comparison</a></p>
 </section>
 
 <h2 id="compare">Seven engines on the same source</h2>
@@ -136,56 +140,56 @@
 
 
 <div class="timing" data-series="dancer">
-<a href="../implementations/dancer/">Dancer</a>
+<a href="../inside/dancer/">Dancer</a>
 <div class="track" aria-hidden="true"><div></div></div>
 <b></b>
 </div>
 
 
 <div class="timing" data-series="prancer">
-<a href="../implementations/prancer/">Prancer</a>
+<a href="../inside/prancer/">Prancer</a>
 <div class="track" aria-hidden="true"><div></div></div>
 <b></b>
 </div>
 
 
 <div class="timing" data-series="vixen">
-<a href="../implementations/vixen/">Vixen</a>
+<a href="../inside/vixen/">Vixen</a>
 <div class="track" aria-hidden="true"><div></div></div>
 <b></b>
 </div>
 
 
 <div class="timing" data-series="comet">
-<a href="../implementations/comet/">Comet</a>
+<a href="../inside/comet/">Comet</a>
 <div class="track" aria-hidden="true"><div></div></div>
 <b></b>
 </div>
 
 
 <div class="timing" data-series="cupid">
-<a href="../implementations/cupid/">Cupid</a>
+<a href="../inside/cupid/">Cupid</a>
 <div class="track" aria-hidden="true"><div></div></div>
 <b></b>
 </div>
 
 
 <div class="timing" data-series="donner">
-<a href="../implementations/donner/">Donner</a>
+<a href="../inside/donner/">Donner</a>
 <div class="track" aria-hidden="true"><div></div></div>
 <b></b>
 </div>
 
 
 <div class="timing" data-series="rudolph">
-<a href="../implementations/rudolph/">Rudolph</a>
+<a href="../inside/rudolph/">Rudolph</a>
 <div class="track" aria-hidden="true"><div></div></div>
 <b></b>
 </div>
 
 <div class="chart-heading reuse"><strong>Reuse a compiled executable</strong></div>
 <div class="timing" data-series="rudolph_native">
-<a href="../implementations/rudolph/">Rudolph</a>
+<a href="../inside/rudolph/">Rudolph</a>
 <div class="track" aria-hidden="true"><div></div></div>
 <b></b>
 </div>
@@ -219,19 +223,19 @@
 <table class="engine-results">
 <thead><tr><th>Engine</th><th>Typical CPU</th><th>Typical elapsed</th><th>Total CPU</th><th>Typical peak</th><th>Verified</th><th>Under 12 s</th></tr></thead>
 <tbody>
-<tr><th scope="row"><a href="../implementations/dancer/">Dancer</a></th><td>0.074 s</td><td>0.188 s</td><td>33.5 s</td><td>9.6 MiB</td><td>154 / 156</td><td>154 / 156</td></tr>
+<tr><th scope="row"><a href="../inside/dancer/">Dancer</a></th><td>0.074 s</td><td>0.188 s</td><td>33.5 s</td><td>9.6 MiB</td><td>154 / 156</td><td>154 / 156</td></tr>
 
-<tr><th scope="row"><a href="../implementations/prancer/">Prancer</a></th><td>0.681 s</td><td>1.917 s</td><td>102.8 s</td><td>66.0 MiB</td><td>153 / 156</td><td>153 / 156</td></tr>
+<tr><th scope="row"><a href="../inside/prancer/">Prancer</a></th><td>0.681 s</td><td>1.917 s</td><td>102.8 s</td><td>66.0 MiB</td><td>153 / 156</td><td>153 / 156</td></tr>
 
-<tr><th scope="row"><a href="../implementations/vixen/">Vixen</a></th><td>0.549 s</td><td>1.388 s</td><td>222.9 s</td><td>7.1 MiB</td><td>125 / 156</td><td>122 / 156</td></tr>
+<tr><th scope="row"><a href="../inside/vixen/">Vixen</a></th><td>0.549 s</td><td>1.388 s</td><td>222.9 s</td><td>7.1 MiB</td><td>125 / 156</td><td>122 / 156</td></tr>
 
-<tr><th scope="row"><a href="../implementations/comet/">Comet</a></th><td>0.346 s</td><td>0.569 s</td><td>141.1 s</td><td>76.5 MiB</td><td>131 / 156</td><td>130 / 156</td></tr>
+<tr><th scope="row"><a href="../inside/comet/">Comet</a></th><td>0.346 s</td><td>0.569 s</td><td>141.1 s</td><td>76.5 MiB</td><td>131 / 156</td><td>130 / 156</td></tr>
 
-<tr><th scope="row"><a href="../implementations/cupid/">Cupid</a></th><td>0.054 s</td><td>0.134 s</td><td>26.5 s</td><td>8.8 MiB</td><td>154 / 156</td><td>154 / 156</td></tr>
+<tr><th scope="row"><a href="../inside/cupid/">Cupid</a></th><td>0.054 s</td><td>0.134 s</td><td>26.5 s</td><td>8.8 MiB</td><td>154 / 156</td><td>154 / 156</td></tr>
 
-<tr><th scope="row"><a href="../implementations/donner/">Donner</a></th><td>0.636 s</td><td>1.329 s</td><td>93.6 s</td><td>52.9 MiB</td><td>155 / 156</td><td>155 / 156</td></tr>
+<tr><th scope="row"><a href="../inside/donner/">Donner</a></th><td>0.636 s</td><td>1.329 s</td><td>93.6 s</td><td>52.9 MiB</td><td>155 / 156</td><td>155 / 156</td></tr>
 
-<tr><th scope="row"><a href="../implementations/rudolph/">Rudolph</a></th><td>0.088 s</td><td>0.215 s</td><td>25.1 s</td><td>36.8 MiB</td><td>154 / 156</td><td>154 / 156</td></tr>
+<tr><th scope="row"><a href="../inside/rudolph/">Rudolph</a></th><td>0.088 s</td><td>0.215 s</td><td>25.1 s</td><td>36.8 MiB</td><td>154 / 156</td><td>154 / 156</td></tr>
 </tbody></table>
 <p>125 programs produced verified answers on all seven engines. A timeout leaves the answer open until a successful run confirms it. A runtime error or wrong answer stays visible even if another trial succeeds. This study ended at the 12-second CPU limit. We ran no longer follow-ups.</p>
 <details id="puzzle-browser" class="trials">
@@ -315,22 +319,24 @@
 
 
 <h2 id="how-to-read-the-chart">How to read the chart</h2>
-<p><strong>CPU time</strong> adds user and system time, including work done by children the CLI waits for. <strong>Elapsed time</strong> measures the wait from launch to exit. <strong>Peak RSS</strong> records the largest resident memory measurement for a process, including waited-for children. The peak does not sum concurrent processes.</p>
-<p>Each source row includes startup. Historical charts use the current engine names. The BEAM engine was called Olive at the measured revision and is now Prancer. Cupid walks an expression tree, Dancer runs bytecode, Rudolph uses LLVM, Donner starts a JVM, Prancer compiles a BEAM module, Comet invokes SBCL and Vixen runs a C++ VM. We measured Vixen on Linux. The ESP32-S3 firmware runs on a different processor with its own memory limits. The last bar runs a prebuilt Rudolph executable. Its one-time build cost appears separately. Small workloads can spend much of their time starting the runtime.</p>
-<p>Both studies used a C launcher to measure time and memory on shared Linux x86-64 hardware with four CPUs available. All 240 measured answers from the public programs matched. In 14 of the 40 engine and program pairs, the larger input used less CPU time. Startup, caching and scheduling can all affect short runs. Inspect the individual readings before drawing conclusions from small differences.</p>
-<p><a href="../results/cli.csv">Download CPU, elapsed time and memory</a> · <a href="../results/README.md">Measurement notes</a></p>
+<ul>
+<li><strong>CPU time</strong> adds user and system time, including children the CLI waits for.</li>
+<li><strong>Elapsed time</strong> measures the wait from launch to exit.</li>
+<li><strong>Peak RSS</strong> reports the largest resident memory measurement for a process, including waited-for children. Concurrent processes count separately.</li>
+</ul>
+<p>Source runs include startup. The last bar reuses a compiled Rudolph executable and lists its build cost separately. Vixen ran on Linux. The ESP32-S3 has different hardware limits. Historical charts use current names, including Prancer for the BEAM engine formerly called Olive.</p>
+<p>The public programs ran on shared Linux x86-64 hardware with four CPUs available. All 240 answers matched. In 14 of 40 engine and program pairs, the larger input used less CPU time. Startup, caching and scheduling can outweigh small differences.</p>
+<p><a href="../results/cli.csv">Download the readings</a> · <a href="../results/README.md">Measurement notes</a></p>
 <h2 id="correctness">Correctness</h2>
-<p>The seven measured desktop engines passed <strong>6,021 automated cases each</strong> at revision <code>869920fe</code>. We also checked the same <strong>5,084 Core cases</strong> on each engine with the shared Santa library and with native optimisations. Those checks cover the same rules in two execution modes.</p>
-<p><a href="../results/conformance.csv">Conformance results</a> · <a href="../results/verification.json">Verification record</a> · <a href="../specification/">Read the specification</a> · <a href="../implementations/">Compare the engines</a></p>
+<p>At revision <code>869920fe</code>, each of the seven measured engines passed <strong>6,021 cases</strong>. Each also ran <strong>5,084 Core cases</strong> with the shared Santa library and with native optimisations.</p>
+<p><a href="../results/conformance.csv">Conformance results</a> · <a href="../results/verification.json">Verification record</a> · <a href="../specification/">Specification</a></p>
 <h2 id="reproduce-the-public-comparison">Reproduce the public comparison</h2>
-<p>With the seven engines built on Linux, run these commands from the repository root. The first command writes a fresh comparison under <code>build/</code> and leaves the website snapshot alone.</p>
+<p>With the seven engines built on Linux, run these commands from the repository root. New measurements go to <code>build/comparison</code>.</p>
 <pre><code class="language-sh">python3 benchmarks/site_results.py --measure --output build/comparison
 make compare-core IMPL=standard
 make conformance IMPL=standard
 </code></pre>
-<p>The <a href="https://github.com/eddmann/santa-lang/tree/674990a8d859cba85b762871d14047da0bb84b50/benchmarks">benchmark guide</a> covers individual programs, in-process repeats and scoring your own puzzle files. <a href="../reference/interpreter/">Interpreting Santa</a> runs inside a host engine, so its time includes that host. We keep it out of the seven-engine comparison. The <a href="../inside/lean/">Lean model</a> evaluates syntax trees for studying the rules.</p>
-
-
+<p><a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks">Benchmark guide</a> · <a href="../inside/#trace">Compare engine architectures</a></p>
 
 
 <a class="next" href="../inside/">See how the engines execute a pipeline <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
@@ -339,10 +345,10 @@ make conformance IMPL=standard
 </div>
 </main>
 <footer><div class="wrap"><div>
-<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang</a>
 <p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
 <nav aria-label="Footer">
-<a href="../start/">Get started</a><a href="../examples/">Examples</a><a href="../writing/">Writing Santa</a><a href="../tinsel/">Tinsel</a><a href="../implementations/">Engines</a><a href="../inside/interpreter/">Interpreting Santa</a><a href="../inside/compiler/">Compiling Santa</a><a href="../inside/lean/">Santa in Lean</a><a href="../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a href="../learn/">Learn Santa</a><a href="../examples/">Examples</a><a href="../inside/">Inside Santa</a><a href="../benchmarks/">Benchmarks</a><a href="../library/">Library</a><a href="../specification/">Spec</a><a href="../tinsel/">Tinsel</a><a href="../playground/">Playground</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </nav></div></footer>
 <dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
 </body>

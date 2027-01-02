@@ -19,16 +19,18 @@
 <script src="../../site.js" defer></script>
 
 
+<link rel="stylesheet" href="../../winter.css">
+
 </head>
 <body data-root="../../" data-page="advent-of-code/floors">
 <a class="skip" href="#main">Skip to content</a>
 
 <header><div class="wrap top">
 
-<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang</a>
 
 <nav id="nav" aria-label="Main">
-<a href="../../learn/" >Learn</a><a href="../../examples/" aria-current="page">Examples</a><a href="../../library/" >Library</a><a href="../../inside/" >Inside Santa</a><a href="../../specification/" >Spec</a><a href="../../playground/" >Playground</a>
+<a href="../../learn/" >Learn</a><a href="../../examples/" aria-current="page">Examples</a><a href="../../inside/" >Inside Santa</a><a href="../../library/" >Reference</a><a href="../../playground/" >Playground</a>
 </nav>
 <div class="actions">
 <button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
@@ -42,25 +44,27 @@
 
 <h3>Learn</h3>
 
-<a href="../../start/" >Getting started</a><a href="../../learn/" >Learn Santa</a><a href="../../learn/sleigh/" >Learn Sleigh</a><a href="../../writing/" >Writing Santa</a><a href="../../formatting/" >Formatting Santa</a><a href="../../tinsel/" >Tinsel</a><a href="../../philosophy/" >Philosophy</a>
+<a href="../../learn/" >Learn Santa</a><a href="../../writing/" >Writing Santa</a><a href="../../learn/sleigh/" >Learn Sleigh</a><a href="../../philosophy/" >Philosophy</a>
 
 <h3>Examples</h3>
 
 <a href="../../examples/" >Examples</a><a href="../../advent-of-code/" aria-current="page">Advent of Code</a>
 
+<h3>Inside Santa</h3>
+<a href="../../inside/">Meet the reindeer</a>
+<a href="../../inside/interpreter/" >Interpreting Santa</a><a href="../../inside/compiler/" >Compiling Santa</a><a href="../../inside/sleigh/" >Sleigh in Sleigh</a><a href="../../inside/lean/" >Santa in Lean</a><a href="../../benchmarks/" >Benchmarks</a>
+
 <h3>Reference</h3>
 
-<a href="../../library/" >Standard library</a><a href="../../specification/" >Specification</a><a href="../../playground/" >Playground</a>
-
-<h3>Inside Santa</h3>
-<a href="../../inside/">Interactive guide</a>
-<a href="../../implementations/" >Compare engines</a><a href="../../benchmarks/" >Benchmarks</a><a href="../../inside/interpreter/" >Interpreting Santa</a><a href="../../inside/compiler/" >Compiling Santa</a><a href="../../reference/interpreter/" >Interpreter guide</a><a href="../../inside/santa-in-santa/" >Run the interpreter</a><a href="../../inside/lean/" >Santa in Lean</a><a href="../../inside/sleigh/" >Sleigh in Sleigh</a><a href="../../implementations/dasher/" >Dasher</a><a href="../../implementations/dancer/" >Dancer</a><a href="../../implementations/prancer/" >Prancer</a><a href="../../implementations/vixen/" >Vixen</a><a href="../../implementations/comet/" >Comet</a><a href="../../implementations/cupid/" >Cupid</a><a href="../../implementations/donner/" >Donner</a><a href="../../implementations/blitzen/" >Blitzen</a><a href="../../implementations/rudolph/" >Rudolph</a>
+<a href="../../library/" >Standard library</a><a href="../../specification/" >Specification</a><a href="../../tinsel/" >Tinsel</a><a href="../../formatting/" >Formatting Santa</a><a href="../../playground/" >Playground</a>
 
 </nav></aside>
 <article>
+
 <div class="article-title">
 <div><div class="kicker">Advent of Code · 2015 / Day 1</div>
-<h1>Not Quite Lisp</h1></div>
+<h1>Not Quite Lisp</h1>
+</div>
 </div>
 
 
@@ -73,6 +77,7 @@
 
 <h2>Turn parentheses into moves</h2>
 <p>A move is either 1 or −1. Add all the moves to find the final floor. For the first basement visit, pair each move with its position and stop the fold as soon as the floor drops below zero.</p>
+
 <section data-solution>
 <pre><code class="language-santa">// Advent of Code 2015, Day 1
 input: &#34;()())&#34;
@@ -102,9 +107,7 @@ test: {
 <h2>Check the answers</h2>
 <p>Choose <strong>Run tests</strong> in the playground, or run <code>santa -t floors.santa</code> locally. Each test supplies its own input and expected answers.</p>
 <p>Explore <a href="../../library/#fn-map"><code>map</code></a>, <a href="../../library/#fn-sum"><code>sum</code></a>, <a href="../../library/#fn-zip"><code>zip</code></a>, <a href="../../library/#fn-fold"><code>fold</code></a> in the standard library.</p>
-<a href="../">All nine puzzles</a>
-
-
+<a href="../../examples/#puzzles">All nine puzzles</a>
 
 
 
@@ -125,10 +128,10 @@ test: {
 </div>
 </main>
 <footer><div class="wrap"><div>
-<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang</a>
 <p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
 <nav aria-label="Footer">
-<a href="../../start/">Get started</a><a href="../../examples/">Examples</a><a href="../../writing/">Writing Santa</a><a href="../../tinsel/">Tinsel</a><a href="../../implementations/">Engines</a><a href="../../inside/interpreter/">Interpreting Santa</a><a href="../../inside/compiler/">Compiling Santa</a><a href="../../inside/lean/">Santa in Lean</a><a href="../../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a href="../../learn/">Learn Santa</a><a href="../../examples/">Examples</a><a href="../../inside/">Inside Santa</a><a href="../../benchmarks/">Benchmarks</a><a href="../../library/">Library</a><a href="../../specification/">Spec</a><a href="../../tinsel/">Tinsel</a><a href="../../playground/">Playground</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </nav></div></footer>
 <dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
 </body>

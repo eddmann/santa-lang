@@ -6,10 +6,10 @@
 
 <link rel="canonical" href="https://eddmann.com/santa-lang/inside/prancer/">
 <meta property="og:url" content="https://eddmann.com/santa-lang/inside/prancer/">
-<title>Prancer · Architecture · santa-lang</title>
-<meta name="description" content="Give the puzzle a BEAM module · Prancer · Architecture">
-<meta property="og:title" content="Prancer · Architecture · santa-lang">
-<meta property="og:description" content="Give the puzzle a BEAM module · Prancer · Architecture">
+<title>Prancer · santa-lang</title>
+<meta name="description" content="Erlang’s compiler accepts a module as data. Prancer builds Erlang forms for the program and lets OTP turn them into BEAM instructions. You can still spot the calls that apply Santa’s pipes.">
+<meta property="og:title" content="Prancer · santa-lang">
+<meta property="og:description" content="Erlang’s compiler accepts a module as data. Prancer builds Erlang forms for the program and lets OTP turn them into BEAM instructions. You can still spot the calls that apply Santa’s pipes.">
 <meta property="og:image" content="https://eddmann.com/santa-lang/social.png">
 <meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
 <meta name="twitter:card" content="summary_large_image">
@@ -20,18 +20,22 @@
 
 
 <link rel="stylesheet" href="../../inside.css">
+
 <script src="../../inside.js" defer></script>
 
+
+<link rel="stylesheet" href="../../winter.css">
+<script src="../../winter.js" defer></script>
 </head>
 <body data-root="../../" data-page="inside/prancer">
 <a class="skip" href="#main">Skip to content</a>
 
 <header><div class="wrap top">
 
-<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang</a>
 
 <nav id="nav" aria-label="Main">
-<a href="../../learn/" >Learn</a><a href="../../examples/" >Examples</a><a href="../../library/" >Library</a><a href="../../inside/" aria-current="page">Inside Santa</a><a href="../../specification/" >Spec</a><a href="../../playground/" >Playground</a>
+<a href="../../learn/" >Learn</a><a href="../../examples/" >Examples</a><a href="../../inside/" aria-current="page">Inside Santa</a><a href="../../library/" >Reference</a><a href="../../playground/" >Playground</a>
 </nav>
 <div class="actions">
 <button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
@@ -40,101 +44,127 @@
 <button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" class="i-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
 </div></div></header>
 <main id="main" tabindex="-1">
-<div class="wrap reader">
-<div class="rail">
-<a class="back-home" href="../../inside/"><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg> Inside Santa</a>
-<details open><summary>
-<svg aria-hidden="true" class="badge prancer" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M0 2h7v5H0zm9 0h7v5H9zM0 9h7v5H0zm9 0h7v5H9z"/>
-</svg>
- Prancer<svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
-<nav aria-label="Chapters">
 
-<a href="../../inside/prancer/" aria-current="page"><span>01</span>Architecture</a>
 
-<a href="../../inside/prancer/parsing/" ><span>02</span>Lexing and parsing</a>
 
-<a href="../../inside/prancer/values/" ><span>03</span>Representing values</a>
+<section class="snowfield profile-sky" data-scene="prancer">
+<canvas id="land" aria-hidden="true"></canvas><div id="snow" aria-hidden="true"></div>
+<div class="wrap">
 
-<a href="../../inside/prancer/execution/" ><span>04</span>Executing expressions</a>
+<a class="crumb" href="../../inside/#engines">← All reindeer</a>
+<h1>Prancer</h1>
+<div class="kind">Erlang · BEAM compiler</div>
+<p>Where do the pipes go?</p>
 
-<a href="../../inside/prancer/functions/" ><span>05</span>Closures and partials</a>
-
-<a href="../../inside/prancer/patterns/" ><span>06</span>Pattern matching</a>
-
-<a href="../../inside/prancer/collections/" ><span>07</span>Immutable collections</a>
-
-<a href="../../inside/prancer/sequences/" ><span>08</span>Lazy sequences</a>
-
-<a href="../../inside/prancer/memory/" ><span>09</span>Memory management</a>
-
-<a href="../../inside/prancer/library/" ><span>10</span>Standard library</a>
-
-<a href="../../inside/prancer/optimisation/" ><span>11</span>Optimisation</a>
-
-<a href="../../inside/prancer/performance/" ><span>12</span>Performance and limits</a>
-</nav></details>
 </div>
-<div class="lesson">
-<nav class="switch" aria-label="Compare this chapter">
-<a href="../../inside/dasher/" >
-<svg aria-hidden="true" class="badge dasher" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M0 2h3v8h2V6h2v4h2V2h3v12H8v-2H5v2H0zM13 2h3v3h-3zm0 5h3v7h-3z"/>
-</svg>
-Dasher</a><a href="../../inside/dancer/" >
-<svg aria-hidden="true" class="badge dancer" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M3 0h2v2h2V0h2v2h2V0h2v2h1v1h2v2h-2v2h2v2h-2v2h2v2h-2v1h-1v2h-2v-2H9v2H7v-2H5v2H3v-2H2v-1H0v-2h2V9H0V7h2V5H0V3h2V2h1zM4 4v8h8V4zm2 2h4v4H6z"/>
-</svg>
-Dancer</a><a href="../../inside/prancer/" aria-current="page">
-<svg aria-hidden="true" class="badge prancer" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M0 2h7v5H0zm9 0h7v5H9zM0 9h7v5H0zm9 0h7v5H9z"/>
-</svg>
-Prancer</a><a href="../../inside/vixen/" >
-<svg aria-hidden="true" class="badge vixen" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M0 1h2v2h2v2h8V3h2V1h2v9h-2v2h-3v2H9v2H7v-2H5v-2H2v-2H0zm3 6v2h3V7zm7 0v2h3V7zm-3 4v2h2v-2z"/>
-</svg>
-Vixen</a><a href="../../inside/comet/" >
-<svg aria-hidden="true" class="badge comet" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M14 0h2v2h-2v2h-2v2h-2V4h2V2h2zM8 0h2v2H8v2H6V2h2zm6 6h2v2h-2v2h-2V8h2z"/><path fill-rule="evenodd" d="M3 6h5v2h2v5H8v2H3v-2H1V8h2zm1 2v1H3v2h2V9h2V8z"/>
-</svg>
-Comet</a><a href="../../inside/cupid/" >
-<svg aria-hidden="true" class="badge cupid" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M6 0h4v4H9v2h5v4h2v5h-5v-5h1V8H4v2h1v5H0v-5h2V6h5V4H6z"/>
-</svg>
-Cupid</a><a href="../../inside/donner/" >
-<svg aria-hidden="true" class="badge donner" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M3 0h2v2H4v2H2V2h1zm5 0h2v2H9v2H7V2h1zM1 5h14v6h-4v2H3v-2H1zm10 2v2h2V7zM0 14h14v2H0z"/>
-</svg>
-Donner</a><a href="../../inside/blitzen/" >
-<svg aria-hidden="true" class="badge blitzen" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M3 0h4v2H5v2H3v8h2v2h2v2H3v-2H1V2h2zm6 0h4v2h2v12h-2v2H9v-2h2v-2h2V4h-2V2H9zM6 6h4v4H6z"/>
-</svg>
-Blitzen</a><a href="../../inside/rudolph/" >
-<svg aria-hidden="true" class="badge rudolph" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M8 0h6v2h-2v2h-2v2h4v2h-2v2h-2v2H8v2H6v2H4v-4h1V9H1V7h2V5h2V3h2V1h1z"/>
-</svg>
-Rudolph</a>
-</nav>
-<div class="kicker">Prancer &nbsp; / &nbsp; 01 &nbsp; Architecture</div>
-<h1>Give the puzzle a BEAM module</h1>
+<button id="motion" hidden aria-label="Pause animation"></button>
+</section>
 
+<div class="wrap engine-profile">
+<section class="engine-overview" id="trace">
+<div>
+<div class="kicker">How it works</div>
+<h2>From Santa to 42.</h2>
 <div class="flow" aria-label="Prancer stages for double.santa">
 <b>Erlang forms</b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>BEAM code</b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>OTP runtime</b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Value</b>
 </div>
-<pre class="mini"><code class="language-santa">let double = |x| x * 2
-1..=6 |&gt; map(double) |&gt; sum</code></pre>
+<p>Erlang’s compiler accepts a module as data. Prancer builds Erlang forms for the program and lets OTP turn them into BEAM instructions. You can still spot the calls that apply Santa’s pipes.</p>
+<p><a href="../../playground/#example=double.santa">Run double.santa in the playground <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></p>
+</div>
+<div class="engine-capture" data-inspector="prancer">
+<div class="output-label">double.santa <b>→ 42</b></div>
+<pre data-syntax="santa">let double = |x| x * 2
+1..=6 |&gt; map(double) |&gt; sum</pre>
+<div class="focus" role="group" aria-label="Highlight beam disassembly excerpt">
 
-<div class="lesson-jumps"><a href="#source">Prancer source</a> · <a href="#exercise">Try this example</a></div>
-<div class="prose"><p>Prancer borrows Erlang's compiler. Its front end translates Santa expressions into Erlang abstract forms, the data structures that describe an Erlang program. The OTP compiler turns those forms into BEAM bytecode. That division lets Prancer define what a pipeline means while OTP decides which registers to use.</p>
-<p>The generated module exports <code>plan/0</code>, a function taking no arguments. Calling it gives the Runner a setup function, puzzle parts and tests. Our script has only setup. A puzzle could instead run setup once, snapshot its bindings and evaluate each part from that starting point. The plan keeps those decisions separate from compilation.</p>
+<button data-needle="santa_value,op,4}}" aria-pressed="true">Make a range</button>
+
+<button data-needle="santa_rt,pipe,4" aria-pressed="false">Apply a pipe</button>
+
+<button data-needle="{atom,&#39;*&#39;}" aria-pressed="false">Run double</button>
+
+</div>
+<div class="output-label">BEAM disassembly excerpt · captured output</div>
+<pre class="artifact" tabindex="0" aria-label="Prancer BEAM disassembly excerpt"><span>{move,{integer,6},{x,2}},</span>
+<span>           {move,{integer,1},{x,1}},</span>
+<span>           {move,{literal,{2,2}},{x,3}},</span>
+<span>           {move,{atom,&#39;..=&#39;},{x,0}},</span>
+<span>           {call_ext,4,{extfunc,santa_value,op,4}},</span>
+<span>           {move,{x,0},{y,1}},</span>
+<span>           {move,{literal,{2,10}},{x,1}},</span>
+<span>           {move,{literal,&lt;&lt;&#34;map&#34;&gt;&gt;},{x,0}},</span>
+<span>           {call_ext,2,{extfunc,santa_env,read,2}},</span>
+<span>           {move,{x,0},{y,0}},</span>
+<span>           {move,{literal,{2,14}},{x,1}},</span>
+<span>           {move,{literal,&lt;&lt;&#34;double&#34;&gt;&gt;},{x,0}},</span>
+<span>           {call_ext,2,{extfunc,santa_env,read,2}},</span>
+<span>           {test_heap,2,1},</span>
+<span>           {put_list,{x,0},nil,{x,1}},</span>
+<span>           {move,{literal,{2,10}},{x,2}},</span>
+<span>           {move,{y,0},{x,0}},</span>
+<span>           {trim,1,1},</span>
+<span>           {call_ext,3,{extfunc,santa_rt,call,3}},</span>
+<span>           {move,{literal,{2,7}},{x,2}},</span>
+<span>           {move,{x,0},{x,1}},</span>
+<span>           {move,{atom,false},{x,3}},</span>
+<span>           {move,{y,0},{x,0}},</span>
+<span>           {init_yregs,{list,[{y,0}]}},</span>
+<span>           {call_ext,4,{extfunc,santa_rt,pipe,4}},</span>
+<span>           {move,{x,0},{y,0}},</span>
+<span>           {move,{literal,{2,25}},{x,1}},</span>
+<span>           {move,{literal,&lt;&lt;&#34;sum&#34;&gt;&gt;},{x,0}},</span>
+<span>           {call_ext,2,{extfunc,santa_env,read,2}},</span>
+<span>           {move,{literal,{2,22}},{x,2}},</span>
+<span>           {move,{x,0},{x,1}},</span>
+<span>           {move,{atom,false},{x,3}},</span>
+<span>           {move,{y,0},{x,0}},</span>
+<span>           {call_ext_last,4,{extfunc,santa_rt,pipe,4},1}]}.</span>
+<span>{function,&#39;-plan/0-fun-0-&#39;,3,10,</span>
+<span>          [{line,1},</span>
+<span>           {label,9},</span>
+<span>           {func_info,{atom,santa_program},{atom,&#39;-plan/0-fun-0-&#39;},3},</span>
+<span>           {label,10},</span>
+<span>           {test,is_nonempty_list,{f,9},[{x,1}]},</span>
+<span>           {get_list,{x,1},{x,3},{x,4}},</span>
+<span>           {test,is_nil,{f,9},[{x,4}]},</span>
+<span>           {allocate,1,4},</span>
+<span>           {move,{x,3},{y,0}},</span>
+<span>           {move,nil,{x,2}},</span>
+<span>           {move,nil,{x,1}},</span>
+<span>           {call_ext,3,{extfunc,santa_env,enter,3}},</span>
+<span>           {move,{integer,2},{x,2}},</span>
+<span>           {move,{y,0},{x,1}},</span>
+<span>           {move,{literal,{1,20}},{x,3}},</span>
+<span>           {move,{atom,&#39;*&#39;},{x,0}},</span>
+<span>           {call_ext_last,4,{extfunc,santa_value,op,4},1}]}.</span></pre>
+<div aria-live="polite">
+<p data-detail >The module passes the operator and two endpoints to the runtime. The pair {2,2} points back to the operator in the Santa source.</p><p data-detail hidden>The first pipe supplies a range to the partial. The second supplies its result to sum. The last call can discard the current frame.</p><p data-detail hidden>The anonymous function extracts its argument, loads 2 and passes the multiplication to santa_value. The runtime handles Santa numeric rules.</p>
+</div>
+</div>
+</section>
+<section class="engine-topics">
+<div class="kicker">Under the hood</div>
+<h2>Inside Prancer</h2>
+<p>Prancer runs the shared Santa definition of sum. The library builds a List of checked numbers before folding over it. The generated module delegates calls and pipes to the Erlang runtime helpers. <a href="../../inside/?engine=prancer#trace">Trace the sum <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></p>
+<div class="profile-links">
+<a href="#memory">Follow a captured counter on the BEAM <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></a>
+<a href="#build">Run locally <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></a>
+<a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer">Source <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </div>
 
+<details class="topic" id="architecture">
+<summary><b>Architecture</b><span>Give the puzzle a BEAM module</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Prancer borrows Erlang's compiler. Its front end translates Santa expressions into Erlang abstract forms, the data structures that describe an Erlang program. The OTP compiler turns those forms into BEAM bytecode. That division lets Prancer define what a pipeline means while OTP decides which registers to use.</p>
+<p>The generated module exports <code>plan/0</code>, a function taking no arguments. Calling it gives the Runner a setup function, puzzle parts and tests. Our script has only setup. A puzzle could instead run setup once, snapshot its bindings and evaluate each part from that starting point. The plan keeps those decisions separate from compilation.</p>
 
 
-<p><a class="inside-link" href="../../inside/?engine=prancer#trace">Inspect the beam disassembly excerpt for double.santa →</a></p>
 
-<section class="source-view" id="source">
-<div class="filename"><b>src/santa_compile.erl</b><span>Lines 7–14</span></div>
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/src/santa_compile.erl#L7-L14">src/santa_compile.erl <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 7–14</span>
+</div>
 <pre tabindex="0" aria-label="Prancer source"><span aria-hidden="true">7</span>compile(Module,Source,Mode) -&gt;
 <span aria-hidden="true">8</span>    Forms=forms(Module,Source,Mode),
 <span aria-hidden="true">9</span>    Compiled=compile:forms(Forms,[binary,deterministic,return_errors,return_warnings,
@@ -143,52 +173,551 @@ Rudolph</a>
 <span aria-hidden="true">12</span>    case Compiled of
 <span aria-hidden="true">13</span>        {ok,Module,Bin,_} -&gt; Bin;
 <span aria-hidden="true">14</span>        %% The BEAM format bounds registers, arities and literals per function.</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+sum">double.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D3+%7C%3E+map%28double%29+%7C%3E+sum">short.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="parsing">
+<summary><b>Lexing and parsing</b><span>Find the two pipes</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>The scanner reads UTF-8 and records each token's line and column. When it reaches <code>1..=6</code> it sees an integer first. A decimal point would need a digit immediately after it. The next three characters therefore form one inclusive range operator. Names like <code>double</code> travel through the parser as binaries, keeping user input out of the VM's permanent atom table.</p>
+<p>In the precedence table, ranges bind at level eight and pipes at six. The parser groups the range before applying either pipe. The second pipe becomes the outer expression. Its left child contains the first pipe and its right child is <code>sum</code>.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/src/santa_parse.erl#L118-L128">src/santa_parse.erl <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 118–128</span>
+</div>
+<pre tabindex="0" aria-label="Prancer source"><span aria-hidden="true">118</span>prec(&#39;??&#39;)-&gt;1;
+<span aria-hidden="true">119</span>prec(&#39;||&#39;)-&gt;2;
+<span aria-hidden="true">120</span>prec(&#39;&amp;&amp;&#39;)-&gt;3;
+<span aria-hidden="true">121</span>prec(K) when K=:=&#39;==&#39;;K=:=&#39;!=&#39; -&gt;4;
+<span aria-hidden="true">122</span>prec(K) when K=:=&#39;&lt;&#39;;K=:=&#39;&lt;=&#39;;K=:=&#39;&gt;&#39;;K=:=&#39;&gt;=&#39; -&gt;5;
+<span aria-hidden="true">123</span>prec(&#39;|&gt;&#39;)-&gt;6;
+<span aria-hidden="true">124</span>prec(&#39;&gt;&gt;&#39;)-&gt;7;
+<span aria-hidden="true">125</span>prec(K) when K=:=&#39;..&#39;;K=:=&#39;..=&#39; -&gt;8;
+<span aria-hidden="true">126</span>prec(K) when K=:=&#39;+&#39;;K=:=&#39;-&#39; -&gt;9;
+<span aria-hidden="true">127</span>prec(K) when K=:=&#39;*&#39;;K=:=&#39;/&#39;;K=:=&#39;%&#39;;K=:=&#39;`&#39; -&gt;10;
+<span aria-hidden="true">128</span>prec(_)-&gt;0.</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=1..%3D6+%7C%3E+list">inclusive.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=1..6+%7C%3E+list">exclusive.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="values">
+<summary><b>Representing values</b><span>Pack a range into four fields</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Prancer represents <code>1..=6</code> as the Erlang tuple <code>{range,1,6,true}</code>. It can tell which number to yield next, where to stop and whether to include the endpoint. Increasing the endpoint to a million still takes four fields. The six integers in our example appear as the consumer asks for them.</p>
+<p>Many other values use Erlang's own representations. Santa Integers grow with Erlang integers, Decimals use floats and Strings use UTF-8 binaries. The runtime recognises structured values by their tuple tags. A range with the marker <code>absent</code> in the endpoint field reports the Santa type <code>UnboundedRange</code>.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/src/santa_value.erl#L10-L21">src/santa_value.erl <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 10–21</span>
+</div>
+<pre tabindex="0" aria-label="Prancer source"><span aria-hidden="true">10</span>type(nil) -&gt; &lt;&lt;&#34;Nil&#34;&gt;&gt;;
+<span aria-hidden="true">11</span>type(B) when is_boolean(B) -&gt; &lt;&lt;&#34;Boolean&#34;&gt;&gt;;
+<span aria-hidden="true">12</span>type(I) when is_integer(I) -&gt; &lt;&lt;&#34;Integer&#34;&gt;&gt;;
+<span aria-hidden="true">13</span>type(F) when is_float(F) -&gt; &lt;&lt;&#34;Decimal&#34;&gt;&gt;;
+<span aria-hidden="true">14</span>type(S) when is_binary(S) -&gt; &lt;&lt;&#34;String&#34;&gt;&gt;;
+<span aria-hidden="true">15</span>type({slots,_,_}) -&gt; &lt;&lt;&#34;List&#34;&gt;&gt;;
+<span aria-hidden="true">16</span>type(L) when is_list(L) -&gt; &lt;&lt;&#34;List&#34;&gt;&gt;;
+<span aria-hidden="true">17</span>type({set,_,_}) -&gt; &lt;&lt;&#34;Set&#34;&gt;&gt;;
+<span aria-hidden="true">18</span>type({dict,_,_}) -&gt; &lt;&lt;&#34;Dictionary&#34;&gt;&gt;;
+<span aria-hidden="true">19</span>type({range,_,absent,_}) -&gt; &lt;&lt;&#34;UnboundedRange&#34;&gt;&gt;;
+<span aria-hidden="true">20</span>type({range,_,_,_}) -&gt; &lt;&lt;&#34;BoundedRange&#34;&gt;&gt;;
+<span aria-hidden="true">21</span>type({lazy,_,_}) -&gt; &lt;&lt;&#34;LazySequence&#34;&gt;&gt;;</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+n+%3D+4611686018427387903+%2B+1%0Alet+tag+%3D+match+n+%7B%0A++Integer%28_%29+%7B+%22Integer%22+%7D%0A++Decimal%28_%29+%7B+%22Decimal%22+%7D%0A%7D%0A%5Bn%2C+tag%5D">integer.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+n+%3D+41+%2B+0.5%0Alet+tag+%3D+match+n+%7B%0A++Integer%28_%29+%7B+%22Integer%22+%7D%0A++Decimal%28_%29+%7B+%22Decimal%22+%7D%0A%7D%0A%5Bn%2C+tag%5D">decimal.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="execution">
+<summary><b>Executing expressions</b><span>Read the calls in the disassembly</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>In the compiled setup function, <code>make_fun3</code> creates a closure for <code>double</code>. A call to <code>santa_value:op/4</code> constructs the range. Prancer looks up <code>map</code> and <code>double</code> and calls <code>santa_rt:call/3</code>. The two pipes become calls to <code>santa_rt:pipe/4</code>. The first supplies the range. The second passes the lazy result to <code>sum</code>.</p>
+<p>Look inside the callback itself. On OTP 27 the final instructions below load the multiplier, the argument, the source position and the operator. <code>call_ext_last</code> hands control to the runtime, which selects the right multiplication rule for the actual operands.</p>
+<pre><code class="language-text">{move,{integer,2},{x,2}}
+{move,{y,0},{x,1}}
+{move,{literal,{1,20}},{x,3}}
+{move,{atom,'*'},{x,0}}
+{call_ext_last,4,{extfunc,santa_value,op,4},1}
+</code></pre>
+
+
+<figure class="call-view">
+<figcaption>Prancer · Inside <code>double(x)</code></figcaption>
+<div class="arguments" role="group" aria-label="Choose an input to double">
+<b>x =</b><button aria-pressed="false" data-x="1">1</button><button aria-pressed="false" data-x="2">2</button><button aria-pressed="true" data-x="3">3</button><button aria-pressed="false" data-x="4">4</button><button aria-pressed="false" data-x="5">5</button><button aria-pressed="false" data-x="6">6</button>
+</div>
+<div aria-live="polite">
+
+<div data-frame="1" hidden>
+
+<table><thead><tr><th>x0</th><th>x1</th><th>x2</th><th>x3</th></tr></thead>
+<tbody><tr><td>'*'</td><td>1</td><td>2</td><td>{1,20}</td></tr>
+<tr><td colspan="4">↓ santa_value:op/4</td></tr>
+<tr><td colspan="4">x0 ← 2</td></tr></tbody></table>
+<p>The four argument registers carry the operator, both operands and the source position. The runtime returns 2 in x0.</p>
+
+</div>
+
+<div data-frame="2" hidden>
+
+<table><thead><tr><th>x0</th><th>x1</th><th>x2</th><th>x3</th></tr></thead>
+<tbody><tr><td>'*'</td><td>2</td><td>2</td><td>{1,20}</td></tr>
+<tr><td colspan="4">↓ santa_value:op/4</td></tr>
+<tr><td colspan="4">x0 ← 4</td></tr></tbody></table>
+<p>The four argument registers carry the operator, both operands and the source position. The runtime returns 4 in x0.</p>
+
+</div>
+
+<div data-frame="3" >
+
+<table><thead><tr><th>x0</th><th>x1</th><th>x2</th><th>x3</th></tr></thead>
+<tbody><tr><td>'*'</td><td>3</td><td>2</td><td>{1,20}</td></tr>
+<tr><td colspan="4">↓ santa_value:op/4</td></tr>
+<tr><td colspan="4">x0 ← 6</td></tr></tbody></table>
+<p>The four argument registers carry the operator, both operands and the source position. The runtime returns 6 in x0.</p>
+
+</div>
+
+<div data-frame="4" hidden>
+
+<table><thead><tr><th>x0</th><th>x1</th><th>x2</th><th>x3</th></tr></thead>
+<tbody><tr><td>'*'</td><td>4</td><td>2</td><td>{1,20}</td></tr>
+<tr><td colspan="4">↓ santa_value:op/4</td></tr>
+<tr><td colspan="4">x0 ← 8</td></tr></tbody></table>
+<p>The four argument registers carry the operator, both operands and the source position. The runtime returns 8 in x0.</p>
+
+</div>
+
+<div data-frame="5" hidden>
+
+<table><thead><tr><th>x0</th><th>x1</th><th>x2</th><th>x3</th></tr></thead>
+<tbody><tr><td>'*'</td><td>5</td><td>2</td><td>{1,20}</td></tr>
+<tr><td colspan="4">↓ santa_value:op/4</td></tr>
+<tr><td colspan="4">x0 ← 10</td></tr></tbody></table>
+<p>The four argument registers carry the operator, both operands and the source position. The runtime returns 10 in x0.</p>
+
+</div>
+
+<div data-frame="6" hidden>
+
+<table><thead><tr><th>x0</th><th>x1</th><th>x2</th><th>x3</th></tr></thead>
+<tbody><tr><td>'*'</td><td>6</td><td>2</td><td>{1,20}</td></tr>
+<tr><td colspan="4">↓ santa_value:op/4</td></tr>
+<tr><td colspan="4">x0 ← 12</td></tr></tbody></table>
+<p>The four argument registers carry the operator, both operands and the source position. The runtime returns 12 in x0.</p>
+
+</div>
+
+</div>
+</figure>
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/src/santa_compile.erl#L360-L369">src/santa_compile.erl <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 360–369</span>
+</div>
+<pre tabindex="0" aria-label="Prancer source"><span aria-hidden="true">360</span>    rt(pipe,[expr(A,false),expr(B,false),site(P),lit(Tail)]);
+<span aria-hidden="true">361</span>expr({bin,_,P,{named,Q,N},A,B},Tail) -&gt;
+<span aria-hidden="true">362</span>    rt(infix,[expr(A,false),expr({var,Q,N},false),expr(B,false),site(P),lit(Tail)]);
+<span aria-hidden="true">363</span>expr({bin,_,P,&#39;&gt;&gt;&#39;,A,B},_) -&gt;
+<span aria-hidden="true">364</span>    rt(compose,[expr(A,false),expr(B,false),site(P)]);
+<span aria-hidden="true">365</span>expr({bin,_,P,Op,A,B},_) -&gt;
+<span aria-hidden="true">366</span>    value(op,[lit(Op),expr(A,false),expr(B,false),site(P)]);
+<span aria-hidden="true">367</span>expr({call,First,Callee,Args},Tail) -&gt;
+<span aria-hidden="true">368</span>    P=case santa_parse:ungroup(Callee) of {operator,Q,_} -&gt; Q; _ -&gt; First end,
+<span aria-hidden="true">369</span>    rt(case Tail of true -&gt; tail; false -&gt; call end,</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+sum">double.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+list">intermediate.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="functions">
+<summary><b>Closures and partials</b><span>Fill the missing argument</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Although <code>double</code> has one Santa parameter, the generated Erlang function takes three arguments. It receives a capture descriptor, the Santa argument list and the function itself for recursion. The descriptor for <code>double</code> needs no outer names. Replacing <code>2</code> with a variable from the surrounding scope would add a capture.</p>
+<p>Now consider <code>map(double)</code>. The dispatcher knows that <code>map</code> needs two arguments. It saves the function and a list of slots equivalent to <code>[double, hole]</code>. The pipe provides the range, <code>fill</code> replaces the hole and the dispatcher can enter <code>map</code>. Keeping the slots as data lets a partial application outlive the call that created it.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/src/santa_rt.erl#L114-L126">src/santa_rt.erl <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 114–126</span>
+</div>
+<pre tabindex="0" aria-label="Prancer source"><span aria-hidden="true">114</span>drive({fn,_,{_,Max},{partial,Original,Stored}}=F,Args,P,Parents,Pending) -&gt;
+<span aria-hidden="true">115</span>    if length(Args)&gt;Max -&gt; excess(F,Args,P); true -&gt; ok end,
+<span aria-hidden="true">116</span>    drive(Original,fill(Stored,Args),P,Parents,Pending);
+<span aria-hidden="true">117</span>drive({fn,_,{1,1},Target}=F,[X]=Args,P,Parents,Pending) when X=/=hole -&gt;
+<span aria-hidden="true">118</span>    invoke({Target,F},Args,P,Parents,Pending);
+<span aria-hidden="true">119</span>drive({fn,_,{2,2},Target}=F,[X,Y]=Args,P,Parents,Pending) when X=/=hole,Y=/=hole -&gt;
+<span aria-hidden="true">120</span>    invoke({Target,F},Args,P,Parents,Pending);
+<span aria-hidden="true">121</span>drive({fn,_,{Min,Max},Target}=F,Args,P,Parents,Pending) -&gt;
+<span aria-hidden="true">122</span>    N=length(Args),
+<span aria-hidden="true">123</span>    if N&gt;Max -&gt; excess(F,Args,P); true -&gt; ok end,
+<span aria-hidden="true">124</span>    Slots=case N&lt;Min of true -&gt; Args++lists:duplicate(Min-N,hole);false -&gt; Args end,
+<span aria-hidden="true">125</span>    case lists:member(hole,Slots) of
+<span aria-hidden="true">126</span>        true -&gt;</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+scale+%3D+%7Cfactor%7C+%7Cx%7C+factor+%2A+x%0Alet+double+%3D+scale%282%29%0Adouble%2821%29">closure.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+multiply+%3D+%7Cfactor%2C+x%7C+factor+%2A+x%0Alet+double+%3D+multiply%282%29%0Adouble%2821%29">partial.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="patterns">
+<summary><b>Pattern matching</b><span>Let two patterns share one observation</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Imagine matching the stream of doubles against <code>[0, .._]</code> and then <code>[x, .._]</code> in the same match. The first arm observes <code>2</code> and fails. The next arm binds <code>x</code> to that same <code>2</code>. If the doubling function also increments a counter, the counter has increased exactly once.</p>
+<p>Prancer creates a cache for each match. An entry records a pull at a particular position inside a particular nested pattern. A failed arm drops its tentative bindings while leaving observations available. If a later arm captures a tail, Prancer preserves any already observed prefix of that tail. A new match starts with a fresh cache.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/src/santa_pattern.erl#L112-L119">src/santa_pattern.erl <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 112–119</span>
+</div>
+<pre tabindex="0" aria-label="Prancer source"><span aria-hidden="true">112</span>pull({lazy,_,_}=Xs,I,{match,Ref},Path,At) -&gt;
+<span aria-hidden="true">113</span>    Key=[I|Path],Cache=get(Ref),
+<span aria-hidden="true">114</span>    case Cache of
+<span aria-hidden="true">115</span>        #{Key:=Pair} -&gt; Pair;
+<span aria-hidden="true">116</span>        _ -&gt;
+<span aria-hidden="true">117</span>            Pair=santa_value:probe(Xs,santa_rt:origin(At)),
+<span aria-hidden="true">118</span>            put(Ref,Cache#{Key=&gt;Pair}),Pair
+<span aria-hidden="true">119</span>    end;</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+mut+pulls+%3D+0%0Alet+xs+%3D+unfold%281%2C+%7Cn%7C+%7B%0A++pulls+%3D+pulls+%2B+1%0A++%5Bn%2C+n+%2B+1%5D%0A%7D%29%0Alet+item+%3D+match+xs+%7B%0A++%5B0%2C+.._%5D+%7B+0+%7D%0A++%5Bx%2C+.._%5D+%7B+x+%7D%0A%7D%0A%5Bitem%2C+pulls%5D">match.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+mut+pulls+%3D+0%0Alet+xs+%3D+unfold%281%2C+%7Cn%7C+%7B%0A++pulls+%3D+pulls+%2B+1%0A++%5Bn%2C+n+%2B+1%5D%0A%7D%29%0A%5Bfirst%28xs%29%2C+first%28xs%29%2C+pulls%5D">replay.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="collections">
+<summary><b>Immutable collections</b><span>Remember the first key</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>How can a Dictionary provide both fast lookup and predictable iteration? Prancer keeps two persistent structures together. An Erlang map associates a key's lookup representation with the original key and current value. A queue records the order in which keys arrived.</p>
+<p>Imagine adding gifts for Ada, then Lin, then changing Ada's count. The update finds an existing entry and keeps both the original key and the queue. Adding a new person extends the queue. Iterating the new Dictionary still visits Ada first. A variable holding the earlier Dictionary continues to see the earlier count because each update returns a fresh tuple.</p>
+
+
+<figure class="call-view storage">
+
+
+
+
+
+
+
+
+
+
+
+
+<figcaption>Prancer · Set a gift count to 9</figcaption>
+<div class="arguments" role="group" aria-label="Choose an entry to edit">
+<b>Key</b>
+<button aria-pressed="true" data-x="Ada">Ada</button><button aria-pressed="false" data-x="Lin">Lin</button><button aria-pressed="false" data-x="Jo">Jo</button>
+</div>
+<div aria-live="polite">
+
+<div data-frame="Ada" >
+
+<div class="blocks"><b>Before</b><span>Ada · 1</span><span>Lin · 2</span></div>
+<div class="blocks"><b>After</b>
+
+<span class="changed">Ada · 9</span>
+
+<span >Lin · 2</span>
+
+</div>
+<p>Ada already has a place in the queue. Both versions use the same queue. Only the new map associates Ada with 9.</p>
+
+</div>
+
+<div data-frame="Lin" hidden>
+
+<div class="blocks"><b>Before</b><span>Ada · 1</span><span>Lin · 2</span></div>
+<div class="blocks"><b>After</b>
+
+<span >Ada · 1</span>
+
+<span class="changed">Lin · 9</span>
+
+</div>
+<p>Lin already has a place in the queue. Both versions use the same queue. Only the new map associates Lin with 9.</p>
+
+</div>
+
+<div data-frame="Jo" hidden>
+
+<div class="blocks"><b>Before</b><span>Ada · 1</span><span>Lin · 2</span></div>
+<div class="blocks"><b>After</b>
+
+<span >Ada · 1</span>
+
+<span >Lin · 2</span>
+
+<span class="changed">Jo · 9</span>
+
+</div>
+<p>Jo is new. Prancer appends the key to the order queue and adds a map entry. The original queue still ends with Lin.</p>
+
+</div>
+
+</div>
+</figure>
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/src/santa_value.erl#L43-L49">src/santa_value.erl <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 43–49</span>
+</div>
+<pre tabindex="0" aria-label="Prancer source"><span aria-hidden="true">43</span>add({Tag,Q,M},{H,K},V) -&gt;
+<span aria-hidden="true">44</span>    case M of
+<span aria-hidden="true">45</span>        #{H:={Original,_}} -&gt; {Tag,Q,M#{H:={Original,V}}};
+<span aria-hidden="true">46</span>        _ -&gt; {Tag,queue:in(H,Q),M#{H=&gt;{K,V}}}
+<span aria-hidden="true">47</span>    end.
+<span aria-hidden="true">48</span>entries({_,Q,M}) -&gt; [maps:get(H,M) || H &lt;- queue:to_list(Q)].
+<span aria-hidden="true">49</span>lookup({_,_,M},Hash) -&gt; maps:find(Hash,M).</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+gifts+%3D+%23%7B%22Ada%22%3A+2%2C+%22Lin%22%3A+3%7D%0Aassoc%28%22Ada%22%2C+5%2C+gifts%29+%7C%3E+keys+%7C%3E+list">replace.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+gifts+%3D+%23%7B%22Ada%22%3A+2%2C+%22Lin%22%3A+3%7D%0Aassoc%28%22Jo%22%2C+5%2C+gifts%29+%7C%3E+keys+%7C%3E+list">insert.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="sequences">
+<summary><b>Lazy sequences</b><span>Pull a double on demand</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>In the walkthrough, Prancer stores <code>map</code>, the callback and the range in a cursor. The first pull reads <code>1</code>, calls <code>double</code> and returns <code>2</code> with a cursor for the remaining range. The next pull starts at <code>2</code>.</p>
+<p>In source mode the Santa definition builds a stream with <code>unfold</code>. Its step function returns an item and a new seed. A bare <code>nil</code> from the step signals exhaustion. Returning <code>[nil, next]</code> still produces one item. Pulling from the original cursor again replays the step, so consuming the same stream twice can repeat callback effects.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/src/santa_fast.erl#L265-L276">src/santa_fast.erl <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 265–276</span>
+</div>
+<pre tabindex="0" aria-label="Prancer source"><span aria-hidden="true">265</span>pull({transform,Op,F,Xs},P,B) -&gt;
+<span aria-hidden="true">266</span>    case probe(Xs,P) of
+<span aria-hidden="true">267</span>        done -&gt; done;
+<span aria-hidden="true">268</span>        {X,T} -&gt;
+<span aria-hidden="true">269</span>            Next={transform,Op,F,T},
+<span aria-hidden="true">270</span>            case output(Op,X,call(F,[X],P),P) of
+<span aria-hidden="true">271</span>                skip -&gt; pull(Next,P,santa_store:check(B,Next,[]));
+<span aria-hidden="true">272</span>                [V] -&gt; {V,cursor(Next,P)}
+<span aria-hidden="true">273</span>            end
+<span aria-hidden="true">274</span>    end;
+<span aria-hidden="true">275</span>pull({flat,F,Xs,Inner},P,B) -&gt;
+<span aria-hidden="true">276</span>    case probe(Inner,P) of</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+mut+pulls+%3D+0%0Alet+xs+%3D+unfold%281%2C+%7Cn%7C+%7B%0A++pulls+%3D+pulls+%2B+1%0A++%5Bn+%2A+2%2C+n+%2B+1%5D%0A%7D%29%0Alet+part+%3D+limit%283%2C+xs%29%0A%5Bpulls%2C+list%28part%29%2C+pulls%5D">limit.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+mut+pulls+%3D+0%0Alet+xs+%3D+unfold%281%2C+%7Cn%7C+%7B%0A++pulls+%3D+pulls+%2B+1%0A++%5Bn+%2A+2%2C+n+%2B+1%5D%0A%7D%29%0Alet+part+%3D+take%283%2C+xs%29%0A%5Bpulls%2C+part%2C+pulls%5D">take.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="memory">
+<summary><b>Memory management</b><span>Keep an escaping closure alive</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Suppose a function creates a mutable counter and returns a closure that increments it. Prancer gives the counter a numbered location in a map belonging to the executing process. A closure can carry that number long after its creator returns. BEAM's garbage collector sees the entire map as reachable while the process keeps it.</p>
+<p>Prancer therefore also traces Santa locations. At a call boundary it records the highest location number so far. During a sweep it retains older cells, follows their current contents and traces outgoing values and pending work. The returned closure keeps its counter alive. Unreferenced younger cells can disappear from the map.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/src/santa_store.erl#L41-L45">src/santa_store.erl <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 41–45</span>
+</div>
+<pre tabindex="0" aria-label="Prancer source"><span aria-hidden="true">41</span>collect(Mark,Roots) -&gt;
+<span aria-hidden="true">42</span>    Cells=get(santa_cells),
+<span aria-hidden="true">43</span>    Old=maps:filter(fun(Id,_)-&gt;Id=&lt;Mark end,Cells),
+<span aria-hidden="true">44</span>    Live=trace([Roots|maps:values(Old)],Cells,Old,#{}),
+<span aria-hidden="true">45</span>    put(santa_cells,Live),ok.</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+counter+%3D+%7C%7C+%7B%0A++let+mut+n+%3D+0%0A++%7C%7C+%7B+n+%3D+n+%2B+1%3B+n+%7D%0A%7D%0Alet+a+%3D+counter%28%29%0Alet+b+%3D+a%0A%5Ba%28%29%2C+b%28%29%2C+a%28%29%5D">shared.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+counter+%3D+%7C%7C+%7B%0A++let+mut+n+%3D+0%0A++%7C%7C+%7B+n+%3D+n+%2B+1%3B+n+%7D%0A%7D%0Alet+a+%3D+counter%28%29%0Alet+b+%3D+counter%28%29%0A%5Ba%28%29%2C+b%28%29%2C+a%28%29%5D">separate.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="library">
+<summary><b>Standard library</b><span>See where sum collects its input</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>The build compiles <code>stdlib/standard.santa</code> into <code>santa_standard.beam</code>. During setup Prancer installs the public services and runs the module's installation function. A call to a recognised library function can take a shortcut if the source matches the expected revision and the arguments fit.</p>
+<p>Prancer has shortcuts for Lists and bounded ranges. Here <code>sum</code> receives a lazy stream from <code>map</code>, so Prancer calls the compiled Santa definition. It checks and collects the doubled values, chooses an Integer or Decimal zero and folds the List. Here all six values are Integers. The fold starts at <code>0</code> and finishes at <code>42</code>. The intermediate List matters when estimating peak memory. <a href="../?engine=prancer#trace">Watch the two passes</a> and step past the sixth saved value.</p>
+<p>The Core adapter compiles the source check into a separate module. Prancer runs those definitions without its library shortcuts, even when the source matches byte for byte.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/src/santa_rt.erl#L166-L175">src/santa_rt.erl <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 166–175</span>
+</div>
+<pre tabindex="0" aria-label="Prancer source"><span aria-hidden="true">166</span>Result=try
+<span aria-hidden="true">167</span>    case Lib of
+<span aria-hidden="true">168</span>        canonical -&gt;
+<span aria-hidden="true">169</span>            case santa_fast:run(Name,Args,P) of
+<span aria-hidden="true">170</span>                fallback -&gt; Code(Capture,Args,Self);
+<span aria-hidden="true">171</span>                Fast -&gt; Fast
+<span aria-hidden="true">172</span>            end;
+<span aria-hidden="true">173</span>        false when is_tuple(Code) -&gt; santa_numeric:invoke(Code,Capture,Args,Self);
+<span aria-hidden="true">174</span>        _ -&gt; Code(Capture,Args,Self)
+<span aria-hidden="true">175</span>    end</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+view+%3D+%7Cxs%7C+unfold%28xs%2C+uncons%29%0A%5B2%2C+4%2C+6%5D+%7C%3E+view+%7C%3E+take%282%29">from-parts.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=%5B2%2C+4%2C+6%5D+%7C%3E+seq+%7C%3E+take%282%29">library.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="optimisation">
+<summary><b>Optimisation</b><span>Reuse storage behind a guard</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>For a different workload, start with <code>xs = [0, 0]</code> in a mutable binding and keep a copy of the original value. Iterate <code>0..1000</code> with <code>each</code>, assigning <code>xs = assoc(i % 2, i, xs)</code>. The final pair is <code>[998, 999]</code>. The saved pair remains <code>[0, 0]</code>.</p>
+<p>Prancer can compile a second version of this callback. It checks the library bindings, writable captures and range size before using a private integer table. If a value overflows a compact slot, the worker can retry with full-width entries before publishing anything. If an unsupported value appears, Prancer discards the attempt and runs the ordinary code from the original state. The doubling pipeline never uses this table.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/src/santa_numeric.erl#L442-L449">src/santa_numeric.erl <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 442–449</span>
+</div>
+<pre tabindex="0" aria-label="Prancer source"><span aria-hidden="true">442</span>run_table(Input,Steps,Run) -&gt;
+<span aria-hidden="true">443</span>    try
+<span aria-hidden="true">444</span>        T=prepare(Input,Steps),
+<span aria-hidden="true">445</span>        {T,Run(T)}
+<span aria-hidden="true">446</span>    catch throw:wide -&gt;
+<span aria-hidden="true">447</span>        Wide=widen(Input),
+<span aria-hidden="true">448</span>        {Wide,Run(Wide)}
+<span aria-hidden="true">449</span>    end.</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+sum">pure.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+double+%3D+%7Cx%7C+%7B%0A++puts%28x%29%0A++x+%2A+2%0A%7D%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+sum">effects.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="performance">
+<summary><b>Performance and limits</b><span>Count the list cells you copy</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Ordinary Santa Lists use Erlang linked lists. Prepending a head can reuse the entire tail. Appending a single item with <code>Xs ++ [X]</code> copies the left side, and repeating that on a growing List makes the total work quadratic. Prancer therefore moves a List of at least 128 values into a persistent tree at its first append. Its eager transform needs no index. It prepends results to an accumulator and reverses it once at the end.</p>
+<p>For a small script, starting the VM and compiling a module can dominate the run. In <code>implementations/prancer</code>, save the example as <code>double.santa</code> and try the commands below. Running the compiled file again avoids compilation. Each invocation of <code>santa-run</code> still starts a VM.</p>
+<pre><code class="language-sh">./santac double.santa double.beam
+./santa-run double.beam
+./santa-disasm double.beam
+</code></pre>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/src/santa_fast.erl#L359-L370">src/santa_fast.erl <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 359–370</span>
+</div>
+<pre tabindex="0" aria-label="Prancer source"><span aria-hidden="true">359</span>transform(Op,F,Xs,A,P,B) -&gt;
+<span aria-hidden="true">360</span>    case probe(Xs,P) of
+<span aria-hidden="true">361</span>        done when is_list(A) -&gt; lists:reverse(A);
+<span aria-hidden="true">362</span>        done -&gt; A;
+<span aria-hidden="true">363</span>        {Item,T} -&gt;
+<span aria-hidden="true">364</span>            {K,X}=case A of {dict,_,_} -&gt; [Key,V]=Item,{Key,V}; _ -&gt; {nil,Item} end,
+<span aria-hidden="true">365</span>            Y=call(F,[X],P),
+<span aria-hidden="true">366</span>            Next=case output(Op,X,Y,P) of
+<span aria-hidden="true">367</span>                skip -&gt; A;
+<span aria-hidden="true">368</span>                [Z] when is_list(A) -&gt; [Z|A];
+<span aria-hidden="true">369</span>                [Z] when element(1,A)=:=set -&gt; add(A,key(Z,P),true);
+<span aria-hidden="true">370</span>                [Z] -&gt; add(A,key(K,P),Z)</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+mut+calls+%3D+0%0Alet+double+%3D+%7Cx%7C+%7B%0A++calls+%3D+calls+%2B+1%0A++x+%2A+2%0A%7D%0Alet+xs+%3D+1..%3D100%0Alet+first3+%3D+xs+%7C%3E+map%28double%29+%7C%3E+take%283%29%0A%5Bfirst3%2C+calls%5D">range.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+mut+calls+%3D+0%0Alet+double+%3D+%7Cx%7C+%7B%0A++calls+%3D+calls+%2B+1%0A++x+%2A+2%0A%7D%0Alet+xs+%3D+list%281..%3D100%29%0Alet+first3+%3D+xs+%7C%3E+map%28double%29+%7C%3E+take%283%29%0A%5Bfirst3%2C+calls%5D">list.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="trade-offs">
+<summary><b>Trade-offs</b><span>When to choose Prancer</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>BEAM supplies garbage collection and tail calls. VM startup matters for small scripts, and repeated appends on ordinary linked lists can be costly. Santa code has the same sequential semantics here as on the other engines.</p>
+<p><a href="../../benchmarks/#candidate">Compare time and memory across all nine engines <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></p>
+</div>
+</details>
+<details class="topic" id="build">
+<summary><b>Run locally</b><span>Build Prancer from source</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>From the repository root, use Make, Python 3.10+ and Cargo with Rust 1.85+ for <a href="../../tinsel/">Tinsel</a>. Prancer also needs Erlang/OTP 27+ with the compiler, EUnit, Crypto, Inets, SSL and public-key applications, a C compiler and Make.</p>
+<pre tabindex="0">make build IMPL=prancer
+./santa --impl prancer examples/fundamentals/double.santa</pre>
+<p>The result is <code>42</code>.</p>
+
+<div class="profile-links">
+<a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer">Build requirements and CLI options <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/prancer/ARCHITECTURE.md">Architecture guide <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</div>
+</div>
+</details>
 </section>
-<section class="exercise" id="exercise">
-<h2>Try it yourself</h2>
+<section>
+<h3>Follow the same program elsewhere</h3>
+<nav class="engine-picker" aria-label="Explore another implementation">
 
-<p>Change the upper bound from 6 to 3. Which products disappear from the total?</p>
-<p class="hint">Edit the code or choose the second example. The browser runs Dancer. The source excerpt above comes from Prancer.</p>
-<div style="--rows:3">
+<a href="../../inside/dancer/" ><canvas data-reindeer="dancer" width="40" height="40" aria-hidden="true"></canvas>Dancer</a>
 
-<div class="editor" data-editor>
-<div class="bar"><span class="lights"><i></i><i></i><i></i></span>
-<label class="choose"><select aria-label="Choose example">
-<option value="0">double.santa</option>
-<option value="1">short.santa</option></select><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></label>
-<button data-copy class="icon" title="Copy code" aria-label="Copy code"><svg aria-hidden="true" class="i-copy" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M9 9h12v12H9z"/></svg></button>
-</div>
+<a href="../../inside/prancer/" aria-current="page"><canvas data-reindeer="prancer" width="40" height="40" aria-hidden="true"></canvas>Prancer</a>
 
-<div class="code">
-<div class="numbers" aria-hidden="true"></div>
-<div class="source"><pre aria-hidden="true"></pre><textarea aria-label="Santa source code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off">let double = |x| x * 2
-1..=6 |&gt; map(double) |&gt; sum</textarea></div>
-</div>
+<a href="../../inside/vixen/" ><canvas data-reindeer="vixen" width="40" height="40" aria-hidden="true"></canvas>Vixen</a>
 
-<div class="result">
+<a href="../../inside/comet/" ><canvas data-reindeer="comet" width="40" height="40" aria-hidden="true"></canvas>Comet</a>
 
-<div class="readout"><span class="prompt" aria-hidden="true"><svg aria-hidden="true" class="i-terminal" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h7"/></svg></span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">42</output></div>
+<a href="../../inside/cupid/" ><canvas data-reindeer="cupid" width="40" height="40" aria-hidden="true"></canvas>Cupid</a>
 
-<button class="run" title="Run (Ctrl or Command + Enter)"><svg aria-hidden="true" class="i-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4 20 12 6 20Z"/></svg>Run</button></div>
+<a href="../../inside/donner/" ><canvas data-reindeer="donner" width="40" height="40" aria-hidden="true"></canvas>Donner</a>
 
+<a href="../../inside/rudolph/" ><canvas data-reindeer="rudolph" width="40" height="40" aria-hidden="true"></canvas>Rudolph</a>
 
-<div class="extras"><span>Dancer · WebAssembly</span><button data-bytecode>Bytecode</button><button data-reset>Reset</button></div>
+<a href="../../inside/dasher/" ><canvas data-reindeer="dasher" width="40" height="40" aria-hidden="true"></canvas>Dasher</a>
 
-</div>
-<script type="application/json" id="samples">[{"name": "double.santa", "source": "let double = |x| x * 2\n1..=6 |\u003e map(double) |\u003e sum", "value": "42"}, {"name": "short.santa", "source": "let double = |x| x * 2\n1..=3 |\u003e map(double) |\u003e sum", "value": "12"}]</script></div>
-<details><summary>Why this result? <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary><p>Six inputs become 2, 4, 6, 8, 10 and 12. The first three contribute 12. The remaining three contribute 30.</p></details>
-</section>
-<nav class="pager" aria-label="Continue reading">
-<a href="../../implementations/prancer/">Run Prancer locally</a>
-<a href="../../inside/prancer/parsing/">Lexing and parsing <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<a href="../../inside/blitzen/" ><canvas data-reindeer="blitzen" width="40" height="40" aria-hidden="true"></canvas>Blitzen</a>
+
 </nav>
-</div></div>
+</section>
+</div>
 </main>
 <footer><div class="wrap"><div>
-<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang</a>
 <p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
 <nav aria-label="Footer">
-<a href="../../start/">Get started</a><a href="../../examples/">Examples</a><a href="../../writing/">Writing Santa</a><a href="../../tinsel/">Tinsel</a><a href="../../implementations/">Engines</a><a href="../../inside/interpreter/">Interpreting Santa</a><a href="../../inside/compiler/">Compiling Santa</a><a href="../../inside/lean/">Santa in Lean</a><a href="../../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a href="../../learn/">Learn Santa</a><a href="../../examples/">Examples</a><a href="../../inside/">Inside Santa</a><a href="../../benchmarks/">Benchmarks</a><a href="../../library/">Library</a><a href="../../specification/">Spec</a><a href="../../tinsel/">Tinsel</a><a href="../../playground/">Playground</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </nav></div></footer>
 <dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
 </body>

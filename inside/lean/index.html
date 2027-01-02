@@ -20,18 +20,23 @@
 
 
 <link rel="stylesheet" href="../../inside.css">
+
+<link rel="stylesheet" href="../../projects.css">
 <script src="../../reference.js" defer></script>
 
+
+<link rel="stylesheet" href="../../winter.css">
+<script src="../../winter.js" defer></script>
 </head>
 <body data-root="../../" data-page="inside/lean">
 <a class="skip" href="#main">Skip to content</a>
 
 <header><div class="wrap top">
 
-<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang</a>
 
 <nav id="nav" aria-label="Main">
-<a href="../../learn/" >Learn</a><a href="../../examples/" >Examples</a><a href="../../library/" >Library</a><a href="../../inside/" aria-current="page">Inside Santa</a><a href="../../specification/" >Spec</a><a href="../../playground/" >Playground</a>
+<a href="../../learn/" >Learn</a><a href="../../examples/" >Examples</a><a href="../../inside/" aria-current="page">Inside Santa</a><a href="../../library/" >Reference</a><a href="../../playground/" >Playground</a>
 </nav>
 <div class="actions">
 <button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
@@ -45,33 +50,42 @@
 
 <h3>Learn</h3>
 
-<a href="../../start/" >Getting started</a><a href="../../learn/" >Learn Santa</a><a href="../../learn/sleigh/" >Learn Sleigh</a><a href="../../writing/" >Writing Santa</a><a href="../../formatting/" >Formatting Santa</a><a href="../../tinsel/" >Tinsel</a><a href="../../philosophy/" >Philosophy</a>
+<a href="../../learn/" >Learn Santa</a><a href="../../writing/" >Writing Santa</a><a href="../../learn/sleigh/" >Learn Sleigh</a><a href="../../philosophy/" >Philosophy</a>
 
 <h3>Examples</h3>
 
 <a href="../../examples/" >Examples</a><a href="../../advent-of-code/" >Advent of Code</a>
 
+<h3>Inside Santa</h3>
+<a href="../../inside/">Meet the reindeer</a>
+<a href="../../inside/interpreter/" >Interpreting Santa</a><a href="../../inside/compiler/" >Compiling Santa</a><a href="../../inside/sleigh/" >Sleigh in Sleigh</a><a href="../../inside/lean/" aria-current="page">Santa in Lean</a><a href="../../benchmarks/" >Benchmarks</a>
+
 <h3>Reference</h3>
 
-<a href="../../library/" >Standard library</a><a href="../../specification/" >Specification</a><a href="../../playground/" >Playground</a>
-
-<h3>Inside Santa</h3>
-<a href="../../inside/">Interactive guide</a>
-<a href="../../implementations/" >Compare engines</a><a href="../../benchmarks/" >Benchmarks</a><a href="../../inside/interpreter/" >Interpreting Santa</a><a href="../../inside/compiler/" >Compiling Santa</a><a href="../../reference/interpreter/" >Interpreter guide</a><a href="../../inside/santa-in-santa/" >Run the interpreter</a><a href="../../inside/lean/" aria-current="page">Santa in Lean</a><a href="../../inside/sleigh/" >Sleigh in Sleigh</a><a href="../../implementations/dasher/" >Dasher</a><a href="../../implementations/dancer/" >Dancer</a><a href="../../implementations/prancer/" >Prancer</a><a href="../../implementations/vixen/" >Vixen</a><a href="../../implementations/comet/" >Comet</a><a href="../../implementations/cupid/" >Cupid</a><a href="../../implementations/donner/" >Donner</a><a href="../../implementations/blitzen/" >Blitzen</a><a href="../../implementations/rudolph/" >Rudolph</a>
+<a href="../../library/" >Standard library</a><a href="../../specification/" >Specification</a><a href="../../tinsel/" >Tinsel</a><a href="../../formatting/" >Formatting Santa</a><a href="../../playground/" >Playground</a>
 
 </nav></aside>
 <article>
+
 <div class="article-title">
-<div><div class="kicker">Inside Santa</div>
-<h1>Santa in Lean</h1></div>
+<div><div class="kicker"><img class="article-pixel" src="../../lean.svg" alt="" width="40" height="36">Inside Santa</div>
+<h1>Santa in Lean</h1>
+</div>
 </div>
 
 <details class="jump-menu"><summary>On this page <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
-<nav aria-label="Page sections"><a href="#a-proof">An item can be nil</a><a href="#what-a-producer-call-counts">What a producer call counts</a><a href="#from-a-tree-to-a-result">From a tree to a result</a><a href="#what-the-proofs-establish">What the proofs establish</a><a href="#reproduce-a-result">Reproduce a result</a></nav></details>
+<nav aria-label="Page sections"><a href="#a-proof">An item can be nil</a><a href="#what-a-producer-call-counts">What a producer call counts</a><a href="#what-the-proofs-establish">What the proofs establish</a><a href="#reproduce-a-result">Reproduce a result</a></nav></details>
 
 
 
-<p>Why does doubling six numbers and adding them take <strong>14 producer calls</strong>? Explore a recording from the executable Lean model. <strong>Compare with Dancer</strong> runs the VM in your browser.</p>
+<p>Doubling six numbers and adding them gives <strong>42</strong>. Why does the Lean model count <strong>14</strong> calls to sequence producers along the way?</p>
+<nav class="project-flow" aria-label="Lean model source">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/santa/frontend/parser.santa">Santa parser</a>
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/lean/Eval.lean">Lean evaluator</a>
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/lean/Machine.lean">State</a>
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/lean/Laws.lean">Proofs</a>
+</nav>
+<p>Lean evaluates syntax trees using rules we can also reason about mathematically. These six results were recorded in Lean. Compare a value with a live run on <a href="../../inside/dancer/">Dancer</a> in your browser.</p>
 
 <section class="reference-lab" aria-label="Santa in Lean example" data-reference="lean">
 <script type="application/json" id="observations">[{"name": "Double and sum", "note": "The same six values as the engine tour. Each value doubles before the sum.", "pulls": 14, "source": "let double = |x| x * 2\n1..=6 |\u003e map(double) |\u003e sum", "value": "42"}, {"name": "Even squares", "note": "Only five even numbers are needed. The model also counts work by library producers.", "pulls": 22, "source": "// Sum the first five even squares\nlet square = |n| n * n\n\n1..\n  |\u003e filter(|n| n % 2 == 0)\n  |\u003e map(square)\n  |\u003e take(5)\n  |\u003e sum", "value": "220"}, {"name": "Zero demand", "note": "No item is requested. The division never runs.", "pulls": 1, "source": "1.. |\u003e map(|x| x / 0) |\u003e take(0)", "value": "[]"}, {"name": "An item can be nil", "note": "A pair carries a first item and a tail. Only a bare nil means there was no item.", "pulls": 0, "source": "uncons([nil, 7])", "value": "[nil, [7]]"}, {"name": "False is present", "note": "The left side is present, so the division on the right never runs.", "pulls": 0, "source": "false ?? (1 / 0)", "value": "false"}, {"name": "A captured cell", "note": "Both calls update the same captured cell. Its final value survives the second call.", "pulls": 0, "source": "let mut n = 0\nlet bump = || { n = n + 1 }\n[bump(), bump(), n]", "value": "[1, 2, 2]"}]</script>
@@ -96,10 +110,10 @@
 <div class="ref-caption"><p data-note>The same six values as the engine tour. Each value doubles before the sum.</p><a href="../../playground/#example=double.santa" data-open-guest>Open in playground <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
 
 <h2 id="a-proof">An item can be nil</h2>
-<p>Choose <strong>An item can be nil</strong> above. Removing the first item gives a pair containing <code>nil</code> and the rest of the List. What if the tail is a million elements long? This theorem from <a href="../../Laws.lean" download>the checked source</a> works for every tail.</p>
+<p>Suppose a sequence yields <code>nil</code>. Is the sequence empty? The recorded example uses <code>[nil, 7]</code>. This theorem covers every List beginning with <code>nil</code>, however long its tail.</p>
 <pre><code>theorem itemsAreNotEnd (go : Dispatch) (tail : List V) :
     pull go (.list (.nil :: tail)) = pure (.list [.nil,.list tail]) := by rfl</code></pre>
-<p><code>tail</code> names any remaining List. <code>pure</code> means the operation returns the pair without changing the store. Lean accepts <code>rfl</code> because unfolding the definitions makes the two sides identical.</p>
+<p>Pulling the first item returns a pair containing <code>nil</code> and the tail. A bare <code>nil</code> would mean the sequence ended. Here <code>pure</code> leaves the store unchanged. Lean accepts <code>rfl</code> because unfolding the definitions gives the same expression on both sides.</p>
 
 
 
@@ -115,39 +129,33 @@
 
 
 <h2 id="what-a-producer-call-counts">What a producer call counts</h2>
-<p>Lean counts every call to an <a href="../../library/#fn-unfold">unfold</a> step, including library work and the call that reports the end. In <strong>Double and sum</strong>, <a href="../../library/#fn-map">map</a> produces six doubled values and one end signal. Inside <a href="../../library/#fn-sum">sum</a>, a second map checks the numeric types. That adds another seven calls, giving 14 in total.</p>
-<p>Select <strong>Zero demand</strong> above. The outer <a href="../../library/#fn-limit">limit</a> receives one request and immediately reports the end. The mapped division is never evaluated.</p>
-<p>The count belongs to this model. A production compiler can fuse the pipeline and eliminate intermediate sequences while preserving the result and observable effects.</p>
-<h2 id="from-a-tree-to-a-result">From a tree to a result</h2>
-<p>Lean and <a href="../santa-in-santa/">Interpreting Santa</a> use the same <a href="../../shared/santa/frontend/parser.santa">Santa parser</a>. Lean models single-file evaluation. It leaves file resolution and module caching to the implementations. Lean receives the tree, loads the same 72 library functions and evaluates the program with its own store, closures, pattern matcher and lazy cursors. Each run starts from the same library snapshot.</p>
-<p>The <a href="https://github.com/eddmann/santa-lang/tree/674990a8d859cba85b762871d14047da0bb84b50/reference/lean">model</a> scans the entire tree before evaluation. An import inside an untaken branch still needs linking. Lean reports that program as unsupported. The single-file Core report counts those exclusions separately from parser rejections and Lean results. It compares values and error codes. Exceeding an execution budget gives an inconclusive result. Unicode properties come from Dancer’s tables and the legacy digest service uses a local utility.</p>
+<p>A producer can yield a value or signal the end. In <strong>Double and sum</strong>, <a href="../../library/#fn-map">map</a> yields six doubled numbers. One more call finds the end. Inside <a href="../../library/#fn-sum">sum</a>, another map checks that the values are numeric. Seven calls for each map give fourteen in total.</p>
+<p>The count tracks calls to <a href="../../library/#fn-unfold">unfold</a> in this model. A compiler can fuse the pipeline and use fewer operations while preserving the result and observable effects.</p>
+<p>In <strong>Zero demand</strong>, the outer limit gets one request and reports the end immediately. The model never divides by zero.</p>
 <h2 id="what-the-proofs-establish">What the proofs establish</h2>
-<p>The <a href="../../Laws.lean">nine evaluator laws</a> cover specific behaviours. For example, leaving a scope restores the caller’s names while keeping mutations. The <a href="../../Operational.lean">operational proofs</a> follow the same evaluator into lazy ranges, pattern matching and partial calls.</p>
-<p>Suppose a lazy producer emits one <code>nil</code> and stops. The first match arm asks for three items and the next asks for two. Both fail. A third arm matches <code>[nil]</code>. How many times should the producer run? <strong>Twice</strong>. One call yields the item and one reports the end. The proofs show when a later arm can reuse either observation. A producer error still escapes the match.</p>
-<p>Another proof checks a compiler shortcut. If <code>bump()</code> returns an Integer, replacing <code>bump() + 0</code> with <code>bump()</code> must keep the increment. The theorem compares the result and the store after evaluation. It requires an Integer on the left and an effect-free Integer zero on the right.</p>
-<p>These results apply to the Lean definitions. A real engine still needs to demonstrate its behaviour against the shared tests. The interpreter and Lean also share a parser, so a second evaluator alone cannot detect every parsing mistake.</p>
+<p>The <a href="../../Laws.lean">evaluator laws</a> and <a href="../../Operational.lean">operational proofs</a> establish properties of the Lean definitions. For instance, later pattern arms can reuse values and end signals observed by earlier arms. A producer error still escapes the match.</p>
+<p>The model and <a href="../interpreter/">Interpreting Santa</a> share the parser. A parsing error could affect both. The Lean evaluator has its own closures, store, pattern matcher and lazy cursors. Each run starts from a snapshot with the library loaded.</p>
 <h2 id="reproduce-a-result">Reproduce a result</h2>
-<p>On Linux with Dancer built and the pinned Lean toolchain installed through elan, run these commands in the monorepo. The example returns <code>220</code>.</p>
+<p>Use a Linux checkout with <a href="../dancer/">Dancer</a> built and the <a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/lean/">pinned Lean toolchain</a> installed through elan. The trace reports the result and producer count.</p>
 <pre><code class="language-sh">export SANTA=&quot;$PWD/implementations/dancer/target/release/santa&quot;
-python3 reference/lean/model.py --trace examples/fundamentals/squares.santa
+python3 reference/lean/model.py --trace examples/fundamentals/double.santa
 make check-lean
 make verify-lean
 </code></pre>
-<p>The first Make command checks the proofs and witnesses. The second also compares single-file Core fixtures. The report lists excluded imports separately. For a strict comparison, run <code>make verify-lean OPTIONS=&quot;--scope all&quot;</code>. That command currently fails because imports remain unsupported. Download the <a href="../../observations.json">recorded results</a> or <a href="https://github.com/eddmann/santa-lang/tree/674990a8d859cba85b762871d14047da0bb84b50/reference/lean">read the guide</a>.</p>
-
-
+<p>The first check verifies proofs and witnesses. The second compares single-file Core cases. Imports are unsupported even in branches that never run. The report separates those exclusions from budget limits and mismatches.</p>
+<p><a href="../../observations.json">Recorded observations</a> · <a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/reference/lean/">Evaluator source</a></p>
 
 
 <a class="next" href="../../specification/">Read the language specification <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
 </article>
-<aside class="outline" aria-label="Page outline"><nav aria-label="Contents"><h3>On this page</h3><a href="#a-proof">An item can be nil</a><a href="#what-a-producer-call-counts">What a producer call counts</a><a href="#from-a-tree-to-a-result">From a tree to a result</a><a href="#what-the-proofs-establish">What the proofs establish</a><a href="#reproduce-a-result">Reproduce a result</a></nav></aside>
+<aside class="outline" aria-label="Page outline"><nav aria-label="Contents"><h3>On this page</h3><a href="#a-proof">An item can be nil</a><a href="#what-a-producer-call-counts">What a producer call counts</a><a href="#what-the-proofs-establish">What the proofs establish</a><a href="#reproduce-a-result">Reproduce a result</a></nav></aside>
 </div>
 </main>
 <footer><div class="wrap"><div>
-<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang</a>
 <p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
 <nav aria-label="Footer">
-<a href="../../start/">Get started</a><a href="../../examples/">Examples</a><a href="../../writing/">Writing Santa</a><a href="../../tinsel/">Tinsel</a><a href="../../implementations/">Engines</a><a href="../../inside/interpreter/">Interpreting Santa</a><a href="../../inside/compiler/">Compiling Santa</a><a href="../../inside/lean/">Santa in Lean</a><a href="../../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a href="../../learn/">Learn Santa</a><a href="../../examples/">Examples</a><a href="../../inside/">Inside Santa</a><a href="../../benchmarks/">Benchmarks</a><a href="../../library/">Library</a><a href="../../specification/">Spec</a><a href="../../tinsel/">Tinsel</a><a href="../../playground/">Playground</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </nav></div></footer>
 <dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
 </body>

@@ -6,10 +6,10 @@
 
 <link rel="canonical" href="https://eddmann.com/santa-lang/inside/dasher/">
 <meta property="og:url" content="https://eddmann.com/santa-lang/inside/dasher/">
-<title>Dasher · Architecture · santa-lang</title>
-<meta name="description" content="Run Santa inside WebAssembly · Dasher · Architecture">
-<meta property="og:title" content="Dasher · Architecture · santa-lang">
-<meta property="og:description" content="Run Santa inside WebAssembly · Dasher · Architecture">
+<title>Dasher · santa-lang</title>
+<meta name="description" content="Dasher’s scanner, parser and evaluator are written in WebAssembly text. The host supplies input, imports and printing. The capture shows the Wasm that Dasher emits for a linked program.">
+<meta property="og:title" content="Dasher · santa-lang">
+<meta property="og:description" content="Dasher’s scanner, parser and evaluator are written in WebAssembly text. The host supplies input, imports and printing. The capture shows the Wasm that Dasher emits for a linked program.">
 <meta property="og:image" content="https://eddmann.com/santa-lang/social.png">
 <meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
 <meta name="twitter:card" content="summary_large_image">
@@ -20,18 +20,22 @@
 
 
 <link rel="stylesheet" href="../../inside.css">
+
 <script src="../../inside.js" defer></script>
 
+
+<link rel="stylesheet" href="../../winter.css">
+<script src="../../winter.js" defer></script>
 </head>
 <body data-root="../../" data-page="inside/dasher">
 <a class="skip" href="#main">Skip to content</a>
 
 <header><div class="wrap top">
 
-<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang</a>
 
 <nav id="nav" aria-label="Main">
-<a href="../../learn/" >Learn</a><a href="../../examples/" >Examples</a><a href="../../library/" >Library</a><a href="../../inside/" aria-current="page">Inside Santa</a><a href="../../specification/" >Spec</a><a href="../../playground/" >Playground</a>
+<a href="../../learn/" >Learn</a><a href="../../examples/" >Examples</a><a href="../../inside/" aria-current="page">Inside Santa</a><a href="../../library/" >Reference</a><a href="../../playground/" >Playground</a>
 </nav>
 <div class="actions">
 <button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
@@ -40,101 +44,98 @@
 <button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" class="i-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
 </div></div></header>
 <main id="main" tabindex="-1">
-<div class="wrap reader">
-<div class="rail">
-<a class="back-home" href="../../inside/"><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg> Inside Santa</a>
-<details open><summary>
-<svg aria-hidden="true" class="badge dasher" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M0 2h3v8h2V6h2v4h2V2h3v12H8v-2H5v2H0zM13 2h3v3h-3zm0 5h3v7h-3z"/>
-</svg>
- Dasher<svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
-<nav aria-label="Chapters">
 
-<a href="../../inside/dasher/" aria-current="page"><span>01</span>Architecture</a>
 
-<a href="../../inside/dasher/parsing/" ><span>02</span>Lexing and parsing</a>
 
-<a href="../../inside/dasher/values/" ><span>03</span>Representing values</a>
+<section class="snowfield profile-sky" data-scene="dasher">
+<canvas id="land" aria-hidden="true"></canvas><div id="snow" aria-hidden="true"></div>
+<div class="wrap">
 
-<a href="../../inside/dasher/execution/" ><span>04</span>Executing expressions</a>
+<a class="crumb" href="../../inside/#engines">← All reindeer</a>
+<h1>Dasher</h1>
+<div class="kind">WebAssembly text · WasmGC evaluator · Preview</div>
+<p>What runs inside the browser?</p>
 
-<a href="../../inside/dasher/functions/" ><span>05</span>Closures and partials</a>
-
-<a href="../../inside/dasher/patterns/" ><span>06</span>Pattern matching</a>
-
-<a href="../../inside/dasher/collections/" ><span>07</span>Immutable collections</a>
-
-<a href="../../inside/dasher/sequences/" ><span>08</span>Lazy sequences</a>
-
-<a href="../../inside/dasher/memory/" ><span>09</span>Memory management</a>
-
-<a href="../../inside/dasher/library/" ><span>10</span>Standard library</a>
-
-<a href="../../inside/dasher/optimisation/" ><span>11</span>Optimisation</a>
-
-<a href="../../inside/dasher/performance/" ><span>12</span>Performance and limits</a>
-</nav></details>
 </div>
-<div class="lesson">
-<nav class="switch" aria-label="Compare this chapter">
-<a href="../../inside/dasher/" aria-current="page">
-<svg aria-hidden="true" class="badge dasher" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M0 2h3v8h2V6h2v4h2V2h3v12H8v-2H5v2H0zM13 2h3v3h-3zm0 5h3v7h-3z"/>
-</svg>
-Dasher</a><a href="../../inside/dancer/" >
-<svg aria-hidden="true" class="badge dancer" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M3 0h2v2h2V0h2v2h2V0h2v2h1v1h2v2h-2v2h2v2h-2v2h2v2h-2v1h-1v2h-2v-2H9v2H7v-2H5v2H3v-2H2v-1H0v-2h2V9H0V7h2V5H0V3h2V2h1zM4 4v8h8V4zm2 2h4v4H6z"/>
-</svg>
-Dancer</a><a href="../../inside/prancer/" >
-<svg aria-hidden="true" class="badge prancer" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M0 2h7v5H0zm9 0h7v5H9zM0 9h7v5H0zm9 0h7v5H9z"/>
-</svg>
-Prancer</a><a href="../../inside/vixen/" >
-<svg aria-hidden="true" class="badge vixen" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M0 1h2v2h2v2h8V3h2V1h2v9h-2v2h-3v2H9v2H7v-2H5v-2H2v-2H0zm3 6v2h3V7zm7 0v2h3V7zm-3 4v2h2v-2z"/>
-</svg>
-Vixen</a><a href="../../inside/comet/" >
-<svg aria-hidden="true" class="badge comet" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M14 0h2v2h-2v2h-2v2h-2V4h2V2h2zM8 0h2v2H8v2H6V2h2zm6 6h2v2h-2v2h-2V8h2z"/><path fill-rule="evenodd" d="M3 6h5v2h2v5H8v2H3v-2H1V8h2zm1 2v1H3v2h2V9h2V8z"/>
-</svg>
-Comet</a><a href="../../inside/cupid/" >
-<svg aria-hidden="true" class="badge cupid" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M6 0h4v4H9v2h5v4h2v5h-5v-5h1V8H4v2h1v5H0v-5h2V6h5V4H6z"/>
-</svg>
-Cupid</a><a href="../../inside/donner/" >
-<svg aria-hidden="true" class="badge donner" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M3 0h2v2H4v2H2V2h1zm5 0h2v2H9v2H7V2h1zM1 5h14v6h-4v2H3v-2H1zm10 2v2h2V7zM0 14h14v2H0z"/>
-</svg>
-Donner</a><a href="../../inside/blitzen/" >
-<svg aria-hidden="true" class="badge blitzen" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path fill-rule="evenodd" d="M3 0h4v2H5v2H3v8h2v2h2v2H3v-2H1V2h2zm6 0h4v2h2v12h-2v2H9v-2h2v-2h2V4h-2V2H9zM6 6h4v4H6z"/>
-</svg>
-Blitzen</a><a href="../../inside/rudolph/" >
-<svg aria-hidden="true" class="badge rudolph" width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges">
-<path d="M8 0h6v2h-2v2h-2v2h4v2h-2v2h-2v2H8v2H6v2H4v-4h1V9H1V7h2V5h2V3h2V1h1z"/>
-</svg>
-Rudolph</a>
-</nav>
-<div class="kicker">Dasher &nbsp; / &nbsp; 01 &nbsp; Architecture</div>
-<h1>Run Santa inside WebAssembly</h1>
+<button id="motion" hidden aria-label="Pause animation"></button>
+</section>
 
+<div class="wrap engine-profile">
+<section class="engine-overview" id="trace">
+<div>
+<div class="kicker">How it works</div>
+<h2>From Santa to 42.</h2>
 <div class="flow" aria-label="Dasher stages for double.santa">
 <b>Santa source</b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Linked tree</b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Wasm module</b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Wasm host</b>
 </div>
-<pre class="mini"><code class="language-santa">let double = |x| x * 2
-1..=6 |&gt; map(double) |&gt; sum</code></pre>
+<p>Dasher’s scanner, parser and evaluator are written in WebAssembly text. The host supplies input, imports and printing. The capture shows the Wasm that Dasher emits for a linked program.</p>
+<p><a href="../../playground/#example=double.santa">Run double.santa in the playground <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></p>
+</div>
+<div class="engine-capture" data-inspector="dasher">
+<div class="output-label">double.santa <b>→ 42</b></div>
+<pre data-syntax="santa">let double = |x| x * 2
+1..=6 |&gt; map(double) |&gt; sum</pre>
+<div class="focus" role="group" aria-label="Highlight calls in $run_entry">
 
-<div class="lesson-jumps"><a href="#source">Dasher source</a> · <a href="#exercise">Try this example</a></div>
-<div class="prose"><p>Open Dasher’s compiler and you’ll find WebAssembly text, or WAT. Read a line like <code>(call $r_link ...)</code> from the inside out. The inner expressions supply arguments, then WebAssembly calls the named function. Dasher’s scanner, parser, evaluator and compiler are all written this way. A host such as Node supplies three services for importing source, reading data and printing text.</p>
-<p>Follow the two calls to <code>$r_link</code>. The first links the standard library, the second our program. On a direct run, <code>setup</code> evaluates the linked program. Dasher can also write a new Wasm module with the library and program already linked. Either way, the six products from <code>double</code> add up to <code>42</code> inside WebAssembly.</p>
+<button data-needle="$em_reserve" aria-pressed="true">Reserve a name</button>
+
+<button data-needle="$em_closure" aria-pressed="false">Make double</button>
+
+<button data-needle="$em_apply" aria-pressed="false">Apply map</button>
+
+</div>
+<div class="output-label">Calls in $run_entry · captured output</div>
+<pre class="artifact" tabindex="0" aria-label="Dasher Calls in $run_entry"><span>call $em_other</span>
+<span>call $em_fallback</span>
+<span>call $em_reserve</span>
+<span>call $em_get</span>
+<span>call $em_get</span>
+<span>call $em_closure</span>
+<span>call $em_bind</span>
+<span>call $em_get</span>
+<span>call $em_get</span>
+<span>call $em_get</span>
+<span>call $em_get</span>
+<span>call $em_literal</span>
+<span>call $em_get</span>
+<span>call $em_literal</span>
+<span>call $em_binary</span>
+<span>call $em_get</span>
+<span>call $em_get</span>
+<span>call $em_lookup</span>
+<span>call $em_apply</span>
+<span>call $em_binary</span>
+<span>call $em_get</span>
+<span>call $em_lookup</span>
+<span>call $em_binary</span></pre>
+<div aria-live="polite">
+<p data-detail >Make the program’s future function bindings available before evaluating declarations.</p><p data-detail hidden>Build a closure from the linked function body and environment. The following bind installs it.</p><p data-detail hidden>The explicit call map(double) produces a partial. The surrounding binary pipe supplies the range.</p>
+</div>
+</div>
+</section>
+<section class="engine-topics">
+<div class="kicker">Under the hood</div>
+<h2>Inside Dasher</h2>
+<p>These are the call instructions from the saved module’s entry function, in file order. The conditional fallback handles other inputs. It is skipped for this program. Dasher checks all six mapped values before adding them. <a href="../../inside/?engine=dasher#trace">Trace the sum <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></p>
+<div class="profile-links">
+<a href="#execution">Follow an emitted Wasm call <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></a>
+<a href="#build">Run locally <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></a>
+<a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/dasher">Source <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </div>
 
+<details class="topic" id="architecture">
+<summary><b>Architecture</b><span>Run Santa inside WebAssembly</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Open Dasher’s compiler and you’ll find WebAssembly text, or WAT. Read a line like <code>(call $r_link ...)</code> from the inside out. The inner expressions supply arguments, then WebAssembly calls the named function. Dasher’s scanner, parser, evaluator and compiler are all written this way. A host such as Node supplies three services for importing source, reading data and printing text.</p>
+<p>Follow the two calls to <code>$r_link</code>. The first links the standard library, the second our program. On a direct run, <code>setup</code> evaluates the linked program. Dasher can also write a new Wasm module with the library and program already linked. Either way, the six products from <code>double</code> add up to <code>42</code> inside WebAssembly.</p>
 
 
-<p><a class="inside-link" href="../../inside/?engine=dasher#trace">Inspect the calls in $run_entry for double.santa →</a></p>
 
-<section class="source-view" id="source">
-<div class="filename"><b>src/runner.wat</b><span>Lines 96–106</span></div>
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/dasher/src/runner.wat#L96-L106">src/runner.wat <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 96–106</span>
+</div>
 <pre tabindex="0" aria-label="Dasher source"><span aria-hidden="true">96</span>(func $r_start
 <span aria-hidden="true">97</span>  (global.set $entry (call $r_sections (call $r_code (i32.const 1)) (call $i (i32.const 0))))
 <span aria-hidden="true">98</span>  (call $reset_runtime)
@@ -146,52 +147,584 @@ Rudolph</a>
 <span aria-hidden="true">104</span>  (drop (call $r_link (@s &#34;#&#34;) (local.get $std) (i32.const 0)))
 <span aria-hidden="true">105</span>  (drop (call $r_link (@s &#34;&#34;) (local.get $src) (local.get $sections)))
 <span aria-hidden="true">106</span>  (call $r_start))</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+sum">double.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D3+%7C%3E+map%28double%29+%7C%3E+sum">short.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="parsing">
+<summary><b>Lexing and parsing</b><span>Turn an expression into a function</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>In <code>1..=6 |&gt; map(_ * 2)</code>, the scanner recognises <code>..=</code> as one token. The parser groups the range before the pipe. Now look inside the call to <code>map</code>. Where does the name of the number being doubled come from?</p>
+<p>Dasher finishes parsing the argument, then lifts its free placeholder into a parameter. In <code>$p_lift</code>, <code>$p_replace</code> collects fresh parameters and rewrites their uses. If it found any, <code>$p_function</code> wraps the expression in a function, just like writing <code>|x| x * 2</code>. A complete argument such as the second <code>_</code> in <code>map(_ * 2, _)</code> stays open for the pipe to fill.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/dasher/src/frontend.wat#L432-L439">src/frontend.wat <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 432–439</span>
+</div>
+<pre tabindex="0" aria-label="Dasher source"><span aria-hidden="true">432</span>(func $p_lift (param $e eqref) (result eqref)
+<span aria-hidden="true">433</span>  (local $ps (ref $p_buf))
+<span aria-hidden="true">434</span>  (local.set $ps (call $p_buf))
+<span aria-hidden="true">435</span>  (call $p_replace (local.get $e) (local.get $ps))
+<span aria-hidden="true">436</span>  (if (call $p_count (local.get $ps)) (then
+<span aria-hidden="true">437</span>    (return (call $p_function (call $get (local.get $e) (i32.const 2))
+<span aria-hidden="true">438</span>      (call $p_finish (local.get $ps)) (local.get $e)))))
+<span aria-hidden="true">439</span>  (local.get $e))</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=1..%3D6+%7C%3E+list">inclusive.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=1..6+%7C%3E+list">exclusive.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="values">
+<summary><b>Representing values</b><span>Count in groups of thirty bits</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Small Integers fit directly in a signed WebAssembly reference called an <code>i31ref</code>. Add one to <code>1073741823</code> and the result needs more space. Dasher stores a tag, a sign and groups of 30 bits called limbs in a garbage-collected array. The lowest limb comes first. For this result the limbs are <code>[0, 1]</code>.</p>
+<p>Why thirty? A pair of limbs can be multiplied and added to a running total with carry in a 64-bit register. A shift by 30 can move a whole limb. Arithmetic and bitwise operations share that layout. In <code>large.santa</code>, a shift by 90 bits needs several limbs and still returns an Integer. Adding <code>0.5</code> selects Decimal arithmetic instead.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/wasm/numbers.wat#L8-L17">shared/wasm/numbers.wat <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 8–17</span>
+</div>
+<pre tabindex="0" aria-label="Dasher source"><span aria-hidden="true">8</span>(func $nBig (param $x eqref) (result eqref)
+<span aria-hidden="true">9</span>  (local $v i32) (local $s i32)
+<span aria-hidden="true">10</span>  (if (i32.eqz (ref.test (ref i31) (local.get $x))) (then (return (local.get $x))))
+<span aria-hidden="true">11</span>  (local.set $v (call $u (local.get $x)))
+<span aria-hidden="true">12</span>  (if (local.tee $s (i32.lt_s (local.get $v) (i32.const 0)))
+<span aria-hidden="true">13</span>    (then (local.set $v (i32.sub (i32.const 0) (local.get $v)))))
+<span aria-hidden="true">14</span>  (if (result eqref) (i32.ge_u (local.get $v) (i32.const 1073741824))
+<span aria-hidden="true">15</span>    (then (array.new_fixed $a 4 (call $i (i32.const 2)) (call $i (local.get $s))
+<span aria-hidden="true">16</span>      (call $i (i32.sub (local.get $v) (i32.const 1073741824))) (call $i (i32.const 1))))
+<span aria-hidden="true">17</span>    (else (array.new_fixed $a 3 (call $i (i32.const 2)) (call $i (local.get $s)) (call $i (local.get $v))))))</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=bit_shift_left%281%2C+10%29">small.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=bit_shift_left%281%2C+90%29+%7C%3E+bit_shift_right%28_%2C+90%29">large.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="execution">
+<summary><b>Executing expressions</b><span>Follow a pipe through two execution paths</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Read <code>1..=6 |&gt; map(double) |&gt; sum</code> one pipe at a time. The direct evaluator computes the left side first. It calls the function on the right with that value as its only argument. The first pipe supplies the range. The next supplies a lazy sequence to <code>sum</code>.</p>
+<p>For an exported program, Dasher emits Wasm instructions for the outer expressions. In the binary operator case below, the calls to <code>$em_child</code> generate the left and right operands in order. Look for the three operators that can skip the right operand. Those expressions go through the evaluator, as does the body of <code>double</code>. Both paths use the same Santa values.</p>
+
+
+<figure class="call-view">
+<figcaption>Dasher · Inside <code>double(x)</code></figcaption>
+<div class="arguments" role="group" aria-label="Choose an input to double">
+<b>x =</b><button aria-pressed="false" data-x="1">1</button><button aria-pressed="false" data-x="2">2</button><button aria-pressed="true" data-x="3">3</button><button aria-pressed="false" data-x="4">4</button><button aria-pressed="false" data-x="5">5</button><button aria-pressed="false" data-x="6">6</button>
+</div>
+<div aria-live="polite">
+
+<div data-frame="1" hidden>
+
+<div class="flow">
+<b>Argument<strong>1</strong></b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Evaluator<strong>1 × 2</strong></b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Product<strong>2</strong></b>
+</div>
+
+<p>The emitted program calls the evaluator for the closure body. It reads 1 from the environment, multiplies by two and returns 2 to the caller.</p>
+
+
+</div>
+
+<div data-frame="2" hidden>
+
+<div class="flow">
+<b>Argument<strong>2</strong></b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Evaluator<strong>2 × 2</strong></b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Product<strong>4</strong></b>
+</div>
+
+<p>The emitted program calls the evaluator for the closure body. It reads 2 from the environment, multiplies by two and returns 4 to the caller.</p>
+
+
+</div>
+
+<div data-frame="3" >
+
+<div class="flow">
+<b>Argument<strong>3</strong></b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Evaluator<strong>3 × 2</strong></b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Product<strong>6</strong></b>
+</div>
+
+<p>The emitted program calls the evaluator for the closure body. It reads 3 from the environment, multiplies by two and returns 6 to the caller.</p>
+
+
+</div>
+
+<div data-frame="4" hidden>
+
+<div class="flow">
+<b>Argument<strong>4</strong></b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Evaluator<strong>4 × 2</strong></b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Product<strong>8</strong></b>
+</div>
+
+<p>The emitted program calls the evaluator for the closure body. It reads 4 from the environment, multiplies by two and returns 8 to the caller.</p>
+
+
+</div>
+
+<div data-frame="5" hidden>
+
+<div class="flow">
+<b>Argument<strong>5</strong></b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Evaluator<strong>5 × 2</strong></b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Product<strong>10</strong></b>
+</div>
+
+<p>The emitted program calls the evaluator for the closure body. It reads 5 from the environment, multiplies by two and returns 10 to the caller.</p>
+
+
+</div>
+
+<div data-frame="6" hidden>
+
+<div class="flow">
+<b>Argument<strong>6</strong></b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Evaluator<strong>6 × 2</strong></b><svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><b>Product<strong>12</strong></b>
+</div>
+
+<p>The emitted program calls the evaluator for the closure body. It reads 6 from the environment, multiplies by two and returns 12 to the caller.</p>
+
+
+</div>
+
+</div>
+</figure>
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/dasher/src/emit.wat#L178-L185">src/emit.wat <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 178–185</span>
+</div>
+<pre tabindex="0" aria-label="Dasher source"><span aria-hidden="true">178</span>(if (i32.eq (local.get $k) (i32.const 31)) (then
+<span aria-hidden="true">179</span>  (local.set $op (call $get (local.get $x) (i32.const 3)))
+<span aria-hidden="true">180</span>  (if (i32.eqz (i32.or (call $same (local.get $op) (@s &#34;??&#34;))
+<span aria-hidden="true">181</span>      (i32.or (call $same (local.get $op) (@s &#34;||&#34;)) (call $same (local.get $op) (@s &#34;&amp;&amp;&#34;)))))
+<span aria-hidden="true">182</span>    (then
+<span aria-hidden="true">183</span>      (call $em_child (local.get $x) (local.get $d) (i32.const 4))
+<span aria-hidden="true">184</span>      (call $em_child (local.get $x) (local.get $d) (i32.const 5))
+<span aria-hidden="true">185</span>      (call $em_call (i32.const 8)) return))))</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+sum">double.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+list">intermediate.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="functions">
+<summary><b>Closures and partials</b><span>Keep an environment or save a slot</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Consider two ways to make <code>double</code>. With <code>scale(2)</code>, the returned function remembers an environment where <code>factor</code> is bound to <code>2</code>. Dasher can reserve names for later function bindings in that environment too. That lets two functions call each other.</p>
+<p>With <code>multiply(2)</code>, the function still needs an argument. Follow <code>$pad</code> below. Dasher copies the supplied arguments into an array and fills the remaining slots with a special marker. Supplying <code>21</code> fills the hole and lets the body run. Even <code>nil</code> would fill it, because <code>nil</code> is a value in its own right.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/wasm/functions.wat#L593-L602">shared/wasm/functions.wat <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 593–602</span>
+</div>
+<pre tabindex="0" aria-label="Dasher source"><span aria-hidden="true">593</span>(local.set $slots (call $get (local.get $f) (i32.const 6)))
+<span aria-hidden="true">594</span>(if (ref.is_null (local.get $slots)) (then
+<span aria-hidden="true">595</span>  (if (i32.ge_u (local.get $n) (call $num (local.get $f) (i32.const 1))) (then (return (local.get $args))))
+<span aria-hidden="true">596</span>  (local.set $out (call $new (call $num (local.get $f) (i32.const 1))))
+<span aria-hidden="true">597</span>  (call $copy (local.get $out) (i32.const 0) (local.get $args) (i32.const 0) (local.get $n))
+<span aria-hidden="true">598</span>  (loop $pad
+<span aria-hidden="true">599</span>    (call $set (local.get $out) (local.get $n) (call $hole))
+<span aria-hidden="true">600</span>    (local.set $n (i32.add (local.get $n) (i32.const 1)))
+<span aria-hidden="true">601</span>    (br_if $pad (i32.lt_u (local.get $n) (call $len (local.get $out)))))
+<span aria-hidden="true">602</span>  (return (local.get $out))))</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+scale+%3D+%7Cfactor%7C+%7Cx%7C+factor+%2A+x%0Alet+double+%3D+scale%282%29%0Adouble%2821%29">closure.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+multiply+%3D+%7Cfactor%2C+x%7C+factor+%2A+x%0Alet+double+%3D+multiply%282%29%0Adouble%2821%29">partial.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="patterns">
+<summary><b>Pattern matching</b><span>Save the first look at a sequence</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Imagine a producer that counts every request. The first arm, <code>[0, .._]</code>, asks for item zero and sees <code>1</code>. When that arm fails, the next arm needs the same item to bind <code>x</code>. What should the counter say?</p>
+<p>Dasher gives this match a buffer of observations and a cursor for the remaining input. In the loop below, <code>$k</code> is the requested position. If it is already in the buffer, the branch to <code>$done</code> skips the pull. The counter stays at one. Two separate calls to <code>first</code> start two traversals and the counter reaches two.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/wasm/functions.wat#L275-L282">shared/wasm/functions.wat <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 275–282</span>
+</div>
+<pre tabindex="0" aria-label="Dasher source"><span aria-hidden="true">275</span>(br_if $done (i32.lt_u (local.get $k) (call $r_count (local.get $buf))))
+<span aria-hidden="true">276</span>(local.set $cursor (call $get (local.get $o) (i32.const 3)))
+<span aria-hidden="true">277</span>(if (ref.is_null (local.get $cursor)) (then (return (ref.null eq))))
+<span aria-hidden="true">278</span>(local.set $pair (call $pull (local.get $cursor) (local.get $s)))
+<span aria-hidden="true">279</span>(if (ref.is_null (local.get $pair)) (then
+<span aria-hidden="true">280</span>  (call $set (local.get $o) (i32.const 3) (ref.null eq))
+<span aria-hidden="true">281</span>  (return (ref.null eq))))
+<span aria-hidden="true">282</span>(call $buf_push (local.get $buf) (call $observe (call $get (local.get $pair) (i32.const 0))))</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+mut+pulls+%3D+0%0Alet+xs+%3D+unfold%281%2C+%7Cn%7C+%7B%0A++pulls+%3D+pulls+%2B+1%0A++%5Bn%2C+n+%2B+1%5D%0A%7D%29%0Alet+item+%3D+match+xs+%7B%0A++%5B0%2C+.._%5D+%7B+0+%7D%0A++%5Bx%2C+.._%5D+%7B+x+%7D%0A%7D%0A%5Bitem%2C+pulls%5D">match.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+mut+pulls+%3D+0%0Alet+xs+%3D+unfold%281%2C+%7Cn%7C+%7B%0A++pulls+%3D+pulls+%2B+1%0A++%5Bn%2C+n+%2B+1%5D%0A%7D%29%0A%5Bfirst%28xs%29%2C+first%28xs%29%2C+pulls%5D">replay.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="collections">
+<summary><b>Immutable collections</b><span>Change one element and keep both Lists</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Start with <code>let xs = [1, 2, 3]</code>. Where can <code>assoc(1, 9, xs)</code> put the nine? Dasher can share the original array and record an edit at position one. A read looks for the edit first, then falls back to the original array.</p>
+<p>Follow <code>$vPatch</code> on a larger List. It takes five bits of the position at a time to choose one of 32 slots. It copies just the arrays on the path to the edit. Two edits made from the same starting List can therefore disagree about the middle item while sharing the rest.</p>
+
+
+<figure class="call-view storage">
+
+
+
+
+
+
+
+
+
+
+
+
+<figcaption>Dasher · Replace an item with 99</figcaption>
+<div class="arguments" role="group" aria-label="Choose an entry to edit">
+<b>Index</b>
+<button aria-pressed="true" data-x="0">0</button><button aria-pressed="false" data-x="1">1</button><button aria-pressed="false" data-x="2">2</button>
+</div>
+<div aria-live="polite">
+
+<div data-frame="0" >
+
+
+<div class="blocks"><b>Before</b>
+
+<span>10</span>
+
+<span>20</span>
+
+<span>30</span>
+
+</div>
+
+<div class="blocks"><b>After</b>
+
+<span class="changed">99</span>
+
+<span>20</span>
+
+<span>30</span>
+
+</div>
+
+<p>An edit can point to 99 at index 0 while leaving 10 in the original array.</p>
+
+</div>
+
+<div data-frame="1" hidden>
+
+
+<div class="blocks"><b>Before</b>
+
+<span>10</span>
+
+<span>20</span>
+
+<span>30</span>
+
+</div>
+
+<div class="blocks"><b>After</b>
+
+<span>10</span>
+
+<span class="changed">99</span>
+
+<span>30</span>
+
+</div>
+
+<p>An edit can point to 99 at index 1 while leaving 20 in the original array.</p>
+
+</div>
+
+<div data-frame="2" hidden>
+
+
+<div class="blocks"><b>Before</b>
+
+<span>10</span>
+
+<span>20</span>
+
+<span>30</span>
+
+</div>
+
+<div class="blocks"><b>After</b>
+
+<span>10</span>
+
+<span>20</span>
+
+<span class="changed">99</span>
+
+</div>
+
+<p>An edit can point to 99 at index 2 while leaving 30 in the original array.</p>
+
+</div>
+
+</div>
+</figure>
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/wasm/values.wat#L32-L41">shared/wasm/values.wat <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 32–41</span>
+</div>
+<pre tabindex="0" aria-label="Dasher source"><span aria-hidden="true">32</span>(func $vPatch (param $node eqref) (param $p i32) (param $shift i32) (param $val eqref) (result eqref)
+<span aria-hidden="true">33</span>  (local $k i32)
+<span aria-hidden="true">34</span>  (local.set $node (if (result eqref) (ref.is_null (local.get $node))
+<span aria-hidden="true">35</span>    (then (call $new (i32.const 32))) (else (call $clone (local.get $node)))))
+<span aria-hidden="true">36</span>  (local.set $k (i32.and (i32.shr_u (local.get $p) (local.get $shift)) (i32.const 31)))
+<span aria-hidden="true">37</span>  (if (local.get $shift) (then
+<span aria-hidden="true">38</span>    (local.set $val (call $vPatch (call $get (local.get $node) (local.get $k)) (local.get $p)
+<span aria-hidden="true">39</span>      (i32.sub (local.get $shift) (i32.const 5)) (local.get $val)))))
+<span aria-hidden="true">40</span>  (call $set (local.get $node) (local.get $k) (local.get $val))
+<span aria-hidden="true">41</span>  (local.get $node))</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+xs+%3D+%5B1%2C+2%2C+3%5D%0Alet+ys+%3D+assoc%281%2C+9%2C+xs%29%0A%5Bxs%2C+ys%5D">snapshot.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+xs+%3D+%5B1%2C+2%2C+3%5D%0A%5Bassoc%281%2C+8%2C+xs%29%2C+assoc%281%2C+9%2C+xs%29%5D">branch.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="sequences">
+<summary><b>Lazy sequences</b><span>Ask a producer for one more value</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Start the producer at one. Its first step returns <code>[2, 2]</code>. Read that pair as an item to deliver and a state to save. The next call receives the saved two and produces <code>[4, 3]</code>.</p>
+<p>Dasher checks the shape of each result. A bare <code>nil</code> ends the sequence. A pair starting with <code>nil</code> delivers an item and keeps going. Look at the last line, where <code>$stream</code> pairs the step function with its next state. Creating this continuation leaves the next call to the consumer. That’s why <code>limit</code> can return before making a single request.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/wasm/functions.wat#L225-L232">shared/wasm/functions.wat <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 225–232</span>
+</div>
+<pre tabindex="0" aria-label="Dasher source"><span aria-hidden="true">225</span>(local.set $pair (call $call (local.get $step) (array.new_fixed $a 1 (local.get $state)) (ref.null eq)))
+<span aria-hidden="true">226</span>(if (ref.is_null (local.get $pair)) (then (return (ref.null eq))))
+<span aria-hidden="true">227</span>(if (i32.ne (call $tag (local.get $pair)) (i32.const 5))
+<span aria-hidden="true">228</span>  (then (call $fail (@s &#34;Pattern&#34;) (ref.null eq) (ref.null eq))))
+<span aria-hidden="true">229</span>(if (i32.ne (call $size (local.get $pair)) (i32.const 2))
+<span aria-hidden="true">230</span>  (then (call $fail (@s &#34;Pattern&#34;) (ref.null eq) (ref.null eq))))
+<span aria-hidden="true">231</span>(array.new_fixed $a 2 (call $at (local.get $pair) (i32.const 0))
+<span aria-hidden="true">232</span>  (call $stream (local.get $step) (call $at (local.get $pair) (i32.const 1)))))</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+mut+pulls+%3D+0%0Alet+xs+%3D+unfold%281%2C+%7Cn%7C+%7B%0A++pulls+%3D+pulls+%2B+1%0A++%5Bn+%2A+2%2C+n+%2B+1%5D%0A%7D%29%0Alet+part+%3D+limit%283%2C+xs%29%0A%5Bpulls%2C+list%28part%29%2C+pulls%5D">limit.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+mut+pulls+%3D+0%0Alet+xs+%3D+unfold%281%2C+%7Cn%7C+%7B%0A++pulls+%3D+pulls+%2B+1%0A++%5Bn+%2A+2%2C+n+%2B+1%5D%0A%7D%29%0Alet+part+%3D+take%283%2C+xs%29%0A%5Bpulls%2C+part%2C+pulls%5D">take.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="memory">
+<summary><b>Memory management</b><span>Keep the counter alive</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>When <code>counter()</code> returns, its call has finished. Its local <code>n</code> still has a reader. The returned closure holds a reference to its environment, which keeps the mutable cell for <code>n</code> reachable by WebAssembly’s garbage collector. Assigning the closure to a second name shares that cell. Calling the factory again creates another one.</p>
+<p>Follow a write to the cell below. The last <code>$set</code> stores the new value. The earlier lines handle a Santa runner rule. If a puzzle part first changes a cell inherited from setup, Dasher records its old value in a journal. Restoring the journal gives the next part the original counter.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/wasm/functions.wat#L100-L107">shared/wasm/functions.wat <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 100–107</span>
+</div>
+<pre tabindex="0" aria-label="Dasher source"><span aria-hidden="true">100</span>(func $assign (param $c eqref) (param $v eqref) (result eqref)
+<span aria-hidden="true">101</span>  (if (i32.eqz (ref.eq (global.get $epoch) (call $get (local.get $c) (i32.const 2)))) (then
+<span aria-hidden="true">102</span>    (if (i32.eqz (ref.is_null (global.get $epoch))) (then
+<span aria-hidden="true">103</span>      (global.set $journal (array.new_fixed $a 3 (local.get $c)
+<span aria-hidden="true">104</span>        (call $get (local.get $c) (i32.const 0)) (global.get $journal)))))
+<span aria-hidden="true">105</span>    (call $set (local.get $c) (i32.const 2) (global.get $epoch))))
+<span aria-hidden="true">106</span>  (call $set (local.get $c) (i32.const 0) (local.get $v))
+<span aria-hidden="true">107</span>  (local.get $v))</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+counter+%3D+%7C%7C+%7B%0A++let+mut+n+%3D+0%0A++%7C%7C+%7B+n+%3D+n+%2B+1%3B+n+%7D%0A%7D%0Alet+a+%3D+counter%28%29%0Alet+b+%3D+a%0A%5Ba%28%29%2C+b%28%29%2C+a%28%29%5D">shared.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+counter+%3D+%7C%7C+%7B%0A++let+mut+n+%3D+0%0A++%7C%7C+%7B+n+%3D+n+%2B+1%3B+n+%7D%0A%7D%0Alet+a+%3D+counter%28%29%0Alet+b+%3D+counter%28%29%0A%5Ba%28%29%2C+b%28%29%2C+a%28%29%5D">separate.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="library">
+<summary><b>Standard library</b><span>Build seq from Santa and Wasm</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Look for <code>unfold</code> among the functions Dasher installs before loading the standard library. Its group takes two arguments. Give it a state and a step function and it can make a lazy sequence.</p>
+<p>The shared Santa library defines <code>uncons</code> using patterns. Give it <code>[2, 4, 6]</code> and it returns <code>[2, [4, 6]]</code>. That’s exactly the pair <code>unfold</code> expects. Put them together as <code>unfold(xs, uncons)</code> and you have the heart of <code>seq</code>. The library also checks that <code>xs</code> can be traversed.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/wasm/functions.wat#L498-L505">shared/wasm/functions.wat <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 498–505</span>
+</div>
+<pre tabindex="0" aria-label="Dasher source"><span aria-hidden="true">498</span>(func $bootstrap (result eqref)
+<span aria-hidden="true">499</span>  (local $env eqref)
+<span aria-hidden="true">500</span>  (local.set $env (call $child (ref.null eq)))
+<span aria-hidden="true">501</span>  (global.set $standard (local.get $env))
+<span aria-hidden="true">502</span>  (call $services (local.get $env) (array.new_fixed $a 6
+<span aria-hidden="true">503</span>    (@s &#34;int&#34;) (@s &#34;memoize&#34;) (@s &#34;upper&#34;) (@s &#34;lower&#34;) (@s &#34;md5&#34;) (@s &#34;breakable&#34;)) (i32.const 1))
+<span aria-hidden="true">504</span>  (call $services (local.get $env) (array.new_fixed $a 5
+<span aria-hidden="true">505</span>    (@s &#34;unfold&#34;) (@s &#34;require&#34;) (@s &#34;split&#34;) (@s &#34;regex_match&#34;) (@s &#34;regex_match_all&#34;)) (i32.const 2))</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+view+%3D+%7Cxs%7C+unfold%28xs%2C+uncons%29%0A%5B2%2C+4%2C+6%5D+%7C%3E+view+%7C%3E+take%282%29">from-parts.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=%5B2%2C+4%2C+6%5D+%7C%3E+seq+%7C%3E+take%282%29">library.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="optimisation">
+<summary><b>Optimisation</b><span>Count the calls a shortcut must preserve</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Add <code>puts(x)</code> inside <code>double</code>. The total stays at 42, but now you can see which inputs contributed. Dasher attaches an optimised operation to the library’s <code>map</code> function. Saving it under another name keeps the shortcut. Defining your own <code>map</code> gives you an independent function.</p>
+<p>For a range, the shortcut saves a cursor and the callback. Each request below pulls an input and calls <code>$fast_transform</code>. For <code>map</code> it delivers that callback’s result straight away. The same loop can support a filter by going round again when an item is skipped. Here you should see six lines in order before the total.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/shared/wasm/fast.wat#L48-L60">shared/wasm/fast.wat <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 48–60</span>
+</div>
+<pre tabindex="0" aria-label="Dasher source"><span aria-hidden="true">48</span>(func $fast_pull (param $op eqref) (param $state eqref) (result eqref)
+<span aria-hidden="true">49</span>  (local $cursor eqref) (local $f eqref) (local $pair eqref) (local $value eqref)
+<span aria-hidden="true">50</span>  (local.set $cursor (call $get (local.get $state) (i32.const 0)))
+<span aria-hidden="true">51</span>  (local.set $f (call $get (local.get $state) (i32.const 1)))
+<span aria-hidden="true">52</span>  (loop $next
+<span aria-hidden="true">53</span>    (local.set $pair (call $pull (local.get $cursor) (ref.null eq)))
+<span aria-hidden="true">54</span>    (if (ref.is_null (local.get $pair)) (then (return (ref.null eq))))
+<span aria-hidden="true">55</span>    (local.set $cursor (call $get (local.get $pair) (i32.const 1)))
+<span aria-hidden="true">56</span>    (local.set $value (call $fast_transform (call $u (local.get $op)) (local.get $f)
+<span aria-hidden="true">57</span>      (call $get (local.get $pair) (i32.const 0))))
+<span aria-hidden="true">58</span>    (br_if $next (i32.eq (call $tag (local.get $value)) (i32.const 12))))
+<span aria-hidden="true">59</span>  (array.new_fixed $a 2 (local.get $value) (call $stream (local.get $op)
+<span aria-hidden="true">60</span>    (array.new_fixed $a 2 (local.get $cursor) (local.get $f)))))</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+double+%3D+%7Cx%7C+x+%2A+2%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+sum">pure.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+double+%3D+%7Cx%7C+%7B%0A++puts%28x%29%0A++x+%2A+2%0A%7D%0A1..%3D6+%7C%3E+map%28double%29+%7C%3E+sum">effects.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="performance">
+<summary><b>Performance and limits</b><span>Decide which work an exported program can skip</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>Run <code>build/santa --emit-wasm build/puzzle.wasm examples/puzzle.santa</code> in Dasher’s directory. The resulting file contains the engine, generated setup instructions and the linked program, including the library and imported source text. Treat sharing it as sharing those sources. A compatible host still supplies the I/O services.</p>
+<p>Look for <code>$em_unpack</code> in the exported <code>start</code> function. It rebuilds the linked files from bytes, saving a fresh parse and import lookup. What about the cost of running the program? Compare <code>range.santa</code> with <code>list.santa</code>. Taking three results demands just three callbacks from a mapped range. Mapping the List has already run all 100 by the time <code>take</code> sees it.</p>
+
+
+
+<div class="source-view">
+<div class="filename">
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/dasher/src/emit.wat#L128-L141">src/emit.wat <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<span>Lines 128–141</span>
+</div>
+<pre tabindex="0" aria-label="Dasher source"><span aria-hidden="true">128</span>(func $start (export &#34;start&#34;)
+<span aria-hidden="true">129</span>  (local $n i32)
+<span aria-hidden="true">130</span>  (memory.init $em_data (global.get $heap) (i32.const 0) (i32.const 4))
+<span aria-hidden="true">131</span>  (local.set $n (i32.load (global.get $heap)))
+<span aria-hidden="true">132</span>  (if (i32.eqz (local.get $n)) (then unreachable))
+<span aria-hidden="true">133</span>  (call $em_room (i32.add (global.get $heap) (local.get $n)))
+<span aria-hidden="true">134</span>  (memory.init $em_data (global.get $heap) (i32.const 4) (local.get $n))
+<span aria-hidden="true">135</span>  (global.set $em_in (global.get $heap))
+<span aria-hidden="true">136</span>  (global.set $optimized (call $em_read))
+<span aria-hidden="true">137</span>  (global.set $em_sites (call $new (i32.const 8192)))
+<span aria-hidden="true">138</span>  (global.set $files (call $em_unpack))
+<span aria-hidden="true">139</span>  (global.set $em_sites (ref.null eq))
+<span aria-hidden="true">140</span>  (call $r_start)
+<span aria-hidden="true">141</span>  (global.set $em_entry (call $get (global.get $entry) (i32.const 0))))</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+<a href="../../playground/#code=let+mut+calls+%3D+0%0Alet+double+%3D+%7Cx%7C+%7B%0A++calls+%3D+calls+%2B+1%0A++x+%2A+2%0A%7D%0Alet+xs+%3D+1..%3D100%0Alet+first3+%3D+xs+%7C%3E+map%28double%29+%7C%3E+take%283%29%0A%5Bfirst3%2C+calls%5D">range.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../../playground/#code=let+mut+calls+%3D+0%0Alet+double+%3D+%7Cx%7C+%7B%0A++calls+%3D+calls+%2B+1%0A++x+%2A+2%0A%7D%0Alet+xs+%3D+list%281..%3D100%29%0Alet+first3+%3D+xs+%7C%3E+map%28double%29+%7C%3E+take%283%29%0A%5Bfirst3%2C+calls%5D">list.santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+</div>
+</div>
+</details>
+
+<details class="topic" id="trade-offs">
+<summary><b>Trade-offs</b><span>When to choose Dasher</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>A saved module carries the runtime and linked dependencies, so it can run without reading the original files. That increases download size. Garbage collection, exception handling and tail calls require a recent Wasm engine.</p>
+<p><a href="../../benchmarks/#candidate">Compare time and memory across all nine engines <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></p>
+</div>
+</details>
+<details class="topic" id="build">
+<summary><b>Run locally</b><span>Build Dasher from source</span><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
+<div class="prose">
+<p>From the repository root, use Make, Python 3.10+ and Cargo with Rust 1.85+ for <a href="../../tinsel/">Tinsel</a>. Dasher also needs Node 24, wasm-tools 1.227.1 and curl for HTTP reads on Linux.</p>
+<pre tabindex="0">make build IMPL=dasher
+./santa --impl dasher examples/fundamentals/double.santa</pre>
+<p>The result is <code>42</code>.</p>
+
+<p>Save the linked module and run it with the supplied host. <a href="../../inside/compiler/">Compiling Santa</a> explores another way to generate Wasm, with a compiler written in Santa.</p>
+<pre tabindex="0">./santa --impl dasher --emit-wasm double.wasm examples/fundamentals/double.santa
+node implementations/dasher/host/cli.cjs double.wasm</pre>
+
+<div class="profile-links">
+<a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/dasher">Build requirements and CLI options <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a href="https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/implementations/dasher/ARCHITECTURE.md">Architecture guide <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</div>
+</div>
+</details>
 </section>
-<section class="exercise" id="exercise">
-<h2>Try it yourself</h2>
+<section>
+<h3>Follow the same program elsewhere</h3>
+<nav class="engine-picker" aria-label="Explore another implementation">
 
-<p>Change the upper bound from 6 to 3. Which products disappear from the total?</p>
-<p class="hint">Edit the code or choose the second example. The browser runs Dancer. The source excerpt above comes from Dasher.</p>
-<div style="--rows:3">
+<a href="../../inside/dancer/" ><canvas data-reindeer="dancer" width="40" height="40" aria-hidden="true"></canvas>Dancer</a>
 
-<div class="editor" data-editor>
-<div class="bar"><span class="lights"><i></i><i></i><i></i></span>
-<label class="choose"><select aria-label="Choose example">
-<option value="0">double.santa</option>
-<option value="1">short.santa</option></select><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></label>
-<button data-copy class="icon" title="Copy code" aria-label="Copy code"><svg aria-hidden="true" class="i-copy" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M9 9h12v12H9z"/></svg></button>
-</div>
+<a href="../../inside/prancer/" ><canvas data-reindeer="prancer" width="40" height="40" aria-hidden="true"></canvas>Prancer</a>
 
-<div class="code">
-<div class="numbers" aria-hidden="true"></div>
-<div class="source"><pre aria-hidden="true"></pre><textarea aria-label="Santa source code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off">let double = |x| x * 2
-1..=6 |&gt; map(double) |&gt; sum</textarea></div>
-</div>
+<a href="../../inside/vixen/" ><canvas data-reindeer="vixen" width="40" height="40" aria-hidden="true"></canvas>Vixen</a>
 
-<div class="result">
+<a href="../../inside/comet/" ><canvas data-reindeer="comet" width="40" height="40" aria-hidden="true"></canvas>Comet</a>
 
-<div class="readout"><span class="prompt" aria-hidden="true"><svg aria-hidden="true" class="i-terminal" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h7"/></svg></span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">42</output></div>
+<a href="../../inside/cupid/" ><canvas data-reindeer="cupid" width="40" height="40" aria-hidden="true"></canvas>Cupid</a>
 
-<button class="run" title="Run (Ctrl or Command + Enter)"><svg aria-hidden="true" class="i-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4 20 12 6 20Z"/></svg>Run</button></div>
+<a href="../../inside/donner/" ><canvas data-reindeer="donner" width="40" height="40" aria-hidden="true"></canvas>Donner</a>
 
+<a href="../../inside/rudolph/" ><canvas data-reindeer="rudolph" width="40" height="40" aria-hidden="true"></canvas>Rudolph</a>
 
-<div class="extras"><span>Dancer · WebAssembly</span><button data-bytecode>Bytecode</button><button data-reset>Reset</button></div>
+<a href="../../inside/dasher/" aria-current="page"><canvas data-reindeer="dasher" width="40" height="40" aria-hidden="true"></canvas>Dasher</a>
 
-</div>
-<script type="application/json" id="samples">[{"name": "double.santa", "source": "let double = |x| x * 2\n1..=6 |\u003e map(double) |\u003e sum", "value": "42"}, {"name": "short.santa", "source": "let double = |x| x * 2\n1..=3 |\u003e map(double) |\u003e sum", "value": "12"}]</script></div>
-<details><summary>Why this result? <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary><p>Six inputs become 2, 4, 6, 8, 10 and 12. The first three contribute 12. The remaining three contribute 30.</p></details>
-</section>
-<nav class="pager" aria-label="Continue reading">
-<a href="../../implementations/dasher/">Run Dasher locally</a>
-<a href="../../inside/dasher/parsing/">Lexing and parsing <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<a href="../../inside/blitzen/" ><canvas data-reindeer="blitzen" width="40" height="40" aria-hidden="true"></canvas>Blitzen</a>
+
 </nav>
-</div></div>
+</section>
+</div>
 </main>
 <footer><div class="wrap"><div>
-<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../../"><img src="../../hat.svg" width="42" alt="">santa-lang</a>
 <p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
 <nav aria-label="Footer">
-<a href="../../start/">Get started</a><a href="../../examples/">Examples</a><a href="../../writing/">Writing Santa</a><a href="../../tinsel/">Tinsel</a><a href="../../implementations/">Engines</a><a href="../../inside/interpreter/">Interpreting Santa</a><a href="../../inside/compiler/">Compiling Santa</a><a href="../../inside/lean/">Santa in Lean</a><a href="../../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a href="../../learn/">Learn Santa</a><a href="../../examples/">Examples</a><a href="../../inside/">Inside Santa</a><a href="../../benchmarks/">Benchmarks</a><a href="../../library/">Library</a><a href="../../specification/">Spec</a><a href="../../tinsel/">Tinsel</a><a href="../../playground/">Playground</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </nav></div></footer>
 <dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
 </body>

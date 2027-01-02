@@ -19,16 +19,18 @@
 <script src="../site.js" defer></script>
 <script src="../guides.js" defer></script>
 
+<link rel="stylesheet" href="../winter.css">
+
 </head>
 <body data-root="../" data-page="tinsel">
 <a class="skip" href="#main">Skip to content</a>
 
 <header><div class="wrap top">
 
-<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang</a>
 
 <nav id="nav" aria-label="Main">
-<a href="../learn/" aria-current="page">Learn</a><a href="../examples/" >Examples</a><a href="../library/" >Library</a><a href="../inside/" >Inside Santa</a><a href="../specification/" >Spec</a><a href="../playground/" >Playground</a>
+<a href="../learn/" >Learn</a><a href="../examples/" >Examples</a><a href="../inside/" >Inside Santa</a><a href="../library/" aria-current="page">Reference</a><a href="../playground/" >Playground</a>
 </nav>
 <div class="actions">
 <button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
@@ -42,29 +44,31 @@
 
 <h3>Learn</h3>
 
-<a href="../start/" >Getting started</a><a href="../learn/" >Learn Santa</a><a href="../learn/sleigh/" >Learn Sleigh</a><a href="../writing/" >Writing Santa</a><a href="../formatting/" >Formatting Santa</a><a href="../tinsel/" aria-current="page">Tinsel</a><a href="../philosophy/" >Philosophy</a>
+<a href="../learn/" >Learn Santa</a><a href="../writing/" >Writing Santa</a><a href="../learn/sleigh/" >Learn Sleigh</a><a href="../philosophy/" >Philosophy</a>
 
 <h3>Examples</h3>
 
 <a href="../examples/" >Examples</a><a href="../advent-of-code/" >Advent of Code</a>
 
+<h3>Inside Santa</h3>
+<a href="../inside/">Meet the reindeer</a>
+<a href="../inside/interpreter/" >Interpreting Santa</a><a href="../inside/compiler/" >Compiling Santa</a><a href="../inside/sleigh/" >Sleigh in Sleigh</a><a href="../inside/lean/" >Santa in Lean</a><a href="../benchmarks/" >Benchmarks</a>
+
 <h3>Reference</h3>
 
-<a href="../library/" >Standard library</a><a href="../specification/" >Specification</a><a href="../playground/" >Playground</a>
-
-<h3>Inside Santa</h3>
-<a href="../inside/">Interactive guide</a>
-<a href="../implementations/" >Compare engines</a><a href="../benchmarks/" >Benchmarks</a><a href="../inside/interpreter/" >Interpreting Santa</a><a href="../inside/compiler/" >Compiling Santa</a><a href="../reference/interpreter/" >Interpreter guide</a><a href="../inside/santa-in-santa/" >Run the interpreter</a><a href="../inside/lean/" >Santa in Lean</a><a href="../inside/sleigh/" >Sleigh in Sleigh</a><a href="../implementations/dasher/" >Dasher</a><a href="../implementations/dancer/" >Dancer</a><a href="../implementations/prancer/" >Prancer</a><a href="../implementations/vixen/" >Vixen</a><a href="../implementations/comet/" >Comet</a><a href="../implementations/cupid/" >Cupid</a><a href="../implementations/donner/" >Donner</a><a href="../implementations/blitzen/" >Blitzen</a><a href="../implementations/rudolph/" >Rudolph</a>
+<a href="../library/" >Standard library</a><a href="../specification/" >Specification</a><a href="../tinsel/" aria-current="page">Tinsel</a><a href="../formatting/" >Formatting Santa</a><a href="../playground/" >Playground</a>
 
 </nav></aside>
 <article class="wide">
+
 <div class="article-title">
-<div><div class="kicker">Learn</div>
-<h1>Tinsel</h1></div>
+<div><div class="kicker"><img class="article-pixel" src="../present.svg" alt="" width="40" height="36">Reference</div>
+<h1>Tinsel</h1>
+</div>
 </div>
 
 <details class="jump-menu"><summary>On this page <svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></summary>
-<nav aria-label="Page sections"><a href="#check-a-program">Check a program</a><a href="#format-in-the-playground">Format in the playground</a><a href="#use-either-command-locally">Use either command locally</a><a href="#what-stays-yours">What stays yours</a></nav></details>
+<nav aria-label="Page sections"><a href="#check-a-program">Check a program</a><a href="#format-in-the-playground">Format in the playground</a><a href="#use-either-command-locally">Use either command locally</a></nav></details>
 
 
 
@@ -77,7 +81,7 @@
 
 
 
-<p>Tinsel formats and checks Santa 2.0 programs. Edit the source for a live preview. Your browser runs the same Rust code as the command-line formatter.</p>
+<p>Edit the source or pick an example to see how Tinsel formats Santa. This preview runs the same Rust formatter as the CLI.</p>
 <div class="study-controls">
 <label for="preset">Example</label>
 <select id="preset">
@@ -103,25 +107,18 @@
 
 
 <h2 id="check-a-program">Check a program</h2>
-<p>Open <a href="../playground/#code=let+double+%3D+%7CInteger%28x%29%7C+x+%2A+2%0Adouble%28false%29">a small example</a> and press <strong>Check</strong>. Select the diagnostic to jump to the typed parameter. Replace <code>false</code> with <code>21</code> and check again. Expand <strong>Inferred types</strong> to see what Tinsel knows about <code>double</code>.</p>
-<p>Tinsel checks your code without running it. It can spot unknown names, calls with incompatible arguments and some invalid operations. An unknown type means the checker needs more information. A clean check cannot guarantee a program will run or produce the right answer.</p>
+<p><a href="../playground/#code=let+double+%3D+%7CInteger%28x%29%7C+x+%2A+2%0Adouble%28false%29">Open a type mismatch</a> and press <strong>Check</strong>. Select the diagnostic to find the problem. Replace <code>false</code> with <code>21</code>, check again and expand <strong>Inferred types</strong>.</p>
+<p>Tinsel checks names, calls and some operations without running the program. An unknown type means it needs more information. Run the code to check the result.</p>
 <h2 id="format-in-the-playground">Format in the playground</h2>
-<p>Select <strong>Format</strong> or press <strong>Shift + Alt + F</strong> in the <a href="../playground/">playground</a>. Tinsel parses the whole file before changing it. <strong>Undo format</strong> restores the original until your next edit. A syntax error leaves the editor untouched and shows the line and column.</p>
+<p><strong>Format</strong> or <strong>Shift + Alt + F</strong> formats the current file. <strong>Undo format</strong> restores it until the next edit. Syntax errors leave your text intact.</p>
+<p>Tinsel uses two spaces and a soft limit of 88 columns. It preserves comments, literal spellings and grouping. It reparses its output and checks that a second pass produces the same bytes.</p>
 <h2 id="use-either-command-locally">Use either command locally</h2>
-<p>From the Santa repository, <code>make build IMPL=dancer</code> builds Dancer with Tinsel. Substitute <code>cupid</code>, <code>rudolph</code>, <code>donner</code>, <code>prancer</code>, <code>comet</code> or <code>vixen</code> to use another engine. With the engine directory on your path, try</p>
-<pre><code class="language-sh">santa check examples/
-santa check --types -e 'let double = |Integer(x)| x * 2'
-santa check --json solution.santa
-santa fmt --check examples/
-santa fmt --diff examples/
-santa fmt --write examples/
+<p><a href="../learn/#run-locally">Build Santa</a>, then try these commands from the repository root.</p>
+<pre><code class="language-sh">./santa check --types examples/fundamentals/double.santa
+./santa fmt --check examples/
+./santa fmt --diff examples/
 </code></pre>
-<p>You can also use Tinsel on its own. With Rust 1.85+ and Cargo, run</p>
-<pre><code class="language-sh">cargo install --locked --path tooling/tinsel/crates/cli
-echo 'let total=xs|&gt;map(abs)|&gt;sum' | tinsel fmt
-tinsel check --types solution.santa
-</code></pre>
-<p>Both commands read stdin when given no source. <code>fmt</code> prints a formatted copy, <code>fmt --check</code> lists files that would change and <code>fmt --diff</code> previews the changes. Only <code>fmt --write</code> replaces files. Directory mode visits regular <code>.santa</code> files and skips symbolic links.</p>
+<p><code>fmt</code> prints a copy. Only <code>fmt --write</code> replaces files. Both commands read standard input when you omit the source.</p>
 <table>
 <thead>
 <tr>
@@ -148,11 +145,7 @@ tinsel check --types solution.santa
 </tr>
 </tbody>
 </table>
-<h2 id="what-stays-yours">What stays yours</h2>
-<p>Tinsel uses two spaces and a soft limit of 88 columns. It preserves comments, literal spellings and the grouping of expressions. It reparses the result, checks the structure and verifies that another pass gives exactly the same bytes.</p>
-<p>Choosing better names and extracting functions are author decisions. Explore <a href="../advent-of-code/">worked puzzles</a> or read the <a href="../formatting/">complete formatting rules</a> and <a href="../formatting/#20-tinsel">CLI contract</a>.</p>
-
-
+<p><a href="https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/tooling/tinsel/">Standalone installation and options</a> · <a href="../formatting/">Formatting rules</a> · <a href="../formatting/#20-tinsel">CLI contract</a></p>
 
 
 <a class="next" href="../playground/">Open the playground <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
@@ -161,10 +154,10 @@ tinsel check --types solution.santa
 </div>
 </main>
 <footer><div class="wrap"><div>
-<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="../"><img src="../hat.svg" width="42" alt="">santa-lang</a>
 <p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
 <nav aria-label="Footer">
-<a href="../start/">Get started</a><a href="../examples/">Examples</a><a href="../writing/">Writing Santa</a><a href="../tinsel/">Tinsel</a><a href="../implementations/">Engines</a><a href="../inside/interpreter/">Interpreting Santa</a><a href="../inside/compiler/">Compiling Santa</a><a href="../inside/lean/">Santa in Lean</a><a href="../benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a href="../learn/">Learn Santa</a><a href="../examples/">Examples</a><a href="../inside/">Inside Santa</a><a href="../benchmarks/">Benchmarks</a><a href="../library/">Library</a><a href="../specification/">Spec</a><a href="../tinsel/">Tinsel</a><a href="../playground/">Playground</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </nav></div></footer>
 <dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
 </body>

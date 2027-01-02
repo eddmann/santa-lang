@@ -6,8 +6,8 @@ Give the ideas in your problem names. Then show how those ideas fit together.
 A reader should be able to follow a solution from its input to its answer
 before looking inside any one calculation.
 
-These are recommendations. The [language specification](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/language/specification.md)
-defines what a program means. [Formatting Santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/language/formatting.md) defines what
+These are recommendations. The [language specification](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/language/specification.md)
+defines what a program means. [Formatting Santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/language/formatting.md) defines what
 Tinsel may change. Choosing a helper, moving a declaration or replacing a
 callback with a partial application is the author's job.
 
@@ -43,7 +43,7 @@ puzzle input. For another test, add a fourth inventory to catch a solution
 that forgets `take(3)`.
 
 The following six decisions describe how to write code like this. The
-[layout rules](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/language/formatting.md#7-source-and-width) cover decisions 7–20.
+[layout rules](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/language/formatting.md#7-source-and-width) cover decisions 7–20.
 
 ## 1. Show the path of a value
 
@@ -110,7 +110,7 @@ scores("B\nC\nA") |> sum
 
 The result is `27`. Here a named parameter helps.
 `code` tells us what the dictionary is indexed by. See
-[composition layout](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/language/formatting.md#13-pipelines-and-composition) for a
+[composition layout](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/language/formatting.md#13-pipelines-and-composition) for a
 longer example.
 
 ### Share a function across files
@@ -155,7 +155,7 @@ The Runner evaluates the input once for a solution and gives each part its
 own snapshot. Pass `input` explicitly to a top-level helper. The binding
 provided to the parts is outside the helper's lexical scope. In test mode,
 supply the input in each test that needs it. The real input section is
-skipped. See [Runner semantics](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/language/specification.md#10-advent-of-code-runner).
+skipped. See [Runner semantics](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/language/specification.md#10-advent-of-code-runner).
 
 In a script without puzzle parts, put the result expression at the end.
 The same naming, pipeline and grouping conventions apply.
@@ -320,7 +320,7 @@ without a type query or a count of the entire input.
 
 ## Learn from complete solutions
 
-In [Parabolic Reflector Dish](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/examples/advent-of-code/dish.santa),
+In [Parabolic Reflector Dish](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/examples/advent-of-code/dish.santa),
 `tilt(true)` packs each row towards its start. Naming the two directions
 lets a reader follow a spin without remembering what the flag means.
 Each direction reuses the results for rows it has already seen. Transposition brings the columns into the same representation.
@@ -333,7 +333,7 @@ let south = transpose >> east >> transpose
 let spin = north >> west >> south >> east
 ```
 
-The [worked puzzles](https://github.com/eddmann/santa-lang/tree/674990a8d859cba85b762871d14047da0bb84b50/examples/advent-of-code) also show when to use a
+The [worked puzzles](https://github.com/eddmann/santa-lang/tree/d529d6b6f7134ecd65fc063f99e48723281a31d9/examples/advent-of-code) also show when to use a
 local predicate, carry state through a fold, or change the direction of a
 search. Each file includes sample input and expected answers.
 
@@ -346,5 +346,5 @@ would otherwise have to rediscover an insight, such as the overlapping
 windows in Sonar Sweep.
 
 For exact whitespace, wrapping, punctuation and file handling, follow
-[Formatting Santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/language/formatting.md). The [design principles](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/language/philosophy.md)
+[Formatting Santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/language/formatting.md). The [design principles](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/language/philosophy.md)
 explain how the same approach applies to the standard library.

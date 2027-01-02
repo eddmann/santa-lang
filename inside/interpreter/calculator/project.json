@@ -1,1 +1,0 @@
-{"entry": "main.santa", "files": {"main.santa": "let #{calculate} = import \"./01-calculator.santa\"\ncalculate(6, \"+\", 7)\n", "01-calculator.santa": "// Symbols are keys. Each value is a two-argument function.\nlet operations = #{\"+\": +, \"-\": -, \"*\": *, \"==\": ==}\nlet calculate = |a, symbol, b| operations[symbol](a, b)\n\n#{operations, calculate}\n"}}

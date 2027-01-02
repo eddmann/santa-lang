@@ -2,10 +2,10 @@
 
 ## Nine-engine cold comparison
 
-[candidate.csv](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/results/candidate.csv) records one launch for each of 158 programs
+[candidate.csv](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/results/candidate.csv) records one launch for each of 158 programs
 on all nine desktop engines at Santa
 [`0ea69d0`](https://github.com/eddmann/santa-lang/tree/0ea69d0b561c6a42aadb879671164ead19f4d47a).
-[candidate.json](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/results/candidate.json) compares
+[candidate.json](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/results/candidate.json) compares
 the medians of CPU time and peak resident memory on exactly the programs
 that returned the expected answers in under 12 CPU seconds on every engine.
 The [312 puzzle parts](https://github.com/eddmann/advent-of-code/tree/9cb6b4249b2c67750ec257ea3061e76abb40995f)
@@ -33,9 +33,9 @@ result requires investigation. The full table includes observed peaks
 for interrupted processes, but only common successful runs contribute
 to the medians. One trial cannot establish Silver or Gold.
 
-[Reproduction instructions](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/README.md#repeat-the-nine-engine-comparison)
+[Reproduction instructions](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/README.md#repeat-the-nine-engine-comparison)
 cover the inputs and commands. The exporter hashes the sorted launchers and
-runtime files listed in [candidate.py](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/candidate.py), plus an aggregate
+runtime files listed in [candidate.py](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/candidate.py), plus an aggregate
 of program source checksums by case ID. No puzzle input, answer or private
 manifest is published.
 
@@ -48,20 +48,20 @@ sources match the original AoC revision `6a3c899200952eb17dada7730f0f8ede67ead66
 byte for byte. The BEAM series
 uses its current name, Prancer, throughout the tables. Its historical
 name was Olive. The receipt preserves the original file paths and checksums.
-[revisions.json](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/results/revisions.json) pins both checkouts. Comet used SBCL on
+[revisions.json](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/results/revisions.json) pins both checkouts. Comet used SBCL on
 Linux. Vixen ran as a Linux process. The timings do not predict ESP32-S3
-performance. Interpreting Santa is hosted and has a [separate comparison](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/experiments.md).
+performance. Interpreting Santa is hosted and has a [separate comparison](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/experiments.md).
 
 The shared Linux x86-64 host had a four-CPU quota. The toolchains were
 OCaml 5.3.0, Rust 1.85.1, LLVM 19, Java 25, Erlang/OTP 27, SBCL 2.5.2 and
 GCC 14.2. CPU time includes user and system time of the CLI and children
-it waited for. Elapsed time includes scheduling delays. The [C launcher](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/peak.c)
+it waited for. Elapsed time includes scheduling delays. The [C launcher](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/peak.c)
 uses Linux wait4 to record peak resident memory in KiB, excluding the Python
 driver. Peaks from separate processes are never added together.
 
 ### Public programs
 
-[cli.csv](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/results/cli.csv) covers five workloads at two sizes. Seven series start
+[cli.csv](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/results/cli.csv) covers five workloads at two sizes. Seven series start
 the CLI from source. The eighth runs a prebuilt Rudolph executable and
 records compilation separately. Each measurement starts a fresh process.
 All 240 measured results and 80 warmups matched the expected answers.
@@ -84,8 +84,8 @@ Raw reports stay in `build/site-results/`. After review, use
 
 ### Whole programs
 
-[puzzles.csv](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/results/puzzles.csv) contains three cold CLI trials for each of the
-156 files listed in [programs.txt](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/results/programs.txt) on each engine, including
+[puzzles.csv](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/results/puzzles.csv) contains three cold CLI trials for each of the
+156 files listed in [programs.txt](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/results/programs.txt) on each engine, including
 two solutions for Rope Bridge. Times are in seconds and peak RSS is in KiB.
 All engines used the same inputs. Each fresh invocation ran in its source
 directory. We shuffled work within engine groups, with up to four pinned
@@ -113,7 +113,7 @@ that list. The repository contains no private input or answer manifest.
   comparison. A timeout leaves an answer unknown. We report a median
   only when all three runs finished.
 
-[extra.csv](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/results/extra.csv) adds one separate 12 CPU-second trial per engine
+[extra.csv](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/results/extra.csv) adds one separate 12 CPU-second trial per engine
 for two long programs. These and the legacy file are outside the medal study.
 
 - 2015 Day 4. Cupid, Dancer, Donner, Prancer and Rudolph verified both answers.
@@ -121,7 +121,7 @@ for two long programs. These and the legacy file are outside the medal study.
 - 2016 Day 5. All seven reached the time limit.
 - 2020 Day 25. The Santa 1.x solution received static checks only.
 
-See [the study instructions](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/README.md#repeat-the-seven-engine-medal-study)
+See [the study instructions](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/README.md#repeat-the-seven-engine-medal-study)
 for the private manifest format, worker selection and `--scored-only`.
 
 ### Collection changes
@@ -152,10 +152,10 @@ runs, so these peaks cover only the work done before the cutoff.
 
 ### Conformance
 
-[conformance.csv](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/results/conformance.csv) records 6,021 automated cases per engine.
+[conformance.csv](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/results/conformance.csv) records 6,021 automated cases per engine.
 Each Core column covers the same 5,084 cases, once with the Santa library
 and once with optimisations. The automated total counts each ID once.
-[verification.json](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/benchmarks/results/verification.json) records the tested revision,
+[verification.json](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/benchmarks/results/verification.json) records the tested revision,
 case ID digests and hashes of the executable and runtime payloads.
 
 Run `make conformance IMPL=standard` and `make compare-core IMPL=standard`, then

@@ -6,8 +6,8 @@ This is the contract for a conforming Santa 2.0 formatter and the
 `tinsel` command. The Rust implementation lives in `tooling/tinsel/` in
 the monorepo.
 
-[Writing Santa](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/language/writing.md) explains the first six decisions for authors.
-This document specifies decisions 7–20. The [language specification](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/language/specification.md),
+[Writing Santa](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/language/writing.md) explains the first six decisions for authors.
+This document specifies decisions 7–20. The [language specification](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/language/specification.md),
 especially §§2–3 and 7, determines which program the author wrote. Santa
 Core, Runner and CLI conformance impose no house style on input programs.
 
@@ -55,7 +55,7 @@ Resolve competing rules in this order, highest priority first.
 
 ### Input and output
 
-- Parse the complete UTF-8 program using the [grammar](https://github.com/eddmann/santa-lang/blob/674990a8d859cba85b762871d14047da0bb84b50/language/grammar.ebnf) and
+- Parse the complete UTF-8 program using the [grammar](https://github.com/eddmann/santa-lang/blob/d529d6b6f7134ecd65fc063f99e48723281a31d9/language/grammar.ebnf) and
   the lexical, newline, disambiguation and static syntax rules of §§2–3
   of the language specification. Recognise section syntax without requiring
   a Runner invocation. Host-specific section validation belongs to the host.

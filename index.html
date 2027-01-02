@@ -6,9 +6,9 @@
 
 <link rel="canonical" href="https://eddmann.com/santa-lang/">
 <meta property="og:url" content="https://eddmann.com/santa-lang/">
-<title>Santa 2.0 · santa-lang</title>
+<title>santa-lang</title>
 <meta name="description" content="Santa is a functional programming language for solving Advent of Code puzzles.">
-<meta property="og:title" content="Santa 2.0 · santa-lang">
+<meta property="og:title" content="santa-lang">
 <meta property="og:description" content="Santa is a functional programming language for solving Advent of Code puzzles.">
 <meta property="og:image" content="https://eddmann.com/santa-lang/social.png">
 <meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
@@ -19,16 +19,18 @@
 <script src="./site.js" defer></script>
 
 
+<link rel="stylesheet" href="./winter.css">
+<script src="./winter.js" defer></script>
 </head>
 <body data-root="./" data-page="">
 <a class="skip" href="#main">Skip to content</a>
 
 <header><div class="wrap top">
 
-<a class="brand" href="./"><img src="./hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="./"><img src="./hat.svg" width="42" alt="">santa-lang</a>
 
 <nav id="nav" aria-label="Main">
-<a href="./learn/" >Learn</a><a href="./examples/" >Examples</a><a href="./library/" >Library</a><a href="./inside/" >Inside Santa</a><a href="./specification/" >Spec</a><a href="./playground/" >Playground</a>
+<a href="./learn/" >Learn</a><a href="./examples/" >Examples</a><a href="./inside/" >Inside Santa</a><a href="./library/" >Reference</a><a href="./playground/" >Playground</a>
 </nav>
 <div class="actions">
 <button class="icon" id="search" aria-label="Search documentation" title="Search (/)"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg></button>
@@ -37,157 +39,124 @@
 <button class="icon" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" class="i-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
 </div></div></header>
 <main id="main" tabindex="-1">
-<section class="hero">
-<div class="flakes" aria-hidden="true"><i style="left:4%;top:18%">|&gt;</i><i style="left:7%;top:54%">*</i><i style="left:32%;top:10%">..=</i><i style="left:42%;top:33%">&gt;&gt;</i><i style="left:39%;top:57%">*</i><i style="left:49%;top:6%">|n|</i><i style="left:91%;top:10%">|&gt;</i><i style="left:96%;top:33%">*</i><i style="left:95%;top:54%">&gt;&gt;</i><i style="left:34%;top:68%">_</i><i style="left:20%;top:9%">*</i></div>
-<div class="wrap intro">
-<div class="pitch">
-<h1>Do a lot<br>with <em>a little.</em></h1>
-<p>A functional language for solving <a href="./advent-of-code/">Advent of Code</a> puzzles. <span id="invitation">Change the height and run the code to grow a tree.</span></p>
-<div class="buttons"><a href="./start/" class="button primary">Get started <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="./playground/#example=tree.santa" class="button" data-continue><svg aria-hidden="true" class="i-terminal" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Playground</a></div>
-<div class="hero-links"><a href="learn/#follow-a-pipeline">From six rows to 42</a> · <a href="examples/#art">Draw with Santa</a> · <a href="philosophy/">Our philosophy</a></div>
-</div>
 
-
-<div class="editor artwork" data-editor>
-<div class="bar"><span class="lights"><i></i><i></i><i></i></span>
-<label class="choose"><select aria-label="Choose example">
-<optgroup label="Creative coding"><option value="0">tree.santa</option>
-<option value="1">snowflake.santa</option>
-<option value="2">gift.santa</option>
-<option value="3">peaks.santa</option>
-<option value="4">bauble.santa</option>
-<option value="5">hat.santa</option>
-<option value="6">santa.santa</option>
-<option value="7">knit.santa</option>
-</optgroup><optgroup label="Language patterns"><option value="8">double.santa</option>
-<option value="9">groups.santa</option>
-<option value="10">partial.santa</option>
-<option value="11">pipeline.santa</option>
-<option value="12">unpack.santa</option>
-<option value="13">patterns.santa</option>
-<option value="14">squares.santa</option>
-<option value="15">fibonacci.santa</option>
-<option value="16">recursion.santa</option>
-<option value="17">memo.santa</option>
-<option value="18">collections.santa</option>
-</optgroup><optgroup label="Advent of Code"><option value="19">floors.santa</option>
-<option value="20">wrapping.santa</option>
-<option value="21">sonar.santa</option>
-<option value="22">calories.santa</option>
-<option value="23">trees.santa</option>
-<option value="24">hill.santa</option>
-<option value="25">packets.santa</option>
-<option value="26">dish.santa</option></optgroup></select><svg aria-hidden="true" class="i-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></label>
-<button data-copy class="icon" title="Copy code" aria-label="Copy code"><svg aria-hidden="true" class="i-copy" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M9 9h12v12H9z"/></svg></button>
-</div>
-
-<div class="code">
-<div class="numbers" aria-hidden="true"></div>
-<div class="source"><pre aria-hidden="true"></pre><textarea aria-label="Santa source code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off">let height = 6
-let row = |n| &#34; &#34; * (height - n) + &#34;*&#34; * (2 * n - 1)
-
-1..=height |&gt; map(row) |&gt; join(&#34;\n&#34;)</textarea></div>
-</div>
-
-<div class="result">
-
-<div class="adjust" data-controls>
-<button data-less aria-label="Decrease drawing size">−</button>
-<span aria-live="polite">height 6</span>
-<button data-more aria-label="Increase drawing size">+</button>
-</div>
-
-<div class="readout"><span class="prompt" aria-hidden="true">// output</span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">     *
-    ***
-   *****
-  *******
- *********
-***********</output></div>
-
-<button class="run" title="Run (Ctrl or Command + Enter)"><svg aria-hidden="true" class="i-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4 20 12 6 20Z"/></svg>Run</button></div>
-
-
-</div>
-<script type="application/json" id="samples">[{"art": "tree", "group": "Creative coding", "label": "Pine tree", "max": 9, "min": 3, "name": "tree.santa", "param": "height", "prompt": "Repeat spaces and stars to centre each row.", "size": 6, "source": "let height = 6\nlet row = |n| \" \" * (height - n) + \"*\" * (2 * n - 1)\n\n1..=height |\u003e map(row) |\u003e join(\"\\n\")", "value": "     *\n    ***\n   *****\n  *******\n *********\n***********"}, {"art": "snowflake", "group": "Creative coding", "label": "Snowflake", "max": 5, "min": 2, "name": "snowflake.santa", "param": "radius", "prompt": "Match coordinates along the axes and diagonals.", "size": 4, "source": "let radius = 4\nlet axis = -radius..=radius\n\nlet pixel = |x, y| match [x, y] {\n  [0, 0] { \"*\" }\n  [0, _] { \"|\" }\n  [_, 0] { \"-\" }\n  _ if abs(x) == abs(y) { \"+\" }\n  _ { \" \" }\n}\n\nlet row = |y|\n  axis\n    |\u003e map(|x| pixel(x, y))\n    |\u003e join(\" \")\n\naxis |\u003e map(row) |\u003e join(\"\\n\")", "value": "+       |       +\n  +     |     +  \n    +   |   +    \n      + | +      \n- - - - * - - - -\n      + | +      \n    +   |   +    \n  +     |     +  \n+       |       +"}, {"art": "gift", "group": "Creative coding", "label": "Gift box", "max": 8, "min": 2, "name": "gift.santa", "param": "width", "prompt": "Build a ribbon once and reuse it for every layer.", "size": 5, "source": "let width = 5\nlet ribbon = |c| \"|\" + c * width + \"||\" + c * width + \"|\"\nlet bow = \" \" * (width - 1) + \"()()\"\nlet edge = \"+\" + \"-\" * (width * 2 + 2) + \"+\"\n\n[bow, edge, ribbon(\" \"), ribbon(\"=\"), ribbon(\" \"), edge] |\u003e join(\"\\n\")", "value": "    ()()\n+------------+\n|     ||     |\n|=====||=====|\n|     ||     |\n+------------+"}, {"art": "peaks", "group": "Creative coding", "label": "Twin peaks", "max": 6, "min": 3, "name": "peaks.santa", "param": "height", "prompt": "Repeat a padded triangle to make a mountain range.", "size": 4, "source": "let height = 4\n\nlet peak = |n| {\n  let sky = \" \" * (height - n)\n  let snow = if n \u003c 3 { \"*\" } else { \" \" }\n  sky + \"/\" + snow * (2 * n - 2) + \"\\\\\" + sky\n}\n\n1..=height\n  |\u003e map(|n| peak(n) * 2)\n  |\u003e join(\"\\n\")", "value": "   /\\      /\\   \n  /**\\    /**\\  \n /    \\  /    \\ \n/      \\/      \\"}, {"art": "bauble", "group": "Creative coding", "label": "Bauble", "max": 5, "min": 2, "name": "bauble.santa", "param": "radius", "prompt": "Use distance from the centre to mirror the two halves.", "size": 3, "source": "let radius = 3\n\nlet row = |y| {\n  let r = radius - abs(y)\n  \" \" * abs(y) + \"\u003c\" + \"*\" * (2 * r + 1) + \"\u003e\"\n}\n\nlet hook = \" \" * (radius + 1) + \"o\"\n\nhook + \"\\n\" + (-radius..=radius |\u003e map(row) |\u003e join(\"\\n\"))", "value": "    o\n   \u003c*\u003e\n  \u003c***\u003e\n \u003c*****\u003e\n\u003c*******\u003e\n \u003c*****\u003e\n  \u003c***\u003e\n   \u003c*\u003e"}, {"art": "hat", "group": "Creative coding", "label": "Pipeline Hat", "max": 7, "min": 3, "name": "hat.santa", "param": "rows", "prompt": "Centre the pipe between two sloping sides.", "size": 5, "source": "let rows = 5\nlet tip = \" \" * (rows) + \"___\"\n\nlet row = |n| {\n  let margin = \" \" * (rows - n)\n  let pattern = if n == 2 { \" |\u003e \" } else { \" ** \" }\n  margin +\n    \"/\" +\n    \" \" * (n - 1) +\n    pattern +\n    \" \" * (n - 1) +\n    \"\\\\\" +\n    if n == 1 { \"o\" } else { \"\" }\n}\n\nlet brim = \"[\" + \"=\" * (rows * 2 + 2) + \"]\"\n\n[tip, ..(1..=(rows) |\u003e map(row) |\u003e list), brim] |\u003e join(\"\\n\")", "value": "     ___\n    / ** \\o\n   /  |\u003e  \\\n  /   **   \\\n /    **    \\\n/     **     \\\n[============]"}, {"art": "santa", "group": "Creative coding", "label": "Santa", "max": 6, "min": 3, "name": "santa.santa", "param": "length", "prompt": "Grow a beard with a shrinking row of stitches.", "size": 5, "source": "let length = 5\n\nlet hat = [\n  \"      _____\",\n  \"     / ..= \\\\\",\n  \"    /  |\u003e  \\\\*\",\n  \"   /_________\\\\\",\n  \"   |_________|\",\n]\n\nlet face = [\n  \"   |  o   o  |\",\n  \"   (    ^    )\",\n  \"   /  \u003e\u003e \u003c\u003c  \\\\\",\n]\n\nlet row = |n| {\n  let side = \"~\" * (length - n)\n  \" \" * (7 - length + n) + \"\\\\\" + side + \"_\" + side + \"/\"\n}\n\n[..hat, ..face, ..(1..=length |\u003e map(row) |\u003e list)] |\u003e join(\"\\n\")", "value": "      _____\n     / ..= \\\n    /  |\u003e  \\*\n   /_________\\\n   |_________|\n   |  o   o  |\n   (    ^    )\n   /  \u003e\u003e \u003c\u003c  \\\n   \\~~~~_~~~~/\n    \\~~~_~~~/\n     \\~~_~~/\n      \\~_~/\n       \\_/"}, {"art": "knit", "group": "Creative coding", "label": "Knitted scarf", "max": 9, "min": 3, "name": "knit.santa", "param": "rows", "prompt": "Alternate two stitches on odd and even rows.", "size": 6, "source": "let rows = 6\nlet stitch = |n| if n % 2 == 0 { \"\u003e\u003c\" } else { \"\u003c\u003e\" }\nlet stripe = |n| stitch(n) * 4 + \" * \" + stitch(n + 1) * 4\n\n1..=rows |\u003e map(stripe) |\u003e join(\"\\n\")", "value": "\u003c\u003e\u003c\u003e\u003c\u003e\u003c\u003e * \u003e\u003c\u003e\u003c\u003e\u003c\u003e\u003c\n\u003e\u003c\u003e\u003c\u003e\u003c\u003e\u003c * \u003c\u003e\u003c\u003e\u003c\u003e\u003c\u003e\n\u003c\u003e\u003c\u003e\u003c\u003e\u003c\u003e * \u003e\u003c\u003e\u003c\u003e\u003c\u003e\u003c\n\u003e\u003c\u003e\u003c\u003e\u003c\u003e\u003c * \u003c\u003e\u003c\u003e\u003c\u003e\u003c\u003e\n\u003c\u003e\u003c\u003e\u003c\u003e\u003c\u003e * \u003e\u003c\u003e\u003c\u003e\u003c\u003e\u003c\n\u003e\u003c\u003e\u003c\u003e\u003c\u003e\u003c * \u003c\u003e\u003c\u003e\u003c\u003e\u003c\u003e"}, {"group": "Language patterns", "name": "double.santa", "source": "let double = |x| x * 2\n1..=6 |\u003e map(double) |\u003e sum", "value": "42"}, {"group": "Language patterns", "name": "groups.santa", "source": "[\"e\u0301\ud83c\uddec\ud83c\udde7!\" |\u003e join(\"\u00b7\"), #[3, 1, 3, 2] |\u003e chunk(2)]", "value": "[\"e\u0301\u00b7\ud83c\uddec\ud83c\udde7\u00b7!\", [[3, 1], [2]]]"}, {"group": "Language patterns", "name": "partial.santa", "source": "let product = fold(1, *)\nproduct([2, 3, 7])", "value": "42"}, {"group": "Language patterns", "name": "pipeline.santa", "source": "// A function made from two smaller ones\nlet parse = lines \u003e\u003e filter_map(int)\nlet product = fold(1, *)\n\n\"2\\n?\\n3\\n7\" |\u003e parse |\u003e product", "value": "42"}, {"group": "Language patterns", "name": "unpack.santa", "source": "let [first, second, ..others] = [3, 5, 8, 13]\n[first + second, others]", "value": "[8, [8, 13]]"}, {"group": "Language patterns", "name": "patterns.santa", "source": "let score = |entry| match entry {\n  [name, n] if n \u003e 0 { [name, n * 2] }\n  _ { nil }\n}\n\n[[\"Ada\", 7], [\"Lin\", 0], [\"Jo\", 3]] |\u003e filter_map(score)", "value": "[[\"Ada\", 14], [\"Jo\", 6]]"}, {"group": "Language patterns", "name": "squares.santa", "source": "// Sum the first five even squares\nlet square = |n| n * n\n\n1..\n  |\u003e filter(|n| n % 2 == 0)\n  |\u003e map(square)\n  |\u003e take(5)\n  |\u003e sum", "value": "220"}, {"group": "Language patterns", "name": "fibonacci.santa", "source": "// Generate a pair at a time\nlet fib = unfold([0, 1], |[a, b]| { [a, [b, a + b]] })\n\nfib |\u003e take(8)", "value": "[0, 1, 1, 2, 3, 5, 8, 13]"}, {"group": "Language patterns", "name": "recursion.santa", "source": "let gcd = |a, b| match b {\n  0 { a }\n  _ { gcd(b, a % b) }\n}\n\ngcd(252, 105)", "value": "21"}, {"group": "Language patterns", "name": "memo.santa", "source": "let paths = memoize(|n| if n \u003c 2 { 1 } else { paths(n - 1) + paths(n - 2) })\npaths(8)", "value": "34"}, {"group": "Language patterns", "name": "collections.santa", "source": "let gifts = #{\"Ada\": 2, \"Lin\": 3}\nlet updated = assoc(\"Ada\", 5, gifts)\n[gifts[\"Ada\"], updated[\"Ada\"]]", "value": "[2, 5]"}, {"group": "Advent of Code", "name": "floors.santa", "source": "// Advent of Code 2015, Day 1\ninput: \"()())\"\n\nlet moves = |ch| match ch {\n  \"(\" { 1 }\n  \")\" { -1 }\n  _ { 0 }\n}\n\npart_one: input |\u003e map(moves) |\u003e sum\n\npart_two: {\n  zip(1.., input)\n    |\u003e fold(0) |floor, [i, ch]| {\n      let next = floor + moves(ch)\n      if next \u003c 0 { break i } else { next }\n    }\n}\n\ntest: {\n  input: \"()())\\n\"\n  part_one: -1\n  part_two: 5\n}", "value": "Part 1: -1\nPart 2: 5"}, {"group": "Advent of Code", "name": "wrapping.santa", "source": "// Advent of Code 2015, Day 2\ninput: \"2x3x4\"\n\nlet boxes = lines \u003e\u003e map(ints)\nlet volume = fold(1, *)\n\nlet paper = |[l, w, h]| {\n  let sides = [l * w, w * h, h * l]\n  2 * sum(sides) + min(sides)\n}\n\nlet ribbon = |dimensions| {\n  let [a, b] = dimensions |\u003e sort(\u003c) |\u003e take(2)\n  2 * (a + b) + volume(dimensions)\n}\n\npart_one: boxes(input) |\u003e map(paper) |\u003e sum\n\npart_two: boxes(input) |\u003e map(ribbon) |\u003e sum\n\ntest: {\n  input: \"2x3x4\"\n  part_one: 58\n  part_two: 34\n}\n\ntest: {\n  input: \"1x1x10\"\n  part_one: 43\n  part_two: 14\n}", "value": "Part 1: 58\nPart 2: 34"}, {"group": "Advent of Code", "name": "sonar.santa", "source": "// Advent of Code 2021, Day 1\nlet sample = \"199\n200\n208\n210\n200\n207\n240\n269\n260\n263\"\n\ninput: sample\n\n// Adjacent windows share every reading except the one leaving and the one entering.\nlet count_increases = |gap, depths| {\n  zip(depths, skip(gap, depths)) |\u003e count(|[before, after]| after \u003e before)\n}\n\npart_one: ints(input) |\u003e count_increases(1)\n\npart_two: ints(input) |\u003e count_increases(3)\n\ntest: {\n  input: sample\n  part_one: 7\n  part_two: 5\n}\n\ntest: {\n  input: \"1\\n2\\n3\\n1\"\n  part_one: 2\n  part_two: 0\n}", "value": "Part 1: 7\nPart 2: 5"}, {"group": "Advent of Code", "name": "calories.santa", "source": "// Advent of Code 2022, Day 1\nlet sample = \"1000\n2000\n3000\n\n4000\n\n5000\n6000\n\n7000\n8000\n9000\n\n10000\"\n\ninput: sample\n\nlet calories = split(\"\\n\\n\") \u003e\u003e map(ints \u003e\u003e sum)\n\npart_one: calories(input) |\u003e max\n\npart_two:\n  calories(input)\n    |\u003e sort(\u003e)\n    |\u003e take(3)\n    |\u003e sum\n\ntest: {\n  input: sample\n  part_one: 24000\n  part_two: 45000\n}\n\ntest: {\n  input: \"1\\n\\n4\\n\\n2\\n\\n3\"\n  part_one: 4\n  part_two: 9\n}", "value": "Part 1: 24000\nPart 2: 45000"}, {"group": "Advent of Code", "name": "trees.santa", "source": "// Advent of Code 2022, Day 8\nlet sample = \"30373\n25512\n65332\n33549\n35390\"\n\ninput: sample\n\nlet forest = lines \u003e\u003e map(map(int))\n\n// Look outwards from the tree. Each view starts at the nearest neighbour.\nlet views = |rows| {\n  let columns = zip(..rows)\n  let look = |[y, x]| {\n    let row = rows[y]\n    let column = columns[x]\n    [\n      reverse(row[0..x]),\n      row[x + 1..],\n      reverse(column[0..y]),\n      column[y + 1..],\n    ]\n  }\n\n  let positions = 0..size(rows) |\u003e flat_map |y| { 0..size(columns) |\u003e map(|x| [y, x]) }\n\n  positions |\u003e map(|[y, x]| [rows[y][x], look([y, x])])\n}\n\nlet visible? = |[height, directions]| {\n  let clear? = all?(_ \u003c height)\n  any?(clear?, directions)\n}\n\nlet distance = |height, trees| {\n  // The first tree to block the view still counts.\n  trees\n    |\u003e fold(0) |steps, tree| {\n      if tree \u003e= height { break steps + 1 }\n      steps + 1\n    }\n}\n\nlet scenic_score = |[height, directions]| {\n  directions |\u003e map(distance(height)) |\u003e reduce(*)\n}\n\npart_one: forest(input) |\u003e views |\u003e count(visible?)\n\npart_two:\n  forest(input)\n    |\u003e views\n    |\u003e map(scenic_score)\n    |\u003e max\n\ntest: {\n  input: sample\n  part_one: 21\n  part_two: 8\n}\n\ntest: {\n  input: \"222\\n222\\n222\"\n  part_one: 8\n  part_two: 1\n}", "value": "Part 1: 21\nPart 2: 8"}, {"group": "Advent of Code", "name": "hill.santa", "source": "// Advent of Code 2022, Day 12\nlet sample = \"Sabqponm\nabcryxxl\naccszExk\nacctuvwj\nabdefghi\"\n\ninput: sample\n\nlet elevation =\n  zip(\"abcdefghijklmnopqrstuvwxyz\", 0..)\n    |\u003e dict\n    |\u003e assoc(\"S\", 0)\n    |\u003e assoc(\"E\", 25)\n\nlet terrain = |input| {\n  zip(0.., lines(input))\n    |\u003e flat_map |[y, row]| { zip(0.., row) |\u003e map(|[x, cell]| [[y, x], cell]) }\n    |\u003e dict\n}\n\nlet offsets = [[-1, 0], [1, 0], [0, -1], [0, 1]]\n\n// Walk backwards from E. Each frontier contains points at the same distance.\nlet shortest = |goal?, grid| {\n  let start = keys(grid) |\u003e find(|point| grid[point] == \"E\")\n  let reached? = |point| goal?(grid[point])\n\n  let neighbours = |point| {\n    let lowest = elevation[grid[point]] - 1\n    offsets\n      |\u003e map(vec_add(point))\n      |\u003e filter |next| { if let cell = grid[next] { elevation[cell] \u003e= lowest } }\n  }\n\n  let search = |frontier, visited, steps| {\n    if !frontier { return nil }\n    if any?(reached?, frontier) { return steps }\n    let next =\n      frontier\n        |\u003e flat_map(neighbours)\n        |\u003e filter(excludes?(visited))\n        |\u003e set\n\n    search(next, into(visited, next), steps + 1)\n  }\n\n  search(#[start], #[start], 0)\n}\n\npart_one: terrain(input) |\u003e shortest(_ == \"S\")\n\npart_two: terrain(input) |\u003e shortest(|cell| elevation[cell] == 0)\n\ntest: {\n  input: sample\n  part_one: 31\n  part_two: 29\n}\n\ntest: {\n  input: \"SabcdefghijklmnopqrstuvwxyzE\"\n  part_one: 27\n  part_two: 26\n}", "value": "Part 1: 31\nPart 2: 29"}, {"group": "Advent of Code", "name": "packets.santa", "source": "// Advent of Code 2022, Day 13\nlet sample = \"[1,1,3,1,1]\n[1,1,5,1,1]\n\n[[1],[2,3,4]]\n[[1],4]\n\n[9]\n[[8,7,6]]\n\n[[4,4],4,4]\n[[4,4],4,4,4]\n\n[7,7,7,7]\n[7,7,7]\n\n[]\n[3]\n\n[[[]]]\n[[]]\n\n[1,[2,[3,[4,[5,6,7]]]],8,9]\n[1,[2,[3,[4,[5,6,0]]]],8,9]\"\n\ninput: sample\n\nlet packet = |line| {\n  let tokens = regex_match_all(\"\\\\[|\\\\]|\\\\d+\", line)\n\n  // Both parsers return a value and the index of the next unread token.\n  let parse = |i| match tokens[i] {\n    \"[\" { items(i + 1, []) }\n    number { [int(number), i + 1] }\n  }\n\n  let items = |i, values| {\n    if tokens[i] == \"]\" { return [values, i + 1] }\n    let [value, next] = parse(i)\n    items(next, push(value, values))\n  }\n\n  first(parse(0))\n}\n\nlet packets = lines \u003e\u003e filter(_ != \"\") \u003e\u003e map(packet)\n\nlet compare = |left, right| match [left, right] {\n  [Integer(a), Integer(b)] { a - b }\n  [Integer(a), _] { compare([a], right) }\n  [_, Integer(b)] { compare(left, [b]) }\n  [List(a), List(b)] {\n    let difference = |[x, y]| {\n      let order = compare(x, y)\n      if order != 0 { order }\n    }\n    find_map(difference, zip(a, b)) ?? (size(a) - size(b))\n  }\n}\n\npart_one: {\n  let pairs = packets(input) |\u003e chunk(2)\n  zip(1.., pairs)\n    |\u003e filter_map |[index, [left, right]]| if compare(left, right) \u003c 0 { index }\n    |\u003e sum\n}\n\npart_two: {\n  let entries = packets(input)\n  // A stable sort places each appended divider after all its equals.\n  let rank = |divider| count(|entry| compare(entry, divider) \u003c= 0, entries)\n  (rank([[2]]) + 1) * (rank([[6]]) + 2)\n}\n\ntest: {\n  input: sample\n\n  part_one: 13\n  part_two: 140\n}\n\ntest: {\n  input: \"[[2]]\\n[[6]]\"\n  part_one: 1\n  part_two: 8\n}", "value": "Part 1: 13\nPart 2: 140"}, {"group": "Advent of Code", "name": "dish.santa", "source": "// Advent of Code 2023, Day 14\nlet sample = \"O....#....\nO.OO#....#\n.....##...\nOO.#O....O\n.O.....O#.\nO.#..O.#.#\n..O..#O..O\n.......O..\n#....###..\n#OO..#....\"\n\ninput: sample\n\nlet transpose = |rows| zip(..rows) |\u003e map(join(\"\"))\n\nlet tilt = |toward_start| {\n  let pack = memoize |segment| {\n    let count_rocks = count(_ == \"O\", segment)\n    let rocks = \"O\" * count_rocks\n    let space = \".\" * (size(segment) - count_rocks)\n    if toward_start { rocks + space } else { space + rocks }\n  }\n\n  // The cubes stay fixed. Pack each gap independently.\n  let row = memoize(split(\"#\") \u003e\u003e map(pack) \u003e\u003e join(\"#\"))\n  map(row)\n}\n\nlet west = tilt(true)\nlet east = tilt(false)\nlet north = transpose \u003e\u003e west \u003e\u003e transpose\nlet south = transpose \u003e\u003e east \u003e\u003e transpose\nlet spin = north \u003e\u003e west \u003e\u003e south \u003e\u003e east\n\nlet load = |dish| {\n  zip(1.., reverse(dish))\n    |\u003e map(|[weight, row]| weight * count(_ == \"O\", row))\n    |\u003e sum\n}\n\n// A repeated dish fixes the whole future. Equal loads alone tell us less.\nlet load_after = |cycles, initial| {\n  let visit = |dish, turn, seen, history| {\n    if turn == cycles { return load(dish) }\n    if let start = seen[dish] {\n      let period = turn - start\n      return load(history[start + (cycles - start) % period])\n    }\n\n    visit(spin(dish), turn + 1, assoc(dish, turn, seen), push(dish, history))\n  }\n\n  visit(initial, 0, #{}, [])\n}\n\npart_one: lines(input) |\u003e north |\u003e load\n\npart_two: lines(input) |\u003e load_after(1_000_000_000)\n\ntest: {\n  input: sample\n  part_one: 136\n  part_two: 64\n}\n\ntest: {\n  input: \"O\"\n  part_one: 1\n  part_two: 1\n}", "value": "Part 1: 136\nPart 2: 64"}]</script>
-</div>
-<div class="winter" aria-hidden="true"><canvas id="pine" width="640" height="116"></canvas></div>
-</section>
+<section class="snowfield" data-scene="rudolph">
+<canvas id="land" aria-hidden="true"></canvas><div id="snow" aria-hidden="true"></div>
 <div class="wrap">
-<section class="flow-demo">
-<div class="explain"><div class="kicker">Pipelines</div>
-<h2>Follow the data.</h2>
-<p>Five elves have counted their calories. How much are the top three carrying together?</p>
-<p>Edit the totals, then select a line to run the pipeline up to that point.</p>
-<a class="inside-link" href="advent-of-code/calories/">Where do the totals come from? <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-</div>
-<div class="pipeline">
-<div class="stage-input"><label for="totals">// Calories per elf</label>
-<input id="totals" value="6000 4000 11000 24000 10000" autocomplete="off" spellcheck="false" maxlength="100"></div>
-<div class="stages" aria-label="Pipeline stages" role="group">
 
-<button data-stage="ints" aria-pressed="false"><code>|&gt; ints</code><span>Read the numbers</span></button>
-
-<button data-stage="sort(&gt;)" aria-pressed="false"><code>|&gt; sort(&gt;)</code><span>Largest first</span></button>
-
-<button data-stage="take(3)" aria-pressed="false"><code>|&gt; take(3)</code><span>Keep three</span></button>
-
-<button data-stage="sum" aria-pressed="true"><code>|&gt; sum</code><span>Add them up</span></button>
+<h1>Do a lot<br>with <em>a little.</em></h1>
+<p>A functional language for solving <a href="advent-of-code/">Advent of Code</a> puzzles, one pipeline at a time.</p>
+<div class="buttons"><a class="cta primary" href="learn/">Learn Santa <span aria-hidden="true">→</span></a><a class="cta" href="#engines">Meet the reindeer</a></div>
 
 </div>
-<div class="flow-result"><span aria-hidden="true"><svg aria-hidden="true" class="i-terminal" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h7"/></svg></span><samp aria-live="polite">Running…</samp><a href="playground/#example=calories.santa" data-open-stage>Playground <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
-</div>
+<button id="motion" hidden aria-label="Pause animation"></button>
 </section>
-<section class="flow-demo solve">
-<div class="explain"><div class="kicker">Advent of Code · 2015 / 01</div>
-<h2>Solve a puzzle.</h2>
-<p>Turn a string of parentheses into moves. Each <code>(</code> goes up one floor and each <code>)</code> goes down one.</p>
-<p>Santa ends on floor −1. Can you spot the move that first takes him below zero?</p>
-<div class="inside-links"><a href="advent-of-code/floors/">Walk through the solution <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="playground/#example=floors.santa">Try it <svg aria-hidden="true" class="i-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4 20 12 6 20Z"/></svg></a></div>
-</div>
-<pre data-solution><code class="language-santa">// Advent of Code 2015, Day 1
-input: &#34;()())&#34;
 
-let moves = |ch| match ch {
-  &#34;(&#34; { 1 }
-  &#34;)&#34; { -1 }
-  _ { 0 }
-}
+<div class="wrap winter-hub">
 
-part_one: input |&gt; map(moves) |&gt; sum
+<section class="winter-section" id="engines">
 
-part_two: {
-  zip(1.., input)
-    |&gt; fold(0) |floor, [i, ch]| {
-      let next = floor + moves(ch)
-      if next &lt; 0 { break i } else { next }
-    }
-}
-
-test: {
-  input: &#34;()())\n&#34;
-  part_one: -1
-  part_two: 5
-}</code></pre>
-</section>
-<section class="inside-strip"><img class="desk" src="workbench.svg" alt="" width="288">
+<div class="winter-intro">
+<div>
 <div class="kicker">Inside Santa</div>
-<h2>One pipeline, nine engines.</h2>
-<p>How does <code>1..=6 |> map(_ * 2) |> sum</code> become <strong>42</strong>? Step through it in <a href="inside/dancer/">Dancer’s bytecode</a>, <a href="inside/dasher/">Dasher’s WebAssembly</a> or <a href="inside/blitzen/">Blitzen’s Racket forms</a>. Then <a href="inside/interpreter/">build an interpreter</a> or <a href="inside/compiler/">compile to WebAssembly</a> using Santa itself.</p>
-<div class="inside-links">
-<a href="inside/#trace">Step through the code <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-<a href="implementations/">Compare engines <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-<a href="benchmarks/#puzzles">See puzzle results <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-<a href="inside/interpreter/">Interpreting Santa <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-<a href="inside/lean/">Explore the Lean proofs <svg aria-hidden="true" class="i-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<h2>Meet the reindeer.</h2>
+<p>One program, nine engines. Pick a reindeer to see how it gets to 42.</p>
+<a class="winter-link" href="./inside/#trace">Compare engines →</a>
 </div>
+<a class="quick-program" href="./playground/#example=double.santa">
+<pre><code data-syntax="santa">let double = |x| x * 2
+1..=6 |&gt; map(double) |&gt; sum</code></pre>
+<span><b>→ 42</b>Try in playground →</span>
+</a>
+</div>
+
+<div class="reindeer-grid">
+
+<a href="./inside/dancer/" class="portrait">
+<canvas data-reindeer="dancer" width="40" height="40" aria-hidden="true"></canvas>
+<div><h3>Dancer</h3>
+<b>Rust</b><small>Register VM</small></div><span aria-hidden="true">→</span>
+</a>
+
+<a href="./inside/prancer/" class="portrait">
+<canvas data-reindeer="prancer" width="40" height="40" aria-hidden="true"></canvas>
+<div><h3>Prancer</h3>
+<b>Erlang</b><small>BEAM compiler</small></div><span aria-hidden="true">→</span>
+</a>
+
+<a href="./inside/vixen/" class="portrait">
+<canvas data-reindeer="vixen" width="40" height="40" aria-hidden="true"></canvas>
+<div><h3>Vixen</h3>
+<b>C++20</b><small>Portable VM</small></div><span aria-hidden="true">→</span>
+</a>
+
+<a href="./inside/comet/" class="portrait">
+<canvas data-reindeer="comet" width="40" height="40" aria-hidden="true"></canvas>
+<div><h3>Comet</h3>
+<b>Common Lisp</b><small>Native compiler</small></div><span aria-hidden="true">→</span>
+</a>
+
+<a href="./inside/cupid/" class="portrait">
+<canvas data-reindeer="cupid" width="40" height="40" aria-hidden="true"></canvas>
+<div><h3>Cupid</h3>
+<b>OCaml</b><small>Tree walker</small></div><span aria-hidden="true">→</span>
+</a>
+
+<a href="./inside/donner/" class="portrait">
+<canvas data-reindeer="donner" width="40" height="40" aria-hidden="true"></canvas>
+<div><h3>Donner</h3>
+<b>Java 25</b><small>JVM compiler</small></div><span aria-hidden="true">→</span>
+</a>
+
+<a href="./inside/rudolph/" class="portrait">
+<canvas data-reindeer="rudolph" width="40" height="40" aria-hidden="true"></canvas>
+<div><h3>Rudolph</h3>
+<b>Rust + LLVM</b><small>Native compiler</small></div><span aria-hidden="true">→</span>
+</a>
+
+<a href="./inside/dasher/" class="portrait">
+<canvas data-reindeer="dasher" width="40" height="40" aria-hidden="true"></canvas>
+<div><h3>Dasher <span>Preview</span></h3>
+<b>WebAssembly text</b><small>WasmGC evaluator</small></div><span aria-hidden="true">→</span>
+</a>
+
+<a href="./inside/blitzen/" class="portrait">
+<canvas data-reindeer="blitzen" width="40" height="40" aria-hidden="true"></canvas>
+<div><h3>Blitzen <span>Preview</span></h3>
+<b>Racket</b><small>Language compiler</small></div><span aria-hidden="true">→</span>
+</a>
+
+</div>
+</section>
+
+
+<section class="winter-section" id="reference">
+<div class="kicker">Building Santa</div>
+<h2>How does a language work?</h2>
+<div class="project-grid">
+
+<a href="./inside/interpreter/"><img src="./interpreter.svg" alt="" width="63" height="56"><code>6 * 7</code><h3>Interpreting Santa →</h3><p>Follow the tree from source to value in an interpreter written in Santa.</p></a>
+
+<a href="./inside/compiler/"><img src="./compiler.svg" alt="" width="63" height="56"><code>(call $binary …)</code><h3>Compiling Santa →</h3><p>Inspect the WebAssembly that Santa generates, even for its own compiler.</p></a>
+
+<a href="./inside/sleigh/"><img src="./sleigh.svg" alt="" width="63" height="56"><code>(* 6 7)</code><h3>Sleigh in Sleigh →</h3><p>Expand a macro and watch a Lisp dialect compile itself.</p></a>
+
+<a href="./inside/lean/"><img src="./lean.svg" alt="" width="63" height="56"><code>by rfl</code><h3>Santa in Lean →</h3><p>Explore what a proof can tell us about a lazy sequence.</p></a>
+
+</div>
+</section>
+
+<section class="winter-section winter-last">
+<div><div class="kicker">Examples</div><h2>Try it yourself.</h2></div>
+<div><a href="learn/#run-locally">Run locally →</a><a href="advent-of-code/floors/">Solve a puzzle →</a><a href="examples/#art">Draw with Santa →</a><a href="playground/#example=deliveries.santa">Deliver presents →</a></div>
 </section>
 </div>
 </main>
 <footer><div class="wrap"><div>
-<a class="brand" href="./"><img src="./hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="./"><img src="./hat.svg" width="42" alt="">santa-lang</a>
 <p>Created by <a href="https://eddmann.com/">Edd Mann</a> for Advent of Code.</p></div>
 <nav aria-label="Footer">
-<a href="./start/">Get started</a><a href="./examples/">Examples</a><a href="./writing/">Writing Santa</a><a href="./tinsel/">Tinsel</a><a href="./implementations/">Engines</a><a href="./inside/interpreter/">Interpreting Santa</a><a href="./inside/compiler/">Compiling Santa</a><a href="./inside/lean/">Santa in Lean</a><a href="./benchmarks/">Benchmarks</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a href="./learn/">Learn Santa</a><a href="./examples/">Examples</a><a href="./inside/">Inside Santa</a><a href="./benchmarks/">Benchmarks</a><a href="./library/">Library</a><a href="./specification/">Spec</a><a href="./tinsel/">Tinsel</a><a href="./playground/">Playground</a><a href="https://github.com/eddmann/santa-lang">GitHub <svg aria-hidden="true" class="i-external" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
 </nav></div></footer>
 <dialog id="finder" aria-label="Search"><div class="query"><svg aria-hidden="true" class="i-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" placeholder="Search the docs and functions…" aria-label="Find a page" aria-controls="matches" autofocus><button class="icon" aria-label="Close"><svg aria-hidden="true" class="i-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><span class="search-count" role="status"></span><div id="matches"></div></dialog>
 </body>
