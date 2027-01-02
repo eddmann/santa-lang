@@ -16,7 +16,7 @@ def publish(out):
     files[entry] = (ROOT / entry).read_text()
     (out / "compiler.json").write_text(json.dumps(dict(entry=entry, files=files)))
 
-    # The final lesson compiles a real module from this very project.
+    # The compiler source example compiles a real module from this very project.
     return [
         ("values", "Values", "6 * 7"),
         ("branches", "Branches", "if 6 > 0 { 6 * 7 } else { 0 }"),

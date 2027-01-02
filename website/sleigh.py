@@ -87,7 +87,7 @@ HYGIENE = """(macro add_to [expr extra]
 (add_to 22 value)"""
 
 
-def lessons():
+def showcases():
     return [
         ("reader", "Reader", "sleighforms", "read", "(+ 20 22)"),
         ("quotation", "Quotation", "sleighsyntax", "run", """(macro surround [forms]

@@ -61,18 +61,11 @@
 <div>Includes source text and the standard library. Only share public inputs.</div>
 <div><button data-start-wasm>Run module</button><a data-download-wasm download="main.wasm">Download main.wasm</a></div>
 </div>
-<div data-bytecode-help hidden>Dancer register bytecode · <a href="{{root}}inside/dancer/execution/">Read the instructions</a></div>
+<div data-bytecode-help hidden>Dancer register bytecode · <a href="{{root}}inside/dancer/#execution">Read the instructions</a></div>
 {% endif %}
 <div class="result">
-{% if page=="" %}
-<div class="adjust" data-controls>
-<button data-less aria-label="Decrease drawing size">−</button>
-<span aria-live="polite">{{examples[0].param}} {{examples[0].size}}</span>
-<button data-more aria-label="Increase drawing size">+</button>
-</div>
-{% endif %}
-<div class="readout"><span class="prompt" aria-hidden="true">{% if page=="" %}// output{% else %}{{icon('terminal')}}{% endif %}</span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">{{examples[0].value}}</output></div>
-{% if page=="start" %}<button data-reset>Reset</button>{% endif %}
+<div class="readout"><span class="prompt" aria-hidden="true">{{icon('terminal')}}</span><output aria-label="Santa output" aria-live="polite" aria-atomic="true" tabindex="0">{{examples[0].value}}</output></div>
+{% if page=="learn" %}<button data-reset>Reset</button>{% endif %}
 {% if page!="playground" %}{{run}}{% endif %}</div>
 {% if page=="playground" %}
 <pre data-generated hidden role="region" tabindex="0"></pre>

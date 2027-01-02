@@ -268,34 +268,6 @@ function initPipeline(panel) {
 }
 if ($(".pipeline")) initPipeline($(".pipeline"));
 
-// Use the successful program output to paint the same rows in the landscape.
-// The canvas shares the pixel grid of winter.png.
-function drawPine(text) {
-  const canvas = $("#pine");
-  if (!canvas) return;
-  const rows = text.trimEnd().split("\n");
-  if (!rows.length || rows.length > 12 || !rows.every(r => /^ *\*{1,23}$/.test(r))) return;
-  const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const block = (x, y, w, h, colour) => {
-    ctx.fillStyle = colour;
-    ctx.fillRect(282 + x, y, w, h);
-  };
-  block(-14, 106, 29, 2, "#adcbe0");
-  block(-2, 97, 5, 10, "#7a4338");
-  rows.forEach((line, i) => {
-    const width = line.trim().length;
-    const y = 102 - (rows.length - i) * 5;
-    block(-width, y, width * 2 + 1, 5, "#0b4348");
-    block(-width, y, width + 1, 4, "#13816c");
-    block(1 - width, y, width * 2 - 1, 1, "#ecfaff");
-    if (i > 0) block(i % 2 ? 1-width : width-2, y+2, 2, 2, i%2 ? "#ff5741" : "#ffe277");
-  });
-  const tip = 99 - rows.length * 5;
-  block(-3, tip, 7, 2, "#ffb63b");
-  block(-1, tip-2, 3, 6, "#ffde66");
-}
-
 const entry = "main.santa";
 const importExample = {
   name: "File imports", hash: "#project=imports", value: "42",
@@ -443,7 +415,6 @@ function initEditor(panel) {
     runLabel = run.innerHTML;
   const task = workerTask();
   const undo = $("[data-undo]", panel);
-  const controls = $("[data-controls]", panel);
   const selected = () => samples[select?.value ?? 0];
   const isSleigh = () => selected().dialect === "sleigh";
   const preview = $("[data-generated]", panel);
@@ -639,7 +610,6 @@ function initEditor(panel) {
       }
       if (action === "run" && selected().art && data.ok) {
         finish(drawingText(data));
-        if (selected().art === "tree") drawPine(output.textContent);
         return;
       }
       if (!data.ok) {
@@ -683,28 +653,8 @@ function initEditor(panel) {
       "translate(" + -input.scrollLeft + "px," + -input.scrollTop + "px)";
     lines.style.transform = "translateY(" + -input.scrollTop + "px)";
   }
-  function updateHero() {
-    const sample = selected();
-    const params = new URLSearchParams({example: sample.name});
-    const size = Number(input.value.split("\n", 1)[0].split(" = ")[1]);
-    const adjustable = sample.art && Number.isInteger(size) && size >= sample.min &&
-      size <= sample.max && input.value === resized(sample, size);
-    controls.hidden = !adjustable;
-    if (adjustable) {
-      params.set("size", size);
-      adjust(controls, sample, size, (next) => {
-        input.value = resized(sample, next);
-        input.oninput();
-        evaluate();
-      });
-    } else if (sample.source !== input.value) {
-      params.set("code", input.value);
-    }
-    $("[data-continue]").href = root + "playground/#" + params;
-  }
   function paint() {
     project?.save();
-    if (controls) updateHero();
     // The coloured copy sits under transparent text. Show large files directly.
     const plain = input.value.length > colourLimit;
     panel.classList.toggle("plain", plain);
@@ -761,16 +711,10 @@ function initEditor(panel) {
     panel.classList.toggle("artwork", !!sample.art);
     panel.dataset.design = sample.art || "";
     panel.style.setProperty("--source-lines", Math.min(9, sample.source.split("\n").length));
-    if (controls) {
-      $("#invitation").textContent = sample.art === "tree"
-        ? "Change the height and run the code to grow a tree."
-        : sample.prompt || "Edit the program and run it to see what changes.";
-    }
     input.value = sizedSource ?? sample.source;
     input.scrollTop = 0;
     input.scrollLeft = 0;
     finish(sample.value);
-    if (sample.art === "tree") drawPine(sample.value);
     paint();
     original = project && JSON.stringify(project.snapshot().files);
   }

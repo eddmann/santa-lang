@@ -10,7 +10,7 @@
 <tbody>
 {% for engine in desktop %}
 {% set row = candidate.engines[engine.id] %}
-<tr><th scope="row"><a href="../implementations/{{engine.id}}/">{{engine.name}}</a></th><td>{{row.ok}}</td><td>{{row.over}}</td><td>{{row.timeout}}</td><td>{{row.error}}</td><td>{{row.cpu_ms|reading if candidate.shared else '—'}}</td><td>{{row.rss_mib|reading if candidate.shared else '—'}}</td></tr>
+<tr><th scope="row"><a href="../inside/{{engine.id}}/">{{engine.name}}</a></th><td>{{row.ok}}</td><td>{{row.over}}</td><td>{{row.timeout}}</td><td>{{row.error}}</td><td>{{row.cpu_ms|reading if candidate.shared else '—'}}</td><td>{{row.rss_mib|reading if candidate.shared else '—'}}</td></tr>
 {% endfor %}
 </tbody></table>
 </div>
@@ -37,7 +37,7 @@
 {% for e in engines + [engines | selectattr("id", "equalto", "rudolph") | first] %}
 {% if loop.last %}<div class="chart-heading reuse"><strong>Reuse a compiled executable</strong></div>{% endif %}
 <div class="timing" data-series="{{e.id}}{{ '_native' if loop.last }}">
-<a href="../implementations/{{e.id}}/">{{e.name}}</a>
+<a href="../inside/{{e.id}}/">{{e.name}}</a>
 <div class="track" aria-hidden="true"><div></div></div>
 <b></b>
 </div>
@@ -71,7 +71,7 @@
 <table class="engine-results">
 <thead><tr><th>Engine</th><th>Typical CPU</th><th>Typical elapsed</th><th>Total CPU</th><th>Typical peak</th><th>Verified</th><th>Under 12 s</th></tr></thead>
 <tbody>{% for e in engines %}{% set val = study.summary[e.id] %}
-<tr><th scope="row"><a href="../implementations/{{e.id}}/">{{e.name}}</a></th><td>{{'%.3f'|format(val.cpu)}} s</td><td>{{'%.3f'|format(val.wall)}} s</td><td>{{'%.1f'|format(val.total)}} s</td><td>{{'%.1f'|format(val.memory)}} MiB</td><td>{{val.verified}} / {{scores.programs}}</td><td>{{val.under}} / {{scores.programs}}</td></tr>
+<tr><th scope="row"><a href="../inside/{{e.id}}/">{{e.name}}</a></th><td>{{'%.3f'|format(val.cpu)}} s</td><td>{{'%.3f'|format(val.wall)}} s</td><td>{{'%.1f'|format(val.total)}} s</td><td>{{'%.1f'|format(val.memory)}} MiB</td><td>{{val.verified}} / {{scores.programs}}</td><td>{{val.under}} / {{scores.programs}}</td></tr>
 {% endfor %}</tbody></table>
 <p>{{study.verified}} programs produced verified answers on all seven engines. A timeout leaves the answer open until a successful run confirms it. A runtime error or wrong answer stays visible even if another trial succeeds. {% if study.has_retries %}Longer checks can verify answers but never change medals.{% else %}This study ended at the 12-second CPU limit. We ran no longer follow-ups.{% endif %}</p>
 <details id="puzzle-browser" class="trials">

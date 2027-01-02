@@ -1,42 +1,23 @@
 {% extends 'base.html' %}
 {% from 'badge.html' import badge %}
+{% from 'winter.html' import gallery, projects %}
 {% block main %}
-<div class="workshop"><div class="wrap">
-<div><div class="kicker">Interactive guide</div>
-<h1>Inside <em>Santa</em></h1>
-<p>How does a line of Santa become a running program? Follow the same code through nine independent engines and an interpreter written in Santa.</p>
-<a class="button primary" href="#trace">Step through the code {{icon('down')}}</a></div>
-<img src="{{root}}workbench.svg" width="480" height="262" alt="A pixel art computer in a Santa hat displays 42 beside a mug of cocoa.">
-</div></div>
-<div class="wrap inside-home">
-<nav class="inside-links" aria-label="Engine resources">
-<a href="../implementations/">Compare engines {{icon('arrow')}}</a>
-<a href="../benchmarks/">Benchmarks {{icon('arrow')}}</a>
-<a href="#reference">Reference projects {{icon('down')}}</a>
-<a href="#topics">Browse all 12 topics {{icon('down')}}</a>
-</nav>
-<section class="paths">
-<h2>One program, ten paths</h2>
-<p>Compare nine engines across 12 topics or <a href="interpreter/">build an interpreter in 15 lessons</a>.</p>
-<div class="wiring">
-<div class="program">
-<div class="bar"><span class="lights"><i></i><i></i><i></i></span>double.santa<span></span></div>
-<pre data-program>{{program}}</pre>
-<div class="program-out"><span>{{icon('terminal')}} 42</span><a href="../playground/#{{playground}}">Run in playground {{icon('external')}}</a></div>
+<div class="wrap winter-hub inside-home">
+<div class="inside-head">
+<div><h1>Inside Santa</h1>
+<nav aria-label="Explore Santa">
+<a href="#engines">Engines</a><a href="#reference">Building Santa</a><a href="#trace">Compare</a><a href="../benchmarks/">Benchmarks →</a>
+</nav></div>
+<img src="{{root}}workbench.svg" width="210" height="116" alt="">
 </div>
-<svg class="branches" aria-hidden="true" width="100%" height="100%" viewBox="0 0 100 {{78*engines|length - 12}}" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2">
-{% set centre = 39*engines|length - 6 %}
-<path d="M0 {{centre}}H50M100 33H62Q50 33 50 45V{{2*centre-45}}Q50 {{2*centre-33}} 62 {{2*centre-33}}H100{% for i in range(1, engines|length-1) %}M100 {{33+78*i}}H50{% endfor %}" vector-effect="non-scaling-stroke"/>
-<circle cx="50" cy="{{centre}}" r="5" fill="currentColor"/></svg>
-<div class="routes">{% for e in engines %}
-<a href="{{e.id}}/">{{ badge(e.id) }}<b>{{e.name}}</b><span>{{e.model}}</span><small>{{e.host}}</small>{{icon('arrow')}}</a>
-{% endfor %}</div>
-</div>
-</section>
+{{gallery(desktop_engines, root, program, compact=true)}}
+{{projects(root)}}
 <section id="trace">
 <div class="kicker">Execution diagram</div>
 <h2>How do we get to 42?</h2>
-<p>Each step represents one pass over an item. Some engines save the doubled values before adding them. Each view shows the tree or instructions produced by that implementation. Live examples run locally on Dancer. Move the slider to follow the running total.</p>
+<p>Each step represents one pass over an item. Move the slider to track the running total. Switch engines to inspect the code each one produces.</p>
+<div class="trace-program"><pre class="compare-code" data-program>{{program}}</pre>
+<a class="winter-link" href="../playground/#example=double.santa">Open in playground →</a></div>
 <div class="switch" role="group" aria-label="Choose engine">
 {% for e in engines %}<button data-engine="{{e.id}}" aria-pressed="{{'true' if loop.first else 'false'}}">{{badge(e.id)}}{{e.name}}</button>{% endfor %}
 </div>
@@ -56,7 +37,7 @@
 {% for e in engines %}
 {% set g=guides[e.id] %}
 <div data-inspector="{{e.id}}" {% if not loop.first %}hidden{% endif %}>
-<p>{{g.trace}} <a class="inside-link" href="{{e.id}}/{{'evaluation' if e.id=='interpreter' else 'execution'}}/">{{'Explore the evaluator' if e.id=='interpreter' else 'Inside ' + e.name}} →</a></p>
+<p>{{g.trace}} <a class="inside-link" href="{{e.id}}/{% if e.id != 'interpreter' %}#execution{% endif %}">{{'Explore the evaluator' if e.id=='interpreter' else 'Inside ' + e.name}} →</a></p>
 <div class="inspect">
 <div><div class="kicker">{{e.name}} · {{g.mode}}</div>
 <h3>{{g.artifact}}</h3>
@@ -71,36 +52,6 @@
 </div>
 {% endfor %}
 </section>
-<section id="reference">
-<div class="kicker">Reference projects</div>
-<h2>What should every engine do?</h2>
-<p>Take the same program apart in Santa, then see how Lean checks the rules behind the result.</p>
-<div class="reference-paths">
-<a href="interpreter/"><code>parse("6 * 7")</code><strong>Interpreting Santa {{icon('arrow')}}</strong>
-<span>Build an interpreter in 15 lessons, from arithmetic to self-interpretation.</span></a>
-<a href="compiler/"><code>(call $binary …)</code><strong>Compiling Santa {{icon('arrow')}}</strong>
-<span>Compile a closure to WebAssembly text and find out how the compiler builds itself.</span></a>
-<a href="santa-in-santa/"><code>interpret("6 * 7")</code><strong>Run the interpreter {{icon('arrow')}}</strong>
-<span>Edit a program, see its tree and run it through an interpreter written in Santa.</span></a>
-<a href="lean/"><code>theorem itemsAreNotEnd</code><strong>Santa in Lean {{icon('arrow')}}</strong>
-<span>Compare two evaluators and see why a sequence can yield nil without ending.</span></a>
-</div>
-</section>
-<section id="dialect">
-<div class="kicker">Self-hosting</div>
-<h2>How does Sleigh compile itself?</h2>
-<p>Start with <code>(+ 20 22)</code>. Trace a macro through the reader, test your expansion and use a compiler written in Sleigh to rebuild one of its own modules.</p>
-<a class="inside-link" href="sleigh/">Explore Sleigh in Sleigh {{icon('arrow')}}</a>
-</section>
-<section id="topics">
-<h2>Explore by topic</h2>
-<p>Start with a question, then switch engines in any chapter to compare the answers.</p>
-<div class="topic-index">
-{% for item in labs %}
-<div><span>{{'%02d'|format(loop.index)}}</span><strong>{{item.name}}</strong>
-{% for e in engines if e.id != "interpreter" %}<a href="{{e.id}}/{{item.route}}" aria-label="{{e.name}} · {{item.name}}">{{e.name}}</a>{% endfor %}</div>
-{% endfor %}
-</div>
-</section>
+<p><a class="winter-link" href="../benchmarks/">Compare performance and memory →</a></p>
 </div>
 {% endblock %}

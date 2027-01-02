@@ -1,0 +1,66 @@
+{% macro banner(id, title, subtitle, kicker, root) %}
+<section class="snowfield{% if id %} profile-sky{% endif %}" data-scene="{{id or 'rudolph'}}">
+<canvas id="land" aria-hidden="true"></canvas><div id="snow" aria-hidden="true"></div>
+<div class="wrap">
+{% if id %}
+<a class="crumb" href="{{root}}inside/#engines">← All reindeer</a>
+<h1>{{title}}</h1>
+<div class="kind">{{kicker}}</div>
+<p>{{subtitle}}</p>
+{% else %}
+<h1>Do a lot<br>with <em>a little.</em></h1>
+<p>A functional language for solving <a href="advent-of-code/">Advent of Code</a> puzzles, one pipeline at a time.</p>
+<div class="buttons"><a class="cta primary" href="learn/">Learn Santa <span aria-hidden="true">→</span></a><a class="cta" href="#engines">Meet the reindeer</a></div>
+{% endif %}
+</div>
+<button id="motion" hidden aria-label="Pause animation"></button>
+</section>
+{% endmacro %}
+
+{% macro gallery(engines, root, program, compact=false) %}
+<section class="winter-section" id="engines">
+{% if compact %}
+<h2>Meet the reindeer.</h2>
+<p>Choose a host language to explore its architecture, source and trade-offs.</p>
+{% else %}
+<div class="winter-intro">
+<div>
+<div class="kicker">Inside Santa</div>
+<h2>Meet the reindeer.</h2>
+<p>One program, nine engines. Pick a reindeer to see how it gets to 42.</p>
+<a class="winter-link" href="{{root}}inside/#trace">Compare engines →</a>
+</div>
+<a class="quick-program" href="{{root}}playground/#example=double.santa">
+<pre><code data-syntax="santa">{{program}}</code></pre>
+<span><b>→ 42</b>Try in playground →</span>
+</a>
+</div>
+{% endif %}
+<div class="reindeer-grid">
+{% for e in engines %}
+<a href="{{root}}inside/{{e.id}}/" class="portrait">
+<canvas data-reindeer="{{e.id}}" width="40" height="40" aria-hidden="true"></canvas>
+<div><h3>{{e.name}}{% if e.preview|default(false) %} <span>Preview</span>{% endif %}</h3>
+<b>{{e.language}}</b><small>{{e.kind}}</small></div><span aria-hidden="true">→</span>
+</a>
+{% endfor %}
+</div>
+</section>
+{% endmacro %}
+
+{% macro projects(root) %}
+<section class="winter-section" id="reference">
+<div class="kicker">Building Santa</div>
+<h2>How does a language work?</h2>
+<div class="project-grid">
+{% for slug,title,snippet,description in [
+ ("interpreter","Interpreting Santa","6 * 7","Follow the tree from source to value in an interpreter written in Santa."),
+ ("compiler","Compiling Santa","(call $binary …)","Inspect the WebAssembly that Santa generates, even for its own compiler."),
+ ("sleigh","Sleigh in Sleigh","(* 6 7)","Expand a macro and watch a Lisp dialect compile itself."),
+ ("lean","Santa in Lean","by rfl","Explore what a proof can tell us about a lazy sequence.")
+] %}
+<a href="{{root}}inside/{{slug}}/"><img src="{{root}}{{slug}}.svg" alt="" width="63" height="56"><code>{{snippet}}</code><h3>{{title}} →</h3><p>{{description}}</p></a>
+{% endfor %}
+</div>
+</section>
+{% endmacro %}

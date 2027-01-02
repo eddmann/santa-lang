@@ -1,10 +1,10 @@
 (() => {
-  const steps = [...document.querySelectorAll("[data-lesson]")];
+  const steps = [...document.querySelectorAll("[data-showcase]")];
   const links = [...document.querySelectorAll(".tour-steps a")];
   const input = $("#tour-input"), run = $(".run"), result = $(".tour-result output");
   const artifact = $("[data-tour-artifact]"), tabs = [...document.querySelectorAll("[data-tour-tabs] button")];
-  const next = $("[data-tour-next]"), open = $("[data-tour-open]");
-  const wat = steps[0].dataset.lesson === "wat";
+  const open = $("[data-tour-open]");
+  const wat = steps[0].dataset.showcase === "wat";
   const task = workerTask(wat ? 30 : 8);
   const originals = steps.map(step => JSON.parse($("script", step).textContent));
   const drafts = originals.slice();
@@ -51,14 +51,14 @@
     display("Running…");
   }
 
-  function choose() {
-    index = Math.max(0, links.findIndex(a => a.hash === location.hash));
+  function choose(selected) {
+    index = selected;
     steps.forEach((step, i) => {
       step.hidden = i !== index;
-      if (i === index) links[i].setAttribute("aria-current", "step");
+      if (i === index) links[i].setAttribute("aria-current", "location");
       else links[i].removeAttribute("aria-current");
     });
-    mode = steps[index].dataset.lesson;
+    mode = steps[index].dataset.showcase;
     pane = 0;
     const names = {wat: ["Functions", "Fragment"], read: ["Grouped forms"], interpret: ["Interpreter result"],
       bootstrap: ["Stage 1 · Santa", "Stage 2 · Santa"]}[mode] || ["Expanded Sleigh", "Generated Santa"];
@@ -68,9 +68,6 @@
       button.textContent = names[i] || "";
     });
     open.hidden = mode === "bootstrap";
-    if (!wat) $("[data-tour-more]").hidden = !open.hidden;
-    next.href = links[(index + 1) % links.length].hash;
-    next.textContent = index === steps.length - 1 ? "Back to step 1 ↺" : "Next · " + links[index + 1].textContent.slice(1) + " →";
     input.value = drafts[index];
     input.scrollTop = 0;
     edit();
@@ -92,12 +89,19 @@
   run.onclick = evaluate;
   $("[data-tour-reset]").onclick = () => {
     drafts[index] = originals[index];
-    choose();
+    choose(index);
   };
-  window.addEventListener("hashchange", () => {
-    choose();
-    steps[index].focus({preventScroll: true});
-    steps[index].scrollIntoView({block: "start"});
-  });
-  choose();
+  // A deep link can point at a sample or at ordinary prose in the article.
+  // Leave the editor alone when navigating to a heading.
+  function followExample() {
+    const selected = links.findIndex(link => link.hash === location.hash);
+    if (selected < 0 && location.hash) return;
+    if (Math.max(selected, 0) !== index) choose(Math.max(selected, 0));
+    if (selected >= 0) {
+      $(".tour-steps").scrollIntoView({block: "start"});
+    }
+  }
+  window.addEventListener("hashchange", followExample);
+  choose(Math.max(0, links.findIndex(link => link.hash === location.hash)));
+  if (links[index].hash === location.hash) followExample();
 })();

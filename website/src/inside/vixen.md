@@ -2,7 +2,7 @@
 
 Vixen can evaluate the same Santa program in a desktop process and on an ESP32-S3. The serial host accepts a line of source and returns JSON. The computer sending that line can be as simple as a terminal. Parsing, compiling and running the program all happen on the board.
 
-Follow the two calls to `link` below. The first reads the library source embedded in the firmware. The second reads your program. Once the compiler has checked the code, the Runner installs the library bindings and launches the script. Try [following the instruction table](../../inside/?engine=vixen#trace) for the user program alone.
+Follow the two calls to `link` below. The first reads the library source embedded in the firmware. The second reads your program. Once the compiler has checked the code, the Runner installs the library bindings and launches the script. Try [following the instruction table](#trace) for the user program alone.
 
 @source runner.inc|int run(SV src,string& json)|11
 
@@ -60,7 +60,7 @@ A List such as `[0] * 1000000` takes another route. Vixen builds one page of 32 
 
 A lazy sequence remembers a seed and a function for advancing it. Vixen saves the current scope in a frame and calls that function. When it returns, the VM checks for the end marker. An ordinary result must be a pair containing an item and the new seed.
 
-Returning `[nil, next]` yields a real item. Returning `nil` ends the sequence. In the exercise, compare the number of steps before and after consuming a limited view. Waiting to pull an item can save both work and memory.
+Returning `[nil, next]` yields a real item. Returning `nil` ends the sequence. Compare the number of steps before and after consuming the view in `limit.santa`. Waiting to pull an item can save both work and memory.
 
 @source pattern.inc|state.context=x[2]|13
 
@@ -68,7 +68,7 @@ Returning `[nil, next]` yields a real item. Returning `nil` ends the sequence. I
 
 A small device still needs to keep closures alive after their creator returns. Vixen begins a collection at an instruction boundary. It gathers roots from the current scope, suspended frames, loaded modules and other VM state. Even a saved value waiting for a second operand can keep a whole List alive.
 
-The collector follows the references iteratively, then sweeps unmarked objects. This also lets it recover a cycle such as a recursive function pointing back at its binding. In the counter exercise, the two names for one function keep the same cell reachable. A second call to the factory creates a new cell.
+The collector follows the references iteratively, then sweeps unmarked objects. This also lets it recover a cycle such as a recursive function pointing back at its binding. In `shared.santa`, the two names for one function keep the same cell reachable. A second call to the factory creates a new cell.
 
 @source vm.inc|void collect()|17
 
@@ -76,7 +76,7 @@ The collector follows the references iteratively, then sweeps unmarked objects. 
 
 Vixen installs a small set of services in the initial environment. The names include `unfold` and `require`. Then it evaluates the ordinary Santa definitions in `standard.santa`. A function like `seq` can refer to services and to other functions in that environment.
 
-Take a look at [sum](../../../library/#fn-sum). The definition first checks and saves every input in case a Decimal changes the choice of zero. Then it adds the saved items. The [execution diagram](../../../inside/?engine=vixen#trace) shows both passes. On a small heap the cost of saving the inputs matters even if the producer is lazy.
+Take a look at [sum](../../library/#fn-sum). The definition first checks and saves every input in case a Decimal changes the choice of zero. Then it adds the saved items. The [execution diagram](../?engine=vixen#trace) shows both passes. On a small heap the cost of saving the inputs matters even if the producer is lazy.
 
 @source runner.inc|auto service=|17
 
@@ -90,7 +90,7 @@ Vixen can keep one- and two-element List literals in a reusable slot. A slot hol
 
 ## Measure the right machine
 
-Use the desktop build to inspect program behaviour, then [run the firmware](../../../implementations/vixen/#run-on-an-esp32-s3) to see what fits. The VM stack grows in blocks of frames on the heap. Parsing and some runtime helpers still need native stack space. A successful desktop run gives no guarantee that a particular input fits the device.
+Use the desktop build to inspect program behaviour, then [run the firmware](#build) to see what fits. The VM stack grows in blocks of frames on the heap. Parsing and some runtime helpers still need native stack space. A successful desktop run gives no guarantee that a particular input fits the device.
 
 In a framed serial reply, the firmware reports the time spent evaluating the program and producing JSON. The stack and heap low-water marks cover the whole boot. Reset the board before comparing two programs if you need separate readings. QEMU can exercise the serial protocol and check answers, but its timing depends on the host.
 

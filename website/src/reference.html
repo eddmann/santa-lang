@@ -1,8 +1,22 @@
 {% set lean = page == "inside/lean" %}
 {% if lean %}
-<p>Why does doubling six numbers and adding them take <strong>14 producer calls</strong>? Explore a recording from the executable Lean model. <strong>Compare with Dancer</strong> runs the VM in your browser.</p>
+<p>Doubling six numbers and adding them gives <strong>42</strong>. Why does the Lean model count <strong>14</strong> calls to sequence producers along the way?</p>
+<nav class="project-flow" aria-label="Lean model source">
+<a href="{{repo}}/blob/main/shared/santa/frontend/parser.santa">Santa parser</a>
+<a href="{{repo}}/blob/main/reference/lean/Eval.lean">Lean evaluator</a>
+<a href="{{repo}}/blob/main/reference/lean/Machine.lean">State</a>
+<a href="{{repo}}/blob/main/reference/lean/Laws.lean">Proofs</a>
+</nav>
+<p>Lean evaluates syntax trees using rules we can also reason about mathematically. These six results were recorded in Lean. Compare a value with a live run on <a href="{{root}}inside/dancer/">Dancer</a> in your browser.</p>
 {% else %}
-<p>What happens between reading a line and returning <strong>42</strong>? Edit the program, then choose a stage to see how the interpreter reads it. Dancer runs the interpreter locally in your browser.</p>
+<p>What happens when Santa reads its own language? A program written in Santa turns text into a tree, then walks that tree to produce a value.</p>
+<nav class="project-flow" aria-label="Interpreter source">
+<a href="{{repo}}/blob/main/shared/santa/syntax/lexer.santa">Tokens</a>
+<a href="{{repo}}/blob/main/shared/santa/frontend/parser.santa">Syntax tree</a>
+<a href="{{repo}}/blob/main/reference/interpreter/evaluator.santa">Evaluation</a>
+<a href="{{repo}}/blob/main/reference/interpreter/interpreter.santa">Result</a>
+</nav>
+<p>Edit a single file and inspect the tokens, tree or result. <a href="{{root}}inside/dancer/">Dancer</a> runs the interpreter locally in your browser.</p>
 {% endif %}
 <section class="reference-lab" aria-label="{{title}} example" data-reference="{{'lean' if lean else 'santa'}}">
 <script type="application/json" id="observations">{{observations|tojson}}</script>
@@ -31,7 +45,7 @@
 <div class="ref-caption"><p data-note>{{observations[0].note}}</p><a href="{{root}}playground/#example=double.santa" data-open-guest>Open in playground {{icon('arrow')}}</a></div>
 {% if lean %}
 <h2 id="a-proof">An item can be nil</h2>
-<p>Choose <strong>An item can be nil</strong> above. Removing the first item gives a pair containing <code>nil</code> and the rest of the List. What if the tail is a million elements long? This theorem from <a href="{{root}}Laws.lean" download>the checked source</a> works for every tail.</p>
+<p>Suppose a sequence yields <code>nil</code>. Is the sequence empty? The recorded example uses <code>[nil, 7]</code>. This theorem covers every List beginning with <code>nil</code>, however long its tail.</p>
 <pre><code>{{proof}}</code></pre>
-<p><code>tail</code> names any remaining List. <code>pure</code> means the operation returns the pair without changing the store. Lean accepts <code>rfl</code> because unfolding the definitions makes the two sides identical.</p>
+<p>Pulling the first item returns a pair containing <code>nil</code> and the tail. A bare <code>nil</code> would mean the sequence ended. Here <code>pure</code> leaves the store unchanged. Lean accepts <code>rfl</code> because unfolding the definitions gives the same expression on both sides.</p>
 {% endif %}

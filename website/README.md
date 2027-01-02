@@ -1,6 +1,6 @@
 # Santa website
 
-The generator produces static HTML with relative links, local fonts, a pixel landscape drawn by [art.py](art.py) and three WebAssembly modules. Dasher is handwritten WebAssembly text. Dancer and Tinsel are built from Rust. It works at a domain root or a project subpath. The site requires an HTTP server to load the playground worker.
+The generator produces static HTML with relative links, local fonts, a pixel landscape drawn by [winter.js](public/winter.js) and three WebAssembly modules. Dasher is handwritten WebAssembly text. Dancer and Tinsel are built from Rust. It works at a domain root or a project subpath. The site requires an HTTP server to load the playground worker.
 
 ## Build from the repository root
 
@@ -49,7 +49,7 @@ Dancer still runs the Sleigh compiler and generated Santa, the interactive guide
 
 ## The Pipeline Hat
 
-[logo.santa](../examples/branding/logo.santa) draws the hat. The build checks its output against [the README asset](public/hat.svg) and renders the simplified favicon and Pixel Santa from the same grids. The winter scene uses the rows returned by tree.santa on each successful run. Set `SANTA_SITE_URL` at build time to change the absolute social image URL from the default public address. After a branding change, refresh the assets from the repository root with Dancer and Playwright installed.
+[logo.santa](../examples/branding/logo.santa) draws the hat. The build checks its output against [the README asset](public/hat.svg) and renders the simplified favicon and Pixel Santa from the same grids. The build runs the same SVG renderer over [the article icons](src/pixels.santa) and exports a runnable `pictures.santa`. The winter scene and portraits share a canvas sprite. The snow uses Santa punctuation and honours reduced motion and the saved animation preference. Set `SANTA_SITE_URL` at build time to change the absolute social image URL from the default public address. After a branding change, refresh the assets from the repository root with Dancer and Playwright installed.
 
 ```sh
 santa examples/branding/logo.santa | python3 -c 'import json,sys; print(json.load(sys.stdin))' > website/public/hat.svg
@@ -64,7 +64,7 @@ make check-website
 
 The size buttons replace the leading binding and rerun the source in an isolated worker. Opening a drawing in the playground passes its name and size through the URL fragment. Only bounded numeric changes to a bundled drawing can run automatically. Custom source in a shared link waits for **Run**. The art examples display the returned string as text, preserving spaces and newlines.
 
-The homepage pipeline passes the edited totals as a string to Santa. Selecting a line runs the program through that stage. The playground link carries exactly that source. The [Inside Santa diagram](src/inside/trace.santa) gets its intermediate values from another Santa program at build time. The playback controls illustrate evaluation order for all eight implementations.
+The Calorie Counting pipeline passes the edited totals as a string to Santa. Selecting a line runs the program through that stage. The playground link carries exactly that source. The [Inside Santa diagram](src/inside/trace.santa) gets its intermediate values from another Santa program at build time. The playback controls illustrate evaluation order for nine engines and the reference interpreter.
 
 ## Sources
 
@@ -78,8 +78,8 @@ The [Writing Santa](../language/writing.md) and [Formatting Santa](../language/f
 
 ## Performance and correctness
 
-[The snapshots](../benchmarks/results/) are shared by the chart, engine
-profiles and comparison tables. [studies.py](studies.py) checks public source
+[The snapshots](../benchmarks/results/) supply the charts and
+comparison tables on Benchmarks. [studies.py](studies.py) checks public source
 digests, expected answers and coverage before rendering. It uses the same
 [scorecard](../benchmarks/scorecard.py) as the local corpus runner. A longer
 correctness check can confirm an answer without changing its timed score.
@@ -99,9 +99,9 @@ requires neither private puzzle inputs nor installed native engines.
 
 ## Inside Santa
 
-The [implementation registry](../implementations/engines.json) supplies the names, hosts, execution models, executable paths and lowercase route IDs. The [website profiles](src/engines.json) describe all nine desktop engines. The seven-engine benchmark archive has its own measured registry. Keep the set of engines in a historical comparison tied to the published measurements. Both `implementations/<id>/` and `inside/<id>/` use the same IDs as the Make selectors and benchmark rows.
+The [implementation registry](../implementations/engines.json) supplies the names, hosts, execution models, executable paths and lowercase route IDs. The [website profiles](src/engines.json) describe all nine desktop engines. The seven-engine benchmark archive has its own measured registry. Keep the set of engines in a historical comparison tied to the published measurements. The canonical profile lives at `inside/<id>/`. Each topic has a direct link such as `inside/dancer/#execution`.
 
-The [guide sources](src/inside/) produce an overview and twelve linked chapters for each of the nine independent engines. Each Markdown file has one level-two heading per topic in the order of `labs.json`. End each section with `@source path|unique text|line count`. The path starts in the corresponding implementation directory. Dasher can also use repository paths under `shared/wasm/` for shared runtime helpers. The build generates line numbers and fails if it cannot identify the excerpt. The engine-specific [exercises](src/inside/exercises.json) override the shared lab on selected topics. The browser exercises use Dancer, as does the playground’s Bytecode view.
+The [guide sources](src/inside/) produce one profile with twelve linked topics for each of the nine independent engines. Each Markdown file has one level-two heading per topic in the order of `labs.json`. End each section with `@source path|unique text|line count`. The path starts in the corresponding implementation directory. Dasher can also use repository paths under `shared/wasm/` for shared runtime helpers. The build generates line numbers and fails if it cannot identify the excerpt. The engine-specific [exercises](src/inside/exercises.json) override the shared lab on selected topics. The playground uses Dasher for Run and Dancer for Bytecode. The in-page inspectors show captured engine output.
 
 The overview illustrates one specific program with the bundled library and default optimisations. Its steps group work by input item. The step counts describe the example at the language level. They do not measure machine instructions or elapsed time. Cupid's tree comes from a small printer linked to its parser. Interpreting Santa shows the tree from the shared Santa parser running on Dancer. The other views show Dancer’s disassembly, Rudolph’s standalone LLVM output, Donner’s JVM instructions, Prancer’s BEAM disassembly, Comet’s generated Lisp forms, Vixen’s instruction table, Dasher’s emitted entry calls and Blitzen’s generated Racket forms. These captures are versioned to keep the regular website build independent of the native toolchains.
 
@@ -126,40 +126,18 @@ and their [shared Santa dependencies](../shared/santa/). The [lab](src/compiler.
 calls the same Core entry point as the local driver. It passes a minimal
 library unit and a single virtual program. Dancer executes the compiler in
 a fresh worker with a 30-second limit. The editor displays the resulting
-WebAssembly text, without assembling or executing it. The fourth lesson
+WebAssembly text, without assembling or executing it. The compiler source example
 compiles a copy of the compiler's own `wat.santa` helper module.
 
 The [tour controls](public/tour.js) are shared with Sleigh. Edits remain
-in memory per lesson, and returning to an edited draft leaves it paused.
+in memory per example, and returning to an edited draft leaves it paused.
 For a full local bootstrap, build Dancer and follow
 [Compiling Santa](../reference/compiler/README.md).
-
-## Interpreting Santa
-
-The hosted interpreter has a [profile](src/interpreter-profile.md) and a
-15-lesson course at `inside/interpreter/`. The [chapter text](src/interpreter.md)
-provides a small runnable model, guest program and experiment per lesson.
-[interpreter.py](interpreter.py) pairs these with excerpts from Interpreting Santa,
-[shared Santa modules](../shared/santa/) or the standard library, a suggested edit and expected answers. Keep the anchors
-unique. The build fails if it cannot extract an exercise from current source.
-
-[progression](src/progression/) adds a runnable project to each chapter.
-The first twelve chapters build a small interpreter. Chapters 13–15 load
-Interpreting Santa and its dependencies at their repository paths. Each project is published as a JSON file map for Dancer
-and a ZIP for local use. Edits to shared modules live in session storage.
-The separate experiment below the project is local to that page.
-
-[course.js](public/course.js) splices edits into a fresh copy in memory.
-Dancer executes that program in a worker. The tree view reads the output of
-the shared Santa parser. The last three lessons bootstrap the library, isolate
-puzzle parts and run an edited interpreter inside a second copy. Browser
-tests run every small model, inspect tokens and trees, check the original
-and edited answers and reset the editors. Dancer supplies the host for these lessons.
 
 ## Reference projects
 
 [Run Interpreting Santa](../reference/interpreter/) and [Santa in Lean](../reference/lean/)
-have their own guides at `inside/santa-in-santa/` and `inside/lean/`. They share
+have their own guides at `inside/interpreter/` and `inside/lean/`. They share
 a sample selector and the same six programs. Keep these pages outside the
 engine registry. The registry describes independent production CLIs.
 

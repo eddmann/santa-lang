@@ -1,5 +1,5 @@
 {% from 'drawing.html' import drawing %}
-<p>Learn a language feature, draw with code or solve an Advent of Code puzzle. Every example is a Santa program you can take apart.</p>
+<p>Open a program, change a value and run it in your browser.</p>
 <nav class="example-jumps" aria-label="Examples on this page"><a href="#patterns">Language patterns</a><a href="#art">Creative coding</a><a href="#puzzles">Advent of Code</a></nav>
 <h2 id="patterns">Language patterns</h2>
 <div class="sample-list">
@@ -7,13 +7,13 @@
 <a href="../playground/#example={{name}}.santa"><span><strong>{{label}}</strong> · {{idea}}</span><small>{{name}}.santa</small>{{icon('arrow')}}</a>
 {% endfor %}
 </div>
-<p><a href="../learn/sleigh/">Compare the same patterns in Sleigh</a> and try macros in <a href="../learn/sleigh/#dive">Dive!</a></p>
+<p><a href="../learn/sleigh/">See four patterns in Sleigh</a> and try macros in <a href="../learn/sleigh/#dive">Dive!</a></p>
 <h2 id="art"><img class="friend" src="../mascot.svg" width="40" height="36" alt=""> Creative coding</h2>
-<p>Change a value with − or +. Open the source to see how it works, or select a filename to edit it in the playground.</p>
+<p>Use − or + to redraw the picture. Select its filename to edit the Santa code.</p>
 <section class="gallery">
 {% for item in designs %}{{drawing(item, root, icon)}}{% endfor %}
 </section>
-<p class="brand-note"><img width="54" src="../hat.svg" alt=""> The pixel hat in the header is also a Santa program. <a href="../logo.santa" download>Download the SVG generator</a></p>
+<p class="brand-note"><img width="54" src="../hat.svg" alt=""> Santa draws the pixel hat and the article icons. <a href="../pictures.santa" download>Download the pixel art program</a></p>
 <h2 id="puzzles">Advent of Code</h2>
-<p><a href="../advent-of-code/">Learn how puzzle files and tests work</a> or pick a complete solution below.</p>
+<p><a href="../advent-of-code/">How puzzle files and tests work</a></p>
 {% include 'puzzle-list.html' %}

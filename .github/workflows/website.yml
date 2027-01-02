@@ -31,10 +31,9 @@ jobs:
           python conformance/run.py --profile core --dump > core.jsonl
           node implementations/dancer/tests/web.mjs website/dist/dancer.wasm core.jsonl
           node website/test_dasher.mjs website/dist core.jsonl
-      - name: Interpreting Santa capture and course projects on native Dancer
+      - name: Interpreting Santa capture on native Dancer
         run: |
           python website/capture.py --check interpreter
-          python website/src/progression/check.py
       # The export step of make spec. The spec workflow runs its checks.
       - name: Specification as HTML, PDF and ZIP
         run: python language/export.py

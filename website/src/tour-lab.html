@@ -1,7 +1,7 @@
 <div class="pair tour-lab">
 <div>
 <div class="pair-title"><label for="tour-input">{{language}}</label><button data-tour-reset>Reset</button></div>
-<textarea id="tour-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">{{lessons[0][-1]}}</textarea>
+<textarea id="tour-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">{{showcases[0][-1]}}</textarea>
 </div>
 <div>
 <div class="pair-title" data-tour-tabs><button aria-pressed="true">{{'Functions' if language=='Santa' else 'Expanded Sleigh'}}</button><button aria-pressed="false">{{'Fragment' if language=='Santa' else 'Generated Santa'}}</button></div>
@@ -14,5 +14,4 @@
 </div>
 <div class="tour-links">
 <a data-tour-open>Open in playground {{icon('external')}}</a>
-<a data-tour-next></a>
 </div>

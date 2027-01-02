@@ -1,5 +1,0 @@
-// Symbols are keys. Each value is a two-argument function.
-let operations = #{"+": +, "-": -, "*": *, "==": ==}
-let calculate = |a, symbol, b| operations[symbol](a, b)
-
-#{operations, calculate}

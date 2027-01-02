@@ -8,8 +8,10 @@
 {% set choices = ['Ada','Lin','Jo'] if dictionary else ([0,127,128,300,1023] if paged else [0,31,32,73,127]) %}
 {% if rope %}{% set choices = [0,31,32,300,1023] %}{% endif %}
 {% if fork %}{% set choices = ['xs','ys'] %}{% endif %}
+{% set small = engine.id in ("dasher","blitzen") %}
+{% if small %}{% set choices = [0, 1, 2] %}{% endif %}
 {% set unit = 'page' if paged or rope else 'leaf' %}
-<figcaption>{{engine.name}} · {% if dictionary %}Set a gift count to 9{% elif fork %}Append 5 to a saved List{% elif overlay %}Edit a packed List{% else %}Which {{unit}} changes?{% endif %}</figcaption>
+<figcaption>{{engine.name}} · {% if small %}Replace an item with 99{% elif dictionary %}Set a gift count to 9{% elif fork %}Append 5 to a saved List{% elif overlay %}Edit a packed List{% else %}Which {{unit}} changes?{% endif %}</figcaption>
 <div class="arguments" role="group" aria-label="Choose an entry to edit">
 <b>{{'Key' if dictionary else 'List' if fork else 'Index'}}</b>
 {% for choice in choices %}<button aria-pressed="{{'true' if loop.first else 'false'}}" data-x="{{choice}}">{{choice}}</button>{% endfor %}
@@ -17,7 +19,16 @@
 <div aria-live="polite">
 {% for choice in choices %}
 <div data-frame="{{choice}}" {% if not loop.first %}hidden{% endif %}>
-{% if dictionary %}
+{% if small %}
+{% for version in ['Before','After'] %}
+<div class="blocks"><b>{{version}}</b>
+{% for n in [10,20,30] %}
+{% if version=='After' and loop.index0==choice %}<span class="changed">99</span>{% else %}<span>{{n}}</span>{% endif %}
+{% endfor %}
+</div>
+{% endfor %}
+<p>{% if engine.id=='blitzen' %}A new treelist contains the edit at index {{choice}}. The original path still leads to {{(choice+1)*10}}.{% else %}An edit can point to 99 at index {{choice}} while leaving {{(choice+1)*10}} in the original array.{% endif %}</p>
+{% elif dictionary %}
 <div class="blocks"><b>Before</b><span>Ada · 1</span><span>Lin · 2</span></div>
 <div class="blocks"><b>After</b>
 {% for name,value in [('Ada',1),('Lin',2),('Jo',3)] if name!='Jo' or choice=='Jo' %}

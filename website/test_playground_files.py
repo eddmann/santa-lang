@@ -251,9 +251,7 @@ def check_carets(page, url):
         page.set_viewport_size({"width": width, "height": 900})
         for path, editor, run, output in (
             ("playground/", "textarea", ".run", "output"),
-            ("", ".hero textarea", ".hero .run", ".hero output"),
-            ("inside/dancer/values/", "textarea", ".run", "output"),
-            ("inside/interpreter/patterns/", "#project-code", "#project-run", "#project-result"),
+            ("learn/", "textarea", ".run", "output"),
         ):
             page.goto(url + path)
             for source, character in ((short, "-"), (long, "@")):
@@ -267,6 +265,14 @@ def check_carets(page, url):
                 assert 0 < caret["drop"] < 2 * caret["height"] and caret["visible"], where
                 assert page.locator(output).evaluate("el => el.scrollHeight - el.clientHeight") < 2, where
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), where
+
+        # The interpreter reports the guest error in its own output panel.
+        # Long diagnostics must remain inside this panel on narrow screens.
+        page.goto(url + "inside/interpreter/")
+        page.fill("[data-guest]", long)
+        page.click("[data-action=run]")
+        expect(page.locator("[data-result].failed")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 def check_limits(page, url):
@@ -433,14 +439,16 @@ CONTRAST = """elements => {
 
 
 def check_accessibility(page, url):
-    page.goto(url)
-    for theme in ("light", "dark"):
-        page.evaluate("theme => document.documentElement.dataset.theme = theme", theme)
-        page.wait_for_timeout(300)
-        ratios = page.locator(".brand span, .run, .primary").evaluate_all(CONTRAST)
-        assert len(ratios) == 4 and min(ratios) >= 4.5, (theme, ratios)
-    expect(page.locator("[data-solution]")).to_have_attribute("tabindex", "0")
+    for path, selector in (("", ".cta.primary"), ("learn/", ".run")):
+        page.goto(url + path)
+        for theme in ("light", "dark"):
+            page.evaluate("theme => document.documentElement.dataset.theme = theme", theme)
+            page.wait_for_timeout(300)
+            ratios = page.locator(selector).evaluate_all(CONTRAST)
+            assert len(ratios) == 1 and min(ratios) >= 4.5, (theme, ratios)
     expect(page.locator(".prompt")).not_to_have_attribute("aria-label", "Output")
+    page.goto(url + "advent-of-code/floors/")
+    expect(page.locator("[data-solution] pre")).to_have_attribute("tabindex", "0")
 
 
 def check_sleigh(page, url):
@@ -558,8 +566,8 @@ def check_sleigh(page, url):
         ("interpreter", "Evaluated by the Sleigh interpreter.", "[41, 1, 42, 2]"),
         ("bootstrap", "Both stages emitted identical Santa.", "let compile_module"),
     ]:
-        page.click("[data-tour-next]")
-        expect(page.locator("[aria-current=step]")).to_have_attribute("href", "#" + target)
+        page.click(f'.tour-steps a[href="#{target}"]')
+        expect(page.locator(".tour-steps [aria-current=location]")).to_have_attribute("href", "#" + target)
         expect(output).to_have_text(answer)
         expect(artifact).to_contain_text(fragment)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -577,9 +585,16 @@ def check_sleigh(page, url):
     expect(artifact).to_have_text("changed")
     page.click("[data-tour-reset]")
     expect(artifact).to_contain_text("let target")
-    page.click("[data-tour-next]")
+    page.click('.tour-steps a[href="#reader"]')
     expect(editor).to_have_value("(+ 20\n  22)")
     expect(output).to_have_text("Ready to run")
+    # Article headings must not replace the active example or lose edits.
+    page.click('.tour-steps a[href="#hygiene"]')
+    expect(page.locator("#hygiene")).to_be_visible()
+    editor.fill("(+ 20 22)")
+    page.evaluate("location.hash = 'syntax'")
+    expect(page.locator("#syntax")).to_be_in_viewport()
+    expect(editor).to_have_value("(+ 20 22)")
 
 
 def main():

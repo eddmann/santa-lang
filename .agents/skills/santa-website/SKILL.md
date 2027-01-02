@@ -1,6 +1,6 @@
 ---
 name: santa-website
-description: Maintain the static Santa website, Inside Santa implementation chapters, interactive playground, Interpreting Santa course, reference observations or benchmark pages. Use when adding examples, capturing engine output or verifying site changes.
+description: Maintain the static Santa website, Inside Santa implementation profiles, interactive playground, Interpreting Santa article, reference observations or benchmark pages. Use when adding examples, capturing engine output or verifying site changes.
 ---
 
 # Teach through executable examples
@@ -28,8 +28,8 @@ Use relative links that survive deployment under a project path.
   still illustrates the point. Run `python3 website/check_labs.py "$id"`
   and `python3 website/capture.py --check "$id"` with the engine built.
   Refresh intentional changes with `python3 website/capture.py "$id"`.
-- For Interpreting Santa, inspect the source anchors in `website/interpreter.py` and run
-  `python3 website/src/progression/check.py` with Dancer built. For reference
+- For Interpreting Santa, inspect the bundle in `website/interpreter.py` and run
+  `make check-interpreter` with Dancer built. For reference
   observations run the Interpreting Santa and Lean checks before `python3 website/reference.py`.
   Review generated changes against the actual programs. For Compiling Santa
   check the source links in `website/compiler.py`, rebuild the compiler and

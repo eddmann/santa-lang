@@ -26,7 +26,7 @@ In Codex, type `$` followed by the skill name to select it explicitly.
 | Work on Interpreting Santa, Compiling Santa, the shared reader or Lean | [$santa-hosted](.agents/skills/santa-hosted/SKILL.md) |
 | Change the Lisp dialect, macros or stage-zero seed | [$santa-sleigh](.agents/skills/santa-sleigh/SKILL.md) |
 | Check a release candidate or a linked pair of PRs | [$santa-review](.agents/skills/santa-review/SKILL.md) |
-| Change the website, playground, lessons or published evidence | [$santa-website](.agents/skills/santa-website/SKILL.md) |
+| Change the website, playground, articles or published evidence | [$santa-website](.agents/skills/santa-website/SKILL.md) |
 
 ## Working agreements
 

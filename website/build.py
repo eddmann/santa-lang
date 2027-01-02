@@ -14,7 +14,6 @@ from xml.etree import ElementTree as ET
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markdown_it import MarkdownIt
 
-from art import landscape
 from inside import build_inside
 import interpreter
 import compiler
@@ -67,65 +66,40 @@ profiles = data(SRC / "engines.json")
 if registered.keys() != profiles.keys():
     raise ValueError("The website must describe every desktop Santa implementation")
 engines = [dict(id=key, **entry, **profiles[key]) for key, entry in registered.items()]
+# Keep the default first, then group the two previews at the end.
+gallery = sorted(engines, key=lambda e: (e["id"] != "dancer", e.get("preview", False)))
 nav = [
     ("learn", "Learn"),
     ("examples", "Examples"),
-    ("library", "Library"),
     ("inside", "Inside Santa"),
-    ("specification", "Spec"),
+    ("library", "Reference"),
     ("playground", "Playground"),
 ]
 side = [
-    (
-        "Learn",
-        [
-            ("start", "Getting started"),
-            ("learn", "Learn Santa"),
-            ("learn/sleigh", "Learn Sleigh"),
-            ("writing", "Writing Santa"),
-            ("formatting", "Formatting Santa"),
-            ("tinsel", "Tinsel"),
-            ("philosophy", "Philosophy"),
-        ],
-    ),
-    (
-        "Examples",
-        [
-            ("examples", "Examples"),
-            ("advent-of-code", "Advent of Code"),
-        ],
-    ),
-    (
-        "Reference",
-        [
-            ("library", "Standard library"),
-            ("specification", "Specification"),
-            ("playground", "Playground"),
-        ],
-    ),
-    (
-        "Inside Santa",
-        [("implementations", "Compare engines"), ("benchmarks", "Benchmarks"),
-         ("inside/compiler", "Compiling Santa"),
-         ("reference/interpreter", "Interpreter guide"), ("inside/santa-in-santa", "Run the interpreter"),
-         ("inside/lean", "Santa in Lean"), ("inside/sleigh", "Sleigh in Sleigh")]
-        + [("implementations/" + e["id"], e["name"]) for e in engines],
-    ),
+    ("Learn", [
+        ("learn", "Learn Santa"), ("writing", "Writing Santa"),
+        ("learn/sleigh", "Learn Sleigh"), ("philosophy", "Philosophy"),
+    ]),
+    ("Examples", [("examples", "Examples"), ("advent-of-code", "Advent of Code")]),
+    ("Inside Santa", [
+        ("inside/interpreter", "Interpreting Santa"),
+        ("inside/compiler", "Compiling Santa"),
+        ("inside/sleigh", "Sleigh in Sleigh"),
+        ("inside/lean", "Santa in Lean"),
+        ("benchmarks", "Benchmarks"),
+    ]),
+    ("Reference", [
+        ("library", "Standard library"), ("specification", "Specification"),
+        ("tinsel", "Tinsel"), ("formatting", "Formatting Santa"),
+        ("playground", "Playground"),
+    ]),
 ]
 footer = [
-    ("start", "Get started"),
-    ("examples", "Examples"),
-    ("writing", "Writing Santa"),
-    ("tinsel", "Tinsel"),
-    ("implementations", "Engines"),
-    ("inside/interpreter", "Interpreting Santa"),
-    ("inside/compiler", "Compiling Santa"),
-    ("inside/lean", "Santa in Lean"),
-    ("benchmarks", "Benchmarks"),
+    ("learn", "Learn Santa"), ("examples", "Examples"), ("inside", "Inside Santa"),
+    ("benchmarks", "Benchmarks"), ("library", "Library"), ("specification", "Spec"),
+    ("tinsel", "Tinsel"), ("playground", "Playground"),
 ]
 pages = [(url, label, cat) for cat, links in side for url, label in links]
-# The course has its own renderer and navigation.
-dict(side)["Inside Santa"].insert(2, (interpreter.ROUTE, "Interpreting Santa"))
 search = [(label, cat, url + "/") for url, label, cat in pages]
 examples = []
 for rel, value in data(ROOT / "examples/answers.json").items():
@@ -162,6 +136,10 @@ def live_samples():
     sources["logo"] = logo
     sources["favicon"] = logo.replace("svg(hat)", "svg(tiny)")
     sources["mascot"] = logo.replace("svg(hat)", "svg(friend)")
+    icons = ["interpreter", "compiler", "sleigh", "lean", "present"]
+    renderer = logo.rstrip().removesuffix("svg(hat)") + read(SRC / "pixels.santa")
+    for key in icons:
+        sources[key] = renderer + f'\nsvg(pictures["{key}"])'
     sources["trace"] = read(SRC / "inside/trace.santa")
     run = subprocess.run(
         ["node", HERE / "render-samples.mjs"],
@@ -173,6 +151,11 @@ def live_samples():
     (OUT / "favicon.svg").write_text(drawings["favicon"])
     (OUT / "mascot.svg").write_text(drawings["mascot"])
     (OUT / "logo.santa").write_text(logo)
+    for key in icons:
+        if not drawings[key].startswith("<svg") or "<path " not in drawings[key]:
+            raise ValueError(f"Missing pixel art for {key}")
+        (OUT / f"{key}.svg").write_text(drawings[key])
+    (OUT / "pictures.santa").write_text(sources["present"] + "\n")
     art = {}
     for key, label, low, high, prompt in designs:
         source = sources[key]
@@ -294,11 +277,7 @@ def markdown(text, page, title):
     tokens = md.parse(text)
     toc = []
     files = {sample["source"]: sample["name"] for sample in examples}
-    comparison = page == "implementations"
     for i, t in enumerate(tokens):
-        if t.type == "table_open" and comparison:
-            t.attrSet("class", "engine-profiles")
-            comparison = False
         if t.type == "fence" and t.info == "santa" and t.content.rstrip() in files:
             t.attrSet("data-example", files[t.content.rstrip()])
         if t.type != "heading_open":
@@ -328,6 +307,7 @@ def render(page, title, template="article", **kwargs):
     folder.mkdir(parents=True, exist_ok=True)
     root = "./" if page == "404" else "../" * len(Path(page).parts) or "./"
     active = {
+        "Reference": "playground" if page == "playground" else "library",
         "Learn": "learn", "Examples": "examples", "Inside Santa": "inside",
     }.get(kwargs.get("category"), page.split("/")[0])
     context = {
@@ -343,6 +323,7 @@ def render(page, title, template="article", **kwargs):
         "canonical": SITE_URL + "/" + (page + "/" if page else ""),
         "navigation": nav,
         "sidebar": side,
+        "desktop_engines": gallery,
         "engines": engines,
         "footer": footer,
         "examples": examples,
@@ -355,7 +336,7 @@ def render(page, title, template="article", **kwargs):
     if page and "description" not in kwargs:
         summary = unescape(re.sub(r"<[^>]*>", "", context["body"])).strip().split("\n")[0]
         context["description"] = summary[:180].rsplit(" ", 1)[0] + "…" if len(summary) > 180 else (
-            summary or f"{title} · Explore the Santa 2.0 language and its implementations.")
+            summary or f"{title} · Explore the Santa language and its implementations.")
     filename = "404.html" if page == "404" else "index.html"
     html = env.get_template(template + ".html").render(**context)
     for kind in ("blob", "tree"):
@@ -407,7 +388,6 @@ def main():
         "standard": (ROOT / "stdlib/standard.santa").read_text(),
         "signatures": (ROOT / "stdlib/arguments.txt").read_text(),
     }))
-    landscape(OUT / "winter.png")
     sleigh.publish(OUT)
     dialect = sleigh.examples()
     reference_data = reference.context()
@@ -431,19 +411,7 @@ def main():
         ("Silver and Gold", "Puzzle results", "benchmarks/#puzzles"),
         ("CPU, elapsed time and peak memory", "Benchmarks", "benchmarks/#compare"),
     ])
-    pipeline = timings["range-map"][8000]["series"]
-    render(
-        "",
-        "Santa 2.0",
-        "home",
-        examples=list(art.values()) + examples,
-        first_puzzle=puzzles[0]["source"],
-        flakes=[
-            (4, 18, "|>"), (7, 54, "*"), (32, 10, "..="), (42, 33, ">>"),
-            (39, 57, "*"), (49, 6, "|n|"), (91, 10, "|>"), (96, 33, "*"),
-            (95, 54, ">>"), (34, 68, "_"), (20, 9, "*"),
-        ],
-    )
+    render("", "santa-lang", "home", program=read(ROOT / "examples/fundamentals/double.santa").strip())
     for i, puzzle in enumerate(puzzles):
         onward = ("benchmarks", "See how whole puzzles run")
         if i + 1 < len(puzzles):
@@ -453,7 +421,7 @@ def main():
                puzzle=puzzle, next=onward, description=puzzle["question"])
     render("404", "Page not found", "missing", santa=art["santa"]["value"])
     descriptions = {
-        "start": "Run your first Santa program in the browser, then build Dancer and test a puzzle locally.",
+        "learn": "Run your first Santa program in the browser, then build Dancer and test a puzzle locally.",
         "examples": "Explore language patterns, edit ASCII drawings and run nine worked Advent of Code solutions.",
         "tinsel": "Format Santa code, check a program and inspect inferred types with Tinsel in the browser or CLI.",
         "writing": "Write idiomatic Santa with small functions, pipelines, destructuring and lazy sequences.",
@@ -468,7 +436,7 @@ def main():
             extra.update(designs=art.values(), puzzles=puzzles, patterns=patterns)
         elif page == "advent-of-code":
             extra["puzzles"] = puzzles
-        elif page == "start":
+        elif page == "learn":
             demo = next(sample for sample in examples if sample["name"] == "double.santa")
             extra["examples"] = [dict(demo, value="Ready to run")]
         elif page == "playground":
@@ -480,16 +448,16 @@ def main():
                 "Write Santa in Lisp syntax. Compare pipelines, patterns and lazy streams side by side, "
                 "then solve an Advent of Code puzzle with Sleigh macros."))
         elif page == "inside/compiler":
-            lessons = compiler.publish(OUT)
-            extra.update(lessons=lessons, description=(
+            showcases = compiler.publish(OUT)
+            extra.update(showcases=showcases, description=(
                 "Compile Santa to WebAssembly text in Santa and see how the compiler rebuilds itself."))
-            for key, title, _ in lessons:
+            for key, title, _ in showcases:
                 search.append((title, label, f"inside/compiler/#{key}"))
         elif page == "inside/sleigh":
-            lessons = sleigh.lessons()
-            extra.update(lessons=lessons, description=(
+            showcases = sleigh.showcases()
+            extra.update(showcases=showcases, description=(
                 "Edit Sleigh macros, inspect their expansions and watch the compiler compile its own source."))
-            for key, title, *_ in lessons:
+            for key, title, *_ in showcases:
                 search.append((title, label, f"inside/sleigh/#{key}"))
         elif page == "library":
             extra.update(
@@ -528,26 +496,14 @@ def main():
                 readings=sum(len(sample["cpu"]["trials"]) for sizes in timings.values()
                              for case in sizes.values() for sample in case["series"].values()),
             )
-        elif page in ("inside/santa-in-santa", "inside/lean"):
+        elif page in ("inside/interpreter", "inside/lean"):
+            if page == "inside/interpreter":
+                text = read(SRC / "inside/santa-in-santa.md")
             extra.update(reference_data, description=(
                 "Edit a program and run the Santa interpreter written in Santa, one stage at a time."
-                if page.endswith("santa-in-santa") else
+                if page.endswith("interpreter") else
                 "Compare Lean evaluations to the live VM and read the proofs behind Santa's rules."
             ))
-        elif page == "implementations":
-            text = env.get_template("implementations.md").render(
-                pipeline=pipeline, engines=engines, repo=REPO, measured=measured, revision=REVISION,
-            )
-        elif page == "reference/interpreter":
-            text = read(SRC / "interpreter-profile.md")
-            extra["description"] = "Explore Interpreting Santa, the Santa 2.0 reference interpreter written in Santa itself."
-        elif page.startswith("implementations/"):
-            e = next(e for e in engines if page.endswith("/" + e["id"]))
-            extra["description"] = e["intro"]
-            text = env.get_template("engine.md").render(
-                **e, repo=REPO, measured=measured, candidate=candidate, pipeline=pipeline, results=study["summary"].get(e["id"]),
-                total=study["scores"]["programs"],
-            )
         else:
             assert text, page
         for example in examples:
@@ -556,7 +512,7 @@ def main():
                 "```santa\n" + example["source"] + "\n```",
             )
         text = text.replace("{{repo}}", REPO).replace("{{revision}}", REVISION)
-        if page in ("start", "learn", "advent-of-code") and "{{" in text:
+        if page in ("learn", "advent-of-code") and "{{" in text:
             raise ValueError(f"Unknown example in {page}")
         body, toc = markdown(text, page, label)
         if page == "inside/lean":
@@ -565,17 +521,14 @@ def main():
         if page == "library":
             toc = [("group-" + str(i), name) for i, name in enumerate(groups, 1)]
         onward = {
-            "reference/interpreter": (interpreter.ROUTE, "Build an interpreter in 15 lessons"),
-            "inside/santa-in-santa": (interpreter.ROUTE, "Build the interpreter in Santa"),
+            "inside/interpreter": ("inside/compiler", "See how Santa compiles the same tree"),
             "inside/lean": ("specification", "Read the language specification"),
             "benchmarks": ("inside", "See how the engines execute a pipeline"),
-            "implementations": ("benchmarks", "Compare performance and memory"),
             "specification": ("library", "Browse the library by function"),
-            "start": ("learn", "Learn Santa"),
             "learn": ("writing", "Writing Santa"),
             "learn/sleigh": ("inside/sleigh", "Follow the compiler through Sleigh"),
             "inside/compiler": ("inside/sleigh", "Explore the Sleigh compiler"),
-            "inside/sleigh": ("inside/interpreter", "Build a Santa interpreter"),
+            "inside/sleigh": ("inside/interpreter", "Explore the interpreter"),
             "examples": ("advent-of-code", "Solve your first puzzle"),
             "writing": ("advent-of-code/calories", "Run Calorie Counting"),
             "advent-of-code": ("advent-of-code/floors", "Solve Not Quite Lisp"),
@@ -602,12 +555,14 @@ def main():
     for file in results.rglob("*.md"):
         download(file, OUT / "results" / file.relative_to(results))
     build_inside(engines, md, render, search, trace)
-    interpreter.build(md, render, search, OUT)
-    search.append(("Interpreting Santa", "Interpreting Santa · 15 lessons", "inside/interpreter/"))
+    interpreter.publish(OUT)
+    search.extend([
+        ("Compare engines", "Inside Santa", "inside/#trace"),
+        ("Building Santa", "Inside Santa", "inside/#reference"),
+    ])
     search.append(("Imports project", "Playground", "playground/#project=imports"))
     aliases = {
-        "start/": "install installation setup build locally",
-        "start/#looking-for-santa-1-x": "old version v1 archive",
+        "learn/#run-locally": "install installation setup build locally",
         "library/": "stdlib builtins",
         "learn/sleigh/": "lisp dialect macros advent of code",
         "inside/sleigh/": "self-hosting bootstrap compiler macro expansion hygiene interpreter",

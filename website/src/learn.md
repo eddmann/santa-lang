@@ -1,22 +1,18 @@
-The [tree on the homepage](../) turns a range of numbers into rows of stars. Here we’ll start with the same range and turn it into a single answer. Use **Try in playground** under any example to change it and run it yourself.
-
 ## Follow a pipeline
 
-A script returns its last value. The range `1..=6` includes 6. Pass those numbers to [map](../library/#fn-map) with the pipe `|>`. On the homepage the function makes a row of stars. Here it doubles each number.
+`let` names a value. Here `double` is a function, and the bars around `x` mark its parameter. Read the next line from left to right.
 
-{{double.santa}}
+- `1..=6` counts from 1 through 6.
+- `|> map(double)` passes that range to [map](../library/#fn-map), which doubles each number.
+- `|> sum` adds the results. The script returns its last value, **42**.
 
-Use `let` to give the function a name. The bars in `|x|` enclose its parameter. The last pipe hands the doubled numbers to [sum](../library/#fn-sum), which returns **42**. Replace `sum` with `list` to see all six numbers.
+Replace `sum` with `list` to see the six doubles. For a shorter version, try `map(_ * 2)`. The placeholder `_` stands for each number.
 
-Try the shorter form `1..=6 |> map(_ * 2) |> sum`. The placeholder `_` stands for the number that map supplies. [Follow the named version through nine engines and an interpreter written in Santa](../inside/#trace).
-
-### Try the Sleigh dialect
-
-[Write the same pipeline in Sleigh](sleigh/). Compare both spellings side by side, then use a macro to turn two tables of submarine commands into a [puzzle solution](sleigh/#dive).
+[Open the original](../playground/#example=double.santa) · [Compare the Sleigh dialect](sleigh/#double) · [Look inside the engines](../inside/#trace)
 
 ## Functions that return functions
 
-A function can keep a value from its surroundings. Here the function returned by `scale(3)` remembers the factor 3.
+`scale(3)` returns a function that remembers its factor. Applying it to each number gives 3, 6 and 9, which add up to **18**.
 
 ```santa
 let scale = |factor| |x| x * factor
@@ -24,84 +20,89 @@ let triple = scale(3)
 [1, 2, 3] |> map(triple) |> sum
 ```
 
-This gives `18`. The shorter expression `_ * 3` creates the same one-argument operation.
-
 ## Partial application and composition
 
-Give a function fewer arguments and you get a function waiting for the rest. The operator `>>` connects two functions. Here, `filter_map` discards failed integer conversions and `fold` multiplies the remaining numbers.
+Calling `fold(1, *)` leaves one argument open for the collection. The operator `>>` combines functions into a new one.
 
 {{pipeline.santa}}
 
-The result is `42`. Change the question mark to zero and the result becomes zero.
+`parse` splits the lines and keeps successful integer conversions. The question mark drops out, so `product` multiplies 2, 3 and 7 to get **42**.
 
 ## Values and bindings
 
-A Dictionary maps keys to values. Use [assoc](../library/#fn-assoc) to give Ada five gifts while keeping the original counts.
+[assoc](../library/#fn-assoc) returns an updated Dictionary. Ada still has two gifts in the original and five in the new one.
 
 {{collections.santa}}
 
-The result is `[2, 5]`. Use `let mut` if a name needs to be reassigned. A List keeps its order. A Set keeps distinct items. Integers have arbitrary precision. Adding a Decimal to an Integer gives a Decimal.
+Bindings are fixed unless you use `let mut`. Integers have arbitrary precision. Mixing an Integer and a Decimal in addition produces a Decimal.
 
-Zero, `false`, `nil` and empty concrete collections and strings are falsey. Ranges and lazy sequences are always truthy. The operator `??` supplies a fallback only for `nil`.
-
-Both [join](../library/#fn-join) and [chunk](../library/#fn-chunk) work on sequences. Join puts a separator between the visible characters in text. Chunk groups the distinct members of a Set in their first-insertion order.
+A List preserves order. A Set keeps distinct members in insertion order. Both work with sequence functions, as do Strings.
 
 {{groups.santa}}
 
+Here `join` separates whole characters, including the flag. The Set drops the repeated 3 before `chunk` groups the values into pairs.
+
 ## Patterns and guards
 
-A pattern can bind several values at once. Match arms run in order. A guard narrows the cases accepted by an arm.
+A pattern can bind several values at once. The first arm below matches pairs with positive scores. The fallback returns `nil`, so `filter_map` skips Lin.
 
 {{patterns.santa}}
 
-Type patterns such as `List(items)` check a value and bind it. Destructure a prefix with `let [first, ..rest] = xs`. The remaining tail can stay lazy.
+A typed parameter like `|Integer(n)|` rejects `false` with a `Type` error. A failed binding like `let [x] = 42` raises `Pattern`. In `match` and `if let`, a mismatch lets you try another branch.
 
-Use a typed parameter when a function accepts one type. In `let double = |Integer(n)| n * 2`, calling `double(false)` raises `Type`. A failed structural binding such as `let [x] = 42` raises `Pattern`. In `match` and `if let`, a mismatch lets you try an alternative.
+Zero, `false`, `nil` and empty concrete collections and strings are falsey. Ranges and lazy sequences are truthy. Use `??` to supply a fallback only for `nil`.
 
 ## Lazy sequences
 
-An open range such as `1..` has no last element. `take` collects a finite prefix. `limit` leaves that prefix lazy. Place a limit before operations that need the end, such as `sum`.
+The range `1..` has no end. [take](../library/#fn-take) collects just five even squares, so `sum` can finish. The answer is **220**.
 
 {{squares.santa}}
 
-Use `seq` to request a lazy view of a concrete collection. `uncons` reads one item and its tail. `unfold` creates the next item and state from the current state.
+[unfold](../library/#fn-unfold) builds a sequence from a starting state. Each call returns an item and the next state.
 
 {{fibonacci.santa}}
 
-Returning `nil` from the step ends the sequence. Returning `[nil, next]` emits a real nil value and continues.
+Returning `nil` ends the sequence. Returning `[nil, next]` emits a value and continues. Use `let [first, ..rest] = xs` to read a prefix and keep a lazy tail.
 
 ## Recursion
 
-Bind a closure to a name to call it recursively. Functions in the same body can refer to each other after both bindings have been initialized.
+A named binding lets a function call itself. Functions in the same body can also call each other once both bindings exist.
 
 {{recursion.santa}}
 
-This computes the greatest common divisor, `21`. When repeated calls have the same result, `memoize` can cache them. The [standard library](../library/#fn-memoize) covers its key rules. Here each call counts paths up a staircase when you can climb one or two steps at a time.
+The greatest common divisor is **21**. When recursive calls repeat the same work, [memoize](../library/#fn-memoize) can cache their results. Here it counts routes up a staircase with one or two steps per move.
 
 {{memo.santa}}
 
 ## Share code between files
 
-Every file starts with the whole standard library. To share your own function, make it part of the last value in a file. Save the following as `math.santa`.
+Every file starts with the standard library. An imported file supplies its last value. In `math.santa`, return a Dictionary containing `double`.
 
 ```text
 let double = _ * 2
 #{double}
 ```
 
-In `main.santa`, ordinary dictionary destructuring gives that function a local name.
+In `main.santa`, destructure that Dictionary to recover the function.
 
 ```text
 let #{double} = import "./math.santa"
 1..=6 |> map(double) |> sum
 ```
 
-The result is **42**. Paths start at the file doing the importing. Santa checks all the files up front, then runs a module the first time it’s used. Importing it again in the same execution gives you the same value. [Edit both files in the playground](../playground/#project=imports).
+[Edit both files](../playground/#project=imports). Paths are relative to the importing file. Santa checks every file up front and runs each imported module once, on first use.
 
-## Write an interpreter
+## Run locally
 
-You now know enough to start [Interpreting Santa](../inside/interpreter/). Use the same functions and patterns to turn text into a syntax tree, run a program and eventually interpret the interpreter itself. Then try [Compiling Santa](../inside/compiler/) to generate WebAssembly from the same syntax trees.
+The default engine is [Dancer](../inside/dancer/). On Linux, install Git, Make, Python 3.10+, Rust 1.85.1 or newer, Cargo, a C compiler, pkg-config and development headers for libcurl, OpenSSL and zlib. From an existing checkout, start at `make build`.
 
-## Put it together
+```sh
+git clone {{repo}}.git
+cd santa-lang
+git checkout {{revision}}
+make build
+./santa examples/fundamentals/double.santa
+./santa -t examples/advent-of-code/floors.santa
+```
 
-[Writing Santa](../writing/) shows how to name a transformation and choose a callback. [Solve the first puzzle](../advent-of-code/) and use [Tinsel](../tinsel/) to format and check your own code. The [formatting guide](../formatting/) explains each layout rule.
+The first program prints **42**. The second command runs a puzzle test. [Write a puzzle solution](../advent-of-code/) or [check and format a file](../tinsel/).

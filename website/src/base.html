@@ -11,9 +11,9 @@ document.head.append(base);
 {% if page == "404" %}<meta name="robots" content="noindex">
 {% else %}<link rel="canonical" href="{{canonical}}">
 <meta property="og:url" content="{{canonical}}">
-{% endif %}<title>{{ title }} · santa-lang</title>
+{% endif %}<title>{{ title }}{% if page %} · santa-lang{% endif %}</title>
 <meta name="description" content="{{ description }}">
-<meta property="og:title" content="{{title}} · santa-lang">
+<meta property="og:title" content="{{title}}{% if page %} · santa-lang{% endif %}">
 <meta property="og:description" content="{{description}}">
 <meta property="og:image" content="{{site_url}}/social.png">
 <meta property="og:image:alt" content="The santa-lang Pipeline Hat over a snowy forest">
@@ -23,20 +23,22 @@ document.head.append(base);
 <script>try { if (localStorage.theme === 'dark') document.documentElement.dataset.theme='dark' } catch {}</script>
 <script src="{{root}}site.js" defer></script>
 {% if page in ("tinsel", "benchmarks") %}<script src="{{root}}guides.js" defer></script>{% endif %}
-{% if chapters is defined %}
-<link rel="stylesheet" href="{{root}}course.css">
-{% if lesson %}<script src="{{root}}course.js" defer></script>{% endif %}
-{% elif page in ("inside/sleigh", "inside/compiler") %}
-<script src="{{root}}tour.js" defer></script>
-{% elif page.split("/")[0]=="inside" %}
+{% if page.split("/")[0]=="inside" %}
 <link rel="stylesheet" href="{{root}}inside.css">
-<script src="{{root}}{{'reference' if observations is defined else 'inside'}}.js" defer></script>
+{% if page in ("inside/sleigh", "inside/compiler") or observations is defined %}
+<link rel="stylesheet" href="{{root}}projects.css">
+<script src="{{root}}{{'reference' if observations is defined else 'tour'}}.js" defer></script>
+{% else %}
+<script src="{{root}}inside.js" defer></script>
 {% endif %}
+{% endif %}
+<link rel="stylesheet" href="{{root}}winter.css">
+{% if not page or page.split("/")[0] == "inside" %}<script src="{{root}}winter.js" defer></script>{% endif %}
 </head>
 <body data-root="{{root}}" data-page="{{page}}">
 <a class="skip" href="#main">Skip to content</a>
 {% macro brand() %}
-<a class="brand" href="{{root}}"><img src="{{root}}hat.svg" width="42" alt="">santa-lang<span>2.0</span></a>
+<a class="brand" href="{{root}}"><img src="{{root}}hat.svg" width="42" alt="">santa-lang</a>
 {% endmacro %}
 <header><div class="wrap top">
 {{brand()}}

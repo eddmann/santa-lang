@@ -90,7 +90,7 @@ def plan(paths=None):
             suites.update(("interpreter", "compiler", "lean", "website"))
             sleigh = True
         elif path.startswith("dialects/sleigh/"):
-            # The playground and lessons embed the seed, compiler and puzzle examples.
+            # The playground and articles embed the seed, compiler and puzzle examples.
             suites.update(("interpreter", "website"))
             sleigh = True
         elif path == "santa":
@@ -107,7 +107,7 @@ def plan(paths=None):
         elif path.startswith("reference/lean/"):
             suites.update(("lean", "website"))
         elif path.startswith("reference/interpreter/"):
-            # The course embeds the interpreter. Lean imports the shared parser directly.
+            # The website embeds the interpreter. Lean imports the shared parser directly.
             suites.update(("interpreter", "website"))
         elif path.startswith("implementations/vixen/firmware/"):
             firmware = True

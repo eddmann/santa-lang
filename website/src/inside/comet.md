@@ -2,7 +2,7 @@
 
 Imagine compiling our script by constructing a second program. In Common Lisp an expression like `(* x 2)` is itself a List that a compiler can consume. Comet uses that property to build Lisp expressions for Santa. Each generated call still has to follow Santa's rules for numbers, missing arguments and errors.
 
-The call to `compile` below gives SBCL a Lisp function that takes an environment. The function returns both a value and the resulting environment. For the walkthrough these include `42` and a binding for `double`. Try [reading the generated forms](../../inside/?engine=comet#trace) before following the individual steps.
+The call to `compile` below gives SBCL a Lisp function that takes an environment. The function returns both a value and the resulting environment. For the walkthrough these include `42` and a binding for `double`. Try [reading the generated forms](#trace) before following the individual steps.
 
 @source compiler.lisp|(defun compile-body|8
 
@@ -76,7 +76,7 @@ Puzzle parts introduce another lifetime. A counter created during setup should s
 
 When you build Comet, it installs the services that Santa programs can call and compiles the library in that environment. SBCL can save the resulting state in an executable. The next launch can begin with those definitions available.
 
-For our pipeline, the shared definition of `sum` checks every mapped item and saves the values. A Decimal even at the very end would change the starting zero. With six Integers it starts at `0`, adds the saved products and returns `42`. Try the [two passes](../../../inside/?engine=comet#trace).
+For our pipeline, the shared definition of `sum` checks every mapped item and saves the values. A Decimal even at the very end would change the starting zero. With six Integers it starts at `0`, adds the saved products and returns `42`. Try the [two passes](../?engine=comet#trace).
 
 @source services.lisp|(defun bootstrap|10
 
@@ -92,6 +92,6 @@ The shortcut can read a vector length directly. For arguments it doesn't handle,
 
 A puzzle can contain a very long List literal or many setup declarations. Compiling one huge Lisp expression can make the first launch expensive. Comet can divide a large top-level body into batches and compile each as its own function.
 
-Every batch must pass on the current environment and the still-reserved names. Try imagining a binding at the very end of one batch being read at the beginning of the next. The boundary should be invisible to Santa. For a separate source of cost, try the exercise below and count how often the mapped function runs.
+Every batch must pass on the current environment and the still-reserved names. Try imagining a binding at the very end of one batch being read at the beginning of the next. The boundary should be invisible to Santa. Compare the callback counts in `range.santa` and `list.santa` to see how much work a different input can cause.
 
 @source compiler.lisp|(defun emit-many|9

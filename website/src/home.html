@@ -1,62 +1,13 @@
 {% extends 'base.html' %}
+{% from 'winter.html' import banner, gallery, projects %}
 {% block main %}
-<section class="hero">
-<div class="flakes" aria-hidden="true">{% for x,y,token in flakes %}<i style="left:{{x}}%;top:{{y}}%">{{token}}</i>{% endfor %}</div>
-<div class="wrap intro">
-<div class="pitch">
-<h1>Do a lot<br>with <em>a little.</em></h1>
-<p>A functional language for solving <a href="{{root}}advent-of-code/">Advent of Code</a> puzzles. <span id="invitation">Change the height and run the code to grow a tree.</span></p>
-<div class="buttons"><a href="{{root}}start/" class="button primary">Get started {{icon('arrow')}}</a><a href="{{root}}playground/#example=tree.santa" class="button" data-continue>{{icon('terminal')}}Playground</a></div>
-<div class="hero-links"><a href="learn/#follow-a-pipeline">From six rows to 42</a> · <a href="examples/#art">Draw with Santa</a> · <a href="philosophy/">Our philosophy</a></div>
-</div>
-{% include 'editor.html' %}
-</div>
-<div class="winter" aria-hidden="true"><canvas id="pine" width="640" height="116"></canvas></div>
-</section>
-<div class="wrap">
-<section class="flow-demo">
-<div class="explain"><div class="kicker">Pipelines</div>
-<h2>Follow the data.</h2>
-<p>Five elves have counted their calories. How much are the top three carrying together?</p>
-<p>Edit the totals, then select a line to run the pipeline up to that point.</p>
-<a class="inside-link" href="advent-of-code/calories/">Where do the totals come from? {{icon('arrow')}}</a>
-</div>
-<div class="pipeline">
-<div class="stage-input"><label for="totals">// Calories per elf</label>
-<input id="totals" value="6000 4000 11000 24000 10000" autocomplete="off" spellcheck="false" maxlength="100"></div>
-<div class="stages" aria-label="Pipeline stages" role="group">
-{% for step,explanation in [
-    ('ints','Read the numbers'),
-    ('sort(>)','Largest first'),
-    ('take(3)','Keep three'),
-    ('sum','Add them up'),
-] %}
-<button data-stage="{{step}}" aria-pressed="{{'true' if loop.last else 'false'}}"><code>|&gt; {{step}}</code><span>{{explanation}}</span></button>
-{% endfor %}
-</div>
-<div class="flow-result"><span aria-hidden="true">{{icon('terminal')}}</span><samp aria-live="polite">Running…</samp><a href="playground/#example=calories.santa" data-open-stage>Playground {{icon('arrow')}}</a></div>
-</div>
-</section>
-<section class="flow-demo solve">
-<div class="explain"><div class="kicker">Advent of Code · 2015 / 01</div>
-<h2>Solve a puzzle.</h2>
-<p>Turn a string of parentheses into moves. Each <code>(</code> goes up one floor and each <code>)</code> goes down one.</p>
-<p>Santa ends on floor −1. Can you spot the move that first takes him below zero?</p>
-<div class="inside-links"><a href="advent-of-code/floors/">Walk through the solution {{icon('arrow')}}</a><a href="playground/#example=floors.santa">Try it {{icon('play')}}</a></div>
-</div>
-<pre data-solution><code class="language-santa">{{first_puzzle}}</code></pre>
-</section>
-<section class="inside-strip"><img class="desk" src="workbench.svg" alt="" width="288">
-<div class="kicker">Inside Santa</div>
-<h2>One pipeline, nine engines.</h2>
-<p>How does <code>1..=6 |> map(_ * 2) |> sum</code> become <strong>42</strong>? Step through it in <a href="inside/dancer/">Dancer’s bytecode</a>, <a href="inside/dasher/">Dasher’s WebAssembly</a> or <a href="inside/blitzen/">Blitzen’s Racket forms</a>. Then <a href="inside/interpreter/">build an interpreter</a> or <a href="inside/compiler/">compile to WebAssembly</a> using Santa itself.</p>
-<div class="inside-links">
-<a href="inside/#trace">Step through the code {{icon('arrow')}}</a>
-<a href="implementations/">Compare engines {{icon('arrow')}}</a>
-<a href="benchmarks/#puzzles">See puzzle results {{icon('arrow')}}</a>
-<a href="inside/interpreter/">Interpreting Santa {{icon('arrow')}}</a>
-<a href="inside/lean/">Explore the Lean proofs {{icon('arrow')}}</a>
-</div>
+{{banner('', '', '', '', root)}}
+<div class="wrap winter-hub">
+{{gallery(desktop_engines, root, program)}}
+{{projects(root)}}
+<section class="winter-section winter-last">
+<div><div class="kicker">Examples</div><h2>Try it yourself.</h2></div>
+<div><a href="learn/#run-locally">Run locally →</a><a href="advent-of-code/floors/">Solve a puzzle →</a><a href="examples/#art">Draw with Santa →</a><a href="playground/#example=deliveries.santa">Deliver presents →</a></div>
 </section>
 </div>
 {% endblock %}

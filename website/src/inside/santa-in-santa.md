@@ -1,34 +1,34 @@
-## Learn by changing the interpreter
+## From a tree to a value
 
-[Interpreting Santa](../interpreter/) takes you through 15 working examples. [Change the precedence of addition](../interpreter/precedence/) to make `2 + 3 * 4` give 20. Read the [implementation guide](../../reference/interpreter/) to run the interpreter locally.
+For `2 + 3 * 4`, the scanner finds five tokens. The parser puts the multiplication on the right side of the addition. Each branch is an ordinary Santa List with a tag that tells the evaluator what to do.
 
-## Read a program in three steps
+```santa
+["binary", "+", ["value", 2], ["binary", "*", ["value", 3], ["value", 4]]]
+```
 
-1. **Tokens** splits the text into names, numbers, operators and punctuation. The scanner also records source locations. The demo shows the words alone.
-2. **Syntax tree** groups those words into expressions. Try `2 + 3 * 4`. Look for a multiplication inside the right side of the addition.
-3. **Run** evaluates the tree in a fresh scope. The multiplication gives 12, so the whole expression returns 14.
+The evaluator needs the value of each branch before it can add them. The product is `12`, so the expression returns `14`. The [compiler](../compiler/) reads the same tree and generates WebAssembly instead.
 
-For a closer look, choose **A captured cell**. Both calls to `bump` update the same location. The interpreter keeps a function’s lexical environment even after the function that created it has returned.
+A function needs more than a tree. In **A captured cell**, the two calls to `bump` share a [location in memory]({{repo}}/blob/main/reference/interpreter/environment.santa). Both refer to the same `n`, so the second call sees the first call’s change.
 
-## Where the library comes from
+## Who runs the library?
 
-**Run** makes the host’s library available to your program. **Use library source** starts the guest program with just the 11 public services, then evaluates all 72 definitions from [standard.santa](../../standard.santa). Choose **Even squares** and compare the answers. The second path runs [filter](../../library/#fn-filter), [map](../../library/#fn-map), [take](../../library/#fn-take) and [sum](../../library/#fn-sum) through the interpreter itself.
+**Run** uses the host’s library. **Use library source** starts with 11 public services and evaluates the other 72 functions from [standard.santa](../../standard.santa) in the interpreter. Both routes produce `220` for **Even squares**. On the second route the interpreter also executes the definitions of `filter`, `map`, `take` and `sum`.
 
-Both paths use Dancer for the interpreter’s own operations. This editor runs single-file Core scripts. Use the [playground](../../playground/#project=imports) for imports, Runner sections and tests.
+The editor handles single-file Core programs. The [playground](../../playground/#project=imports) supports imports, puzzle sections and tests.
 
 ## Run the interpreter on itself
 
-From a Linux checkout with [Dancer](../../implementations/dancer/) built, ask the interpreter to read its own source. The inner interpreter then runs the even-squares example. Both routes below return `220`.
+In a Linux checkout, Dancer can run an interpreter that reads a second copy of its own source. The inner copy then evaluates the example. All three commands after setup print `42`.
 
 ```sh
+make build IMPL=dancer
 export SANTA="$PWD/implementations/dancer/target/release/santa"
-example=examples/fundamentals/squares.santa
-reference/interpreter/run --self "$example"
+example=examples/fundamentals/double.santa
+reference/interpreter/run --walk "$example"
 reference/interpreter/run --stdlib "$example"
+reference/interpreter/run --self "$example"
 ```
 
-## Inspect the reference
+`make verify-interpreter` checks the interpreter against Core in both library modes and the Runner fixtures. The [host guide]({{repo}}/tree/main/reference/interpreter/) explains the limits of I/O and diagnostics.
 
-Explore [the parser](../../shared/santa/frontend/parser.santa), [module loader](../../reference/interpreter/modules.santa) and [tree walker](../../reference/interpreter/evaluator.santa). Download [the bundled interpreter](../../interpreter.santa) or [the Runner](../../runner.santa). Look for `parse_as`, `evaluate` and `isolated` to see how the interpreter builds trees, evaluates expressions and restores state between tests.
-
-Run `make check-interpreter` for examples and `make verify-interpreter` for both Core modes and the Runner fixtures. The [reference guide]({{repo}}/tree/main/reference/interpreter) explains the host dependency and the limits of guest diagnostics. The [specification](../../specification/) defines the language when implementations disagree.
+[Architecture](../../interpreter-architecture.md) · [Bundled interpreter](../../interpreter.santa) · [Puzzle Runner](../../runner.santa)
