@@ -51,6 +51,15 @@
 <b>Index<strong>{{x}}</strong></b>{{icon('arrow')}}<b>× 2<strong>{{2*x}}</strong></b>{{icon('arrow')}}<b>+ {{x*(x-1)}}<strong>{{x*(x+1)}}</strong></b>
 </div>
 <p>In the fused loop, the incoming total is {{x*(x-1)}}. Both operations fit in 64 bits. {% if x==6 %}The exit test succeeds and the loop finishes at 42.{% else %}The next pass starts with index {{x+1}} and total {{x*(x+1)}}.{% endif %}</p>
+{% elif engine.id in ('dasher','blitzen') %}
+<div class="flow">
+<b>Argument<strong>{{x}}</strong></b>{{icon('arrow')}}<b>{{'Racket' if engine.id=='blitzen' else 'Evaluator'}}<strong>{{x}} × 2</strong></b>{{icon('arrow')}}<b>Product<strong>{{x*2}}</strong></b>
+</div>
+{% if engine.id=='blitzen' %}
+<p>The generated form checks both operands. They are exact integers, so Racket’s multiplication returns {{x*2}} directly.</p>
+{% else %}
+<p>The emitted program calls the evaluator for the closure body. It reads {{x}} from the environment, multiplies by two and returns {{x*2}} to the caller.</p>
+{% endif %}
 {% else %}
 <table><thead><tr><th>x0</th><th>x1</th><th>x2</th><th>x3</th></tr></thead>
 <tbody><tr><td>'*'</td><td>{{x}}</td><td>2</td><td>{1,20}</td></tr>

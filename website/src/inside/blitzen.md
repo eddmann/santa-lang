@@ -24,7 +24,7 @@ Strings need a different trick. A suffix can keep a reference to the original te
 
 ## Read generated code inside out
 
-Find `(* a b)` in the [generated Racket procedure](../../?engine=blitzen#trace). Read outwards to the test for exact integers. Blitzen binds both operands once, in order. When `double` receives a Decimal, the same compiled procedure falls back to the full Santa operator.
+Find `(* a b)` in the [generated Racket procedure](#trace). Read outwards to the test for exact integers. Blitzen binds both operands once, in order. When `double` receives a Decimal, the same compiled procedure falls back to the full Santa operator.
 
 A compiler cannot use that strategy for every operator. Look at `??` below. The right side must stay inside the branch or it would run even when the left side supplies a value.
 

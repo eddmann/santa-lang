@@ -82,7 +82,7 @@ Prancer therefore also traces Santa locations. At a call boundary it records the
 
 The build compiles `stdlib/standard.santa` into `santa_standard.beam`. During setup Prancer installs the public services and runs the module's installation function. A call to a recognised library function can take a shortcut if the source matches the expected revision and the arguments fit.
 
-Prancer has shortcuts for Lists and bounded ranges. Here `sum` receives a lazy stream from `map`, so Prancer calls the compiled Santa definition. It checks and collects the doubled values, chooses an Integer or Decimal zero and folds the List. Here all six values are Integers. The fold starts at `0` and finishes at `42`. The intermediate List matters when estimating peak memory. [Watch the two passes](../../../inside/?engine=prancer#trace) and step past the sixth saved value.
+Prancer has shortcuts for Lists and bounded ranges. Here `sum` receives a lazy stream from `map`, so Prancer calls the compiled Santa definition. It checks and collects the doubled values, chooses an Integer or Decimal zero and folds the List. Here all six values are Integers. The fold starts at `0` and finishes at `42`. The intermediate List matters when estimating peak memory. [Watch the two passes](../?engine=prancer#trace) and step past the sixth saved value.
 
 The Core adapter compiles the source check into a separate module. Prancer runs those definitions without its library shortcuts, even when the source matches byte for byte.
 

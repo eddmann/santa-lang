@@ -4,16 +4,22 @@
 <aside aria-label="Site sections"><nav aria-label="Documentation">
 {% for name,links in sidebar %}
 <h3>{{name}}</h3>
-{% if name=="Inside Santa" %}<a href="{{root}}inside/">Interactive guide</a>{% endif %}
+{% if name=="Inside Santa" %}<a href="{{root}}inside/">Meet the reindeer</a>{% endif %}
 {% for url,label in links %}<a href="{{root}}{{url}}/" {% if page==url or (puzzle and url=="advent-of-code") %}aria-current="page"{% endif %}>{{label}}</a>{% endfor %}
 {% endfor %}
 </nav></aside>
-<article{% if page in ('examples', 'tinsel', 'benchmarks', 'implementations', 'learn/sleigh', 'inside/sleigh', 'inside/compiler') %} class="wide"{% endif %}>
+<article{% if page in ('examples', 'tinsel', 'benchmarks', 'learn/sleigh', 'inside/sleigh', 'inside/compiler') %} class="wide"{% endif %}>
+{% set picture = {
+    "inside/interpreter": "interpreter", "inside/compiler": "compiler", "inside/sleigh": "sleigh",
+    "inside/lean": "lean", "examples": "present", "advent-of-code": "mascot", "learn/sleigh": "sleigh",
+    "learn": "mascot", "library": "lean", "tinsel": "present"
+}.get(page) %}
 <div class="article-title">
-<div><div class="kicker">{% if puzzle %}Advent of Code · {{puzzle.year}} / Day {{puzzle.day}}{% else %}{{category}}{% endif %}</div>
-<h1>{{title}}</h1></div>
+<div><div class="kicker">{% if puzzle %}Advent of Code · {{puzzle.year}} / Day {{puzzle.day}}{% else %}{% if picture %}<img class="article-pixel" src="{{root}}{{picture}}.svg" alt="" width="40" height="36">{% endif %}{{category if category != title else 'santa-lang'}}{% endif %}</div>
+<h1>{{title}}</h1>
+{% if page == "library" %}<nav class="example-jumps" aria-label="Reference"><a href="../specification/">Language spec</a><a href="../tinsel/">Tinsel</a><a href="../formatting/">Formatting rules</a></nav>{% endif %}</div>
 </div>
-{% if toc and page not in ('benchmarks','implementations') %}
+{% if toc and page not in ('benchmarks',) %}
 <details class="jump-menu"><summary>On this page {{icon('down')}}</summary>
 <nav aria-label="Page sections">{% for href,label in toc %}<a href="#{{href}}">{{label}}</a>{% endfor %}</nav></details>
 {% endif %}
@@ -23,9 +29,9 @@
 {% if page=='inside/compiler' %}{% include 'compiler.html' %}{% endif %}
 {% if page=='inside/sleigh' %}{% include 'sleigh-tour.html' %}{% endif %}
 {% if page=='examples' %}{% include 'examples.html' %}{% endif %}
-{% if page=="specification" %}<nav class="example-jumps" aria-label="Specification"><a href="#s1">Core</a><a href="#s9">Library</a><a href="#s10">Runner</a><a href="#s11">CLI</a></nav><p><a href="../lang.txt" download="santa-lang-2.0.md">Download Markdown</a> · <a href="../grammar.ebnf">Grammar</a> · <a href="../standard.santa">Library source</a> · <a href="../inside/santa-in-santa/">Interpreter</a> · <a href="../inside/lean/">Lean model</a></p>{% endif %}
-{% if page=='start' %}<p>Press <strong>Run</strong> to double the numbers from 1 to 6 and add them up. You can edit the code here.</p>{% endif %}
-{% if page in ('playground', 'start') %}{% include 'editor.html' %}{% endif %}
+{% if page=="specification" %}<nav class="example-jumps" aria-label="Specification"><a href="#s1">Core</a><a href="#s9">Library</a><a href="#s10">Runner</a><a href="#s11">CLI</a></nav><p><a href="../lang.txt" download="santa-lang-2.0.md">Download Markdown</a> · <a href="../grammar.ebnf">Grammar</a> · <a href="../standard.santa">Library source</a> · <a href="../inside/interpreter/">Interpreter</a> · <a href="../inside/lean/">Lean model</a></p>{% endif %}
+{% if page=='learn' %}<p>Run this program, then try changing <code>6</code> to <code>3</code>.</p>{% endif %}
+{% if page in ('playground', 'learn') %}{% include 'editor.html' %}{% endif %}
 {% if page in ('writing', 'formatting') %}
 <p class="guide-links"><a href="../{{page}}.md" download>Download Markdown</a> · <a href="../tinsel/">Try Tinsel</a></p>
 {% if page=="writing" %}<p class="guide-links">For programs that read puzzle input, use <strong>Run tests</strong> in the playground or open a <a href="../advent-of-code/calories/">worked puzzle with sample input</a>.</p>{% endif %}
@@ -58,11 +64,9 @@
 {% endfor %}
 {% else %}
 {{body|safe}}
-{% if page == "advent-of-code" %}{% include 'puzzle-list.html' %}{% endif %}
 {% endif %}
-{% if page=='implementations' %}{% include 'list.html' %}{% endif %}
 {% if next %}<a class="next" href="{{root}}{{next[0]}}/">{{next[1]}} {{icon('arrow')}}</a>{% endif %}
 </article>
-{% if toc and page not in ('examples', 'tinsel', 'benchmarks', 'implementations', 'learn/sleigh', 'inside/sleigh', 'inside/compiler') %}<aside class="outline" aria-label="Page outline"><nav aria-label="Contents"><h3>On this page</h3>{% for href,label in toc %}<a href="#{{href}}">{{label}}</a>{% endfor %}</nav></aside>{% endif %}
+{% if toc and page not in ('examples', 'tinsel', 'benchmarks', 'learn/sleigh', 'inside/sleigh', 'inside/compiler') %}<aside class="outline" aria-label="Page outline"><nav aria-label="Contents"><h3>On this page</h3>{% for href,label in toc %}<a href="#{{href}}">{{label}}</a>{% endfor %}</nav></aside>{% endif %}
 </div>
 {% endblock %}

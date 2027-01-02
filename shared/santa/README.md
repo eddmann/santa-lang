@@ -28,5 +28,4 @@ imports in the callers.
 The two clean [bootstrap stages](../../dialects/sleigh/bootstrap.py)
 contain the shared modules and no Interpreting Santa files. After changing the reader,
 run `make verify-interpreter`, `make verify-sleigh` and `make check-lean` with
-a built Santa host. The course also includes these files in downloadable
-projects. Run `python3 website/src/progression/check.py` to check each step.
+a built Santa host. The website bundles these files for the interpreter, compiler and Sleigh articles.

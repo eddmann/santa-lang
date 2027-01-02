@@ -1,19 +1,26 @@
-Edit the code and press **Run** or **Ctrl / ⌘ + Enter**. Choose an example from the menu or try [drawing with Santa](../examples/#art). The drawing examples display their strings as plain text so you can see the artwork. Use **Run tests** for puzzle files. Your edits to each example or link stay in this browser tab until you close it. **Reset** discards them and restores all files in the selected example or shared project.
+**Run** the program with **Ctrl / ⌘ + Enter**. Use **Run tests** for [puzzles](../advent-of-code/). Each draft stays in this tab until you close it. **Reset** restores the selected example or project. **Copy link** includes every file in the URL. Share only public inputs.
 
-Switch between **Santa** and [**Sleigh**](../learn/sleigh/) to keep a separate draft of each. **Translate a copy** opens a new draft in the other dialect. Translation drops comments, changes layout and expands macros. Only expand code you trust. The original stays in the example menu. Copies are limited to 68,000 characters.
+## Edit a Santa project
 
-In Sleigh, **Expanded Sleigh** and **Generated Santa** compile without running the result. **Run** and **Run tests** compile and execute. Reader errors point into your draft. Runtime errors refer to the generated Santa. Sleigh and translation currently work with one file. Tinsel, Wasm, Bytecode and multi-file projects are available in Santa.
+[Open two files](#project=imports) or use **Add file** to create `lib/math.santa`. In `main.santa`, use `import "./lib/math.santa"` to get that file’s final value. **Run**, **Run tests**, **Check**, **Wasm** and **Bytecode** start at `main.santa`.
 
-[Try a two-file program](#project=imports) or choose **Add file** and enter a path such as `lib/math.santa`. Use `import "./lib/math.santa"` in `main.santa` to get its final value. Select a file to edit, format or copy it. Run, Run tests, Check, Wasm and Bytecode always start at `main.santa`.
+- **Check** or **Ctrl / ⌘ + Shift + Enter** shows diagnostics and inferred types. Select a location to jump to the source.
+- **Format** or **Shift + Alt + F** runs [Tinsel](../tinsel/) on the selected file. Undo the format until your next edit.
 
-**Wasm** compiles your Santa project with Dasher without running it. Open **Inside the module** to see which files were linked, how large the entry function is and which services the host supplies. Select a call in `$run_entry` to see what its helper does. The list follows the instructions in the file, so it includes calls a branch might skip. **Run module** starts a fresh instance of the compiled bytes. **Download main.wasm** saves those same bytes, including your linked source and the standard library. Only share public inputs.
+## Try Sleigh
 
-To run a trusted download locally, put it in a built Santa checkout and run `node implementations/dasher/host/cli.cjs main.wasm` with Node 24. The desktop host can read files and URLs. The browser host returns `nil` for `read`.
+Santa and [Sleigh](../learn/sleigh/) keep separate drafts. **Translate a copy** creates a new one. Translation expands macros, drops comments and changes layout. Only translate trusted code. Copies are limited to 68,000 characters.
 
-**Bytecode** displays Dancer’s instructions for scripts without puzzle sections. [Inspect the registers used by double](../inside/dancer/execution/) alongside the instructions.
+**Expanded Sleigh** and **Generated Santa** show the compiler’s output. Reader errors point into your draft. Runtime errors refer to generated Santa. Sleigh and translation work with one file.
 
-**Check** or **Ctrl / ⌘ + Shift + Enter** shows diagnostics and inferred types without running your code. Select a location to jump to the source, including in an imported file. A failed run links to its error in the same way. A clean check still leaves runtime behaviour and puzzle answers to **Run** and **Run tests**.
+## Inspect the output
 
-**Format** or **Shift + Alt + F** runs [Tinsel](../tinsel/) locally. Undo a format until your next edit, even after viewing another file. If the source cannot be parsed, the editor keeps your text and shows the line and column.
+**Bytecode** shows [Dancer’s register instructions](../inside/dancer/#execution) for scripts without puzzle sections.
 
-**Run** and **Run tests** use Dasher for Santa and Dancer for Sleigh. Both run locally in a fresh Web Worker with an eight-second time limit after loading. Dasher requires a browser with WebAssembly GC, exceptions and tail calls. The playground limits nested calls and large allocations. The page shows the start and end of very long output. Files over 10,000 characters appear without colours. **Copy link** includes every file in the URL fragment. Only share public inputs.
+**Wasm** compiles a Santa project with [Dasher](../inside/dasher/). Expand **Inside the module** to see linked files, host services and calls in `$run_entry`, including branches that might never run. **Run module** executes the same bytes as **Download main.wasm**. The download includes your linked source and the standard library.
+
+To run a trusted module locally, use `node implementations/dasher/host/cli.cjs main.wasm` with Node 24 in a [built checkout](../learn/#run-locally). The desktop host can read files and URLs. In the browser, `read` returns `nil`.
+
+## Browser limits
+
+Dasher runs Santa and Dancer runs Sleigh. Each run gets a fresh worker and eight seconds after loading. Dasher needs WebAssembly GC, exceptions and tail calls. The browser caps nested calls and large allocations, shortens long output and skips highlighting above 10,000 characters.

@@ -78,5 +78,5 @@ bootstrap without a Interpreting Santa checkout. Use a clean export for isolatio
 Report native Sleigh tests, round trips, translated Core and Runner exclusions,
 and source-library checks separately. The Sleigh source suite exercises Santa
 trees through the Sleigh evaluator. The Lean single-file profile has its own
-coverage limits. Review `build/reference/` results and refresh affected course
+coverage limits. Review `build/reference/` results and refresh affected article
 excerpts or observations via `$santa-website`.

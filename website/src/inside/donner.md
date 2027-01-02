@@ -2,7 +2,7 @@
 
 Donner emits one class for the script, or several for a huge one. Each function and deferred section gets a static method. The JVM verifies the bytes when Donner links the class. A method handle lets the runtime call a body by its number, so the evaluator can drop the syntax tree.
 
-Follow the example through the [class file](../#trace). The script lives in `body0` and the body of `double` lives in `body1`. Both take a context and an array of arguments. A fresh session can run the same compiled program again.
+Follow the example through the [class file](#trace). The script lives in `body0` and the body of `double` lives in `body1`. Both take a context and an array of arguments. A fresh session can run the same compiled program again.
 
 @source src/main/java/donner/Program.java|for (Unit unit : classes) {|6
 
@@ -88,7 +88,7 @@ Now add `map(double)`. The consumer receives a lazy stream. Mapping may have eff
 
 ## Separate compilation from execution
 
-The CLI usually parses source, emits a class, links it and runs the program in a fresh JVM. A [compiled JAR](../../../implementations/donner/) saves parsing and emission. A Java application can go further by keeping a linked Program and starting a fresh session for each run.
+The CLI usually parses source, emits a class, links it and runs the program in a fresh JVM. A [compiled JAR](#build) saves parsing and emission. A Java application can go further by keeping a linked Program and starting a fresh session for each run.
 
 These choices have different costs. Measure them separately. A long-running JVM can optimise frequently executed methods. A very large function can exceed the JVM limit on method size, so Donner divides it into several methods that share one context.
 

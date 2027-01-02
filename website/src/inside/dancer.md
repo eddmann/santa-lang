@@ -2,7 +2,7 @@
 
 Dancer compiles each Santa function into a prototype. Think of it as a recipe for one call. It lists the parameters, the code to execute, the registers required for intermediate values and any functions defined inside it. A register here is a numbered slot in a VM frame. The CPU can run the VM without having a matching physical register for each slot.
 
-In our example, the outer program has ten registers. The compiler also creates a second prototype with just three registers for `double`. Each of the six calls can use that same recipe with a different argument. The browser playground runs this VM compiled to WebAssembly. [Inspect the instructions](../../playground/#example=double.santa) with the Bytecode button.
+In our example, the outer program has ten registers. The compiler also creates a second prototype with just three registers for `double`. Each of the six calls can use that same recipe with a different argument. The playground’s Bytecode view uses this VM compiled to WebAssembly. [Inspect the instructions](../../playground/#example=double.santa) with the Bytecode button.
 
 @source src/bytecode.rs|pub struct Proto {|9
 
@@ -32,9 +32,9 @@ The VM moves both input values out of their temporary slots. That matters for la
 
 ## Save a binding or save an argument
 
-Calling `scale(2)` in the example below produces a closure. Its code knows the name `factor`. The captured environment supplies the value 2 after the outer call has ended. A captured mutable name instead keeps a reference to a location so later assignments remain visible.
+Calling `scale(2)` in `closure.santa` produces a closure. Its code knows the name `factor`. The captured environment supplies the value 2 after the outer call has ended. A captured mutable name instead keeps a reference to a location so later assignments remain visible.
 
-Switch to the partial application. Calling `multiply(2)` stores an argument in the first slot and leaves the second empty. The next call fills empty slots in order and resumes dispatch with the original function. This is also what happens when the pipeline supplies the missing collection to `map(double)`.
+Compare `partial.santa`. Calling `multiply(2)` stores an argument in the first slot and leaves the second empty. The next call fills empty slots in order and resumes dispatch with the original function. This is also what happens when the pipeline supplies the missing collection to `map(double)`.
 
 @source src/vm.rs|if let Target::Partial(target, slots)|12
 
@@ -92,6 +92,6 @@ For an eligible loop the VM can work privately on integer data and publish the r
 
 A register machine still pays for calling a function. A normal call needs a target, arguments, a frame and somewhere to return. A tail call can replace the current work in a dispatch loop, so a long chain of tail calls need not consume one Rust stack frame per step.
 
-Before each nested step the VM compares its position with the end of the native stack and reports a resource error if too little is left. Another important cost is how often callbacks run at all. In the exercise, changing a range to a concrete List increases the number of calls from three to one hundred while leaving the requested prefix unchanged.
+Before each nested step the VM compares its position with the end of the native stack and reports a resource error if too little is left. Another important cost is how often callbacks run at all. Replacing the range in `range.santa` with a concrete List increases the number of calls from three to one hundred while leaving the requested prefix unchanged.
 
 @source src/vm.rs|if self.depth >= MAX_DEPTH|7

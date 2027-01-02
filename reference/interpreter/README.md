@@ -8,10 +8,9 @@ sections and tests. Start with the [entry points](interpreter.santa) and
 launch the demo. Python also connects it to the shared conformance suite
 and packages the modules into a String for self-interpretation.
 
-For a guided tour, read [how Interpreting Santa works](ARCHITECTURE.md) or run
-`make serve` from the repository root and follow the 15 lessons in
-[Building Santa in Santa](http://localhost:3000/inside/interpreter/).
-The browser runs your edits with Dancer. Module edits follow you through the course in the same browser tab.
+Read [how Interpreting Santa works](ARCHITECTURE.md) or run `make serve`
+from the repository root. [The interactive article](http://localhost:3000/inside/interpreter/)
+shows tokens, syntax trees and live evaluation with Dancer.
 
 From the repository root on Linux, `make build IMPL=dancer` builds a host.
 Try `./santa --impl interpreter --walk examples/fundamentals/double.santa` for
@@ -66,7 +65,7 @@ Each command sums the first five even squares from an open range.
 | Default | The interpreter parses the program and evaluates it with the public library and `puts`. |
 | `--self` | The outer interpreter parses and runs a single-file copy of the interpreter modules, followed by a call to the inner `interpret_core` with the program as a String binding. That inner interpreter scans, parses and evaluates the string. |
 | `--stdlib` | The guest environment starts with the 11 public services. The interpreter evaluates all 72 definitions in `standard.santa` before entering a fresh program scope. Guest `map`, `filter`, `take` and `sum` now execute their Santa source. |
-| `--walk` | Evaluate guest bodies directly with `evaluate`, skipping the optional call optimisation. Use this to follow the code in the early lessons. |
+| `--walk` | Evaluate guest bodies directly with `evaluate`, skipping the optional call optimisation. |
 | `--ast` | Stop after parsing and placeholder expansion. Nodes are ordinary tagged lists. |
 
 For a single-file demonstration, paste the output of `python3 bundle.py`

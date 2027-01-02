@@ -1,40 +1,46 @@
-<p>How can a compiler read its own language? Follow one expression through the <a href="{{root}}learn/sleigh/">Sleigh dialect</a>, then edit a piece of the compiler and run it twice. Each step runs locally on Dancer WebAssembly.</p>
-<nav class="tour-steps" aria-label="Sleigh walkthrough">
-{% for key, title, module, action, source in lessons %}
-<a href="#{{key}}"><span>{{loop.index}}</span>{{title}}</a>
+<p>The <a href="{{root}}learn/sleigh/">Sleigh dialect</a> gives Santa Lisp syntax and macros. Its compiler is itself a Sleigh program. How does it read a language it has yet to compile?</p>
+<nav class="project-flow" aria-label="Sleigh compiler source">
+<a href="{{repo}}/blob/main/dialects/sleigh/compiler/sleighforms.sleigh">Reader</a>
+<a href="{{repo}}/blob/main/dialects/sleigh/compiler/sleighmacros.sleigh">Macros</a>
+<a href="{{repo}}/blob/main/dialects/sleigh/compiler/sleighscopes.sleigh">Bindings</a>
+<a href="{{repo}}/blob/main/dialects/sleigh/compiler/sleighback.sleigh">Santa code</a>
+</nav>
+<p>A copy of the compiler translated into Santa provides the starting point. <a href="{{root}}inside/dancer/">Dancer</a> runs this copy in your browser. Inspect a form, expand a macro or rebuild a compiler module.</p>
+<nav class="tour-steps" aria-label="Sleigh examples">
+{% for key, title, module, action, source in showcases %}
+<a href="#{{key}}">{{title}}</a>
 {% endfor %}
 </nav>
-{% for key, title, module, action, source in lessons %}
-<section id="{{key}}" data-lesson="{{action}}" tabindex="-1" {% if not loop.first %}hidden{% endif %}>
+{% for key, title, module, action, source in showcases %}
+<section id="{{key}}" data-showcase="{{action}}" tabindex="-1" {% if not loop.first %}hidden{% endif %}>
 {% if key=='reader' %}
-<h2>Where does each form start?</h2>
-<p>The reader groups tokens by their delimiters. The first four fields give the token, start line, end line and column. The fifth holds any children. Find <code>22</code> at column 7. Move it to a new line and read again.</p>
+<p>Each form records its token, start line, end line, column and any children. Move <code>22</code> to a new line and watch its position change.</p>
 {% elif key=='quotation' %}
-<h2>Build a list from syntax</h2>
-<p>A macro gets syntax before any argument runs. A plain quote like <code>'true</code> keeps a form literal. A backtick starts a template. <code>,</code> substitutes one form and <code>,@</code> splices a list of forms. Find the addition in the expansion. Replace <code>,@(syntax_items forms)</code> with <code>,forms</code> and look for a nested list.</p>
+<p>A backtick starts a template. <code>,</code> inserts one form and <code>,@</code> splices in several. Replace <code>,@(syntax_items forms)</code> with <code>,forms</code> to see the difference.</p>
 {% elif key=='expansion' %}
-<h2>How many times does it run?</h2>
-<p>Each call to <code>next</code> increments <code>n</code>. Find both copies of the call in the expansion. The first returns 1 and the second returns 2, so the result is <code>[3, 2]</code>. Try replacing <code>(next)</code> with <code>21</code>.</p>
+<p>The macro copies <code>(next)</code> into the expansion twice. One call returns 1 and the other returns 2. The result is <code>[3, 2]</code>.</p>
 {% elif key=='binding' %}
-<h2>Evaluate the argument once</h2>
-<p>Introduce a local binding with <code>do</code>. Count the calls to <code>next</code> in the expansion now. Adding the stored value to itself gives 2, while the counter stays at 1. Try starting the counter at 20.</p>
+<p>The binding evaluates <code>(next)</code> once. Adding the stored value to itself gives 2, while the counter stays at 1.</p>
 {% elif key=='hygiene' %}
-<h2>Whose value is it?</h2>
-<p>The caller and the template both use <code>value</code>. Sleigh gives the introduced binding a fresh name. The caller’s 20 survives substitution and the local 22 stays separate. This is macro hygiene. Change the caller’s value and find its use in the expansion.</p>
+<p>The caller and template both use <code>value</code>. Sleigh gives the new binding a fresh name, so the caller’s 20 and the local 22 stay separate.</p>
 {% elif key=='dive' %}
-<h2>Turn commands into functions</h2>
-<p>In <a href="{{root}}learn/sleigh/#dive">Dive!</a>, one macro creates two functions. Find the state patterns for <code>dive</code> and <code>aim</code> in the generated Santa. The embedded test checks 150 and 900. Change a command in the test input and compare the failures.</p>
+<p>One macro generates two functions for <a href="{{root}}learn/sleigh/#dive">Dive!</a> Look for <code>dive</code> and <code>aim</code> in the generated Santa. The embedded test checks 150 and 900.</p>
 {% elif key=='interpreter' %}
-<h2>Keep two counters alive</h2>
-<p>So far Dancer has executed the generated Santa. Now the Sleigh interpreter walks the guest tree itself. This is also how macro bodies run. Each call to <code>counter</code> creates a separate cell, kept alive by a closure. Expect <code>[41, 1, 42, 2]</code>. Replace <code>(counter 0)</code> with <code>a</code> to share a cell.</p>
+<p>Sleigh’s interpreter walks the tree directly. Two closures keep separate counters alive. Replace <code>(counter 0)</code> with <code>a</code> to share one counter.</p>
 {% elif key=='bootstrap' %}
-<h2>Compile the compiler</h2>
-<p>This is the actual <code>sleighcompile.sleigh</code> module. The checked-in Santa seed compiles it. We install the result into a fresh virtual project with the same peer modules and compile the same text again. Compare the two outputs. Rename <code>target</code> in both places and rebuild.</p>
+<p>Here the compiler translates its own <code>sleighcompile.sleigh</code> module twice. Compare the two outputs after renaming <code>target</code> in both places.</p>
 {% endif %}
-<p class="guide-links"><a href="{{repo}}/blob/main/dialects/sleigh/compiler/{{module}}.sleigh">Read {{module}}.sleigh {{icon('external')}}</a></p>
+<a class="project-source" href="{{repo}}/blob/main/dialects/sleigh/compiler/{{module}}.sleigh">{{module}}.sleigh {{icon('external')}}</a>
 <script type="application/json">{{source|tojson}}</script>
 </section>
 {% endfor %}
 {% set language = 'Sleigh' %}
 {% include 'tour-lab.html' %}
-<p data-tour-more hidden>Matching bytes establish reproducibility for this module. The <a href="{{repo}}/tree/main/dialects/sleigh/compiler/">full bootstrap</a> rebuilds all modules, checks the seed and runs execution probes. With Dancer and Tinsel built, run <code>make check-sleigh-bootstrap</code>. To also interpret the editable compiler, run <code>make check-sleigh-self</code>.</p>
+<h2 id="syntax">A macro receives syntax</h2>
+<p>A normal function gets a value after its argument runs. A macro gets the expression first. That gives a macro the power to discard an argument, repeat it or wrap it in a new binding.</p>
+<p>Compare <a href="#expansion">Expansion</a> with <a href="#binding">Bind once</a>. Both double a number, but one increments a counter twice. <a href="#hygiene">Hygiene</a> shows how Sleigh keeps names introduced by a macro separate from the caller’s names.</p>
+<h2 id="rebuild">Rebuilding the compiler</h2>
+<p>In <a href="#bootstrap">Self-compilation</a>, the saved Santa copy translates one compiler module. A fresh compiler uses the result in place of that module and translates the same source again. Matching outputs show that this module reproduces itself.</p>
+<p>With Dancer and Tinsel built, the <a href="{{repo}}/tree/main/dialects/sleigh/compiler/">full bootstrap</a> rebuilds all modules, compares the saved copy and tests generated code. The second command also interprets the editable compiler.</p>
+<pre><code>make check-sleigh-bootstrap
+make check-sleigh-self</code></pre>

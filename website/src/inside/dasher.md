@@ -18,7 +18,7 @@ Dasher finishes parsing the argument, then lifts its free placeholder into a par
 
 Small Integers fit directly in a signed WebAssembly reference called an `i31ref`. Add one to `1073741823` and the result needs more space. Dasher stores a tag, a sign and groups of 30 bits called limbs in a garbage-collected array. The lowest limb comes first. For this result the limbs are `[0, 1]`.
 
-Why thirty? A pair of limbs can be multiplied and added to a running total with carry in a 64-bit register. A shift by 30 can move a whole limb. Arithmetic and bitwise operations share that layout. Try the much larger addition below. It still gives an Integer. Adding `0.5` selects Decimal arithmetic instead.
+Why thirty? A pair of limbs can be multiplied and added to a running total with carry in a 64-bit register. A shift by 30 can move a whole limb. Arithmetic and bitwise operations share that layout. In `large.santa`, a shift by 90 bits needs several limbs and still returns an Integer. Adding `0.5` selects Decimal arithmetic instead.
 
 @source shared/wasm/numbers.wat|(func $nBig |10
 
@@ -90,6 +90,6 @@ For a range, the shortcut saves a cursor and the callback. Each request below pu
 
 Run `build/santa --emit-wasm build/puzzle.wasm examples/puzzle.santa` in Dasher’s directory. The resulting file contains the engine, generated setup instructions and the linked program, including the library and imported source text. Treat sharing it as sharing those sources. A compatible host still supplies the I/O services.
 
-Look for `$em_unpack` in the exported `start` function. It rebuilds the linked files from bytes, saving a fresh parse and import lookup. What about the cost of running the program? Try changing the range to a List below. Taking three results demands just three callbacks from a mapped range. Mapping the List has already run all 100 by the time `take` sees it.
+Look for `$em_unpack` in the exported `start` function. It rebuilds the linked files from bytes, saving a fresh parse and import lookup. What about the cost of running the program? Compare `range.santa` with `list.santa`. Taking three results demands just three callbacks from a mapped range. Mapping the List has already run all 100 by the time `take` sees it.
 
 @source src/emit.wat|(func $start (export "start")|14

@@ -5,7 +5,6 @@ import json
 import os
 import re
 import threading
-import zipfile
 from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -80,14 +79,13 @@ def links():
     parsed = {p: Links(p) for p in OUT.rglob("*.html")}
     measured = revisions()
     assert json.loads((OUT / "results/revisions.json").read_text()) == measured
-    for page in ["benchmarks", "implementations", *(f"implementations/{key}" for key in ENGINES)]:
-        refs = parsed[OUT / page / "index.html"].refs
-        assert any(url.endswith("/results/revisions.json") for url in refs), page
-        assert measured["santa"][:8] in (OUT / page / "index.html").read_text(), page
-        assert f"https://github.com/eddmann/advent-of-code/tree/{measured['advent-of-code']}" in refs, page
-    overview = parsed[OUT / "implementations/index.html"]
+    benchmarks = OUT / "benchmarks/index.html"
+    refs = parsed[benchmarks].refs
+    assert any(url.endswith("/results/revisions.json") for url in refs)
+    assert measured["santa"][:8] in benchmarks.read_text()
+    assert f"https://github.com/eddmann/advent-of-code/tree/{measured['advent-of-code']}" in refs
     for name in DESKTOP:
-        assert name + "/" in overview.refs, name
+        assert "../inside/" + name + "/" in parsed[OUT / "inside/index.html"].refs
     assert (OUT / "social.png").read_bytes().startswith(b"\x89PNG")
     index = json.loads((OUT / "search.json").read_text())
     parsed[OUT / "index.html"].refs.extend(row[2] for row in index)
@@ -123,13 +121,10 @@ def links():
                 continue
             elif url.fragment:
                 assert url.fragment in parsed[other].ids, (path, ref, url.fragment)
-    projects = list((OUT / "inside/interpreter").glob("*/project.json"))
-    assert len(projects) == 15
     report = json.loads((OUT / "results/candidate.json").read_text())
     assert set(report["engines"]) == set(DESKTOP) and not report.get("partial")
     assert "candidate" in parsed[OUT / "benchmarks/index.html"].ids
-    for page in ["benchmarks", *(f"implementations/{key}" for key in DESKTOP)]:
-        assert report["santa"][:8] in (OUT / page / "index.html").read_text(), page
+    assert report["santa"][:8] in benchmarks.read_text()
     shared = HERE.parent / "shared/santa"
     modules = {p.relative_to(HERE.parent).as_posix(): p.read_text()
                for p in shared.rglob("*.santa")}
@@ -140,19 +135,8 @@ def links():
     for name, source in compiler["files"].items():
         assert (HERE.parent / name).read_text() == source, name
     assert modules.items() <= compiler["files"].items()
-    complete = 0
-    for file in projects:
-        project = json.loads(file.read_text())
-        assert project["entry"] in project["files"]
-        if "reference/interpreter/interpreter.santa" in project["files"]:
-            complete += 1
-            for name, source in modules.items():
-                assert project["files"][name] == source, (file, name)
-        with zipfile.ZipFile(file.with_suffix(".zip")) as archive:
-            assert set(archive.namelist()) == set(project["files"])
-            for name, source in project["files"].items():
-                assert archive.read(name) == source.encode(), (file, name)
-    assert complete == 3
+    for bundle in ("runner.santa", "interpreter.santa"):
+        assert (OUT / bundle).stat().st_size > 0
     print(len(parsed), "pages and", len(index), "search targets checked")
 
 
@@ -165,7 +149,7 @@ def check_reference(page, url):
     # The live guest, bundled library, Lean recording and direct evaluation
     # should all agree on the same six programs.
     page.goto(url + "inside/")
-    page.click('.reference-paths a[href="santa-in-santa/"]')
+    page.click('.project-grid a[href$="inside/interpreter/"]')
     editor = page.locator("[data-guest]")
     out = page.locator("[data-result]")
     entries = json.loads(page.locator("#observations").text_content())
@@ -229,98 +213,26 @@ def check_compiler(page, url):
     editor.fill("42")
     page.click(".run")
     expect(text).to_contain_text("(i32.const 42)", timeout=35000)
-    page.click('[data-tour-next]')
+    page.click('.tour-steps a[href="#values"]')
     page.click('.tour-steps a[href="#bootstrap"]')
     expect(editor).to_have_value("42")
     expect(output).to_have_text("Ready to run")
     page.click("[data-tour-reset]")
     expect(text).to_contain_text("(call $lookup", timeout=35000)
-    print("Compiling Santa lessons, compiler module, WAT, drafts and diagnostics passed")
-
-
-def check_course(page, url):
-    course = url + "inside/interpreter/"
-    page.goto(url + "implementations/")
-    page.click('.engine-list a[href$="reference/interpreter/"]')
-    page.click("article .next")
-    expect(page).to_have_url(course)
-    paths = page.locator(".syllabus section a").evaluate_all("links => links.map(a => a.href)")
-    assert len(set(paths)) == 15
-    for path in paths:
-        page.goto(path)
-        lab = json.loads(page.text_content("#interpreter-lab"))
-        project = page.locator(".project")
-        page.click("#project-run")
-        expect(page.locator("#project-result")).to_have_text(project.get_attribute("data-answer"), timeout=60000)
-        target = page.locator("#result")
-        expect(page.locator("#excerpt")).to_have_value(lab["excerpt"])
-        page.click("#model-run")
-        small = page.locator("#model-result")
-        expect(small).to_have_text(lab["small_answer"])
-        page.click("[data-stage-run=tokens]")
-        expect(page.locator("#diagram > code").first).to_be_visible()
-        page.click("[data-stage-run=tree]")
-        expect(page.locator("#diagram .ast")).to_be_visible()
-        if path.endswith("precedence/"):
-            expect(page.locator(".ast summary").filter(has_text="binary").first).to_contain_text("+")
-        page.click("[data-stage-run=run]")
-        expect(target).to_have_text(lab["answer"], timeout=60000)
-        page.click("#suggestion")
-        expect(page.locator("#suggestion")).to_be_disabled()
-        if path.endswith("precedence/"):
-            page.click("[data-stage-run=tree]")
-            expect(page.locator(".ast summary").filter(has_text="binary").first).to_contain_text("*")
-        page.click("#rerun")
-        if path.endswith("recursion/"):
-            expect(target).to_contain_text(lab["changed"])
-        else:
-            expect(target).to_have_text(lab["changed"], timeout=60000)
-        page.click("#reset")
-        expect(page.locator("#excerpt")).to_have_value(lab["excerpt"])
-        expect(target).to_have_text("Ready to run")
-        expect(page.locator("#suggestion")).to_be_enabled()
-    page.goto(course + "calculator/")
-    editor = page.locator("#project-code")
-    expect(editor).to_be_enabled()
-    initial = editor.input_value()
-    editor.fill(initial.replace('"+": +', '"+": *'))
-    page.click("#project-run")
-    expect(page.locator("#project-result")).to_have_text("42")
-    page.goto(course + "tokens/")
-    page.click("#project-run")
-    expect(page.locator("#project-result")).to_have_text('[["16", "+", "7"], 112]')
-    page.select_option("#project-file", "01-calculator.santa")
-    page.click("#project-reset")
-    expect(editor).to_have_value(initial)
-    page.click("#project-switch")
-    expect(editor).to_have_value(re.compile(r"^let .*import"))
-    page.goto(course + "trees/")
-    page.fill("#guest", '[true, "true", nil, "nil", 9007199254740993]')
-    page.click("[data-stage-run=tree]")
-    for spelling in ["true", '"true"', "nil", '"nil"', "9007199254740993"]:
-        expect(page.locator(".ast").get_by_text("value " + spelling, exact=True)).to_be_visible()
-    page.goto(course + "calculator/")
-    page.fill("#guest", '1 + 2')
-    page.fill("#excerpt", 'let operators = #{"+": -}')
-    page.press("#excerpt", "Control+Enter")
-    expect(page.locator("#result")).to_have_text("-1")
-    page.fill("#guest", '1.. |> sum')
-    page.click('[data-stage-run=run]')
-    page.fill("#guest", '6 + 7')
-    expect(page.locator("#result")).to_contain_text("Edited")
-    print("15 Interpreting Santa lessons, diagrams, edits, self-interpretation and resets passed")
+    print("Compiling Santa examples, compiler module, WAT, drafts and diagnostics passed")
 
 
 def check_inside(page, url):
     labs, _ = exercises()
     engines = list(DESKTOP)
     for key, engine in DESKTOP.items():
-        guide = (OUT / "implementations" / key / "index.html").read_text()
+        guide = (OUT / "inside" / key / "index.html").read_text()
         assert f"IMPL={key}" in guide
-        assert f'implementations/{key}/{engine["binary"]} --version' in guide
-        assert len(list((OUT / "inside" / key).rglob("index.html"))) == len(labs) == 12
+        assert f"./santa --impl {key} examples/fundamentals/double.santa" in guide
+        assert list((OUT / "inside" / key).rglob("index.html")) == [OUT / "inside" / key / "index.html"]
+        assert len(labs) == 12
     page.goto(url + "inside/")
-    page.click(".program-out a")
+    page.click(".trace-program a")
     expect(page.locator("textarea")).to_have_value(labs[0]["samples"][0][1])
     page.go_back()
     for key in ["interpreter", *engines]:
@@ -344,54 +256,75 @@ def check_inside(page, url):
     last_engine = engines[-1]
     expect(page.locator(f'[data-inspector="{last_engine}"]')).to_be_visible()
     page.click(f'[data-inspector="{last_engine}"] .inside-link')
+    expect(page).to_have_url(url + f"inside/{last_engine}/#execution")
     for key in engines:
-        page.click(f'.switch a[href$="inside/{key}/execution/"]')
-        page.click('[data-x="6"]')
-        expect(page.locator("[data-frame]:visible")).to_contain_text("12")
-    page.click('.rail a[href$="collections/"]')
-    for key in engines:
-        page.click(f'.switch a[href$="inside/{key}/collections/"]')
-        page.locator(".arguments button").last.click()
-        expect(page.locator("[data-frame]:visible .changed")).to_have_count(1)
-    page.click('.rail a[href$="sequences/"]')
-    page.select_option("select", label="take.santa")
+        page.goto(url + f"inside/{key}/#execution")
+        expect(page).to_have_url(url + f"inside/{key}/#execution")
+        expect(page.locator("#execution")).to_have_attribute("open", "")
+        expect(page.locator(".source-view")).to_have_count(len(labs))
+        page.click('#execution [data-x="6"]')
+        expect(page.locator("#execution [data-frame]:visible")).to_contain_text("12")
+        page.click("#collections summary")
+        page.locator("#collections .arguments button").last.click()
+        expect(page.locator("#collections [data-frame]:visible .changed")).to_have_count(1)
+        for button in page.locator("[data-needle]").all():
+            button.click()
+            expect(page.locator(".artifact .hit").first).to_contain_text(button.get_attribute("data-needle"))
+        expect(page.locator(".engine-picker a").first).to_have_attribute("href", re.compile("#collections$"))
+    page.click("#sequences summary")
+    page.locator("#sequences .profile-links a").first.click()
+    expect(page.locator("body")).to_have_attribute("data-page", "playground")
     page.fill("textarea", "1..=5 |> map(_ * 2) |> sum")
     page.click(".run")
     expect(page.locator("output")).to_have_text("30")
     page.click("[data-bytecode]")
     expect(page.locator("output")).to_contain_text("prototype")
-    page.click("[data-reset]")
-    assert "take(3, xs)" in page.input_value("textarea")
-    page.click(".exercise summary")
-    expect(page.locator(".exercise details p")).to_be_visible()
-    page.click(".pager a:last-child")
-    expect(page.locator("body")).to_have_attribute("data-page", f"inside/{last_engine}/memory")
 
 
 def check_artwork(page, url):
+    page.emulate_media(reduced_motion="reduce")
     page.goto(url)
+    expect(page.locator("header .brand")).to_have_text("santa-lang")
     assert page.locator("#nav a").all_text_contents() == [
-        "Learn", "Examples", "Library", "Inside Santa", "Spec", "Playground"
+        "Learn", "Examples", "Inside Santa", "Reference", "Playground"
     ]
-    tree = (HERE.parent / "examples/ascii/tree.santa").read_text().rstrip()
-    expect(page.locator("textarea")).to_have_value(tree)
-    output = page.locator(".editor output")
-    assert output.text_content().count("\n") == 5
-    pine = page.locator("#pine")
-    initial = pine.evaluate("c=>c.toDataURL()")
-    page.click("[data-more]")
-    expect(output).to_contain_text("*" * 13)
-    assert output.text_content().count("\n") == 6
-    assert initial != pine.evaluate("c=>c.toDataURL()")
-    page.click("[data-continue]")
-    expect(page.locator("textarea")).to_have_value(tree.replace("height = 6", "height = 7"))
-    expect(output).to_contain_text("*" * 13)
-    page.go_back()
-    page.fill("textarea", tree.replace('"*"', '"#"'))
-    page.click(".run")
-    expect(output).to_contain_text("#" * 11)
-    expect(page.locator("[data-controls]")).to_be_hidden()
+    expect(page.locator("body.paused")).to_have_count(1)
+    motion = page.locator("#motion")
+    flake = page.locator("#snow .flake").first
+    expect(motion).to_be_visible()
+    expect(flake).to_have_css("animation-play-state", "paused")
+    motion.press("Enter")
+    expect(flake).to_have_css("animation-play-state", "running")
+    expect(motion).to_have_accessible_name("Pause animation")
+    motion.press("Space")
+    expect(flake).to_have_css("animation-play-state", "paused")
+    expect(page.locator("#snow")).to_have_attribute("aria-hidden", "true")
+    assert {"|>", ">>", "..=", "??", "_"} <= set(page.locator("#snow > *").all_text_contents())
+    assert page.locator("#land").evaluate(
+        "c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(b => b)"
+    )
+    portraits = page.locator("#engines .portrait canvas[data-reindeer]")
+    expect(portraits).to_have_count(len(DESKTOP))
+    images = portraits.evaluate_all("cs => cs.map(c => c.toDataURL())")
+    assert len(set(images)) == len(DESKTOP)
+    for key in DESKTOP:
+        expect(page.locator(f'.portrait[href$="inside/{key}/"] canvas[data-reindeer="{key}"]')).to_be_visible()
+    page.emulate_media(reduced_motion="no-preference")
+    page.reload()
+    expect(motion).to_have_accessible_name("Start animation")
+    motion.press("Enter")
+    expect(flake).to_have_css("animation-play-state", "running")
 
+    double = (HERE.parent / "examples/fundamentals/double.santa").read_text().strip()
+    expect(page.locator(".quick-program pre")).to_have_text(double)
+    expect(page.locator(".quick-program a")).to_have_count(0)
+    page.locator(".quick-program").press("Enter")
+    expect(page.locator("textarea")).to_have_value(double)
+    output = page.locator(".editor output")
+    page.click(".run")
+    expect(output).to_have_text("42")
+
+    page.goto(url + "advent-of-code/calories/")
     result = page.locator(".flow-result samp")
     expect(result).to_have_text("45000")
     page.fill("#totals", "2 5 1 9")
@@ -423,6 +356,16 @@ def check_artwork(page, url):
         panel.locator("[data-less]").click()
         expect(art).to_have_attribute("aria-busy", "false")
         assert art.text_content() == original
+    tree = (HERE.parent / "examples/ascii/tree.santa").read_text().rstrip()
+    page.click("#tree [data-more]")
+    page.click("#tree a")
+    expect(page.locator("textarea")).to_have_value(tree.replace("height = 6", "height = 7"))
+    expect(output).to_contain_text("*" * 13)
+    page.fill("textarea", tree.replace('"*"', '"#"'))
+    page.click(".run")
+    expect(output).to_contain_text("#" * 11)
+
+    page.goto(url + "examples/")
     page.click("#gift [data-less]")
     page.click("#gift a")
     gift = (HERE.parent / "examples/ascii/gift.santa").read_text().rstrip()
@@ -435,7 +378,7 @@ def check_artwork(page, url):
     page.click("[data-reset]")
     expect(page.locator("textarea")).to_have_value(shared)
     expect(output).to_contain_text("+----------+")
-    page.goto(url + "start/")
+    page.goto(url + "learn/")
     expect(output).to_have_text("Ready to run")
     page.click(".run")
     expect(output).to_have_text("42")
@@ -445,9 +388,8 @@ def check_artwork(page, url):
     expect(output).to_have_text("12")
     page.click("[data-reset]")
     expect(page.locator("textarea")).to_have_value(original)
-    page.goto(url + "learn/")
     expect(page.locator(".drawing")).to_have_count(0)
-    page.click("article a.try")
+    page.click('article a[href$="#example=double.santa"]')
     expect(page.locator("select option:checked")).to_have_text("double.santa")
     page.click(".run")
     expect(output).to_have_text("42")
@@ -455,7 +397,7 @@ def check_artwork(page, url):
     page.click(".trace-link a")
     page.click(".run")
     expect(output).to_contain_text("[6, 12, 42]")
-    print("Eight drawings, shared sizes, pipeline stages and Inside Santa trace passed")
+    print("Winter scene, portraits, eight drawings, pipeline stages and Inside Santa trace passed")
 
 
 def check_guides(page, url):
@@ -517,10 +459,10 @@ def check_guides(page, url):
         path = "advent-of-code/" + key + ".santa"
         assert (OUT / path).read_bytes() == (HERE.parent / "examples" / path).read_bytes()
         assert page.locator("[data-solution] code").text_content() == (OUT / path).read_text().strip()
-        assert page.locator('article a[href*="#example="]').count() == (key != "monkeys")
+        assert page.locator('article .study-links a[href*="#example="]').count() == (key != "monkeys")
         assert page.locator("article .pair").count() == 0
     page.goto(url + "advent-of-code/calories/")
-    page.click('article a[href*="#example="]')
+    page.click('article .study-links a[href*="#example="]')
     source = page.input_value("textarea")
     page.fill("textarea", "   " + source)
     page.click("[data-format]")
@@ -544,17 +486,18 @@ def check_guides(page, url):
         engine = ENGINES[key]
         link = page.locator(f'[data-series="{key}"] a')
         expect(link).to_have_text(engine["name"])
-        expect(link).to_have_attribute("href", f"../implementations/{key}/")
+        expect(link).to_have_attribute("href", f"../inside/{key}/")
     expect(page.locator('[data-series="rudolph_native"] a')).to_have_attribute(
-        "href", "../implementations/rudolph/"
+        "href", "../inside/rudolph/"
     )
     expect(page.locator("#task")).to_contain_text("64008000")
-    first_readings = series.all_text_contents()
-    page.goto(url + "implementations/")
-    for key, reading in zip(ENGINES, first_readings[:-1], strict=True):
-        row = page.locator(f'article table tbody tr:has(a[href="{key}/"])').last
-        expect(row.locator("td").nth(1)).to_have_text(reading + " ms")
-    page.goto(url + "benchmarks/")
+    # JSON object keys are strings, even for numeric workload sizes.
+    from studies import cli_measurements
+    measured_programs = cli_measurements(ENGINES)
+    assert json.loads(page.text_content("#timings")) == {
+        work: {str(n): case for n, case in sizes.items()}
+        for work, sizes in measured_programs.items()
+    }
     page.click("#readings summary")
     for i in range(5):
         page.select_option("#workload", index=i)
@@ -626,17 +569,16 @@ def check_guides(page, url):
     page.click(".run")
     expect(page.locator("output")).to_have_text("151")
     for key in ENGINES:
-        page.goto(url + "implementations/" + key + "/")
-        page.locator("article a[href*='benchmarks/?engine=']").click()
+        page.goto(url + "benchmarks/?engine=" + key)
         expect(page.locator("#puzzle-engine")).to_have_value(key)
         expect(page.locator(".puzzle-scroll")).to_be_visible()
     print("Tinsel, playground formatting, nine puzzles and benchmark controls passed")
 
 
 def check_discovery(page, url):
-    page.goto(url + "implementations/")
+    page.goto(url + "inside/#engines")
     page.evaluate("document.fonts.ready")
-    names = page.locator(".engine-profiles td:first-child a")
+    names = page.locator("#engines .portrait")
     expect(names).to_have_count(len(DESKTOP))
     for width in (320, 360, 390, 1280):
         page.set_viewport_size({"width": width, "height": 860})
@@ -645,7 +587,7 @@ def check_discovery(page, url):
     page.keyboard.press("/")
     search = page.get_by_role("searchbox")
     expect(search).to_be_focused()
-    for query, target in (("install", "start/"), ("stdlib", "library/"),
+    for query, target in (("install", "learn/#run-locally"), ("stdlib", "library/"),
                           ("module", "learn/#share-code-between-files"),
                           ("imports", "specification/#section-3-3-file-imports"),
                           ("import", "playground/#project=imports")):
@@ -666,10 +608,10 @@ def check_discovery(page, url):
     expect(page.get_by_role("textbox", name="Santa source code · math.santa")).to_be_focused()
     page.keyboard.press("Control+Enter")
     expect(page.get_by_role("status", name="Santa output")).to_have_text("42")
-    page.goto(url + "inside/interpreter/calculator/")
-    expect(page.locator("#project-run")).to_be_enabled()
-    page.locator("#project-run").press("Enter")
-    expect(page.get_by_role("status", name="Project output")).to_have_text("13")
+    page.goto(url + "inside/interpreter/")
+    page.locator("[data-guest]").fill("6 + 7")
+    page.locator("[data-action=run]").press("Enter")
+    expect(page.locator("[data-result]")).to_have_text("13")
 
 
 def browser_test(url):
@@ -735,16 +677,20 @@ def browser_test(url):
         check_guides(page, url)
         check_reference(page, url)
         check_compiler(page, url)
-        check_course(page, url)
         check_inside(page, url)
-        page.goto(url)
+        page.goto(url + "learn/")
         page.fill("textarea", "6 * 7")
         page.click(".run")
         expect(page.locator("output")).to_have_text("42")
         page.click("#theme")
-        page.click("#search")
+        # Exercise a fast submission on a slow connection, without a timing race.
+        delayed = []
+        page.route("**/search.json", lambda route: delayed.append(route), times=1)
+        with page.expect_request("**/search.json"):
+            page.click("#search")
         page.fill("#finder input", "flat_map")
         page.press("#finder input", "Enter")
+        delayed.pop().fulfill(path=OUT / "search.json", content_type="application/json")
         expect(page.locator("#fn-flat_map")).to_have_attribute("open", "")
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
         assert page.locator(".fn").count() == 83
@@ -771,11 +717,12 @@ def browser_test(url):
             (HERE.parent / "examples/advent-of-code/floors.santa").read_text().strip()
         )
         page.goto(url + "advent-of-code/")
+        page.click('article a[href$="examples/#puzzles"]')
         links = page.locator('.puzzles a').evaluate_all("(links) => links.map(link => link.href)")
         assert len(links) == 9
         for puzzle in links:
             page.goto(puzzle)
-            run = page.locator('article a[href*="#example="]')
+            run = page.locator('article .study-links a[href*="#example="]')
             if not run.count():
                 assert puzzle.endswith("/monkeys/")
                 continue
@@ -793,16 +740,13 @@ def browser_test(url):
         # Examples are listed in reading order. The library renders each
         # conformance answer in a comment, alongside the Santa definitions.
         expected_outputs = {
-            "start/": [],
             "learn/": [
-                "42", "18", "42", "[2, 5]", '["é·🇬🇧·!", [[3, 1], [2]]]',
+                "18", "42", "[2, 5]", '["é·🇬🇧·!", [[3, 1], [2]]]',
                 '[["Ada", 14], ["Jo", 6]]', "220", "[0, 1, 1, 2, 3, 5, 8, 13]",
                 "21", "34",
             ],
             "advent-of-code/": ["-1"],
             "philosophy/": ["0", "[1, 4, [9]]"],
-            **{f"implementations/{name}/": ["42"] for name in DESKTOP},
-            "implementations/vixen/": ["42", "42"],
         }
         selector = "article pre:has(+ a.try) code"
         definitions = page.locator(selector + "[data-definition]").all_text_contents()

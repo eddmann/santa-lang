@@ -1,51 +1,112 @@
 {% extends 'base.html' %}
-{% from 'badge.html' import badge %}
+{% from 'winter.html' import banner %}
 {% block main %}
-<div class="wrap reader">
-<div class="rail">
-<a class="back-home" href="{{root}}inside/">{{icon('arrow')}} Inside Santa</a>
-<details open><summary>{{badge(engine.id)}} {{engine.name}}{{icon('down')}}</summary>
-<nav aria-label="Chapters">
-{% for item in labs %}
-<a href="{{root}}inside/{{engine.id}}/{{item.route}}" {% if item.slug==lab.slug %}aria-current="page"{% endif %}><span>{{'%02d'|format(loop.index)}}</span>{{item.name}}</a>
-{% endfor %}</nav></details>
-</div>
-<div class="lesson">
-<nav class="switch" aria-label="Compare this chapter">
-{% for e in engines %}<a href="{{root}}inside/{{e.id}}/{{lab.route}}" {% if e.id==engine.id %}aria-current="page"{% endif %}>{{badge(e.id)}}{{e.name}}</a>{% endfor %}
-</nav>
-<div class="kicker">{{engine.name}} &nbsp; / &nbsp; {{'%02d'|format(index+1)}} &nbsp; {{lab.name}}</div>
-<h1>{{heading}}</h1>
-{% if not index %}
-<div class="flow" aria-label="{{engine.name}} stages for double.santa">
+{% set e = engine %}
+{% set kicker = e.language ~ ' · ' ~ e.kind ~ (' · Preview' if e.preview|default(false) else '') %}
+{{ banner(e.id, e.name, e.question, kicker, root) }}
+<div class="wrap engine-profile">
+<section class="engine-overview" id="trace">
+<div>
+<div class="kicker">How it works</div>
+<h2>From Santa to 42.</h2>
+<div class="flow" aria-label="{{e.name}} stages for double.santa">
 {% for stage in guide.path %}<b>{{stage}}</b>{% if not loop.last %}{{icon('arrow')}}{% endif %}{% endfor %}
 </div>
-<pre class="mini"><code class="language-santa">{{examples[0].source}}</code></pre>
-{% endif %}
-<div class="lesson-jumps"><a href="#source">{{engine.name}} source</a> · <a href="#exercise">Try this example</a></div>
-<div class="prose">{{body|safe}}</div>
-{% if lab.slug=="execution" %}{% include "call.html" %}{% endif %}
-{% if lab.slug=="collections" %}{% include "storage.html" %}{% endif %}
-{% if lab.slug in ("architecture","execution","optimisation") %}
-<p><a class="inside-link" href="{{root}}inside/?engine={{engine.id}}#trace">Inspect the {{guide.artifact|lower}} for double.santa →</a></p>
-{% endif %}
-<section class="source-view" id="source">
-<div class="filename"><b>{{file}}</b><span>Lines {{line}}–{{line+snippet.splitlines()|length-1}}</span></div>
-<pre tabindex="0" aria-label="{{engine.name}} source">{% for row in snippet.splitlines() %}<span aria-hidden="true">{{line+loop.index0}}</span>{{row}}{{'\n' if not loop.last}}{% endfor %}</pre>
+<p>{{e.rationale}}</p>
+<p><a href="{{root}}playground/#example=double.santa">Run double.santa in the playground {{icon('arrow')}}</a></p>
+</div>
+<div class="engine-capture" data-inspector="{{e.id}}">
+<div class="output-label">double.santa <b>→ 42</b></div>
+<pre data-syntax="santa">{{program}}</pre>
+<div class="focus" role="group" aria-label="Highlight {{guide.artifact|lower}}">
+{% for label,needle,detail in guide.focus %}
+<button data-needle="{{needle}}" aria-pressed="{{'true' if loop.first else 'false'}}">{{label}}</button>
+{% endfor %}
+</div>
+<div class="output-label">{{guide.artifact}} · captured output</div>
+<pre class="artifact" tabindex="0" aria-label="{{e.name}} {{guide.artifact}}">{% for line in guide.lines %}<span>{{line}}</span>{{'\n' if not loop.last}}{% endfor %}</pre>
+<div aria-live="polite">
+{% for label,needle,detail in guide.focus %}<p data-detail {% if not loop.first %}hidden{% endif %}>{{detail}}</p>{% endfor %}
+</div>
+</div>
 </section>
-<section class="exercise" id="exercise">
-<h2>Try it yourself</h2>
-{% if lab.slug in ("library", "sequences", "execution") %}
-<p>Follow the Santa definitions of <a href="{{root}}library/#fn-map">map</a>, <a href="{{root}}library/#fn-transform">transform</a> and <a href="{{root}}library/#fn-sum">sum</a>.</p>
+<section class="engine-topics">
+<div class="kicker">Under the hood</div>
+<h2>Inside {{e.name}}</h2>
+<p>{{guide.trace}} <a href="{{root}}inside/?engine={{e.id}}#trace">Trace the sum {{icon('arrow')}}</a></p>
+<div class="profile-links">
+<a href="#{{e.topic}}">{{e.tour}} {{icon("down")}}</a>
+<a href="#build">Run locally {{icon("down")}}</a>
+<a href="{{repo}}/tree/main/implementations/{{e.id}}">Source {{icon("external")}}</a>
+</div>
+{% for t in topics %}
+<details class="topic" id="{{t.slug}}">
+<summary><b>{{t.name}}</b><span>{{t.heading}}</span>{{icon("down")}}</summary>
+<div class="prose">
+{{t.body|safe}}
+{% if t.slug=="execution" %}{% include "call.html" %}{% endif %}
+{% if t.slug=="collections" %}{% include "storage.html" %}{% endif %}
+<div class="source-view">
+<div class="filename">
+<a href="{{repo}}/blob/main/{{t.repo_file}}#L{{t.line}}-L{{t.end}}">{{t.file}} {{icon("external")}}</a>
+<span>Lines {{t.line}}–{{t.end}}</span>
+</div>
+<pre tabindex="0" aria-label="{{e.name}} source">{% for row in t.snippet.splitlines() %}<span aria-hidden="true">{{t.line+loop.index0}}</span>{{row}}{{'\n' if not loop.last}}{% endfor %}</pre>
+</div>
+<div class="profile-links">
+<b>Try in the playground</b>
+{% for name,link in t.examples %}<a href="{{root}}playground/#{{link}}">{{name}} {{icon('arrow')}}</a>{% endfor %}
+</div>
+</div>
+</details>
+{% endfor %}
+<details class="topic" id="trade-offs">
+<summary><b>Trade-offs</b><span>When to choose {{e.name}}</span>{{icon("down")}}</summary>
+<div class="prose">
+<p>{{trade|safe}}</p>
+<p><a href="{{root}}benchmarks/#candidate">Compare time and memory across all nine engines {{icon('arrow')}}</a></p>
+</div>
+</details>
+<details class="topic" id="build">
+<summary><b>Run locally</b><span>Build {{e.name}} from source</span>{{icon("down")}}</summary>
+<div class="prose">
+<p>From the repository root, use Make, Python 3.10+ and Cargo with Rust 1.85+ for <a href="{{root}}tinsel/">Tinsel</a>. {{e.name}} also needs {{needs|safe}}</p>
+<pre tabindex="0">make build IMPL={{e.id}}
+./santa --impl {{e.id}} examples/fundamentals/double.santa</pre>
+<p>The result is <code>42</code>.</p>
+{% if e.id == 'dasher' %}
+<p>Save the linked module and run it with the supplied host. <a href="{{root}}inside/compiler/">Compiling Santa</a> explores another way to generate Wasm, with a compiler written in Santa.</p>
+<pre tabindex="0">./santa --impl dasher --emit-wasm double.wasm examples/fundamentals/double.santa
+node implementations/dasher/host/cli.cjs double.wasm</pre>
+{% elif e.id == 'donner' %}
+<p>Inspect the generated methods or run a compiled JAR in a new JVM.</p>
+<pre tabindex="0">./santa --impl donner bytecode examples/fundamentals/double.santa
+./santa --impl donner compile examples/fundamentals/double.santa -o double.jar
+java -jar double.jar</pre>
+{% elif e.id == 'rudolph' %}
+<p>Save the native executable and inspect the LLVM IR in <code>double.ll</code>.</p>
+<pre tabindex="0">./santa --impl rudolph --compile ./double --emit-llvm double.ll examples/fundamentals/double.santa
+./double</pre>
+{% elif e.id == 'vixen' %}
+<p>For an ESP32-S3, check the board’s memory type and serial port in the <a href="{{repo}}/tree/main/implementations/vixen/firmware">firmware guide</a>. To build the octal PSRAM image without flashing it, activate ESP-IDF 5.4.2 and run <code>make firmware IMPL=vixen</code>.</p>
+{% elif e.id == 'blitzen' %}
+<p>To use the Racket reader, put <code>#lang santa</code> above the program in <code>double.rkt</code> and run this from the repository root.</p>
+<pre tabindex="0">PLTCOLLECTS="$PWD/implementations/blitzen/collects:" racket double.rkt</pre>
 {% endif %}
-<p>{{lab.task}}</p>
-<p class="hint">Edit the code or choose the second example. The browser runs Dancer. The source excerpt above comes from {{engine.name}}.</p>
-<div style="--rows:{{ rows }}">{% include 'editor.html' %}</div>
-<details><summary>Why this result? {{icon('down')}}</summary><p>{{lab.note}}</p></details>
+<div class="profile-links">
+<a href="{{repo}}/tree/main/implementations/{{e.id}}">Build requirements and CLI options {{icon("external")}}</a>
+<a href="{{repo}}/blob/main/implementations/{{e.id}}/ARCHITECTURE.md">Architecture guide {{icon("external")}}</a>
+</div>
+</div>
+</details>
 </section>
-<nav class="pager" aria-label="Continue reading">
-{% if index %}<a href="{{root}}inside/{{engine.id}}/{{labs[index-1].route}}">{{icon('arrow')}} {{labs[index-1].name}}</a>{% else %}<a href="{{root}}implementations/{{engine.id}}/">Run {{engine.name}} locally</a>{% endif %}
-{% if index+1 < labs|length %}<a href="{{root}}inside/{{engine.id}}/{{labs[index+1].route}}">{{labs[index+1].name}} {{icon('arrow')}}</a>{% else %}<a href="{{root}}inside/#topics">Compare all engines {{icon('arrow')}}</a>{% endif %}
+<section>
+<h3>Follow the same program elsewhere</h3>
+<nav class="engine-picker" aria-label="Explore another implementation">
+{% for item in desktop_engines %}
+<a href="{{root}}inside/{{item.id}}/" {% if item.id == e.id %}aria-current="page"{% endif %}><canvas data-reindeer="{{item.id}}" width="40" height="40" aria-hidden="true"></canvas>{{item.name}}</a>
+{% endfor %}
 </nav>
-</div></div>
+</section>
+</div>
 {% endblock %}

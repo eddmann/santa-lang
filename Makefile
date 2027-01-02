@@ -66,7 +66,6 @@ verify:
 	node implementations/dancer/tests/web.mjs website/dist/dancer.wasm build/web-core.jsonl
 	node website/test_dasher.mjs website/dist build/web-core.jsonl
 	node tooling/tinsel/tests/parity.mjs examples dancer
-	$(PYTHON) website/src/progression/check.py
 	unshare -Urn sh -ec 'ip link set lo up; exec setpriv --bounding-set=-all --no-new-privs "$$@"' _ \
 		$(MAKE) verify-offline IMPL=all CARGO_NET_OFFLINE=true
 	$(PYTHON) benchmarks/site_results.py --checks build --include-previews --output build/verified
